@@ -32,7 +32,7 @@ import { registerJoinCommand } from "./join.js";
 import { applyDotenv } from "../dotenv.js";
 import { resolveWorkspace } from "../config.js";
 import { registerRoutineCommands } from "./routines.js";
-import { listRuns, showRun } from "./runs.js";
+import { listRuns, reportDetachedExit, showRun, startDetached, waitRun } from "./runs.js";
 import { runUi } from "./ui.js";
 
 /**
@@ -195,6 +195,7 @@ program
   .option("--sandbox", "Run inside the Docker sandbox container (image: kraftwerk-runner)")
   .option("--ssh", "Forward the SSH agent + known_hosts into the sandbox (only with --sandbox)")
   .option("--run-id <id>", "Pin the run folder name (output/runs/<id>), e.g. for external triggers")
+  .option("--detach", "Start the run in the background and return at once with its id (gates are auto-confirmed); follow it with `kraftwerk runs wait <id>`")
   .action(async (
     name: string | undefined,
     requestParts: string[],
@@ -207,9 +208,12 @@ program
       sandbox?: boolean;
       ssh?: boolean;
       runId?: string;
+      detach?: boolean;
     }
   ) => {
     const machine = !!opts.json;
+    // The background process of a detached run reports how it ended (runs.ts).
+    reportDetachedExit();
     const fail = (code: number, message: string): never => {
       if (machine) console.log(JSON.stringify({ ok: false, error: message }));
       console.error(chalk.red(message));
@@ -252,6 +256,36 @@ program
     const missing = missingEnv(workflow.meta.requires);
     if (missing.length > 0) {
       fail(2, `Workflow "${workflow.name}" needs environment variables that are missing: ${missing.join(", ")}`);
+    }
+
+    if (opts.detach) {
+      // The run goes on in a process of its own (runs.ts startDetached): this
+      // one has checked that it can start, and says where to look.
+      const { resolveWorkspace } = await import("../config.js");
+      const { newRunId, runDirFor } = await import("../workflow.js");
+      const outBase = opts.from ? path.resolve("output") : (await resolveWorkspace(baseDir)).outputDir;
+      const runId = opts.runId ?? newRunId(workflow.name);
+      const started = startDetached({
+        runId,
+        runDir: runDirFor(outBase, runId),
+        args: [
+          ...(opts.verbose ? ["--verbose"] : []),
+          ...(opts.from ? ["--from", opts.from] : []),
+          ...(opts.sandbox ? ["--sandbox"] : []),
+          ...(opts.ssh ? ["--ssh"] : []),
+          "--",
+          workflow.name,
+          ...(request ? [request] : []),
+        ],
+      });
+      if (machine) console.log(JSON.stringify({ ok: true, detached: true, workflow: workflow.name, request, ...started }, null, 2));
+      else {
+        console.log(`${chalk.green("started")} ${chalk.cyan(runId)} in the background`);
+        console.log(chalk.dim(`  log   ${started.log}`));
+        console.log(chalk.dim(`  wait  kraftwerk runs wait ${runId}`));
+        console.log(chalk.dim(`  look  kraftwerk runs show ${runId}`));
+      }
+      return;
     }
 
     if (opts.sandbox) {
@@ -330,6 +364,16 @@ runs
   .option("--json", "Machine-readable output")
   .action(async (opts: { json?: boolean }) => {
     await listRuns(process.cwd(), opts);
+  });
+
+runs
+  .command("wait")
+  .description("Wait for a run to end: exit 0 ok, 3 failed, 4 still running when the time is up (ask again)")
+  .argument("<runId>", "Folder name under output/runs/, see `kraftwerk runs`")
+  .option("--timeout <seconds>", "How long to wait at most (default 540 — under a 10-minute command limit)")
+  .option("--json", "Machine-readable output")
+  .action(async (runId: string, opts: { timeout?: string; json?: boolean }) => {
+    await waitRun(process.cwd(), runId, opts);
   });
 
 runs

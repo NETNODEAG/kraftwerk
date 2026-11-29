@@ -249,6 +249,8 @@ kraftwerk init                          # make this repo a consumer: kraftwerk.y
 kraftwerk list                          # table: workflows, steps, agents (with harness/model); --json
 kraftwerk run tagline "https://..."     # run; --yes, --verbose
 kraftwerk run                           # interactive: pick workflow, type the request
+kraftwerk run --detach maintenance "…"  # long run: returns at once with the run id, gates auto-confirmed
+kraftwerk runs wait <run-id>            # exit 0 ok, 3 failed, 4 still running after --timeout (default 540 s) — ask again
 kraftwerk runs                          # past runs from output/*/trace.jsonl; runs show <id> for detail
 kraftwerk knowledge                     # Knowledge: OKF bundles (list/get/put/verify/search/...)
 kraftwerk ui                            # start this workspace: http://localhost:1981 (or open it in the daemon); --port, --lan, --standalone
