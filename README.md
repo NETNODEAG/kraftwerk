@@ -18,6 +18,16 @@ kraftwerk ui                           # start it, then open http://localhost:19
 ```
 
 Needs Node 20+ and at least one agent harness (Claude Code, Codex, or Pi).
+Without Node on the machine, the same runs with Docker, agents included:
+
+```bash
+mkdir kraftwerk && cd kraftwerk
+curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/.env.example -o .env
+
+docker compose up -d                   # then open http://localhost:1981
+```
+
 Several workspaces run in one kraftwerk with `kraftwerk daemon`, each at
 `http://<slug>.localhost:1980`, and the workspace menu in the header
 switches between them. Your phone joins with `--lan` and a pairing code. [Start and use kraftwerk](kraftwerk/README.md#start-and-use-kraftwerk)
@@ -256,6 +266,17 @@ and ends with a table of time, tokens, and cost per step.
 
 ## Install
 
+There are three ways to run kraftwerk. They run the same version and the
+same commands:
+
+| | You need | Good for |
+| --- | --- | --- |
+| [npm](#with-npm) | Node 20+, an agent harness | daily work: the `kraftwerk` command in every project |
+| [npx](#with-npx-nothing-installed) | Node 20+, an agent harness | a first look, without installing anything |
+| [Docker](#with-docker-no-node-needed) | Docker | a machine without Node; the agent harnesses come with the image |
+
+### With npm
+
 Kraftwerk is on npm as
 [`@netnodeag/kraftwerk`](https://www.npmjs.com/package/@netnodeag/kraftwerk).
 You need Node 20 or newer, plus at least one agent harness on your PATH
@@ -268,12 +289,62 @@ npm install -g @netnodeag/kraftwerk
 kraftwerk --version
 ```
 
-Every command below also works prefixed with `npx @netnodeag/kraftwerk`, at
-the cost of a download per call:
+### With npx, nothing installed
+
+Every command also works prefixed with `npx @netnodeag/kraftwerk`, at the
+cost of a download per call. It needs Node and an agent harness, like the
+global install:
 
 ```bash
 npx @netnodeag/kraftwerk --version
 ```
+
+### With Docker, no Node needed
+
+If the machine has Docker but no Node and npm, kraftwerk runs from a compose
+file. The image holds kraftwerk and the Claude Code, Codex and Pi CLIs, so
+nothing else has to be installed:
+
+```bash
+mkdir kraftwerk && cd kraftwerk
+curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/.env.example -o .env
+
+docker compose up -d                  # then open http://localhost:1981
+```
+
+The first start builds the image, which takes a few minutes. The
+workspace is the folder `workspace/` next to the compose file. A folder
+without a `kraftwerk.yml` is set up with `kraftwerk init`. To serve a
+project you already have, set `KRAFTWERK_WORKSPACE` in `.env` to its path.
+
+Agents need a login. Put `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in `.env`,
+or sign in once inside the container. The login is kept in a volume:
+
+```bash
+docker compose exec kraftwerk claude                # then /login
+docker compose exec kraftwerk codex login
+```
+
+The `kraftwerk` command runs inside the container too. Every command in
+this README works with the prefix `docker compose exec kraftwerk`:
+
+```bash
+docker compose exec kraftwerk kraftwerk doctor
+docker compose exec kraftwerk kraftwerk run hello "What is kraftwerk?"
+```
+
+To upgrade, rebuild. `KRAFTWERK_VERSION` in `.env` pins a version, the
+default is the latest:
+
+```bash
+docker compose build --pull --no-cache && docker compose up -d
+```
+
+The port is published to `127.0.0.1` only. Keep it that way: in a container
+the UI has no login of its own. Two things differ from an install with npm.
+The agents see the workspace folder and nothing else on your machine, and
+`run --sandbox` and the daemon with several workspaces are not available.
 
 ## Get started
 
@@ -399,15 +470,12 @@ npx kraftwerk run --sandbox --ssh repo-audit "git clone git@..."  # isolated con
 npx kraftwerk runner ps                                           # list running sandboxes
 ```
 
-On a server, copy [`deploy-starter/`](deploy-starter/) into your project as
-`deploy/`. It builds a small Docker image with kraftwerk and the claude, codex
-and pi CLIs, then serves that project's workspace behind traefik with
-basic-auth. The auth is mandatory, not optional hardening. The chat runs
-coding agents with full access to the mounted project.
-
-```bash
-cd deploy && cp .env.example .env && docker compose up -d --build
-```
+On a server, the compose file from [With Docker](#with-docker-no-node-needed)
+works as it is. It publishes the port to the server's `127.0.0.1` only, so
+you reach it through an SSH tunnel (`ssh -L 1981:127.0.0.1:1981 you@server`).
+To put it on a hostname, a reverse proxy with a login in front is mandatory,
+not optional hardening. In a container the UI has no login of its own, and
+the chat runs coding agents with full access to the workspace.
 
 Without a server, a Cloudflare Tunnel makes the inspector on your own
 machine reachable from anywhere: no open port, no certificate, the login
@@ -428,5 +496,4 @@ its kraftwerk.yml; to turn it off for a whole machine, set
 ## Go deeper
 
 The full YAML reference, gates, MCP servers, CLI grants, knowledge CLI and
-harness details are in [`kraftwerk/README.md`](kraftwerk/README.md). Server
-deployment details are in the starter's [README](deploy-starter/README.md).
+harness details are in [`kraftwerk/README.md`](kraftwerk/README.md).

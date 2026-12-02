@@ -18,7 +18,8 @@ kraftwerk ui                           # start it, then open http://localhost:19
 Needs Node 20+ and at least one agent harness (Claude Code, Codex, or Pi).
 [Start and use kraftwerk](#start-and-use-kraftwerk) explains the ways to
 run it (one workspace, several at once, from your phone);
-[Install](#install) has the details.
+[Install](#install) has the details, and the way to run it with Docker on
+a machine without Node.
 
 **Why teams need it.** AI work today lives in individual silos. Personal
 prompts, Claude Code sessions, one-off scripts. What one person figures out
@@ -178,6 +179,18 @@ download per call:
 npx @netnodeag/kraftwerk --version
 ```
 
+Without Node on the machine, kraftwerk runs with Docker from one compose
+file. The image brings the agent harnesses with it. See
+[Inspector in a container](#inspector-in-a-container):
+
+```bash
+mkdir kraftwerk && cd kraftwerk
+curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/.env.example -o .env
+
+docker compose up -d                  # then open http://localhost:1981
+```
+
 Upgrading is the same command with `@latest`, or "check for updates" in the
 inspector's info popover: a newer version gets an "update now" that runs the
 install through the server (`POST /api/update`, output in the popover,
@@ -291,8 +304,8 @@ paired devices get in. While bound to loopback it only answers requests
 whose `Host` is a loopback name or `<slug>.localhost` (so a page on another
 site cannot reach it by re-pointing its own DNS at 127.0.0.1). Inside a
 container it binds all interfaces instead, because the port mapping is the
-boundary there (`deploy-starter/` publishes to localhost, and its traefik
-override adds basic-auth). `KRAFTWERK_UI_HOST` overrides the default either
+boundary there (the compose file in `docker/` publishes to localhost
+only). `KRAFTWERK_UI_HOST` overrides the default either
 way. A reverse proxy in front of it must set `X-Forwarded-Host` to the host
 the browser addressed (Caddy and traefik do by default; nginx needs
 `proxy_set_header X-Forwarded-Host $host;`), and its visitors pair like any
@@ -484,19 +497,22 @@ must be awake.
 For a client of your own, `@netnodeag/kraftwerk/client` takes the token:
 `createClient({ baseUrl, token })`.
 
-### Inspector on a server
+### Inspector in a container
 
-The repo root ships [`deploy-starter/`](../deploy-starter/). Copy it into your
-consumer repo as `deploy/` and it builds a small image, this package from npm
-plus the claude, codex, pi and agy CLIs, that serves `kraftwerk ui` for that repo
-bind-mounted at `/work`. `compose.yml` is localhost-only, reachable over an
-SSH tunnel. `compose.traefik.yml` layers traefik routing and mandatory
-basic-auth on top. Treat that auth as load-bearing. In a container the UI
-trusts whoever reaches it (the port mapping is the boundary, so device
-pairing does not apply), and its chat runs coding agents against the mounted
-repo. Agent logins made inside the container persist in the `agent-home`
-volume. This is a different image from the `kraftwerk-runner` sandbox
-(`runner/Dockerfile`) used by `run --sandbox`.
+The repo root's [`docker/`](https://github.com/NETNODEAG/kraftwerk/tree/main/docker) holds one compose file that runs
+kraftwerk without Node on the machine. It builds a small image, this package
+from npm plus the claude, codex and pi CLIs, and serves `kraftwerk ui` for a
+workspace folder bind-mounted at `/work`. The steps are in
+[With Docker](https://github.com/NETNODEAG/kraftwerk#with-docker-no-node-needed).
+
+The port is published to `127.0.0.1` only. On a server, reach it over an SSH
+tunnel, or put a reverse proxy with a login in front. Treat that login as
+load-bearing. In a container the UI trusts whoever reaches it (the port
+mapping is the boundary, so device pairing does not apply), and its chat
+runs coding agents against the mounted workspace. Agent logins made inside
+the container persist in the `agent-home` volume. This is a different image
+from the `kraftwerk-runner` sandbox (`runner/Dockerfile`) used by
+`run --sandbox`.
 
 ### Local or cloud: one switch
 

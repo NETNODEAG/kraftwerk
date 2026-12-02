@@ -1,0 +1,89 @@
+# kraftwerk on localhost, without Node or npm on your machine.
+#
+#   curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/docker-compose.yml -o docker-compose.yml
+#   curl -fsSL https://raw.githubusercontent.com/NETNODEAG/kraftwerk/main/docker/.env.example -o .env
+#   docker compose up -d
+#   -> http://localhost:1981
+#
+# The first `up` builds the image (kraftwerk and the agent CLIs from npm,
+# a few minutes). The workspace is the folder ./workspace next to this
+# file: a folder without a kraftwerk.yml is set up with `kraftwerk init`
+# (KRAFTWERK_WORKSPACE in .env points at a project you already have).
+#
+# The kraftwerk command runs inside the container:
+#
+#   docker compose exec kraftwerk kraftwerk doctor
+#   docker compose exec kraftwerk kraftwerk run hello "What is kraftwerk?"
+#
+# Agents sign in with the API keys in .env, or once by hand; the login is
+# kept in the agent-home volume:
+#
+#   docker compose exec kraftwerk claude        # then /login
+#   docker compose exec kraftwerk codex login
+#
+# Update: set KRAFTWERK_VERSION in .env (or keep `latest`), then
+#
+#   docker compose build --pull --no-cache && docker compose up -d
+#
+# The UI has NO login of its own in a container, and its chat runs coding
+# agents with full access to the workspace folder. The port is published
+# to 127.0.0.1 only; keep it that way. On a server, reach it through an
+# SSH tunnel, or put a reverse proxy with a login in front.
+
+name: kraftwerk
+
+services:
+  kraftwerk:
+    image: kraftwerk-local:${KRAFTWERK_VERSION:-latest}
+    build:
+      context: .
+      args:
+        KRAFTWERK_VERSION: ${KRAFTWERK_VERSION:-latest}
+      dockerfile_inline: |
+        FROM node:24-slim
+        RUN apt-get update && apt-get install -y --no-install-recommends \
+              bash git curl ca-certificates openssh-client procps jq ripgrep \
+            && rm -rf /var/lib/apt/lists/*
+        ARG KRAFTWERK_VERSION=latest
+        RUN npm install -g --no-fund --no-audit \
+              @netnodeag/kraftwerk@$${KRAFTWERK_VERSION} \
+              @anthropic-ai/claude-code \
+              @openai/codex \
+              @earendil-works/pi-coding-agent \
+            && rm -rf /root/.npm
+        ENV HOME=/root
+        ENV KRAFTWERK_UI_HOST=0.0.0.0
+        WORKDIR /work
+        EXPOSE 1981
+        HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+          CMD curl -fsS http://localhost:1981/api/runs > /dev/null || exit 1
+    # A fixed name: routines remember the machine they run on.
+    hostname: kraftwerk
+    env_file:
+      - path: .env
+        required: false
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        # The workspace is owned by the host user; git refuses it otherwise.
+        git config --global --add safe.directory '*' 2>/dev/null || true
+        if [ ! -f kraftwerk.yml ]; then
+          echo "kraftwerk: no kraftwerk.yml in the workspace, running kraftwerk init ..."
+          kraftwerk init
+        fi
+        if [ -f package.json ] && [ ! -d node_modules ]; then
+          echo "kraftwerk: installing the workspace's dependencies ..."
+          npm install --omit=dev --no-fund --no-audit || echo "kraftwerk: npm install failed, continuing without node_modules"
+        fi
+        exec kraftwerk ui --port 1981
+    ports:
+      - "127.0.0.1:${KRAFTWERK_PORT:-1981}:1981"
+    volumes:
+      - ${KRAFTWERK_WORKSPACE:-./workspace}:/work
+      # Agent logins and config (.claude.json, .codex, .pi) and ~/.kraftwerk.
+      - agent-home:/root
+    restart: unless-stopped
+
+volumes:
+  agent-home:
