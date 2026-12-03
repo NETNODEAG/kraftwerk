@@ -170,6 +170,9 @@ export async function registerInstance(port: number, root: string, opts: { url?:
   wsCache.clear();
 }
 
+/** The registry file this process wrote for a workspace it serves (it may be gone: see hub-doctor.ts). */
+export const instanceFileOf = (root: string): string | undefined => own.get(absolutePath(root))?.file;
+
 /** Where the current workspace answers, as the switcher links it (null before listen). */
 export const currentInstanceUrl = (): string | null => own.get(currentRoot() ?? "")?.url ?? null;
 
@@ -237,6 +240,16 @@ async function probeAt(host: string, port: number, slug?: string): Promise<Omit<
 
 let cache: { at: number; entries: DiscoveredInstance[] } | null = null;
 
+/** Does a process with this pid exist (also one of another user: EPERM)? */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 /**
  * All other running instances, verified live. Cached briefly — /api/meta is
  * polled. `fresh` probes now; `readOnly` leaves the records of instances that
@@ -262,7 +275,9 @@ export async function discoverInstances(opts: { fresh?: boolean; readOnly?: bool
         }
         const found = await probe(rec.port, rec.hub ? rec.slug : undefined);
         if (!found) {
-          if (!opts.readOnly) await fs.unlink(path.join(instancesDir(), f)).catch(() => {}); // stale — prune
+          // Stale — prune. Not while its process lives: a server too busy to answer within the probe's
+          // time is not a dead one, and nothing writes its record again (it removes it itself when it closes).
+          if (!opts.readOnly && !processAlive(rec.pid)) await fs.unlink(path.join(instancesDir(), f)).catch(() => {});
           return null;
         }
         return { ...found, root: rec.root, pid: rec.pid, ...(rec.hub ? { url: rec.url ?? found.url, slug: rec.slug, hub: true } : {}) } as DiscoveredInstance;

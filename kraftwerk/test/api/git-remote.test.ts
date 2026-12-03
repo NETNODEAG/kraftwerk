@@ -22,6 +22,8 @@ describe("git sync against a remote", () => {
     execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
   before(async () => {
+    // The chat that fixes a diverged branch talks to the scripted fake: no coding agent is started from a test.
+    process.env.KRAFTWERK_ACP_ADAPTER = path.join(import.meta.dirname, "../helpers/fake-acp-agent.mjs");
     fx = await makeProject();
     remote = path.join(path.dirname(fx.root), "remote.git");
     clone = path.join(path.dirname(fx.root), "colleague");
@@ -30,6 +32,10 @@ describe("git sync against a remote", () => {
     srv = await startServer(fx);
   });
   after(async () => {
+    delete process.env.KRAFTWERK_ACP_ADAPTER;
+    // The fake agent is a child process: stop it, or the test process stays alive.
+    const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
+    await disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });
@@ -119,6 +125,33 @@ describe("git sync against a remote", () => {
     assert.match(pull.body.error ?? "", /diverged/);
     assert.match((await status()).lastError ?? "", /diverged/);
     assert.equal(fx.git("log", "--format=%s", "-1"), "mine", "nothing was merged");
+  });
+
+  it("a diverged branch can be handed to a chat that fixes it; with nothing wrong there is nothing to start", async () => {
+    const { resolvePrompt } = await import("../../src/core/git-resolve.js");
+    {
+      const r = await fetch(`${srv.url}/api/git/resolve`, { method: "POST", headers: { "content-type": "application/json", origin: new URL(srv.url).origin }, body: "{}" });
+      const started = (await r.json()) as { chatId: string; href: string };
+      assert.equal(r.status, 200);
+      assert.equal(started.href, `/agents/chats/${started.chatId}`);
+      const chat = (await (await fetch(`${srv.url}/api/chats/${started.chatId}`)).json()) as { meta: { title: string }; events: { type: string; text?: string }[] };
+      assert.match(chat.meta.title, /diverged/);
+      const first = chat.events.find((e) => e.type === "user_message")?.text ?? "";
+      assert.match(first, /has diverged from origin\/main: 1 commit\(s\) here .* and 1 on the remote/);
+      assert.match(first, /never force-push/);
+    }
+    // What the chat is told, for each thing that can be wrong; nothing when all is well.
+    assert.equal(resolvePrompt({ enabled: true, repoRoot: "/w", branch: "main", ahead: 2, behind: 0 }), null);
+    const both = resolvePrompt({
+      enabled: true,
+      repoRoot: "/w",
+      branch: "main",
+      files: [{ path: "knowledge/a.md", code: "UU", status: "conflicted", syncable: true }],
+      conflicts: [{ path: "knowledge/b.md", copy: "knowledge/b (conflict lisa).md", by: "lisa", at: "2026-12-01T10:00:00.000Z" }],
+    })!;
+    assert.match(both, /A merge is unfinished[^]*- knowledge\/a\.md/);
+    assert.match(both, /- knowledge\/b\.md — lisa's version: knowledge\/b \(conflict lisa\)\.md/);
+    assert.doesNotMatch(both, /has diverged/);
   });
 
   it("shows where the remote is and who hosts it", async () => {

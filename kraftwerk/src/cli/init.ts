@@ -119,7 +119,12 @@ tags: [ support, refunds ]
 2. Refunds under CHF 50 are approved directly.
 `;
 
-export async function runInit(cwd: string): Promise<void> {
+/**
+ * Write a workspace's first files into `cwd` (created when missing): what
+ * `kraftwerk init` does, without a word on the console — the daemon's "new
+ * workspace" (hub.create) calls it too. Nothing that exists is overwritten.
+ */
+export async function scaffoldWorkspace(cwd: string, opts: { name?: string } = {}): Promise<{ created: string[]; skipped: string[] }> {
   const exists = async (p: string) => !!(await stat(p).catch(() => null));
   const created: string[] = [];
   const skipped: string[] = [];
@@ -135,7 +140,7 @@ export async function runInit(cwd: string): Promise<void> {
     created.push(rel);
   };
 
-  await put("kraftwerk.yml", configTemplate(path.basename(path.resolve(cwd))));
+  await put("kraftwerk.yml", configTemplate(opts.name?.trim() || path.basename(path.resolve(cwd))));
   await put(`${DATA_DIR}/workflows/hello/workflow.yml`, WORKFLOW_TEMPLATE);
   await put(`${DATA_DIR}/workflows/hello/prompts/assistant.md`, PERSONA_TEMPLATE);
   await put(`${DATA_DIR}/workflows/hello/prompts/answer.md`, PROMPT_TEMPLATE);
@@ -179,6 +184,11 @@ export async function runInit(cwd: string): Promise<void> {
     }
   }
 
+  return { created, skipped };
+}
+
+export async function runInit(cwd: string): Promise<void> {
+  const { created, skipped } = await scaffoldWorkspace(cwd);
   for (const f of created) console.log(`${chalk.green("✔")} ${f}`);
   for (const f of skipped) console.log(`${chalk.dim("• skipped (exists):")} ${chalk.dim(f)}`);
   console.log(

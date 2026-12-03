@@ -116,6 +116,8 @@ export interface WaitingRequest {
   kind: "approval" | "question";
   title: string;
   since: string;
+  /** An approval's choices (allow once, always, reject, ...), as the agent offered them. */
+  options?: Array<{ optionId: string; name: string; kind?: string }>;
   meta: ChatMeta;
   /** The seat that asked: MAIN in an ordinary chat, the agent slug in a channel. */
   seat: string;

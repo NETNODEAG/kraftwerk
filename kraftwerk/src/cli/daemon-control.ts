@@ -116,7 +116,7 @@ export async function daemonStatus(opts: { json?: boolean }): Promise<void> {
     const up = ago(s.startedAt);
     const behind = s.version && s.version !== s.installed ? chalk.yellow(` — ${s.installed} is installed: \`kraftwerk daemon restart\``) : "";
     console.log(`${chalk.green("●")} kraftwerk daemon ${chalk.green("running")} ${chalk.dim(`pid ${s.pid}${up ? `, up ${up}` : ""}${s.version ? `, ${s.version}` : ""}`)}${behind}`);
-    console.log(`  ${chalk.cyan(`http://localhost:${s.port}`)} · ${s.workspaces?.length ?? 0} workspace${s.workspaces?.length === 1 ? "" : "s"} open`);
+    console.log(`  ${chalk.cyan(`http://localhost:${s.port}`)} · ${s.workspaces?.length ?? 0} workspace${s.workspaces?.length === 1 ? "" : "s"} running`);
     for (const w of s.workspaces ?? []) console.log(`    ${w.name} ${chalk.dim(w.url)}`);
     if (s.remote) {
       const ok = s.remote.state === "connected";

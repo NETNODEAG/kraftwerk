@@ -80,7 +80,7 @@ export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatB
         const notifyKey = `approval:${state.meta.id}:${requestId}`;
         let deadline: NodeJS.Timeout | undefined;
         state.pendingSeat.set(requestId, seat.key);
-        state.pendingInfo.set(requestId, { kind: "approval", title, since: new Date().toISOString() });
+        state.pendingInfo.set(requestId, { kind: "approval", title, since: new Date().toISOString(), options });
         state.pendingPermissions.set(requestId, (optionId) => {
           if (deadline) clearTimeout(deadline);
           state.pendingPermissions.delete(requestId);

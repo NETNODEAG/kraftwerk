@@ -1,5 +1,5 @@
 import { DecisionPanel } from "./decision";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import type { RunDetail, RunListItem, PhaseView, FileView } from "./types";
@@ -18,6 +18,12 @@ import {
   Icon,
 } from "./shared";
 import { Button, cn, Dot, EmptyState, Eyebrow, Hint, ListRow, Panel, SideHead, SideList, SideNote, SideSearch, Tabs, Tag, Title, type DotTone } from "./ui";
+
+// The flow diagram brings its own library; it loads when the tab is first opened.
+const RunFlow = lazy(() => import("./run-flow"));
+
+type RunViewMode = "timeline" | "flow";
+const RUN_VIEW_KEY = "kw-run-view";
 
 /* ---------- run states, shared by the workflows screens ---------- */
 
@@ -212,8 +218,14 @@ export function RunDetailView({ id }: { id: string }) {
 }
 
 function RunTab({ run, live }: { run: RunDetail; live: boolean }) {
+  // Timeline or flow diagram; the choice sticks across runs.
+  const [view, setView] = useState<RunViewMode>(() => (localStorage.getItem(RUN_VIEW_KEY) === "flow" ? "flow" : "timeline"));
+  function pick(v: RunViewMode) {
+    setView(v);
+    localStorage.setItem(RUN_VIEW_KEY, v);
+  }
   return (
-    <div className="max-w-[1080px]">
+    <div className={view === "flow" ? "max-w-[1500px]" : "max-w-[1080px]"}>
       {run.decision && <DecisionPanel runId={run.id} decision={run.decision} />}
       <div className={STATS}>
         <Stat label="phases">
@@ -227,8 +239,19 @@ function RunTab({ run, live }: { run: RunDetail; live: boolean }) {
         </Stat>
       </div>
 
+      <Tabs
+        className="mb-3.5"
+        bare
+        label="run view"
+        value={view}
+        onChange={pick}
+        items={[
+          { id: "timeline", label: "timeline" },
+          { id: "flow", label: "flow" },
+        ]}
+      />
       <Panel
-        title="phase timeline"
+        title={view === "flow" ? "phase flow" : "phase timeline"}
         actions={
           live && (
             <span className="inline-flex items-center gap-[7px] text-2xs text-fg-2">
@@ -237,11 +260,17 @@ function RunTab({ run, live }: { run: RunDetail; live: boolean }) {
           )
         }
       >
-        <div className="py-1.5">
-          {run.phases.map((p) => (
-            <PhaseRow key={p.phase} p={p} />
-          ))}
-        </div>
+        {view === "flow" ? (
+          <Suspense fallback={<Hint className="px-[18px] py-4">loading the diagram…</Hint>}>
+            <RunFlow run={run} />
+          </Suspense>
+        ) : (
+          <div className="py-1.5">
+            {run.phases.map((p) => (
+              <PhaseRow key={p.phase} p={p} />
+            ))}
+          </div>
+        )}
       </Panel>
     </div>
   );

@@ -182,6 +182,19 @@ export function GitScreen() {
     });
   }, [st]);
 
+  /** Diverged or in conflict: a chat that fixes it (git.resolve), opened at once. */
+  const resolve = async () => {
+    setBusy("resolve");
+    setError("");
+    try {
+      const r = await api.request("git.resolve", { body: {} });
+      if (r.ok) location.hash = `#${r.data.href}`;
+      else setError(failure(r) ?? "could not start the chat");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const act = async (verb: "fetch" | "pull" | "push", body?: unknown) => {
     setBusy(verb);
     setError("");
@@ -235,6 +248,8 @@ export function GitScreen() {
   }
 
   const syncable = (st.files ?? []).filter((f) => f.syncable);
+  // An unfinished merge: files both sides changed.
+  const unmerged = (st.files ?? []).some((f) => f.status === "conflicted");
   const blocked = (st.files ?? []).filter((f) => !f.syncable);
   const toggle = (p: string, on: boolean) =>
     setSelected((prev) => {
@@ -285,12 +300,25 @@ export function GitScreen() {
               <span className={NOTE}>{st.upstream ? `tracking ${st.upstream}` : "no upstream yet, push sets one"}</span>
             </div>
             <div className="flex items-center gap-2.5 text-[12.5px] font-semibold">
-              {st.diverged && <span className="text-bad">diverged, resolve in a terminal</span>}
+              {st.diverged && <span className="text-bad">diverged</span>}
               {!!st.behind && <span className="text-accent">{st.behind} behind</span>}
               {!!st.ahead && <span className="text-ok">{st.ahead} ahead</span>}
               {!st.ahead && !st.behind && <span className={cn(NOTE, "font-normal")}>up to date</span>}
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
+              {(st.diverged || unmerged) && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon="smart_toy"
+                  busy={busy === "resolve"}
+                  disabled={!!busy}
+                  title={st.diverged ? "Start a chat that brings your commits and the remote's together, then pushes" : "Start a chat that finishes the merge"}
+                  onClick={() => void resolve()}
+                >
+                  fix with an agent
+                </Button>
+              )}
               <Button size="sm" icon="refresh" busy={busy === "fetch"} disabled={!!busy} onClick={() => void act("fetch")}>
                 fetch
               </Button>
@@ -299,7 +327,7 @@ export function GitScreen() {
                 icon="download"
                 busy={busy === "pull"}
                 disabled={!!busy || !st.behind || st.diverged}
-                title={st.diverged ? "Diverged. Resolve in a terminal." : "Fast-forward to the remote"}
+                title={st.diverged ? "Diverged: your commits and the remote's have to be brought together first." : "Fast-forward to the remote"}
                 onClick={() => void act("pull")}
               >
                 pull
@@ -321,7 +349,17 @@ export function GitScreen() {
       </Panel>
 
       {!!st.conflicts?.length && (
-        <Panel title="conflicts kept beside" actions={<span className={NOTE}>two people changed these at once — the version that reached the cloud first stays, the other is next to it</span>}>
+        <Panel
+          title="conflicts kept beside"
+          actions={
+            <>
+              <span className={NOTE}>two people changed these at once — the version that reached the cloud first stays, the other is next to it</span>
+              <Button size="sm" icon="smart_toy" busy={busy === "resolve"} disabled={!!busy} title="Start a chat that compares the two versions, merges them and deletes the copies" onClick={() => void resolve()}>
+                fix with an agent
+              </Button>
+            </>
+          }
+        >
           {st.conflicts.map((c) => (
             <div key={c.copy + c.at} className={cn("git-conflict px-[18px]", ROW)}>
               <Icon name="call_split" className="ms-sm text-accent" />

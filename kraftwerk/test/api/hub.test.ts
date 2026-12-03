@@ -1,6 +1,6 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
@@ -99,7 +99,15 @@ describe("hub: one kraftwerk, several workspaces", () => {
       ["beta", `http://beta.localhost:${hub.port}`, b.root],
     ]);
     const page = await fetch(base() + "/");
-    assert.match(await page.text(), /href="http:\/\/alpha\.localhost:\d+\/">Alpha <code>alpha<\/code><\/a>[\s\S]*Beta/);
+    const html = await page.text();
+    // A search field, focused, over what the page knows of each workspace: where it opens and, on this machine, its folder.
+    assert.match(html, /<input id="q" type="search"[^>]* autofocus>/);
+    const listed = JSON.parse(/<script type="application\/json" id="data">(.*?)<\/script>/s.exec(html)![1]) as Array<{ name: string; href?: string; folder?: string; live: boolean }>;
+    assert.deepEqual(
+      listed.filter((w) => w.live).map((w) => [w.name, w.href]),
+      [["Alpha", `http://alpha.localhost:${hub.port}/`], ["Beta", `http://beta.localhost:${hub.port}/`]],
+    );
+    assert.ok(listed[0].folder, "this machine's browser is told the folder");
     const meta = await get("/api/meta");
     assert.equal(meta.status, 404, "an API call at the daemon's address must name a workspace");
     assert.deepEqual((meta.body as { workspaces: string[] }).workspaces, ["alpha", "beta"]);
@@ -199,6 +207,23 @@ describe("hub: one kraftwerk, several workspaces", () => {
     assert.deepEqual(fromBeta.map((i) => [i.root, i.url, i.hub]), [[a.root, `http://alpha.localhost:${hub.port}`, true]]);
   });
 
+  it("a record that does not answer is pruned only when its process is gone: a busy server is not a dead one", async () => {
+    const { writeFile } = await import("node:fs/promises");
+    const { discoverInstances } = await import("../../src/core/instances.js");
+    const dir = path.join(a.home, ".kraftwerk", "instances");
+    const dead = await freePort();
+    // Nothing answers on that port. One record names a process that lives (this one), the other a pid nobody has.
+    await writeFile(path.join(dir, "busy.json"), JSON.stringify({ pid: process.pid, port: dead, startedAt: "", root: "/tmp/busy" }));
+    await writeFile(path.join(dir, "gone.json"), JSON.stringify({ pid: 2 ** 22 + 12345, port: dead, startedAt: "", root: "/tmp/gone" }));
+    const seen = await beta.ws.run(() => discoverInstances({ fresh: true }));
+    assert.deepEqual(seen.map((i) => i.root), [a.root], "neither is listed as running");
+    const left = await readdir(dir);
+    assert.ok(left.includes("busy.json"), "its process lives: the record stays for when it answers again");
+    assert.ok(!left.includes("gone.json"), "its process is gone: pruned");
+    const { unlink } = await import("node:fs/promises");
+    await unlink(path.join(dir, "busy.json"));
+  });
+
   it("also listens on a workspace's own port, when it has one and it is free", async () => {
     const gamma = await hub.open(g.root);
     assert.equal(gamma.aliasPort, aliasPort);
@@ -248,17 +273,243 @@ describe("hub: one kraftwerk, several workspaces", () => {
           })
           .on("error", reject);
       });
-    assert.match(await page({ host: `localhost:${hub.port}` }), new RegExp(`href="http://beta\\.localhost:${hub.port}/"`));
+    assert.ok((await page({ host: `localhost:${hub.port}` })).includes(`"href":"http://beta.localhost:${hub.port}/"`));
     const { createPairCode, redeemPairCode } = await import("../../src/core/devices.js");
     const { token } = await redeemPairCode((await createPairCode()).code, "phone");
     const remote = await page({ host: `localhost:${hub.port}`, "x-forwarded-host": "mac.example", authorization: `Bearer ${token}` });
-    assert.match(remote, /href="\/w\/beta\/"/);
+    assert.ok(remote.includes(`"href":"/w/beta/"`));
     assert.doesNotMatch(remote, /\.localhost/);
+    assert.ok(!remote.includes(path.basename(path.dirname(b.root))), "a device on the network is not told the folders");
     // Not paired yet: a form for the code, and nothing about the workspaces.
     const stranger = await page({ host: `localhost:${hub.port}`, "x-forwarded-host": "mac.example" });
     assert.match(stranger, /<form id="pair">/);
     assert.match(stranger, /fetch\("\/api\/pair"/);
     assert.doesNotMatch(stranger, /Beta|beta|Alpha|alpha/);
+  });
+
+  it("says what is happening across its workspaces: the recent chats, each with its workspace and where it opens", async () => {
+    const { createChat } = await import("../../src/core/chat/sessions.js");
+    const made = await alpha.ws.run(() => createChat({ agent: "claude", scope: { kind: "kraftwerk" }, title: "Plan the offsite" }));
+    const r = await get("/api/hub/activity");
+    assert.equal(r.status, 200);
+    const activity = r.body as { waiting: unknown[]; chats: Array<{ ws: string; title: string; path: string; state: string; owner: string }> };
+    const chat = activity.chats.find((c) => c.title === "Plan the offsite");
+    assert.deepEqual(chat && [chat.ws, chat.path, chat.state], ["alpha", `/agents/chats/${made.id}`, "idle"]);
+    assert.ok(Array.isArray(activity.waiting));
+    assert.ok((r.body as { workspaces: Record<string, { lastActive?: string }> }).workspaces.alpha.lastActive, "and when each workspace was last active");
+    assert.deepEqual(Object.keys((r.body as { workspaces: object }).workspaces).sort(), hub.list().map((o) => o.slug).sort());
+    // The page carries the same, so its second column is there before the first refresh.
+    const html = await (await fetch(base() + "/")).text();
+    assert.match(html, /<ul id="act">/);
+    assert.ok(/<script type="application\/json" id="activity">(.*?)<\/script>/s.exec(html)![1].includes("Plan the offsite"));
+  });
+
+  it("a finished chat says what came of it: the first line of the agent's closing message", async () => {
+    const { createChat } = await import("../../src/core/chat/sessions.js");
+    const { appendEvent } = await import("../../src/core/chat/store.js");
+    const { resultLine } = await import("../../src/server/hub-activity.js");
+    const made = await alpha.ws.run(async () => {
+      const chat = await createChat({ agent: "claude", scope: { kind: "kraftwerk" }, title: "Check the servers" });
+      const ts = new Date().toISOString();
+      const events = [
+        { type: "user_message", text: "check them" },
+        { type: "text", text: "Let me look." },
+        { type: "tool_call", callId: "1", title: "ssh" },
+        { type: "text", text: "\n## **3 servers** need " },
+        { type: "text", text: "updates\n\n- web1\n- web2" },
+      ] as const;
+      for (const [i, e] of events.entries()) await appendEvent(chat.id, { ...e, seq: i + 1, ts });
+      return chat;
+    });
+    const chats = ((await get("/api/hub/activity")).body as { chats: Array<{ id: string; result?: string }> }).chats;
+    assert.equal(chats.find((c) => c.id === made.id)?.result, "3 servers need updates", "what was said before the last tool call is not the result");
+    assert.equal(resultLine([{ type: "user_message", text: "and now?", seq: 1, ts: "" }]), undefined, "nothing while the last word is the person's");
+    assert.equal(resultLine([{ type: "text", text: "x".repeat(400), seq: 1, ts: "" }])!.length, 160);
+  });
+
+  it("what failed can be dealt with from the page: it names the notification, and the workspace's own API at this address puts it away", async () => {
+    const { pushNotification } = await import("../../src/core/notifications.js");
+    const n = await alpha.ws.run(() => pushNotification({ kind: "run_failed", title: "nightly run failed", body: "step 2: exit 1", href: "/runs/x", diagnose: { kind: "run", runId: "x" } }));
+    const waiting = async () => ((await get("/api/hub/activity")).body as { waiting: Array<Record<string, unknown>> }).waiting.filter((w) => w.ws === "alpha" && w.kind === "failed");
+    const [item] = await waiting();
+    assert.deepEqual([item.id, item.notificationId, item.diagnose, item.path], [n.id, n.id, true, "/runs/x"]);
+    // As the page does it: the path form, from the page's own origin.
+    const r = await fetch(`${base()}/w/alpha/api/notifications/read`, { method: "POST", headers: { "content-type": "application/json", origin: base() }, body: JSON.stringify({ ids: [n.id] }) });
+    assert.equal(r.status, 200);
+    assert.deepEqual(await waiting(), []);
+    const html = await (await fetch(base() + "/")).text();
+    assert.match(html, /<section class="panel need" id="need"[^>]*hidden>/, "what needs you has its own place above the feed, shown when there is something");
+    assert.match(html, /<ul id="wait">/);
+  });
+
+  it("the doctor: the daemon says what it runs and how each workspace is; a record missing from the registry is found and written again", async () => {
+    const { unlink } = await import("node:fs/promises");
+    type Doctor = {
+      daemon: { pid: number; port: number; daemon: boolean; version: string; codeRoot: string; source: boolean; node: string; filePid?: number };
+      workspaces: Array<{ slug: string; state: string; served?: string; url?: string; registered?: boolean; answerMs?: number; chats?: number; root: string }>;
+      checks: Array<{ level: string; label: string; fix?: string }>;
+      log: string[];
+    };
+    const look = async () => (await get("/api/hub/doctor")).body as unknown as Doctor;
+    const d = await look();
+    assert.deepEqual([d.daemon.pid, d.daemon.port, d.daemon.daemon, d.daemon.source, d.daemon.node], [process.pid, hub.port, true, true, process.versions.node]);
+    assert.ok(existsSync(path.join(d.daemon.codeRoot, "package.json")), "where its code is");
+    const alphaWs = d.workspaces.find((w) => w.slug === "alpha")!;
+    assert.deepEqual([alphaWs.state, alphaWs.served, alphaWs.url, alphaWs.registered, alphaWs.root], ["running", "daemon", `http://alpha.localhost:${hub.port}`, true, a.root]);
+    assert.ok(typeof alphaWs.answerMs === "number" && (alphaWs.chats ?? 0) >= 1, "how fast it answers, and its chats");
+    assert.ok(d.workspaces.some((w) => w.root === g.root && w.state === "stopped"), "a known workspace that is not open is listed as stopped");
+    assert.ok(!d.checks.some((c) => c.fix === "registry"));
+    // A record disappears (a probe that timed out pruned it, before 0.109): everything outside the daemon takes the workspace for stopped.
+    const dir = path.join(a.home, ".kraftwerk", "instances");
+    const mine = (await readdir(dir)).find((f) => JSON.parse(readFileSync(path.join(dir, f), "utf8")).slug === "alpha")!;
+    await unlink(path.join(dir, mine));
+    const broken = await look();
+    assert.equal(broken.workspaces.find((w) => w.slug === "alpha")!.registered, false);
+    const check = broken.checks.find((c) => c.fix === "registry")!;
+    assert.deepEqual([check.level, broken.checks[0].level], ["fail", "fail"], "a problem, and problems lead the list");
+    const fixed = await post("/api/hub/doctor/repair", {});
+    assert.deepEqual(await fixed.json(), { written: 1 });
+    assert.ok((await readdir(dir)).includes(mine));
+    assert.equal((await look()).workspaces.find((w) => w.slug === "alpha")!.registered, true);
+    // The page: on this machine only, linked from the way in.
+    const page = await fetch(base() + "/doctor");
+    assert.match(await page.text(), /<ul id="checks">/);
+    assert.match(await (await fetch(base() + "/")).text(), /<a class="item" data-tab="overview" href="\/doctor">/);
+    const remote = await fetch(base() + "/doctor", { headers: { "x-forwarded-host": "mac.example" }, redirect: "manual" });
+    assert.equal(remote.status, 302, "not for a device on the network");
+    assert.equal((await fetch(base() + "/api/hub/doctor", { headers: { "x-forwarded-host": "mac.example" } })).status, 401, "nor its data");
+  });
+
+  it("the address of a workspace that is not running is a page that says so and starts it — on this machine; data and other devices get no names", async () => {
+    // Gamma is known and closed.
+    const ask = (host: string, p: string, headers: Record<string, string> = {}) =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        http
+          .get({ host: "127.0.0.1", port: hub.port, path: p, headers: { host: `${host}:${hub.port}`, accept: "text/html", ...headers } }, (res) => {
+            let body = "";
+            res.on("data", (c) => (body += c));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+          })
+          .on("error", reject);
+      });
+    const page = await ask("gamma.localhost", "/#/chats");
+    assert.equal(page.status, 404);
+    assert.match(page.body, /<h1>Gamma<\/h1>/);
+    assert.match(page.body, /not running: nothing is served at this address, and its routines do not fire/);
+    assert.match(page.body, /<button>start it<\/button>/);
+    assert.ok(page.body.includes(`href="http://localhost:${hub.port}/"`), "and the way in");
+    assert.match((await ask("localhost", "/w/gamma/")).body, /<h1>Gamma<\/h1>/, "the path form too");
+    // Data stays data; a slug nobody knows, and a device on the network, are told nothing.
+    assert.deepEqual(JSON.parse((await ask("gamma.localhost", "/api/meta", { accept: "application/json" })).body), { error: 'no workspace "gamma" here' });
+    assert.doesNotMatch((await ask("nobody.localhost", "/")).body, /start it/);
+    assert.doesNotMatch((await ask("localhost", "/w/gamma/", { "x-forwarded-host": "mac.example" })).body, /Gamma|start it/);
+    // The button: the machine's own route answers under the workspace's name, and the address works from then on.
+    const started = await new Promise<number>((resolve, reject) => {
+      const req = http.request({ host: "127.0.0.1", port: hub.port, path: "/api/hub/open", method: "POST", headers: { host: `gamma.localhost:${hub.port}`, "content-type": "application/json", origin: `http://gamma.localhost:${hub.port}` } }, (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode ?? 0));
+      });
+      req.on("error", reject);
+      req.end(JSON.stringify({ root: g.root }));
+    });
+    assert.equal(started, 200);
+    assert.equal((await ask("gamma.localhost", "/api/meta?probe=1", { accept: "application/json" })).status, 200);
+    assert.equal(await hub.close(g.root), true);
+  });
+
+  it("the doctor says of each workspace whether the cloud lists it and where its git remote is", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const git = (root: string, ...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
+    // Alpha: a repository of its own with a remote at another provider. Beta: left out of the cloud by its kraftwerk.yml.
+    git(a.root, "init", "-q");
+    git(a.root, "remote", "add", "origin", "https://someone:secret@git.example.com/team/alpha.git");
+    const yml = path.join(b.root, "kraftwerk.yml");
+    const before = readFileSync(yml, "utf8");
+    writeFileSync(yml, `${before}\ncloud:\n  enabled: false\n`);
+    try {
+      const ws = ((await get("/api/hub/doctor")).body as { workspaces: { slug: string; cloud?: string; git?: { hosting: string; remote?: string; sync: boolean } }[] }).workspaces;
+      const alpha = ws.find((w) => w.slug === "alpha")!, beta = ws.find((w) => w.slug === "beta")!;
+      // Listed while the daemon is connected to the (stub) cloud; else it would be.
+      assert.ok(alpha.cloud === "connected" || alpha.cloud === "ready", String(alpha.cloud));
+      assert.deepEqual(alpha.git, { hosting: "custom", remote: "git.example.com/team/alpha.git", sync: true });
+      assert.equal(beta.cloud, "off");
+    } finally {
+      writeFileSync(yml, before);
+      git(a.root, "remote", "remove", "origin");
+    }
+  });
+
+  it("the log is followed: the last lines first, then only what was written since, whole lines", async () => {
+    const file = path.join(a.home, ".kraftwerk", "logs", "daemon.log");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "one\ntwo\n");
+    const first = (await get("/api/hub/log")).body as { text: string; next: number };
+    assert.deepEqual([first.text, first.next], ["one\ntwo\n", 8]);
+    assert.deepEqual((await get(`/api/hub/log?from=${first.next}`)).body, { text: "", next: 8 });
+    // A line still being written waits for its end.
+    appendFileSync(file, "three\nfo");
+    const more = (await get(`/api/hub/log?from=${first.next}`)).body as { text: string; next: number };
+    assert.deepEqual([more.text, more.next], ["three\n", 14]);
+    appendFileSync(file, "ur\n");
+    assert.deepEqual((await get(`/api/hub/log?from=${more.next}`)).body, { text: "four\n", next: 19 });
+    // Cut or replaced: shorter than where the page was — from the start again.
+    writeFileSync(file, "new\n");
+    assert.deepEqual((await get("/api/hub/log?from=19")).body, { text: "new\n", next: 4 });
+  });
+
+  it("a new workspace: the folder is created and scaffolded, and runs here; one that already is a workspace is started as it is; an address in use is refused", async () => {
+    const parent = path.join(a.home, "made");
+    const folder = path.join(parent, "team-marketing");
+    const r = await post("/api/hub/create", { name: "Team Marketing", folder });
+    const made = (await r.json()) as { slug: string; name: string; url: string; root: string; created: boolean };
+    assert.deepEqual([r.status, made.slug, made.name, made.url, made.created], [200, "team-marketing", "Team Marketing", `http://team-marketing.localhost:${hub.port}`, true]);
+    assert.ok(existsSync(path.join(folder, "kraftwerk.yml")) && existsSync(path.join(folder, "kraftwerk-data", "agents", "max", "agent.yml")), "what `kraftwerk init` writes");
+    assert.equal(((await get("/w/team-marketing/api/meta?probe=1")).body as { workspaceName: string }).workspaceName, "Team Marketing");
+    // Again, and after a stop: the folder is a workspace now — started, nothing written.
+    assert.equal(await hub.close(made.root), true);
+    const again = (await (await post("/api/hub/create", { folder })).json()) as { created: boolean; slug: string };
+    assert.deepEqual([again.created, again.slug], [false, "team-marketing"]);
+    // Another folder of the same name would want the same address.
+    const clashing = await post("/api/hub/create", { name: "Other", folder: path.join(parent, "elsewhere", "team-marketing") });
+    assert.equal(clashing.status, 409);
+    assert.match(((await clashing.json()) as { error: string }).error, /already has the address team-marketing/);
+    assert.ok(!existsSync(path.join(parent, "elsewhere")), "and nothing was created for it");
+    assert.equal((await post("/api/hub/create", { folder: "relative/path" })).status, 400);
+    assert.equal(await hub.close(made.root), true);
+    // The page offers it on this machine.
+    assert.match(await (await fetch(base() + "/")).text(), /<form class="panel create" id="create" hidden data-parent="[^"]+">/);
+  });
+
+  it("kraftwerk.localhost is its own page, like the bare address — until a workspace with that slug is open", async () => {
+    const at = (host: string, p: string) =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        http
+          .get({ host: "127.0.0.1", port: hub.port, path: p, headers: { host: `${host}:${hub.port}` } }, (res) => {
+            let body = "";
+            res.on("data", (c) => (body += c));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+          })
+          .on("error", reject);
+      });
+    const own = await at("kraftwerk.localhost", "/");
+    assert.equal(own.status, 200);
+    assert.match(own.body, /<input id="q" type="search"/);
+    assert.ok(own.body.includes(`"href":"http://alpha.localhost:${hub.port}/"`), "this machine's browser: the workspaces by host, as at localhost");
+    assert.equal(JSON.parse((await at("kraftwerk.localhost", "/api/hub")).body).workspaces.length, hub.list().length, "its API answers there too");
+    assert.equal((await at("kraftwerk.localhost", "/w/kraftwerk/api/meta")).status, 404, "the path form names a workspace, and none has that slug");
+    // A workspace of that slug takes the name while it is open; the list stays at localhost.
+    const k = await makeProject("name: Named Kraftwerk\nslug: kraftwerk\ngit:\n  interval: 0\n");
+    try {
+      await hub.open(k.root);
+      const meta = await at("kraftwerk.localhost", "/api/meta?probe=1");
+      assert.equal(meta.status, 200);
+      assert.doesNotMatch((await at("kraftwerk.localhost", "/")).body, /id="q"/);
+      assert.match((await at("localhost", "/")).body, /Named Kraftwerk/);
+      await hub.close(k.root);
+      assert.match((await at("kraftwerk.localhost", "/")).body, /id="q"/, "closed again: the name is the daemon's");
+    } finally {
+      await k.cleanup();
+    }
   });
 
   it("answers on ::1 too, where this platform resolves localhost and <slug>.localhost first", async (t) => {

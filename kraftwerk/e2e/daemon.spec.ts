@@ -23,6 +23,7 @@ test("a workspace at <slug>.localhost: the UI works and talks to its own host on
 
 test("the daemon's own address lists its workspaces", async ({ page }) => {
   await page.goto(`http://localhost:${daemonPort}/`);
-  const link = page.getByRole("link", { name: "fixture" });
+  // The list is a listbox to move through with the arrow keys; each row is still a link.
+  const link = page.getByRole("listbox").getByRole("option", { name: /^fixture/ });
   await expect(link).toHaveAttribute("href", `http://project.localhost:${daemonPort}/`);
 });

@@ -44,8 +44,8 @@ export interface ChatState {
   pendingElicitations: Map<string, (answer: ElicitationAnswer) => void>;
   /** Which seat raised a pending permission/question, by request id (channels: to cancel one agent). */
   pendingSeat: Map<string, string>;
-  /** What each pending request asks and since when, by request id: the attention list (waitingRequests). */
-  pendingInfo: Map<string, { kind: "approval" | "question"; title: string; since: string }>;
+  /** What each pending request asks and since when, by request id: the attention list (waitingRequests). An approval carries its choices, so it can be answered from outside the chat (the hub page). */
+  pendingInfo: Map<string, { kind: "approval" | "question"; title: string; since: string; options?: Array<{ optionId: string; name: string; kind?: string }> }>;
   /** Serializes appendEvent calls so events.jsonl stays ordered. */
   writeChain: Promise<void>;
 }

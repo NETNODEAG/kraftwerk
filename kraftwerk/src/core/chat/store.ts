@@ -128,6 +128,44 @@ export async function readEvents(id: string): Promise<StoredChatEvent[]> {
   return events;
 }
 
+/**
+ * The last events of a chat, from the end of its file: at most `bytes` of
+ * it, so a transcript of many megabytes costs no more than a short one
+ * (the hub page's result lines read every recent chat).
+ */
+export async function readLastEvents(id: string, bytes = 256 * 1024): Promise<StoredChatEvent[]> {
+  let raw: string;
+  let cut = false;
+  try {
+    const fh = await fs.open(path.join(safeChatDir(id), "events.jsonl"), "r");
+    try {
+      const { size } = await fh.stat();
+      const start = Math.max(0, size - bytes);
+      cut = start > 0;
+      const buf = Buffer.alloc(size - start);
+      await fh.read(buf, 0, buf.length, start);
+      raw = buf.toString("utf8");
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    return [];
+  }
+  const lines = raw.split("\n");
+  // The first line of a cut is the rest of an event.
+  if (cut) lines.shift();
+  const events: StoredChatEvent[] = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      /* partially written last line */
+    }
+  }
+  return events;
+}
+
 export async function listChatMetas(): Promise<ChatMeta[]> {
   let entries: string[];
   try {

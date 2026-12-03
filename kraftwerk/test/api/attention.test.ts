@@ -81,6 +81,8 @@ describe("attention API", () => {
     const approval = note.find((n) => n.kind === "approval")!;
     assert.equal(approval.title, "🦊 Lisa needs approval", "owner first");
     assert.equal(approval.href, item.href);
+    // The choices come along, so it can be answered from outside the chat (the hub page).
+    assert.ok(item.options?.some((o) => o.optionId === "allow"));
   });
 
   it("a question in a project chat: owned by the project", async () => {
@@ -124,6 +126,7 @@ describe("attention API", () => {
     const [item] = await attention();
     assert.equal(item.kind, "failed");
     assert.equal(item.notificationId, n.id);
+    assert.equal(item.diagnosable, true);
     assert.equal(item.title, "🦊 Lisa · ⏰ Morning brief failed: usage limit reached");
     assert.equal(item.owner.agent?.slug, "lisa");
     await send("/api/notifications/read", "POST", { ids: [n.id] });

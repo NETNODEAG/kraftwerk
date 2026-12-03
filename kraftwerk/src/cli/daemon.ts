@@ -55,7 +55,7 @@ export async function runDaemon(opts: { port?: string; lan?: boolean }): Promise
   }
   log("info", "daemon", `listening on http://localhost:${hub.port} (pid ${process.pid}, v${await getPkgVersion()})`);
   for (const o of hub.list()) log("info", "workspace", `open: ${o.url} (${o.name})${o.aliasPort ? ` · also :${o.aliasPort}` : ""}`);
-  if (!hub.list().length) log("info", "daemon", "no workspace open yet — `kraftwerk ui` in a workspace folder opens it here");
+  if (!hub.list().length) log("info", "daemon", "no workspace running yet — `kraftwerk ui` in a workspace folder starts it here");
   // The machine in the kraftwerk cloud: registered once, the open workspaces as its children (`kraftwerk cloud`, `kraftwerk login`).
   const cloud = await startMachineCloud({ version: await getPkgVersion(), workspaces: () => hub.list(), owner: hub });
   if (cloud.state === "connected") {

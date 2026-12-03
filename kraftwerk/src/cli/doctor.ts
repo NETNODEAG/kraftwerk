@@ -104,6 +104,8 @@ export async function runDoctor(cwd: string, opts: { fix?: boolean } = {}): Prom
   const clash = await slugClashes(slug, project.root);
   if (clash.length) report("warn", `slug: ${slug}`, `also used by ${clash.map((r) => r.root).join(", ")} — set \`slug:\` in one kraftwerk.yml`);
   else report("ok", `slug: ${slug}`, project.config.slug ? "from kraftwerk.yml" : "the folder name — `slug:` in kraftwerk.yml sets another");
+  // kraftwerk.localhost is the daemon's own page (server.ts HUB_NAME): this workspace takes the name over while it is open.
+  if (slug === "kraftwerk") report("info", "slug: kraftwerk is also the daemon's own name", "while this workspace is open, kraftwerk.localhost shows it instead of the list of workspaces (still at localhost) — set `slug:` in kraftwerk.yml to keep them apart");
 
   // Project config: well-formed (guaranteed by the parse above) and the
   // configured paths actually exist.

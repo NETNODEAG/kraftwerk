@@ -104,6 +104,39 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".shell-global .runs-side")).not.toContainText("boom");
   });
 
+  test("a run has a timeline and a flow view; a click on a flow node shows that phase", async ({ page }) => {
+    // The failed triage run: check passed, draft failed, publish never started.
+    await page.goto("/#/runs/2025-12-30-1100-00-triage");
+    const main = page.locator(".shell-global .runs-main");
+    await main.getByRole("tab", { name: "run", exact: true }).click();
+    const views = main.getByRole("tablist", { name: "run view" });
+    await expect(views.getByRole("tab", { name: "timeline" })).toHaveAttribute("aria-selected", "true");
+    await views.getByRole("tab", { name: "flow" }).click();
+    const flow = main.locator("[data-ui=run-flow]");
+    const node = (phase: string) => flow.locator(`[data-ui=flow-node][data-phase=${phase}]`);
+    await expect(flow.locator("[data-ui=flow-node]")).toHaveCount(3);
+    await expect(node("check")).toHaveAttribute("data-status", "ok");
+    await expect(node("publish")).toHaveAttribute("data-status", "pending");
+    // Nobody picked a phase yet: the one that failed is shown.
+    const detail = flow.locator("[data-ui=flow-detail]");
+    await expect(node("draft")).toHaveAttribute("aria-current", "true");
+    await expect(detail).toContainText("phase 2 / 3");
+    await expect(detail.locator("[data-ui=status]")).toHaveText("failed");
+    await node("check").click();
+    await expect(node("check")).toHaveAttribute("aria-current", "true");
+    await expect(detail).toContainText("phase 1 / 3");
+    await expect(detail).toContainText("script");
+    await node("publish").click();
+    await expect(detail).toContainText("Not started yet.");
+    // The choice of view sticks, and the timeline is one click back.
+    await page.reload();
+    await main.getByRole("tab", { name: "run", exact: true }).click();
+    await expect(main.locator("[data-ui=run-flow]")).toBeVisible();
+    await main.getByRole("tablist", { name: "run view" }).getByRole("tab", { name: "timeline" }).click();
+    await expect(main.locator("[data-ui=run-flow]")).toBeHidden();
+    await expect(main).toContainText("phase timeline", { ignoreCase: true });
+  });
+
   test("the top bar has no navigation in either mode; git and trash sit beside the search, the overviews under settings", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
     // The rail is part of the conversation view; the pages sit under the top bar on their own.

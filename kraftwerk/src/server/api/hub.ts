@@ -1,9 +1,20 @@
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import * as z from "zod";
+import { scaffoldWorkspace } from "../../cli/init.js";
+import { resolveWorkspace, slugFromFolder, workspaceSlug } from "../../config.js";
 import { tildify } from "../../core/instances.js";
+import { hubActivity } from "../hub-activity.js";
+import { hubDoctor, logSince, repairRegistry } from "../hub-doctor.js";
 import { currentHub } from "../hub-context.js";
 import { fail, route } from "./router.js";
 
 const Root = z.object({ root: z.string().min(1, "root is required") });
+const Create = z.object({ folder: z.string().trim().min(1, "a folder is required"), name: z.string().trim().max(80).optional() });
+
+/** ~ and ~/… for the home folder, as a person types a path. */
+const expandHome = (p: string): string => (p === "~" ? os.homedir() : p.startsWith("~/") ? path.join(os.homedir(), p.slice(2)) : p);
 
 /** What a hub serves (server.ts Hub): the machine's open workspaces, and opening or closing one. Need no workspace. */
 export const hubRoutes = [
@@ -22,10 +33,43 @@ export const hubRoutes = [
       })),
     };
   }),
+  route({ name: "hub.activity", method: "GET", path: "/api/hub/activity", summary: "what is happening across the open workspaces: what waits for someone, and the most recent chats (those at work first)" }, async (c) =>
+    hubActivity(currentHub().list(), c.trust),
+  ),
+  route({ name: "hub.doctor", method: "GET", path: "/api/hub/doctor", summary: "the daemon looking at itself: process, version and where it runs from, every workspace it knows, what is wrong and what to do", access: "local" }, async () =>
+    hubDoctor(currentHub()),
+  ),
+  route({ name: "hub.log", method: "GET", path: "/api/hub/log", summary: "the daemon log from byte ?from on (whole lines) and where to ask next; without it the last lines — for following it", access: "local" }, async (c) =>
+    logSince(c.query.has("from") ? Number(c.query.get("from")) : undefined),
+  ),
+  route({ name: "hub.repair", method: "POST", path: "/api/hub/doctor/repair", summary: "write the registry record of every open workspace again; says how many were missing", access: "local" }, async () =>
+    repairRegistry(currentHub()),
+  ),
   route({ name: "hub.open", method: "POST", path: "/api/hub/open", summary: "serve a workspace {root} next to the others", access: "local", body: Root, errors: 400 }, async (c) => {
     const { root } = await c.body();
     const o = await currentHub().open(root);
     return { slug: o.slug, name: o.name, url: o.url, ...(o.aliasPort ? { aliasPort: o.aliasPort } : {}) };
+  }),
+  // The folder becomes a workspace (kraftwerk init) unless it is one, and runs here from then on.
+  route({ name: "hub.create", method: "POST", path: "/api/hub/create", summary: "make {folder} a workspace named {name?} — created and scaffolded unless it already is one — and start it here", access: "local", body: Create, errors: 400 }, async (c) => {
+    const { folder, name } = await c.body();
+    const root = path.resolve(expandHome(folder));
+    if (!path.isAbsolute(expandHome(folder))) fail(400, "give the folder as a full path (/Users/… or ~/…)");
+    const hub = currentHub();
+    const stat = await fs.stat(root).catch(() => null);
+    if (stat && !stat.isDirectory()) fail(400, `${tildify(root)} is a file, not a folder`);
+    const isWorkspace = !!(await fs.stat(path.join(root, "kraftwerk.yml")).catch(() => null));
+    // Its address on this machine: two running workspaces cannot share one.
+    const slug = isWorkspace ? await resolveWorkspace(root).then(workspaceSlug, () => slugFromFolder(path.basename(root))) : slugFromFolder(path.basename(root));
+    if (!slug) fail(400, "the folder's name needs a letter or a digit: it becomes the workspace's address");
+    const taken = hub.list().find((o) => o.slug === slug && o.root !== root);
+    if (taken) fail(409, `a running workspace already has the address ${slug} (${taken.name}, ${tildify(taken.root)}) — pick another folder name`);
+    if (!isWorkspace) {
+      await fs.mkdir(root, { recursive: true });
+      await scaffoldWorkspace(root, { name });
+    }
+    const o = await hub.open(root);
+    return { slug: o.slug, name: o.name, url: o.url, root: o.root, created: !isWorkspace };
   }),
   route({ name: "hub.close", method: "POST", path: "/api/hub/close", summary: "stop serving a workspace {root}; the others keep running", access: "local", body: Root }, async (c) => {
     const { root } = await c.body();

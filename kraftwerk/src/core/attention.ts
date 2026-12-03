@@ -47,6 +47,10 @@ export interface AttentionItem {
   owner: AttentionOwner;
   /** Failures: the notification to mark read once the item was opened. */
   notificationId?: string;
+  /** Failures: a chat can look into it (notifications.diagnose). */
+  diagnosable?: boolean;
+  /** Approvals: the choices, to answer with chats.permission. */
+  options?: Array<{ optionId: string; name: string; kind?: string }>;
   /** runner items: the routines concerned; `from` is the retired identity they name. */
   routines?: RunnerRef[];
 }
@@ -96,6 +100,7 @@ export async function listAttention(): Promise<AttentionView> {
       href: `${chatHref(w.meta)}?focus=${encodeURIComponent(w.requestId)}`,
       since: w.since,
       owner,
+      ...(w.options?.length ? { options: w.options } : {}),
     };
   });
 
@@ -115,6 +120,7 @@ export async function listAttention(): Promise<AttentionView> {
         since: n.at,
         owner,
         notificationId: n.id,
+        ...(n.diagnose ? { diagnosable: true } : {}),
       };
     });
 

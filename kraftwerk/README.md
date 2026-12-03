@@ -90,7 +90,76 @@ kraftwerk.yml (the `name:` is only the title and can change freely).
 Browsers resolve `<slug>.localhost` to your machine by themselves, so there
 is nothing to set up, and each workspace keeps its own browser origin.
 Where a host name per workspace is not possible, `http://localhost:1980/w/<slug>/`
-reaches the same workspace. `http://localhost:1980` lists what is open.
+reaches the same workspace. A workspace is a folder. It is **running** while the daemon serves it:
+then it has its address, its routines fire and its git sync runs. One that
+is **not running** has none of that until you start it — `kraftwerk ui` in
+its folder, the way in, or the workspace menu. The daemon serves the
+workspaces you started, not every one it knows, and starts them again
+after a restart. The address of one that is not running shows a page that
+says so, with a button that starts it.
+
+`http://localhost:1980` is the way in, also at
+`http://kraftwerk.localhost:1980` (a workspace whose slug is `kraftwerk`
+takes that name over while it is open). It is a search over a small
+dashboard:
+
+- **Search**, focused when the page opens. It works like ⌘K inside a
+  workspace: a few letters find workspaces, agents, projects and channels
+  across all of them, grouped by workspace. Enter opens the hit in a new
+  tab, so the page stays open to come back to, and starts its workspace
+  first when that is stopped.
+- **Counters**: chats at work, what waits for you, what failed, workspaces
+  running. Click one (or alt+1…3) and the lists below show only that; the
+  workspaces counter shows everything again. "Waiting" counts this week's;
+  older ones are named beside it.
+- **Workspaces**, each with what goes on in it: those at work first, then
+  those that need you, then the most recent. Those not running are
+  folded into one line. A badge, the arrow on a row or → narrows the lists
+  to that workspace.
+- **Needs you**: everything that waits or failed, whatever its age. An
+  approval or a question leads, because an agent is stopped on it; the
+  same thing failing repeatedly is one row with a count; what is older
+  than a week sits behind a fold. You deal with it there: answer an
+  approval with the agent's own choices, put a failure away or have a chat
+  diagnose it. A task in review or a routine without a runner can be put
+  away in this browser until it changes.
+- **Everything**, the main column: recent work of every running workspace
+  in one list by day — chats (each with the line its agent ended on),
+  workflow runs and projects — with the workspace and when on the right.
+  Above it a switch for the kind (All, Chats, Runs, Projects), a workspace
+  select and a filter. Chats of one name (a routine's runs) are one row
+  with a count; "New" marks a chat or run that moved since you last looked
+  and that you have not opened from here. A click on a row's workspace
+  narrows the list to it.
+
+On this machine's own browser a sidebar on the left leads to Home (this
+page) and to the doctor's sections.
+
+**New workspace** (in the sidebar) asks for a name and a
+folder. A new folder is created with what `kraftwerk init` writes; a folder
+that already is a workspace is started as it is. Either way it runs in the
+daemon from then on, at the address its folder name gives it.
+
+**Doctor** (`/doctor`, on this machine only)
+is the daemon looking at itself, in four sections of the sidebar. **Health**: four cards
+say how it is, which version runs, how many workspaces run and how long it
+has been up; below them what needs a look, with what to do about it (the
+checks that passed stay folded). **Workspaces**: every workspace it knows
+— running (in the daemon, or on a server of its own) or not, whether
+kraftwerk cloud lists it now, where its git remote is (kraftwerk sync, or a
+provider of your own), its chats, when it was last active and how fast it
+answers — with a filter, and a
+button that starts or stops each one. **Daemon**: its details by group —
+process, code and the `kraftwerk` a shell would start, runtime, who starts
+it again, the cloud. **Log**: the daemon log, followed as it is written,
+with a line filter; scrolling up pauses the following. "Copy report" gives
+it all as text. `GET /api/hub/doctor` answers the same as JSON,
+`GET /api/hub/log?from=<byte>` what the log gained since.
+
+Tab moves the arrow keys to the other column. The page scrolls as one, with
+the search and the workspaces staying in view.
+
+It reads the open workspaces again every few seconds.
 A workspace with a `port:` of its own is served there too, so old links
 keep working. The daemon remembers what was open and opens it again when it
 starts (after a reboot or an update). Each workspace still runs on its own
@@ -404,7 +473,13 @@ exit code, and timing.
 ### Runs in the inspector
 
 The runs screen shows every folder under `output/runs/`, live ones with
-their phase timeline, finished ones opening on their artifacts. A run's
+their phase timeline, finished ones opening on their artifacts. The phases
+have two views, picked with the `timeline` / `flow` tabs above them (the
+choice sticks): the timeline lists every phase with its result and checks;
+the flow draws the run as a diagram, one node per phase in the order the run
+takes them, and a click on a node shows that phase beside it — duration,
+tokens, cost, result, checks, output. Until you click, the diagram follows
+the run: the phase that is running, else the one that failed. A run's
 status comes from `trace.jsonl` first: a `run_summary` settles it, a failed
 or blocked phase fails it, and a trace nobody has written to for fifteen
 minutes counts as aborted. Two markers settle it earlier: `runner.json`
@@ -632,6 +707,14 @@ git:
   autosync: sync   # off | pull | push | sync
   interval: 60
 ```
+
+When the branch has diverged from its remote (commits on both sides, so a
+fast-forward pull refuses), a merge is unfinished, or such copies are
+listed, the Git page offers **fix with an agent** (`POST /api/git/resolve`):
+it opens a chat in the workspace whose first message says what is wrong and
+asks the agent to bring both sides together without losing anyone's work —
+no force-push, no dropped commits — then commit, push, and ask you where it
+cannot tell which version is right.
 
 A remote of your own
 (GitHub, GitLab, a server in-house) is expert mode: kraftwerk never replaces
