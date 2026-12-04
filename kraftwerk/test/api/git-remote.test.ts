@@ -139,6 +139,14 @@ describe("git sync against a remote", () => {
       const first = chat.events.find((e) => e.type === "user_message")?.text ?? "";
       assert.match(first, /has diverged from origin\/main: 1 commit\(s\) here .* and 1 on the remote/);
       assert.match(first, /never force-push/);
+      // Wait until the fake agent is up and asks for its approval. Stopping the backends in after() only reaches a
+      // process that has finished starting; one still on its way up would outlive the test and hold its output open.
+      for (let i = 0; ; i++) {
+        const waiting = (await (await fetch(`${srv.url}/api/attention`)).json()) as { items: { chatId?: string }[] };
+        if (waiting.items.some((w) => w.chatId === started.chatId)) break;
+        assert.ok(i < 200, "the chat's agent never asked for its approval");
+        await new Promise((r) => setTimeout(r, 50));
+      }
     }
     // What the chat is told, for each thing that can be wrong; nothing when all is well.
     assert.equal(resolvePrompt({ enabled: true, repoRoot: "/w", branch: "main", ahead: 2, behind: 0 }), null);

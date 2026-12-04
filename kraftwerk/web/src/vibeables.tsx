@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, failure, live, withBase } from "./api";
 import { ChatCard, sendFirst } from "./chat-card";
 import { fmtAgo, Icon, navigate } from "./shared";
-import { Button, cn, Dot, EmptyState, Hint, IconButton, ListRow, Notice, Select, SideHead, SideList, SideNote, SideSearch, Tag, TextField, Title, type DotTone } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, IconButton, ListRow, Notice, Select, SideHead, SideList, SideNote, SideSearch, Tag, TextField, Title, type DotTone, Loading } from "./ui";
 import type { ChatAgentId, ChatMeta, VibeableInfo, VibeablesView, VibeableStatus } from "./types";
 
 /**
@@ -446,7 +446,7 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
         )}
       </EmptyState>
     );
-  else if (!view) main = <EmptyState>loading…</EmptyState>;
+  else if (!view) main = <Loading />;
   else if (creating || apps.length === 0)
     main = (
       <form className="mx-auto flex w-full max-w-[560px] flex-col gap-2.5 px-4 py-10" onSubmit={(e) => void create(e)}>
@@ -525,7 +525,7 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
         <VibePane key={a.slug} slug={a.slug} />
       </div>
     );
-  } else main = <EmptyState>loading…</EmptyState>;
+  } else main = <Loading />;
 
   return (
     <div className="runs-screen vibeables-screen">

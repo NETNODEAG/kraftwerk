@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
-import { fmtAgo, Icon, Link } from "./shared";
-import { Button, EmptyState, Page, PageHeader, Panel, Tag, TextField } from "./ui";
+import { fmtAgo, Link } from "./shared";
+import { Button, Tag, Tr, TitleCell, AdminList } from "./ui";
 
 type Board = ApiResult<"boards.list">["boards"][number];
 type Task = ApiResult<"tasks.list">["tasks"][number];
@@ -33,47 +33,26 @@ export function BoardsAdmin() {
   for (const t of tasks?.tasks ?? []) byBoard.set(keyOf(t), [...(byBoard.get(keyOf(t)) ?? []), t]);
 
   return (
-    <Page className="max-w-[1160px] px-6 py-6">
-      <PageHeader
-        icon={<Icon name="view_kanban" className="text-[28px] text-fg-2" />}
-        title="Boards"
-        sub={data ? `${all.length} board${all.length === 1 ? "" : "s"} · ${total} task${total === 1 ? "" : "s"}` : undefined}
-        actions={
-          <>
-            {all.length > 0 && <TextField aria-label="filter boards" placeholder="filter" value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
-            <Button variant="primary" icon="add" href="/boards/new">new board</Button>
-          </>
-        }
-      />
-      <Panel>
-        {!data ? (
-          <EmptyState>loading…</EmptyState>
-        ) : all.length === 0 ? (
-          <EmptyState icon="view_kanban">No boards yet. Create the first one with "new board".</EmptyState>
-        ) : shown.length === 0 ? (
-          <EmptyState>No board matches "{q}".</EmptyState>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="boards-admin w-full border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-                  <th>board</th>
-                  <th>project</th>
-                  <th>tasks</th>
-                  <th>open</th>
-                  <th>changed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((b) => (
-                  <Row key={keyOf(b)} b={b} tasks={tasks ? (byBoard.get(keyOf(b)) ?? []) : undefined} projectTitle={b.project ? title(b.project) : undefined} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-    </Page>
+    <AdminList
+      icon="view_kanban"
+      title="Boards"
+      sub={data ? `${all.length} board${all.length === 1 ? "" : "s"} · ${total} task${total === 1 ? "" : "s"}` : undefined}
+      filterLabel="filter boards"
+      q={q}
+      onQ={setQ}
+      action={<Button variant="primary" icon="add" href="/boards/new">new board</Button>}
+      loading={!data}
+      total={all.length}
+      shown={shown.length}
+      empty={<>No boards yet. Create the first one with "new board".</>}
+      noMatch={<>No board matches "{q}".</>}
+      name="boards-admin"
+      columns={["board", "project", "tasks", "open", "changed"]}
+    >
+      {shown.map((b) => (
+        <Row key={keyOf(b)} b={b} tasks={tasks ? (byBoard.get(keyOf(b)) ?? []) : undefined} projectTitle={b.project ? title(b.project) : undefined} />
+      ))}
+    </AdminList>
   );
 }
 
@@ -85,15 +64,8 @@ function Row({ b, tasks, projectTitle }: { b: Board; tasks?: Task[]; projectTitl
   const inReview = tasks?.filter((t) => review.has(t.status)).length ?? 0;
   const stale = tasks?.filter((t) => t.stale).length ?? 0;
   return (
-    <tr className="border-t border-line align-top [&>td]:px-[18px] [&>td]:py-3" data-board={keyOf(b)}>
-      <td className="max-w-[340px]">
-        <Link href={href} className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent">
-          <span className="flex items-center gap-2 font-medium">
-            {b.title} {b.configError && <Tag tone="bad" title={b.configError}>error</Tag>}
-          </span>
-          <span className="line-clamp-2 text-xs text-fg-2">{b.columns.map((c) => c.label).join(" · ") || b.board}</span>
-        </Link>
-      </td>
+    <Tr data-board={keyOf(b)}>
+      <TitleCell href={href} title={b.title} tags={b.configError && <Tag tone="bad" title={b.configError}>error</Tag>} sub={b.columns.map((c) => c.label).join(" · ") || b.board} />
       <td className="whitespace-nowrap text-fg-2">
         {b.project ? <Link href={`/projects/${enc(b.project)}`}>{projectTitle}</Link> : "—"}
       </td>
@@ -112,6 +84,6 @@ function Row({ b, tasks, projectTitle }: { b: Board; tasks?: Task[]; projectTitl
         )}
       </td>
       <td className="whitespace-nowrap text-xs text-fg-2" title={b.updatedAt}>{fmtAgo(b.updatedAt)}</td>
-    </tr>
+    </Tr>
   );
 }

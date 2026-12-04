@@ -195,3 +195,32 @@ export function Fact({ label, dim, mono, children }: { label: ReactNode; dim?: b
     </div>
   );
 }
+
+/** A number with its label over it: a run's duration, its cost, a workflow's steps. Several sit in a wrapping row. */
+export function Stat({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <Eyebrow className="mb-px block">{label}</Eyebrow>
+      <div className="font-mono text-md font-medium tabular-nums text-fg">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Raw text: a log, a source file, what a command printed. Flush in a panel
+ * by default; `boxed` is a tinted block inside other content. It scrolls
+ * inside its height, which the caller sets (`max-h-56`, `h-full`).
+ */
+export function Pre({ children, boxed, className }: { children: ReactNode; boxed?: boolean; className?: string }) {
+  return (
+    <pre
+      className={cn(
+        "m-0 overflow-auto font-mono leading-[1.55] break-words whitespace-pre-wrap text-fg-2",
+        boxed ? "rounded-control bg-surface-2 px-3 py-2 text-[11.5px]" : "px-[18px] py-3.5 text-xs",
+        className,
+      )}
+    >
+      {children}
+    </pre>
+  );
+}

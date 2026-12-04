@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, failure, useApi } from "./api";
 import { ChatCard, ProjectSelect, sendFirst, useProjectChoices } from "./chat-card";
 import { Icon, Link, PROJECT_ASSISTANT, fmtAgo, navigate } from "./shared";
-import { ChatNameInput, SessionMenuItem, sessionTitle } from "./sessions";
-import { Dot, IconButton, Popover } from "./ui";
+import { ChatNameInput, sessionTitle } from "./sessions";
+import { Dot, IconButton, Popover, MenuItem } from "./ui";
 import type { Agent, ChatAgentId, ChatMeta } from "./types";
 
 /**
@@ -287,17 +287,17 @@ function RecentRow({ chat: c, href, who, place }: { chat: HomeChat; href: string
         >
           {(close) => (
             <>
-              <SessionMenuItem
+              <MenuItem
                 icon="edit"
-                label="rename"
+                title="rename"
                 onClick={() => {
                   close();
                   setRenaming(true);
                 }}
               />
-              <SessionMenuItem
+              <MenuItem
                 icon="delete"
-                label={confirming ? "confirm delete" : "delete"}
+                title={confirming ? "confirm delete" : "delete"}
                 danger
                 onClick={() => {
                   if (!confirming) return setConfirming(true);

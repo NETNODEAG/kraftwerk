@@ -1,7 +1,7 @@
 import { useCallback, useRef, useEffect, useState } from "react";
 import { api, failure, type CallInput } from "./api";
 import { fmtAgo, Icon } from "./shared";
-import { Button, cn, EmptyState, Notice, Page, PageHeader, Panel, TextField } from "./ui";
+import { Button, cn, Notice, Page, PageHeader, Panel, TextField, Loading } from "./ui";
 import type { GitCommit, GitStatus } from "./types";
 import { useWorkspaceCloud } from "./cloud-mode";
 
@@ -232,7 +232,7 @@ export function GitScreen() {
     void reload();
   };
 
-  if (!st) return <EmptyState>loading…</EmptyState>;
+  if (!st) return <Loading />;
 
   if (!st.enabled) {
     return (

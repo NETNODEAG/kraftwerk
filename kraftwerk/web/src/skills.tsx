@@ -5,7 +5,7 @@ import type { SkillDetail, SkillInfo } from "./types";
 import { api, failure, useApi } from "./api";
 import { Icon, navigate } from "./shared";
 import { ChatCard, WhoSelect, startChat, useOpen } from "./chat-card";
-import { Dot, EmptyState, Notice, Select, Fact, Facts, ListRow, Panel, SideHead, SideList, SideNote, Tabs, Tag, Title } from "./ui";
+import { Dot, EmptyState, Fact, Facts, ListRow, Panel, Pre, SideHead, SideList, SideNote, Tabs, Tag, Title, Loading } from "./ui";
 
 /**
  * Skills: browsable instruction packages. Workspace skills (the kraftwerk
@@ -70,7 +70,7 @@ export function SkillsScreen({ name }: { name?: string }) {
         ) : data && !first ? (
           <SkillsHome root={data.root} />
         ) : (
-          <EmptyState>loading…</EmptyState>
+          <Loading />
         )}
       </div>
     </div>
@@ -112,7 +112,7 @@ export function SkillView({ name }: { name: string }) {
   }, [name]);
 
   if (gone) return <EmptyState icon="extension">skill not found</EmptyState>;
-  if (!skill) return <EmptyState>loading…</EmptyState>;
+  if (!skill) return <Loading />;
 
   return (
     <div className="agent-view flex flex-col gap-4">
@@ -147,9 +147,7 @@ export function SkillView({ name }: { name: string }) {
               dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (
-            <pre className="m-0 max-h-[560px] overflow-auto px-[18px] py-3.5 font-mono text-xs leading-[1.55] break-words whitespace-pre-wrap text-fg-2">
-              {skill.content.trim() || "(empty)"}
-            </pre>
+            <Pre className="max-h-[560px]">{skill.content.trim() || "(empty)"}</Pre>
           )}
         </Panel>
 

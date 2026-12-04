@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
 import { DiffView, FileStatus, NOTE, PANEL_EMPTY } from "./git";
 import { fmtAgo, Icon, Link } from "./shared";
-import { Button, cn, EmptyState, Field, Notice, Page, PageHeader, Panel, Tag, TextField, Title } from "./ui";
+import { Button, cn, Field, Notice, Page, PageHeader, Panel, Tag, TextField, Title, Loading } from "./ui";
 import type { RepoDetail, RepoInfo, ReposView } from "./types";
 
 /**
@@ -136,7 +136,7 @@ export function RepoPage({ slug, embedded }: { slug: string; embedded?: boolean 
       </Page>
     );
   }
-  if (!detail) return <EmptyState>loading…</EmptyState>;
+  if (!detail) return <Loading />;
   const st = stateOf(detail);
   const unpushed = detail.commits.filter((c) => c.local).length;
 

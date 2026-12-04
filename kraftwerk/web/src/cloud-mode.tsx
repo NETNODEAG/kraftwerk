@@ -265,15 +265,15 @@ function Steps({
                 cloud.next === "claim" &&
                 cloud.claimUrl && (
                   <span className="mt-1 flex flex-wrap items-center gap-2">
-                    <a
-                      className={buttonClass("primary", "sm")}
+                    <Button
+                      external
+                      variant="primary"
+                      size="sm"
                       href={cloud.claimUrl}
-                      target="_blank"
-                      rel="noreferrer"
                     >
                       <Icon name="open_in_new" className="ms-sm" /> sign in
                       &amp; claim
-                    </a>
+                    </Button>
                     {cloud.claimCode && (
                       <button
                         type="button"
@@ -566,15 +566,15 @@ export function ModeChip() {
                 <Icon name="info" className="ms-sm" /> local or cloud?
               </a>
               {cloud.url && (
-                <a
-                  className={buttonClass("quiet", "sm")}
+                <Button
+                  external
+                  variant="quiet"
+                  size="sm"
                   href={cloudLink ?? cloud.url}
-                  target="_blank"
-                  rel="noreferrer"
                 >
                   <Icon name="open_in_new" className="ms-sm" />{" "}
                   {cloudLink ? "open in the cloud" : "open kraftwerk cloud"}
-                </a>
+                </Button>
               )}
             </div>
           </div>
@@ -685,15 +685,15 @@ export function CloudScreen() {
               ) : (
                 <>
                   {cloud.workspaceUrl && (
-                    <a
-                      className={buttonClass("primary", "sm")}
+                    <Button
+                      external
+                      variant="primary"
+                      size="sm"
                       href={cloud.workspaceUrl}
-                      target="_blank"
-                      rel="noreferrer"
                     >
                       <Icon name="open_in_new" className="ms-sm" /> open the
                       workspace in the cloud
-                    </a>
+                    </Button>
                   )}
                   <a className={buttonClass("secondary", "sm")} href="#/boards">
                     <Icon name="view_kanban" className="ms-sm" /> create a cloud

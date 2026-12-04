@@ -4,8 +4,8 @@ import { api, useApi } from "./api";
 import { Link, navigate, fmtDuration, fmtCost, fmtWhen, Elapsed } from "./shared";
 import { RunForm } from "./run-launcher";
 import { WorkflowBoard, StepIndex, agentColour } from "./workflow-board";
-import { DecisionTag, RunStatus, Stat, STATS, TIMELINE_ROW, runTone } from "./runs";
-import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Tabs, Tag, Title } from "./ui";
+import { DecisionTag, RunStatus, STATS, TIMELINE_ROW, runTone } from "./runs";
+import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Pre, Stat, Tabs, Tag, Title, Loading } from "./ui";
 
 export type WorkflowTab = "overview" | "details" | "runs";
 
@@ -23,7 +23,7 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
   const [liveCount, setLiveCount] = useState(0);
   const runsData = useApi("runs.list", {}, { fast: liveCount > 0 || Date.now() - launchedAt < 20_000 });
 
-  if (!wf) return <EmptyState>loading…</EmptyState>;
+  if (!wf) return <Loading />;
   if (wf.error) {
     return (
       <EmptyState>
@@ -289,7 +289,7 @@ function StepNode({ s, i, idx }: { s: StepInfo; i: number; idx: number | null })
         {body && (
           <details className="mt-1.5">
             <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none hover:text-accent">{s.kind === "agent" ? "prompt" : "script"}</summary>
-            <pre className="mt-1.5 max-h-[360px] overflow-auto rounded-xl bg-surface-2 px-3 py-2.5 text-[11.5px] leading-[1.55] break-words whitespace-pre-wrap text-fg-2">{body}</pre>
+            <Pre boxed className="mt-1.5 max-h-[360px]">{body}</Pre>
           </details>
         )}
         {s.gates.length > 0 && (

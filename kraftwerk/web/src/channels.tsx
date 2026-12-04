@@ -3,7 +3,7 @@ import type { Agent, ChannelView } from "./types";
 import { ChatThread } from "./chat";
 import { api, failure, useApi } from "./api";
 import { navigate, fmtWhen } from "./shared";
-import { Button, Checkbox, cn, Dot, EmptyState, Eyebrow, Field, IconButton, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextField } from "./ui";
+import { Button, Checkbox, cn, Dot, EmptyState, Field, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextField, Loading, Modal } from "./ui";
 
 /**
  * Channels: shared transcripts where several agents (and humans) talk, like
@@ -20,7 +20,7 @@ export function ChannelEditPage({ slug }: { slug?: string }) {
   const agents = useApi("agents.list", {}, { interval: 15_000 });
   const current = slug ? data?.channels.find((c) => c.slug === slug) : undefined;
   if (!slug) return <ChannelEditor agents={agents?.agents ?? []} />;
-  if (!data) return <EmptyState>loading…</EmptyState>;
+  if (!data) return <Loading />;
   if (!current) return <EmptyState icon="forum">channel not found</EmptyState>;
   return <ChannelEditor key={current.slug} channel={current} agents={agents?.agents ?? []} />;
 }
@@ -50,8 +50,8 @@ export function ChannelsScreen({ seg }: { seg: string[] }) {
       </div>
     );
   else if (mode === "channel" && data) main = <EmptyState icon="forum">channel not found</EmptyState>;
-  else if (mode === "channel") main = <EmptyState>loading…</EmptyState>;
-  else if (!data || latest) main = <EmptyState>loading…</EmptyState>;
+  else if (mode === "channel") main = <Loading />;
+  else if (!data || latest) main = <Loading />;
   else main = <ChannelsHome />;
 
   return (
@@ -277,58 +277,42 @@ export function AddCoworkerDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-40 grid animate-fade place-items-center bg-[color-mix(in_srgb,var(--text)_32%,transparent)] p-6"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        className="max-h-[calc(100dvh-48px)] w-[min(560px,100%)] animate-rise overflow-y-auto rounded-card border border-line bg-surface shadow-modal"
-        role="dialog"
-        aria-label="Add a coworker"
-      >
-        <div className="flex min-h-12 items-center gap-2 border-b border-line px-[18px] py-2">
-          <Eyebrow className="text-fg">add a coworker</Eyebrow>
-          <span className="flex-1" />
-          <IconButton icon="close" label="close" size="sm" onClick={onClose} />
-        </div>
-        <div className="flex flex-col gap-4 p-[18px]">
-          <p className="m-0 text-sm text-fg-2">
-            {agentSlug ? (
-              <>
-                This session becomes a channel: @{agentSlug} stays and keeps its memory, the agents you pick join, and
-                everyone reads the same transcript. @{agentSlug} answers when nobody is mentioned.
-              </>
-            ) : (
-              <>
-                This chat becomes a channel session of the project <b className="text-fg">{project}</b> and stays here: the agents you pick join with
-                everything said so far and the project's brief, state, records and links. The first one you pick answers when
-                nobody is mentioned.
-              </>
-            )}
-          </p>
-          <Field label="channel name">
-            <TextField value={name} placeholder="e.g. Website relaunch" onChange={(e) => setName(e.target.value)} autoFocus />
-          </Field>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-fg">invite</span>
-            <AgentChecks
-              agents={agents}
-              checked={picked}
-              onToggle={(slug, on) => setPicked((p) => (on ? [...p, slug] : p.filter((x) => x !== slug)))}
-              none="no other agents to invite yet"
-            />
-          </div>
-          {error && <Notice tone="bad">{error}</Notice>}
-          <div className="flex items-center gap-2">
-            <Button variant="primary" busy={saving} disabled={!name.trim() || picked.length === 0} onClick={() => void create()}>
-              {saving ? "creating…" : "create channel"}
-            </Button>
-            <Button variant="quiet" onClick={onClose}>
-              cancel
-            </Button>
-          </div>
-        </div>
+    <Modal label="Add a coworker" title="Add a coworker" width={560} onClose={onClose}>
+      <p className="m-0 text-sm text-fg-2">
+        {agentSlug ? (
+          <>
+            This session becomes a channel: @{agentSlug} stays and keeps its memory, the agents you pick join, and
+            everyone reads the same transcript. @{agentSlug} answers when nobody is mentioned.
+          </>
+        ) : (
+          <>
+            This chat becomes a channel session of the project <b className="text-fg">{project}</b> and stays here: the agents you pick join with
+            everything said so far and the project's brief, state, records and links. The first one you pick answers when
+            nobody is mentioned.
+          </>
+        )}
+      </p>
+      <Field label="channel name">
+        <TextField value={name} placeholder="e.g. Website relaunch" onChange={(e) => setName(e.target.value)} autoFocus />
+      </Field>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-semibold text-fg">invite</span>
+        <AgentChecks
+          agents={agents}
+          checked={picked}
+          onToggle={(slug, on) => setPicked((p) => (on ? [...p, slug] : p.filter((x) => x !== slug)))}
+          none="no other agents to invite yet"
+        />
       </div>
-    </div>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <div className="flex items-center gap-2">
+        <Button variant="primary" busy={saving} disabled={!name.trim() || picked.length === 0} onClick={() => void create()}>
+          {saving ? "creating…" : "create channel"}
+        </Button>
+        <Button variant="quiet" onClick={onClose}>
+          cancel
+        </Button>
+      </div>
+    </Modal>
   );
 }

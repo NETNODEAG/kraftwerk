@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
-import { fmtAgo, Icon, Link } from "./shared";
-import { Button, EmptyState, Page, PageHeader, Panel, TextField } from "./ui";
+import { fmtAgo } from "./shared";
+import { Button, Tr, TitleCell, AgentLinks, AdminList } from "./ui";
 
 type Bundle = ApiResult<"knowledge.list">["bundles"][number];
 type Agent = ApiResult<"agents.list">["agents"][number];
@@ -23,71 +23,38 @@ export function KnowledgeAdmin() {
   const usedBy = (b: Bundle): Agent[] => (agents?.agents ?? []).filter((a) => !a.archived && a.knowledge.includes(b.name));
 
   return (
-    <Page className="max-w-[1160px] px-6 py-6">
-      <PageHeader
-        icon={<Icon name="menu_book" className="text-[28px] text-fg-2" />}
-        title="Knowledge"
-        sub={data ? `${all.length} bundle${all.length === 1 ? "" : "s"} · ${pages} page${pages === 1 ? "" : "s"}` : undefined}
-        actions={
-          <>
-            {all.length > 0 && <TextField aria-label="filter knowledge" placeholder="filter" value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
-            <Button variant="primary" icon="add" href="/knowledge/new">new bundle</Button>
-          </>
-        }
-      />
-      <Panel>
-        {!data ? (
-          <EmptyState>loading…</EmptyState>
-        ) : all.length === 0 ? (
-          <EmptyState icon="menu_book">No knowledge yet. Create the first bundle with "new bundle".</EmptyState>
-        ) : shown.length === 0 ? (
-          <EmptyState>No bundle matches "{q}".</EmptyState>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="knowledge-admin w-full border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-                  <th>bundle</th>
-                  <th>pages</th>
-                  <th>changed</th>
-                  <th>used by</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((b) => (
-                  <Row key={b.name} b={b} usedBy={agents ? usedBy(b) : undefined} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-    </Page>
+    <AdminList
+      icon="menu_book"
+      title="Knowledge"
+      sub={data ? `${all.length} bundle${all.length === 1 ? "" : "s"} · ${pages} page${pages === 1 ? "" : "s"}` : undefined}
+      filterLabel="filter knowledge"
+      q={q}
+      onQ={setQ}
+      action={<Button variant="primary" icon="add" href="/knowledge/new">new bundle</Button>}
+      loading={!data}
+      total={all.length}
+      shown={shown.length}
+      empty={<>No knowledge yet. Create the first bundle with "new bundle".</>}
+      noMatch={<>No bundle matches "{q}".</>}
+      name="knowledge-admin"
+      columns={["bundle", "pages", "changed", "used by"]}
+    >
+      {shown.map((b) => (
+        <Row key={b.name} b={b} usedBy={agents ? usedBy(b) : undefined} />
+      ))}
+    </AdminList>
   );
 }
 
 function Row({ b, usedBy }: { b: Bundle; usedBy?: Agent[] }) {
   return (
-    <tr className="border-t border-line align-top [&>td]:px-[18px] [&>td]:py-3" data-bundle={b.name}>
-      <td className="max-w-[340px]">
-        <Link href={`/knowledge/${encodeURIComponent(b.name)}`} className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent">
-          <span className="font-medium">{b.name}</span>
-          {b.okfVersion && <span className="text-xs text-fg-2">OKF {b.okfVersion}</span>}
-        </Link>
-      </td>
+    <Tr data-bundle={b.name}>
+      <TitleCell href={`/knowledge/${encodeURIComponent(b.name)}`} title={b.name} sub={b.okfVersion && `OKF ${b.okfVersion}`} />
       <td className="whitespace-nowrap text-fg-2 tabular-nums">{b.concepts}</td>
       <td className="whitespace-nowrap text-xs text-fg-2" title={b.updatedAt}>{fmtAgo(b.updatedAt)}</td>
       <td className="text-xs text-fg-2">
-        {!usedBy
-          ? ""
-          : usedBy.length === 0
-            ? "—"
-            : usedBy.map((a) => (
-                <div key={a.slug}>
-                  <Link href={`/agents/${encodeURIComponent(a.slug)}`}>{a.emoji || "🤖"} {a.name}</Link>
-                </div>
-              ))}
+        <AgentLinks agents={usedBy} />
       </td>
-    </tr>
+    </Tr>
   );
 }

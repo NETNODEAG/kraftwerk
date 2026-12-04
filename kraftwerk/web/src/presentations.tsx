@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, failure, live, useApi, withBase } from "./api";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
-import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, Title } from "./ui";
+import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, Title, Loading, MenuItem, MenuSep } from "./ui";
 import type { PresentationDetail, RenderWarning, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
 import { ChatThread } from "./chat";
@@ -9,7 +9,7 @@ import { stageHeight, type SlotView, type StageTemplate } from "../../src/core/p
 import { setSlot } from "../../src/core/presentations/slots";
 import { mergeDrafts, type DeckDraft } from "../../src/core/presentations/merge";
 import { PPI, STAGE_W, type SlotPatch } from "../../src/core/presentations/layout";
-import { defaultOf, FormatPanel, Menu, MenuItem, MenuSep, patchesOf, round, SlideCanvas, SourcePanel, Stage, Thumb, useDeckCss, useView, withPatches } from "./deck-stage";
+import { defaultOf, FormatPanel, Menu, patchesOf, round, SlideCanvas, SourcePanel, Stage, Thumb, useDeckCss, useView, withPatches } from "./deck-stage";
 
 /**
  * Presentations in the browser. The list is the side column; a deck opens
@@ -83,7 +83,7 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
         )}
       </EmptyState>
     );
-  else if (!data) main = <EmptyState>loading…</EmptyState>;
+  else if (!data) main = <Loading />;
   else if (data.error)
     main = (
       <EmptyState icon="slideshow">
@@ -468,7 +468,7 @@ function DeckEditor({ project, name }: DeckAt) {
     if (brief) sendRef.current?.(buildBrief(brief));
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!detail || !draft || !theme) return <EmptyState>loading…</EmptyState>;
+  if (!detail || !draft || !theme) return <Loading />;
   const layouts = Object.entries(theme.layouts);
   const deckWarnings = detail.warnings.filter((w) => w.slide === 0);
   const slideWarnings = (n: number) => detail.warnings.filter((w) => w.slide === n);
@@ -1629,7 +1629,7 @@ export function DeckGlance({ project, name }: DeckAt) {
   const numbers = detail?.deck.numbers !== false;
   return (
     <div ref={box} className="deck-glance flex flex-col gap-3" aria-label="slides">
-      {!detail && <EmptyState>loading…</EmptyState>}
+      {!detail && <Loading />}
       {detail && slides.length === 0 && <EmptyState icon="slideshow">No slides yet.</EmptyState>}
       {theme &&
         w > 0 &&

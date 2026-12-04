@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { ChatMeta } from "./types";
 import { api, useApi } from "./api";
 import { Icon, navigate } from "./shared";
-import { cn, Dot, Popover } from "./ui";
+import { cn, Dot, Popover, MenuItem } from "./ui";
 
 /**
  * Pieces of a conversation context's sessions (a project, an agent, Ralv):
@@ -46,21 +46,6 @@ export function ChatNameInput({ name, className, onDone }: { name: string; class
       }}
       onBlur={() => onDone(clean && clean !== name ? clean : undefined)}
     />
-  );
-}
-
-/** One row of a session menu ("rename", "delete"). */
-export function SessionMenuItem({ icon, label, danger, onClick }: { icon: string; label: string; danger?: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      className={cn("flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-surface-2", danger ? "text-bad" : "text-fg")}
-      onClick={onClick}
-    >
-      <Icon name={icon} className="ms-sm" />
-      {label}
-    </button>
   );
 }
 
@@ -117,17 +102,17 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
         >
           {(close) => (
             <>
-              <SessionMenuItem
+              <MenuItem
                 icon="edit"
-                label="rename"
+                title="rename"
                 onClick={() => {
                   close();
                   setRenaming(true);
                 }}
               />
-              <SessionMenuItem
+              <MenuItem
                 icon="delete"
-                label={confirming ? "confirm delete" : "delete"}
+                title={confirming ? "confirm delete" : "delete"}
                 danger
                 onClick={async () => {
                   if (!confirming) return setConfirming(true);

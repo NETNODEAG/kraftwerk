@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiRequestError, useApi, type ApiResult } from "./api";
 import { fmtAgo, Icon } from "./shared";
-import { Button, EmptyState, Hint, Notice, Page, PageHeader, Panel, Select, Tag, TextField } from "./ui";
+import { Button, Hint, Notice, Page, PageHeader, Panel, Select, Tag, TextField, Loading } from "./ui";
 
 type Harness = ApiResult<"harnesses.list">["harnesses"][number];
 type Kind = Harness["accepts"][number]["kind"];
@@ -41,7 +41,7 @@ export function HarnessesAdmin() {
       />
       {!data ? (
         <Panel>
-          <EmptyState>loading…</EmptyState>
+          <Loading />
         </Panel>
       ) : (
         <div className="flex flex-col gap-4">

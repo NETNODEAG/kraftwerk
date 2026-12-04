@@ -6,10 +6,13 @@
  */
 export { cn } from "./cn";
 export { Button, IconButton, buttonClass, type ButtonVariant } from "./button";
-export { Badge, Dot, Tag, Kbd, Hint, EmptyState, Notice, type DotTone } from "./feedback";
-export { Eyebrow, Section, Panel, PageHeader, Title, Page, Avatar, PanelRow, PanelRows, RowIcon, Facts, Fact } from "./layout";
+export { Badge, Dot, Tag, Kbd, Hint, EmptyState, Loading, Notice, type DotTone } from "./feedback";
+export { Eyebrow, Section, Panel, PageHeader, Title, Page, Avatar, PanelRow, PanelRows, RowIcon, Facts, Fact, Stat, Pre } from "./layout";
 export { ListRow, type RowTone } from "./row";
 export { Tabs } from "./tabs";
 export { TextField, TextArea, Select, Field, FormStack, FieldRow, Checkbox, Switch, SwitchRow, SwitchTrack } from "./field";
 export { SideHead, SideSearch, SideList, SideNote } from "./side";
-export { Popover } from "./menu";
+export { Popover, MenuItem, MenuSep } from "./menu";
+export { Table, Tr, TitleCell, AgentLinks } from "./table";
+export { Modal } from "./modal";
+export { AdminList } from "./admin-list";

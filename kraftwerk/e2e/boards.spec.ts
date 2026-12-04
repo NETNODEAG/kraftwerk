@@ -158,6 +158,38 @@ test.describe("boards", () => {
     }
   });
 
+  test("a project's page links workspace boards among its other links; one board is linked from several projects", async ({ page, request }) => {
+    const boardMd = () => readFileSync(path.join(fixture(), "kraftwerk-data", "boards", "ops-desk", "board.md"), "utf8");
+    expect((await request.post("/api/boards", { data: { title: "Ops desk", slug: "ops-desk" } })).status()).toBe(201);
+    expect((await request.post("/api/projects", { data: { title: "Second site", slug: "second-site" } })).ok()).toBeTruthy();
+    try {
+      for (const p of [project, "second-site"]) {
+        await page.goto(`/#/projects/${p}/info`);
+        const row = page.locator('[data-link-kind="boards"]');
+        await expect(row).toContainText("none linked");
+        await row.getByRole("button", { name: "link" }).click();
+        await row.getByRole("combobox", { name: "link boards" }).selectOption("ops-desk");
+        await row.getByRole("button", { name: "link", exact: true }).click();
+        await expect(row.getByRole("link", { name: "ops-desk" })).toBeVisible();
+      }
+      expect(boardMd()).toMatch(new RegExp(`^projects:\\n  - ${project}\\n  - second-site$`, "m"));
+      // Both projects list it with their own boards.
+      for (const p of [project, "second-site"]) {
+        expect(((await (await request.get(`/api/boards?project=${p}`)).json()) as { boards: { board: string }[] }).boards.map((b) => b.board)).toContain("ops-desk");
+      }
+
+      // Unlinked from one project, it stays linked to the other.
+      const row = page.locator('[data-link-kind="boards"]');
+      await row.getByRole("button", { name: "unlink ops-desk" }).click();
+      await expect(row).toContainText("none linked");
+      expect(boardMd()).toMatch(new RegExp(`^projects:\\n  - ${project}$`, "m"));
+      expect(boardMd()).not.toContain("second-site");
+    } finally {
+      await request.delete("/api/projects/second-site");
+      await request.delete("/api/boards/ops-desk");
+    }
+  });
+
   test("a session working on a task opens on it in the context column; one without a task has no task tab", async ({ page, request }) => {
     const ref = `${project}/tasks/1-write-a-press-release`;
     const made = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project }, task: ref } })).json()) as { id: string };

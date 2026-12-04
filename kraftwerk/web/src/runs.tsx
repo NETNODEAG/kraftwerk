@@ -17,7 +17,7 @@ import {
   useExpertMode,
   Icon,
 } from "./shared";
-import { Button, cn, Dot, EmptyState, Eyebrow, Hint, ListRow, Panel, SideHead, SideList, SideNote, SideSearch, Tabs, Tag, Title, type DotTone } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, ListRow, Panel, Pre, SideHead, SideList, SideNote, SideSearch, Stat, Tabs, Tag, Title, type DotTone, Loading } from "./ui";
 
 // The flow diagram brings its own library; it loads when the tab is first opened.
 const RunFlow = lazy(() => import("./run-flow"));
@@ -54,15 +54,6 @@ export function DecisionTag() {
   );
 }
 
-/** A labelled number in a row of them (phases, duration, cost). */
-export function Stat({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={className}>
-      <Eyebrow className="mb-px block">{label}</Eyebrow>
-      <div className="font-mono text-md font-medium tabular-nums text-fg">{children}</div>
-    </div>
-  );
-}
 export const STATS = "mb-[22px] flex flex-wrap gap-[26px]";
 
 /**
@@ -135,7 +126,7 @@ export function RunDetailView({ id }: { id: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const expert = useExpertMode();
 
-  if (!run) return <EmptyState>loading…</EmptyState>;
+  if (!run) return <Loading />;
   const sandboxed = run.files.some((f) => f.name === "runner.json");
   const active = tab ?? (live ? "run" : "artifacts");
   const fileCount = expert ? run.files.length : run.files.filter((f) => !isMachineFile(f.name)).length;
@@ -413,9 +404,9 @@ function ArtifactsTab({ id, files, live }: { id: string; files: FileView[]; live
         className="flex min-h-0 flex-col"
         actions={
           selected && (
-            <a className={buttonLink} href={api.url("runs.file", { id, query: { name: selected, raw: true } })} target="_blank">
+            <Button external size="sm" variant="quiet" href={api.url("runs.file", { id, query: { name: selected, raw: true } })}>
               open raw ↗
-            </a>
+            </Button>
           )
         }
       >
@@ -425,14 +416,9 @@ function ArtifactsTab({ id, files, live }: { id: string; files: FileView[]; live
   );
 }
 
-/** A plain anchor that looks like a quiet small Button (Button only makes hash links). */
-const buttonLink =
-  "inline-flex h-7 items-center rounded-control px-2.5 text-sm font-medium text-fg-2 no-underline transition-colors hover:bg-surface-2 hover:text-fg";
-
 /** The viewer fills its panel; what it shows scrolls inside. */
 const VIEWER = "flex min-h-0 flex-1 flex-col";
 const VIEWER_BODY = "min-h-0 flex-1";
-const PRE = "m-0 h-full overflow-auto px-[18px] py-3.5 text-xs leading-[1.55] break-words whitespace-pre-wrap text-fg-2";
 const FRAME = "block h-full min-h-[560px] w-full border-0 bg-white";
 
 function Viewer({ id, name, live }: { id: string; name: string; live: boolean }) {
@@ -500,11 +486,11 @@ function MarkdownViewer({ id, name, live }: { id: string; name: string; live: bo
       </div>
       <div className={cn(VIEWER_BODY, "overflow-auto")}>
         {!data ? (
-          <pre className={PRE}>loading…</pre>
+          <Pre className="h-full">loading…</Pre>
         ) : mode === "rendered" ? (
           <div className="md-body" dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
-          <pre className={PRE}>{data.content || "(empty)"}</pre>
+          <Pre className="h-full">{data.content || "(empty)"}</Pre>
         )}
       </div>
     </div>
@@ -517,7 +503,7 @@ function TextViewer({ id, name, live }: { id: string; name: string; live: boolea
     <div className={VIEWER}>
       {data?.truncated && <div className={VIEWER_NOTE}>large file — showing the last {fmtSize(400_000)}</div>}
       <div className={VIEWER_BODY}>
-        <pre className={PRE}>{data ? data.content || "(empty)" : "loading…"}</pre>
+        <Pre className="h-full">{data ? data.content || "(empty)" : "loading…"}</Pre>
       </div>
     </div>
   );

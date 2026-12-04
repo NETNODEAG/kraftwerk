@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { GitRemoteSummary } from "./git";
 import { api, useApi } from "./api";
 import { Icon } from "./shared";
-import { Button, buttonClass, EmptyState, FormStack, Hint, IconButton, Notice, PageHeader, Panel, Select, Tag, TextField } from "./ui";
+import { Button, EmptyState, FormStack, Hint, IconButton, Notice, PageHeader, Panel, Select, Tag, TextField, Switch } from "./ui";
 
 /**
  * Workspace settings (#/settings): edits the UI-manageable subset of
@@ -206,9 +206,9 @@ export function CloudPanel() {
       }
       actions={
         cloud.url && (
-          <a className={buttonClass("secondary", "sm")} href={cloud.url} target="_blank" rel="noreferrer">
+          <Button external variant="secondary" size="sm" href={cloud.url}>
             <Icon name="cloud" className="ms-sm" /> open the cloud
-          </a>
+          </Button>
         )
       }
     >
@@ -271,9 +271,9 @@ export function CloudPanel() {
                 </Button>
               )}
               {cloud.claimUrl && (
-                <a className={buttonClass("primary", "sm")} href={cloud.claimUrl} target="_blank" rel="noreferrer" onClick={() => setWaiting(true)}>
+                <Button external variant="primary" size="sm" href={cloud.claimUrl} onClick={() => setWaiting(true)}>
                   <Icon name="link" className="ms-sm" /> sign in &amp; claim
-                </a>
+                </Button>
               )}
               {waiting && <span className="text-fg-dim text-sm">waiting for the claim …</span>}
             </div>
@@ -656,13 +656,7 @@ function ToggleRow({ id, icon, title, what, checked, onChange, children }: { id:
         <span className="block text-xs leading-snug text-fg-2">{what}</span>
       </label>
       {children && <div className="flex-none max-[700px]:order-last max-[700px]:w-full max-[700px]:ps-[30px]">{children}</div>}
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="relative h-5 w-9 flex-none cursor-pointer appearance-none rounded-full border border-line bg-surface-2 transition-colors before:absolute before:top-1/2 before:left-[3px] before:size-3.5 before:-translate-y-1/2 before:rounded-full before:bg-fg-2 before:transition-[left,background-color] checked:border-accent checked:bg-accent checked:before:left-[17px] checked:before:bg-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      />
+      <Switch id={id} checked={checked} onChange={onChange} />
     </div>
   );
 }

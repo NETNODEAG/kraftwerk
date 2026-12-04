@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "../shared";
 import { cn } from "./cn";
 
 /**
@@ -49,3 +50,42 @@ export function Popover({
     </span>
   );
 }
+
+/** A line of a menu: an icon, what it does, maybe a line under it and its keys on the right. */
+export function MenuItem({
+  icon,
+  title,
+  sub,
+  keys,
+  danger,
+  disabled,
+  onClick,
+}: {
+  icon?: string;
+  title: string;
+  sub?: string;
+  keys?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      className={cn("flex w-full cursor-pointer items-start gap-2.5 rounded-md border-0 bg-transparent px-2 py-1.5 text-left hover:bg-surface-2 disabled:cursor-default disabled:opacity-40", danger ? "text-bad" : "text-fg")}
+      onClick={onClick}
+    >
+      {icon && <Icon name={icon} className={cn("ms-sm mt-0.5", !danger && "text-fg-2")} />}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm">{title}</span>
+        {sub && <span className="text-xs text-fg-2">{sub}</span>}
+      </span>
+      {keys && <span className="pt-0.5 text-xs text-fg-2">{keys}</span>}
+    </button>
+  );
+}
+
+/** A hairline between groups of a menu. */
+export const MenuSep = () => <div className="my-1 border-t border-line" />;

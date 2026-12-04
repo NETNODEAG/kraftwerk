@@ -111,21 +111,28 @@ export function SwitchTrack({ checked }: { checked: boolean }) {
   );
 }
 
-/** An on/off switch. `label` is what a screen reader says; show it beside the switch yourself if needed. */
-export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+/**
+ * An on/off switch: a checkbox that looks like the track, so a <label> can
+ * name it (`id` + htmlFor) and a form or a test treats it as a checkbox.
+ * Without a visible label, `label` is what a screen reader says.
+ */
+export function Switch({ checked, onChange, label, id, disabled }: { checked: boolean; onChange: (on: boolean) => void; label?: string; id?: string; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <input
+      id={id}
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
       aria-label={label}
       title={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className="inline-flex flex-none cursor-pointer border-0 bg-transparent p-0 disabled:cursor-default disabled:opacity-50"
-    >
-      <SwitchTrack checked={checked} />
-    </button>
+      onChange={(e) => onChange(e.target.checked)}
+      className={
+        "relative m-0 h-6 w-11 flex-none cursor-pointer appearance-none rounded-full border-2 border-line bg-surface-2 transition-colors " +
+        "before:absolute before:top-1/2 before:left-1 before:size-4 before:-translate-y-1/2 before:rounded-full before:bg-fg-2 before:transition-[left,background-color] " +
+        "checked:border-accent checked:bg-accent checked:before:left-[22px] checked:before:bg-on-accent " +
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50"
+      }
+    />
   );
 }
 

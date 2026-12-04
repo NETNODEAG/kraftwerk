@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "./api";
 import { Icon } from "./shared";
-import { cn } from "./ui";
+import { cn, MenuItem, MenuSep } from "./ui";
 import type { SlideDef } from "./types";
 // The renderer and the slot helpers are shared with the server: one HTML for the editor, present mode and the exports.
 import { slideView, slotStyle, stageCss, stageHeight, type SlideView, type SlotView, type StageTemplate } from "../../src/core/presentations/html";
@@ -198,21 +198,6 @@ export function Menu({ label, onClose, className, style, children }: { label: st
     </div>
   );
 }
-
-export function MenuItem({ icon, title, sub, keys, danger, disabled, onClick }: { icon?: string; title: string; sub?: string; keys?: string; danger?: boolean; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button type="button" role="menuitem" disabled={disabled} className={cn("flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-2 disabled:opacity-40", danger && "text-bad")} onClick={onClick}>
-      {icon && <Icon name={icon} className="ms-sm mt-0.5 text-fg-2" />}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm">{title}</span>
-        {sub && <span className="text-xs text-fg-2">{sub}</span>}
-      </span>
-      {keys && <span className="pt-0.5 text-xs text-fg-2">{keys}</span>}
-    </button>
-  );
-}
-
-export const MenuSep = () => <div className="my-1 border-t border-line" />;
 
 /* ---------- the stage ---------- */
 

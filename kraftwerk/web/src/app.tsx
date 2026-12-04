@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { AttentionItem, Notification, NotificationKind, NotificationsView, RunListItem } from "./types";
 import { api, useApi, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
-import { Button, cn, Dot, EmptyState, Eyebrow, IconButton, ListRow, Popover, Section } from "./ui";
+import { Button, cn, Dot, EmptyState, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
 import { COLUMN_PATH_EVENT, CHAT_ROUTES, columnOf, isBoardPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, setExpertMode, startWorkspace, useExpertMode, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
@@ -656,7 +656,7 @@ function LatestRun() {
       alive = false;
     };
   }, []);
-  if (!empty) return <EmptyState>loading…</EmptyState>;
+  if (!empty) return <Loading />;
   return (
     <EmptyState icon="play_circle">
       No runs found in <code>{empty.outputDir}</code>. Start one from the{" "}

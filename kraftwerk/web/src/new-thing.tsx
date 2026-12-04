@@ -1,12 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { api, failure, useApi } from "./api";
 import { ChatCard, OpenHere, ProjectSelect, WhoSelect, startChat, useOpen, useProjectChoices } from "./chat-card";
 import { NewEntityForm, type EntityKind } from "./entities";
 import { useWorkspaceCloud } from "./cloud-mode";
 import { RunForm } from "./run-launcher";
 import { Icon } from "./shared";
-import { Button, Checkbox, Field, FieldRow, FormStack, IconButton, Select, TextField } from "./ui";
+import { Button, Checkbox, Field, FieldRow, FormStack, Modal, Select, TextField } from "./ui";
 
 const enc = encodeURIComponent;
 
@@ -31,28 +30,6 @@ const TITLES: Record<NewKind, string> = {
   places: "New place",
   events: "New event",
 };
-
-export function Modal({ label, title, onClose, children }: { label: string; title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".palette-backdrop")) return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return createPortal(
-    <div className="fixed inset-0 z-40 flex animate-fade items-start justify-center bg-black/38 px-4 pt-[12vh] pb-4" onMouseDown={onClose}>
-      <div role="dialog" aria-label={label} className="relative flex w-[min(600px,100%)] animate-modal flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <IconButton icon="close" label="close (esc)" className="absolute top-3 right-3 rounded-full" onClick={onClose} />
-        <h2 className="m-0 text-base font-semibold text-fg">{title}</h2>
-        {children}
-      </div>
-    </div>,
-    document.body,
-  );
-}
 
 /**
  * The window for a new thing of a kind. `onMade` gets where the new thing

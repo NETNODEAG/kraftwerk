@@ -4,7 +4,7 @@ import { useApi } from "./api";
 import { fmtAgo, navigate } from "./shared";
 import { WorkflowView, type WorkflowTab } from "./workflow-view";
 import { RunStatus, runTone } from "./runs";
-import { Button, Dot, EmptyState, ListRow, SideHead, SideList, SideNote, SideSearch, Tag } from "./ui";
+import { Button, Dot, EmptyState, ListRow, SideHead, SideList, SideNote, SideSearch, Tag, Loading } from "./ui";
 
 /**
  * Workflows, laid out like the knowledge page: the workflows in a sidebar
@@ -117,7 +117,7 @@ export function WorkflowsScreen({ slug, tab }: { slug?: string; tab: WorkflowTab
             No workflows found — expected <code>src/workflows/</code> or <code>workflows/</code> next to the output folder.
           </EmptyState>
         ) : (
-          <EmptyState>loading…</EmptyState>
+          <Loading />
         )}
       </div>
     </div>

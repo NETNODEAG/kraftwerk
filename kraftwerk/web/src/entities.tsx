@@ -5,7 +5,7 @@ import { api, failure, useApi } from "./api";
 import { RecordsPanel } from "./projects";
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
-import { Button, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField } from "./ui";
+import { Button, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 
 /**
@@ -282,7 +282,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
       </Page>
     );
   }
-  if (!entity) return <EmptyState>loading…</EmptyState>;
+  if (!entity) return <Loading />;
   const mapsUrl = kind === "places" ? str(entity.mapsUrl) : "";
 
   return (

@@ -105,6 +105,11 @@ export function EmptyState({ icon, children, action, className }: { icon?: strin
   );
 }
 
+/** What a screen or a panel shows until its data is there. */
+export function Loading({ className }: { className?: string }) {
+  return <EmptyState className={className}>loading…</EmptyState>;
+}
+
 /** An error or a note in a line. */
 export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "bad"; children: ReactNode }) {
   return (

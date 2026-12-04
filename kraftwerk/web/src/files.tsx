@@ -3,7 +3,7 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { api, failure } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
-import { Button, cn, EmptyState, IconButton, ListRow, Notice, SideHead, SideList, TextField } from "./ui";
+import { Button, cn, EmptyState, IconButton, ListRow, Notice, SideHead, SideList, TextField, Loading } from "./ui";
 import type { FileEntry, FilesListing, FilesScopeInfo } from "./types";
 
 /**
@@ -345,7 +345,7 @@ export function FileBrowser({
                 .
               </EmptyState>
             )}
-            {!listing && !error && <EmptyState>loading…</EmptyState>}
+            {!listing && !error && <Loading />}
           </div>
         </div>
       )}
@@ -383,7 +383,7 @@ function FilePreview({ scope, path: p, entry, onClose, compact }: { scope: strin
   }, [src, isText, entry?.size]);
 
   let body: React.ReactNode;
-  if (!entry) body = <EmptyState>loading…</EmptyState>;
+  if (!entry) body = <Loading />;
   else if (mime.startsWith("image/")) body = <img className="m-auto max-h-full max-w-full flex-none object-contain p-4" src={src} alt={name} />;
   else if (mime === "application/pdf") body = <iframe className={cn("w-full border-0 bg-white", compact ? "min-h-[60vh]" : "min-h-[70vh]")} src={src} title={name} />;
   else if (mime.startsWith("video/")) body = <video className="m-auto max-h-full w-full p-4" src={src} controls />;
@@ -392,7 +392,7 @@ function FilePreview({ scope, path: p, entry, onClose, compact }: { scope: strin
     if (/markdown/.test(mime)) body = <div className="md-body files-md px-5 py-4" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }} />;
     else if (/csv|tab-separated/.test(mime)) body = <CsvTable text={text} tab={/tab-separated/.test(mime)} />;
     else body = <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
-  } else if (isText && (entry.size ?? 0) <= 2_000_000) body = <EmptyState>loading…</EmptyState>;
+  } else if (isText && (entry.size ?? 0) <= 2_000_000) body = <Loading />;
   else
     body = (
       <EmptyState icon={iconOf(entry)} action={<Button variant="primary" size="sm" icon="download" href={undefined} onClick={() => (window.location.href = raw(scope, p, true))}>download</Button>}>

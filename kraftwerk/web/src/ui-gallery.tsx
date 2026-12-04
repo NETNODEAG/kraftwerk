@@ -1,13 +1,14 @@
 import { useState } from "react";
 import {
-  Avatar, Badge, Button, Checkbox, Dot, EmptyState, Fact, Facts, Field, FieldRow, FormStack, Hint, IconButton, Kbd, ListRow, Notice, PageHeader,
-  Panel, PanelRow, PanelRows, Popover, Section, Select, SideHead, SideList, SideNote, SideSearch, Switch, SwitchRow, Tabs, Tag, TextArea, TextField, Title,
+  AgentLinks, Avatar, Badge, Button, Checkbox, Dot, EmptyState, Fact, Facts, Field, FieldRow, FormStack, Hint, IconButton, Kbd, ListRow, Loading, MenuItem, MenuSep, Modal, Notice, PageHeader,
+  Panel, PanelRow, PanelRows, Popover, Pre, Section, Select, SideHead, SideList, SideNote, SideSearch, Stat, Switch, SwitchRow, Table, Tabs, Tag, TextArea, TextField, TitleCell, Title, Tr,
 } from "./ui";
 
 /** #/ui: every component of src/ui/ once, in both themes' tokens, for review. Not linked anywhere. */
 export function UiGallery() {
   const [tab, setTab] = useState<"overview" | "files" | "knowledge">("overview");
   const [on, setOn] = useState(true);
+  const [modal, setModal] = useState(false);
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4 p-6">
       <PageHeader title="Components" sub="src/ui — what every screen is built from" actions={<Button variant="primary" icon="add">primary</Button>} />
@@ -81,6 +82,9 @@ export function UiGallery() {
                 <div className="flex flex-col">
                   <ListRow leading="⚙️" title="Settings" onClick={close} size="sm" />
                   <ListRow leading="🗑" title="Trash" onClick={close} size="sm" />
+                  <MenuSep />
+                  <MenuItem icon="edit" title="rename" keys="F2" onClick={close} />
+                  <MenuItem icon="delete" title="delete" sub="into the trash" danger onClick={close} />
                 </div>
               )}
             </Popover>
@@ -127,7 +131,50 @@ export function UiGallery() {
             <Fact label="path" mono>skills/release-notes/SKILL.md</Fact>
           </Facts>
         </Panel>
+        <Panel title="Numbers, raw text and a window">
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex flex-wrap gap-[26px]">
+              <Stat label="duration">2m 14s</Stat>
+              <Stat label="cost">$0.42</Stat>
+              <Stat label="tokens in / out">18.2k / 3.1k</Stat>
+            </div>
+            <Loading className="py-3!" />
+            <Pre boxed className="max-h-24">{"$ npm test\n613 passed"}</Pre>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setModal(true)}>open a modal</Button>
+              <Button external variant="quiet" icon="open_in_new" href="https://github.com/NETNODEAG/kraftwerk">an external link</Button>
+            </div>
+            {modal && (
+              <Modal label="example" title="A window for one small job" onClose={() => setModal(false)} width={420}>
+                <Hint>Escape, the cross and a click beside it close it.</Hint>
+              </Modal>
+            )}
+          </div>
+          <Pre className="max-h-24 border-t border-line">{"flush in a panel: a log, a source file"}</Pre>
+        </Panel>
       </div>
+      <Panel title="Table">
+        <Table columns={["workflow", "used by", "changed", ""]}>
+          <Tr>
+            <TitleCell href="/ui" title="triage" tags={<Tag tone="bad">error</Tag>} sub="checks, drafts, publishes" />
+            <td className="text-xs text-fg-2">
+              <AgentLinks agents={[{ slug: "max", name: "Max", emoji: "🐻" }]} />
+            </td>
+            <td className="text-xs whitespace-nowrap text-fg-2">2h ago</td>
+            <td className="text-right whitespace-nowrap">
+              <Button size="sm" variant="quiet" icon="archive">archive</Button>
+            </td>
+          </Tr>
+          <Tr dim>
+            <TitleCell href="/ui" title="weekly-report" tags={<Tag>paused</Tag>} sub="every Monday at 8" />
+            <td className="text-xs text-fg-2">
+              <AgentLinks agents={[]} />
+            </td>
+            <td className="text-xs whitespace-nowrap text-fg-2">3d ago</td>
+            <td />
+          </Tr>
+        </Table>
+      </Panel>
     </div>
   );
 }

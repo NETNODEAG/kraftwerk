@@ -3,7 +3,7 @@ import type { BundleDetail, ConceptDetail, KnowledgeIndex } from "./types";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { api, failure, useApi } from "./api";
 import { navigate, Icon, Link, LocalNav } from "./shared";
-import { Button, cn, Dot, EmptyState, Fact, Facts, Hint, ListRow, Notice, Panel, SideHead, SideList, SideNote, Tabs, Tag, TextField, Title } from "./ui";
+import { Button, cn, Dot, EmptyState, Fact, Facts, Hint, ListRow, Notice, Panel, Pre, SideHead, SideList, SideNote, Tabs, Tag, TextField, Title, Loading } from "./ui";
 import { exportBundlePdf } from "./export";
 // The rich-text editor (MDXEditor + CodeMirror) is heavy: loaded the first time a page is edited as a document.
 const DocEditor = lazy(() => import("./editor").then((m) => ({ default: m.DocEditor })));
@@ -70,7 +70,7 @@ export function KnowledgeScreen({ bundle, conceptId }: { bundle?: string; concep
         ) : creating || (data && !latest) ? (
           <KnowledgeHome />
         ) : (
-          <EmptyState>loading…</EmptyState>
+          <Loading />
         )}
       </div>
     </div>
@@ -134,10 +134,6 @@ const statusTone = (status: string) => (status === "deprecated" || status === "s
  * the full screen.
  */
 const useEmbedded = (): boolean => useContext(LocalNav) !== null;
-
-/** A small note under a panel's content: what the view is, where it saves. */
-/** Raw text (a log, a source file) in a panel. */
-const PRE = "m-0 max-h-[560px] overflow-auto px-[18px] py-3.5 font-mono text-xs leading-[1.55] break-words whitespace-pre-wrap text-fg-2";
 
 /** Route segment that selects the activity tab (#/knowledge/<bundle>/@activity). */
 const ACTIVITY_ID = "@activity";
@@ -207,7 +203,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
     if (onRemoved) onRemoved();
     else navigate("/knowledge", { replace: true });
   }
-  if (!data) return <EmptyState>loading…</EmptyState>;
+  if (!data) return <Loading />;
   if ("error" in data) return <EmptyState icon="menu_book">bundle not found</EmptyState>;
 
   const tab = conceptId === ACTIVITY_ID ? "activity" : "pages";
@@ -355,7 +351,7 @@ function ActivityPanel({ name, log }: { name: string; log: string }) {
       }
     >
       {raw || days.length === 0 ? (
-        <pre className={PRE}>{log}</pre>
+        <Pre className="max-h-[560px]">{log}</Pre>
       ) : (
         <div className="pt-0.5 pb-2.5">
           {days.map((d, n) => (
@@ -662,7 +658,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
   }
 
   if (gone) return <EmptyState icon="description">concept not found</EmptyState>;
-  if (!concept) return <EmptyState>loading…</EmptyState>;
+  if (!concept) return <Loading />;
 
   const status =
     state === "saving" ? "saving…" : state === "unsaved" ? "unsaved changes" : state === "error" ? `not saved — ${error}` : "all changes saved";

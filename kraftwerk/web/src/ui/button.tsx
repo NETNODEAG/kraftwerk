@@ -8,7 +8,8 @@ import { cn } from "./cn";
  * - secondary: a real action next to it (hairline)
  * - quiet: everything else (text only, a tint on hover)
  * plus `danger` for what deletes or stops. All share the control radius;
- * pills are for status labels only. `href` makes it a hash link.
+ * pills are for status labels only. `href` makes it a hash link; with
+ * `external` it is a plain link that opens in a new tab (a raw file, the cloud).
  */
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 
@@ -46,8 +47,9 @@ export function Button({
   children,
   className,
   href,
+  external,
   ...rest
-}: Common & { href?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
+}: Common & { href?: string; external?: boolean } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
   const inner = (
     <>
       {(icon || busy) && <Icon name={busy ? "progress_activity" : icon!} className="ms-sm" />}
@@ -55,6 +57,12 @@ export function Button({
     </>
   );
   const cls = buttonClass(variant, size, className);
+  if (href && external)
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={cls} title={rest.title} aria-label={rest["aria-label"]} onClick={rest.onClick as MouseEventHandler<HTMLAnchorElement> | undefined}>
+        {inner}
+      </a>
+    );
   if (href)
     return (
       <Link href={href} className={cls} title={rest.title} aria-label={rest["aria-label"]} onClick={rest.onClick as MouseEventHandler<HTMLAnchorElement> | undefined}>

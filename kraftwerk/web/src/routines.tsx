@@ -3,7 +3,7 @@ import { api, failure, useApi, type ApiResult } from "./api";
 import { refreshAttention } from "./attention";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { Icon, Link, fmtWhen, navigate, useFeatures } from "./shared";
-import { Button, EmptyState, Notice, Select, Tag, TextArea, TextField } from "./ui";
+import { Button, EmptyState, Notice, Select, Tag, TextArea, TextField, Loading } from "./ui";
 
 /**
  * A routine on Artifacts' right column and in the routines overview,
@@ -134,7 +134,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
       if (r && res.data.chatId) navigate(runHref(r, res.data.chatId));
     });
 
-  if (!form) return <EmptyState className="my-auto">loading…</EmptyState>;
+  if (!form) return <Loading className="my-auto" />;
 
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   // An agent's own routine always asks its agent and runs in no project; the workspace's names both.

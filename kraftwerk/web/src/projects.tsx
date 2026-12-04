@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import type {
+  BoardSummary,
   ChatAgentId,
   ChatMeta,
   LinkState,
@@ -15,7 +16,7 @@ import { api, failure, useApi } from "./api";
 import { ChatThread } from "./chat";
 import { EFFORTS, Icon, Link, navigate, fmtAgo, PROJECT_ASSISTANT, useFeatures } from "./shared";
 import { SessionHome, createSession } from "./session-home";
-import { Avatar, Button, Dot, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Page, Panel, PanelRow, PanelRows, Select, SideHead, SideList, SideNote, Tag, TextArea, TextField, Title, type DotTone } from "./ui";
+import { Button, Dot, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Panel, PanelRow, PanelRows, Select, SideHead, SideList, SideNote, Tag, TextArea, TextField, Title, type DotTone, Loading } from "./ui";
 
 /**
  * Projects: a goal with everything the agents need to reach it in one
@@ -136,9 +137,9 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
         )}
       </EmptyState>
     );
-  else if (!view) main = <EmptyState>loading…</EmptyState>;
+  else if (!view) main = <Loading />;
   else if (mode === "new" || (mode === "home" && projects.length === 0)) main = <NewProject root={view.root} onCreated={reload} />;
-  else if (mode === "home") main = <EmptyState>loading…</EmptyState>;
+  else if (mode === "home") main = <Loading />;
   else if (slug && !current) main = <EmptyState icon="folder_off">no project named {slug}</EmptyState>;
   else if (mode === "chat" && slug && chatId === "new") main = <ProjectHome key={slug} slug={slug} title={current?.title ?? slug} />;
   else if (mode === "chat" && slug && chatId)
@@ -150,7 +151,7 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
   else if (mode === "info" && slug) main = <ProjectPage key={slug} slug={slug} onChanged={reload} />;
   // The project's own Home: everything in it, the same stream as #/. A new session starts at /chat/new.
   else if (slug) main = <ArtifactsScreen key={slug} title={current?.title ?? slug} />;
-  else main = <EmptyState>loading…</EmptyState>;
+  else main = <Loading />;
 
   return (
     <div className={`runs-screen agents-screen projects-screen ${slug && current ? "in-project" : ""}`}>
@@ -335,17 +336,17 @@ function ProjectChatMain({ chatId, title, goal }: { chatId: string; title: strin
   const channels = useApi("channels.list", channelSlug ? {} : null, { interval: 4000 });
   const agents = useApi("agents.list", channelSlug || agentSlug ? {} : null, { interval: 8000 });
   if (gone) return <EmptyState icon="chat_error">chat not found</EmptyState>;
-  if (!scope) return <EmptyState>loading…</EmptyState>;
+  if (!scope) return <Loading />;
   if (channelSlug) {
     const channel = channels?.channels.find((c) => c.slug === channelSlug);
-    if (!channels) return <EmptyState>loading…</EmptyState>;
+    if (!channels) return <Loading />;
     if (!channel) return <EmptyState icon="forum">channel #{channelSlug} is gone — its definition under channels/ was removed</EmptyState>;
     return <ChatThread key={`${chatId}:channel`} id={chatId} channel={channel} agents={agents?.agents ?? []} />;
   }
   if (agentSlug) {
     // An agent's chat filed under the project: the agent speaks, the project is around it.
     const a = agents?.agents.find((x) => x.slug === agentSlug);
-    if (!agents) return <EmptyState>loading…</EmptyState>;
+    if (!agents) return <Loading />;
     return <ChatThread key={`${chatId}:${gen}`} id={chatId} agentName={a ? `${a.emoji || "🤖"} ${a.name}` : agentSlug} agentDescription={a?.description} onConverted={() => setGen((g) => g + 1)} />;
   }
   return <ChatThread key={`${chatId}:${gen}`} id={chatId} agentName={title} agentDescription={goal} onConverted={() => setGen((g) => g + 1)} />;
@@ -528,7 +529,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
   };
 
   if (gone) return <EmptyState icon="folder_off">project not found</EmptyState>;
-  if (!project) return <EmptyState>loading…</EmptyState>;
+  if (!project) return <Loading />;
 
   const text = (key: TextKey): string => drafts[key] ?? project[key] ?? "";
   const dirty = TEXT_KEYS.some((key) => drafts[key] !== undefined && differs(key, drafts[key]!, project));
@@ -634,6 +635,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
                       onChange={(target, remove) => void linkChange(slug, l.kind, target, remove, (p) => { show(p); void onChanged(); }, setError)}
                     />
                   ))}
+                  {features.boards && <BoardLinkRow project={slug} saving={saving} onError={setError} />}
                 </PanelRows>
               </div>
             </section>
@@ -776,14 +778,17 @@ function LinkRow({
   links,
   saving,
   onChange,
+  load,
 }: {
-  kind: LinkKind;
+  kind: LinkKind | "boards";
   label: string;
   icon: string;
   href?: (slug: string) => string;
   links: LinkState[];
   saving: boolean;
   onChange: (target: string, remove: boolean) => void;
+  /** Where the picker's candidates come from when the kind is not one of project.yml's lists. */
+  load?: () => Promise<Option[]>;
 }) {
   const [adding, setAdding] = useState(false);
   const [options, setOptions] = useState<Option[] | null>(null);
@@ -792,12 +797,13 @@ function LinkRow({
   useEffect(() => {
     if (!adding || options) return;
     let alive = true;
-    loadOptions(kind)
+    (load ? load() : loadOptions(kind as LinkKind))
       .then((o) => alive && setOptions(o))
       .catch(() => alive && setOptions([]));
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adding, options, kind]);
 
   const linked = new Set(links.map((l) => l.slug));
@@ -861,6 +867,7 @@ function LinkRow({
                   onClick={() => {
                     onChange(pick, false);
                     setPick("");
+                    setOptions(null);
                     setAdding(false);
                   }}
                 >
@@ -874,6 +881,57 @@ function LinkRow({
           </span>
         )}
     </PanelRow>
+  );
+}
+
+/**
+ * The workspace boards linked to the project, among its other links. The
+ * link is kept on the board (its board.md `projects:`), not in project.yml:
+ * the board stays where it is and the project lists it with its own. Only
+ * workspace boards link — a board of the cloud or of another project does not.
+ */
+function BoardLinkRow({ project, saving, onError }: { project: string; saving: boolean; onError: (message: string) => void }) {
+  const [boards, setBoards] = useState<BoardSummary[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const workspaceBoards = useCallback(async () => (await api.call("boards.list", {})).boards.filter((b) => !b.cloud && !b.project), []);
+  useEffect(() => {
+    let alive = true;
+    workspaceBoards()
+      .then((b) => alive && setBoards(b))
+      .catch(() => alive && setBoards([]));
+    return () => {
+      alive = false;
+    };
+  }, [project, workspaceBoards]);
+
+  const change = async (board: string, remove: boolean) => {
+    setBusy(true);
+    try {
+      // The board as it is now: its list of projects may have changed since this page loaded.
+      const b = (await workspaceBoards()).find((x) => x.board === board);
+      if (!b) throw new Error(`no workspace board "${board}"`);
+      const projects = remove ? (b.projects ?? []).filter((p) => p !== project) : [...new Set([...(b.projects ?? []), project])];
+      const r = await api.request("boards.save", { board, query: {}, body: { projects } });
+      if (!r.ok) throw new Error(failure(r));
+      setBoards(await workspaceBoards());
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <LinkRow
+      kind="boards"
+      label="boards"
+      icon="view_kanban"
+      href={(s) => `/boards/${encodeURIComponent(s)}`}
+      links={(boards ?? []).filter((b) => b.projects?.includes(project)).map((b) => ({ slug: b.board, found: true, label: b.title }))}
+      saving={saving || busy}
+      onChange={(target, remove) => void change(target, remove)}
+      load={async () => (await workspaceBoards()).map((b) => ({ slug: b.board, hint: b.title }))}
+    />
   );
 }
 

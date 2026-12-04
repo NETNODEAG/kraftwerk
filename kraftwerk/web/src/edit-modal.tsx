@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useCallback } from "react";
 import { isEditPath, navigate } from "./shared";
-import { IconButton } from "./ui";
+import { Modal } from "./ui";
 import { NewProjectPage, ProjectPage } from "./projects";
 import { AgentEditor, AgentView } from "./agents";
 import { ChannelEditPage } from "./channels";
@@ -32,33 +32,11 @@ export function editScreenOf(path: string): React.ReactNode | null {
 }
 
 export function EditModal({ back, children }: { back: string; children: React.ReactNode }) {
-  const close = () => navigate(back);
-  useEffect(() => {
-    // Escape closes, also from inside a field (the forms autofocus their first
-    // one) — unless the palette is up, which takes its own escape.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".palette-backdrop")) return;
-      e.preventDefault();
-      close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = useCallback(() => navigate(back), [back]);
   return (
-    <div
-      className="fixed inset-0 z-40 flex animate-fade items-start justify-center bg-black/38 px-4 pt-[6vh] pb-4 max-[800px]:p-0"
-      onMouseDown={close}
-    >
-      <div
-        className="edit-modal relative max-h-[88dvh] w-[min(960px,100%)] animate-modal overflow-y-auto rounded-card border border-line bg-surface shadow-modal max-[800px]:max-h-dvh max-[800px]:rounded-none"
-        role="dialog"
-        aria-label="edit"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <IconButton icon="close" label="close (esc)" className="absolute top-3 right-3 z-1 rounded-full" onClick={close} />
-        {/* runs-main: the screens rendered here still lean on its descendant rules until phase 4. */}
-        <div className="runs-main min-w-0 pt-[18px] pr-12 pb-10 pl-6">{children}</div>
-      </div>
-    </div>
+    <Modal page label="edit" className="edit-modal" onClose={close}>
+      {/* runs-main: the screens rendered here still lean on its descendant rules until phase 4. */}
+      <div className="runs-main min-w-0 pt-[18px] pr-12 pb-10 pl-6">{children}</div>
+    </Modal>
   );
 }

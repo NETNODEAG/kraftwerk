@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
 import { fmtAgo, Icon } from "./shared";
-import { Button, EmptyState, ListRow, Notice, Page, PageHeader, Panel } from "./ui";
+import { Button, EmptyState, ListRow, Notice, Page, PageHeader, Panel, Loading } from "./ui";
 
 /**
  * Trash (#/trash): what was deleted anywhere in the inspector or the CLI
@@ -97,7 +97,7 @@ export function TrashScreen() {
       />
       {error && <Notice tone="bad">{error}</Notice>}
 
-      {!data && !error && <Panel><EmptyState>loading…</EmptyState></Panel>}
+      {!data && !error && <Panel><Loading /></Panel>}
       {data && entries.length === 0 && (
         <Panel><EmptyState icon="delete">The trash is empty. What you delete lands here first.</EmptyState></Panel>
       )}

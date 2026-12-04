@@ -1,7 +1,6 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
 import { api, failure, useApi } from "./api";
 import { FileBrowser } from "./files";
 import { linkRefs } from "./refs";
@@ -20,6 +19,7 @@ import {
   Hint,
   IconButton,
   ListRow,
+  Modal,
   Notice,
   Page,
   Panel,
@@ -31,6 +31,7 @@ import {
   TextArea,
   TextField,
   Title,
+  Loading,
 } from "./ui";
 import type { BoardSummary, Column, TaskSession, TaskSummary } from "./types";
 
@@ -190,7 +191,7 @@ export function BoardPage({ project, board }: BoardAt) {
     navigate(project ? `/projects/${enc(project)}` : "/boards", { replace: true });
   };
 
-  if (!data) return <EmptyState>loading…</EmptyState>;
+  if (!data) return <Loading />;
 
   return (
     <div className="chat-main flex min-h-0 flex-col gap-3">
@@ -410,15 +411,6 @@ function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; columns: 
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   const create = async () => {
     const t = title.trim();
     if (!t || busy) return;
@@ -428,20 +420,14 @@ function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; columns: 
     if (!r.ok) return setError(failure(r));
     onClose();
   };
-  return createPortal(
-    <div className="fixed inset-0 z-40 flex animate-fade items-start justify-center bg-black/38 px-4 pt-[12vh] pb-4" onMouseDown={onClose}>
+  return (
+    <Modal label="new task" title="New task" width={520} onClose={onClose}>
       <form
-        role="dialog"
-        aria-label="new task"
-        className="relative w-[min(520px,100%)] animate-modal rounded-card border border-line bg-surface p-5 shadow-modal"
-        onMouseDown={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault();
           void create();
         }}
       >
-        <IconButton icon="close" label="close (esc)" className="absolute top-3 right-3 rounded-full" onClick={onClose} />
-        <h2 className="m-0 mb-4 text-base font-semibold text-fg">New task</h2>
         <FormStack>
           <Field label="title">
             <TextField autoFocus value={title} aria-label="new task title" placeholder="what is to be done" disabled={busy} onChange={(e) => setTitle(e.target.value)} />
@@ -483,8 +469,7 @@ function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; columns: 
           </div>
         </FormStack>
       </form>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
@@ -755,7 +740,7 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
   // A cloud board names the people on the workspace (server/cloud-boards.ts).
   const people = (boardData as { people?: { id: string; handle: string }[] } | null)?.people ?? [];
 
-  if (!detail) return <EmptyState>loading…</EmptyState>;
+  if (!detail) return <Loading />;
   const done = doneColumn(columns);
   const column = columns.find((c) => c.slug === detail.status);
   const commit = (field: "title" | "due" | "tags", value: string | null) => {
@@ -1124,7 +1109,7 @@ export function BoardSettings({ project, board }: BoardAt) {
   };
 
   if (gone) return <EmptyState icon="view_kanban">{gone}</EmptyState>;
-  if (!loaded) return <EmptyState>loading…</EmptyState>;
+  if (!loaded) return <Loading />;
   const team = (agents?.agents ?? []).filter((a) => !a.archived);
   const linkable = (projectList?.projects ?? []).filter((p) => p.status !== "archived" || linked.includes(p.slug));
 
@@ -1263,7 +1248,7 @@ export function BoardsScreen({ seg, project }: { seg: string[]; project?: string
         {data.error && !/are off/.test(data.error) ? <span className="text-bad">{data.error}</span> : <>Boards are off. Turn them on in <a href="#/settings">settings</a> or add a <code>boards:</code> block to kraftwerk.yml.</>}
       </EmptyState>
     );
-  else if (!data) main = <EmptyState>loading…</EmptyState>;
+  else if (!data) main = <Loading />;
   else if (data.error) main = <EmptyState icon="view_kanban"><span className="text-bad">{data.error}</span></EmptyState>;
   else if (creating) main = <NewBoard root={data.root} project={project} />;
   else if (!board && project) main = own.length === 0 && linkedHere.length === 0 ? <ProjectBoardsLanding slug={project} /> : <Redirect to={boardHref(where(own[0] ?? linkedHere[0]))} />;

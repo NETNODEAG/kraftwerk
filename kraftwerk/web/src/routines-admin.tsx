@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useApi } from "./api";
-import { Modal } from "./new-thing";
-import { fmtWhen, Icon, Link, navigate, useHashPath } from "./shared";
+import { fmtWhen, Link, navigate, useHashPath } from "./shared";
 import { NEW_ROUTINE, RoutinePreview, WORKSPACE_ROUTINES, routineWhen, routineWho, runHref, type ListedRoutine } from "./routines";
-import { Button, EmptyState, Page, PageHeader, Panel, Tag, TextField } from "./ui";
+import { Button, Modal, Tag, Tr, TitleCell, AdminList } from "./ui";
 
 const HERE = "/settings/routines";
 /** Where a routine opens: in a window over this list, so the overview stays. */
@@ -32,47 +31,27 @@ export function RoutinesAdmin() {
   const firing = all.filter((r) => r.enabled && r.nextRunAt).length;
 
   return (
-    <Page className="max-w-[1160px] px-6 py-6">
-      <PageHeader
-        icon={<Icon name="schedule" className="text-[28px] text-fg-2" />}
+    <>
+      <AdminList
+        icon="schedule"
         title="Routines"
         sub={data ? `${all.length} routine${all.length === 1 ? "" : "s"} · ${firing} scheduled on this machine` : undefined}
-        actions={
-          <>
-            {all.length > 0 && <TextField aria-label="filter routines" placeholder="filter" value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
-            <Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>new routine</Button>
-          </>
-        }
-      />
-      <Panel>
-        {!data ? (
-          <EmptyState>loading…</EmptyState>
-        ) : all.length === 0 ? (
-          <EmptyState icon="schedule">No routines yet. Create the first one with "new routine".</EmptyState>
-        ) : shown.length === 0 ? (
-          <EmptyState>No routine matches "{q}".</EmptyState>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="routines-admin w-full border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-                  <th>routine</th>
-                  <th>who</th>
-                  <th>project</th>
-                  <th>schedule</th>
-                  <th>runs on</th>
-                  <th>last run</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <Row key={`${r.owner}:${r.id}`} r={r} projectTitle={r.project ? title(r.project) : undefined} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+        filterLabel="filter routines"
+        q={q}
+        onQ={setQ}
+        action={<Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>new routine</Button>}
+        loading={!data}
+        total={all.length}
+        shown={shown.length}
+        empty={<>No routines yet. Create the first one with "new routine".</>}
+        noMatch={<>No routine matches "{q}".</>}
+        name="routines-admin"
+        columns={["routine", "who", "project", "schedule", "runs on", "last run"]}
+      >
+        {shown.map((r) => (
+          <Row key={`${r.owner}:${r.id}`} r={r} projectTitle={r.project ? title(r.project) : undefined} />
+        ))}
+      </AdminList>
       {owner && id && (
         <Modal label="routine" title={id === NEW_ROUTINE && owner === WORKSPACE_ROUTINES ? "New routine" : (all.find((r) => r.owner === owner && r.id === id)?.name ?? "Routine")} onClose={() => navigate(HERE)}>
           <div className="-m-3">
@@ -87,21 +66,14 @@ export function RoutinesAdmin() {
           </div>
         </Modal>
       )}
-    </Page>
+    </>
   );
 }
 
 function Row({ r, projectTitle }: { r: ListedRoutine; projectTitle?: string }) {
   return (
-    <tr className={`border-t border-line align-top [&>td]:px-[18px] [&>td]:py-3 ${r.enabled ? "" : "opacity-60"}`} data-routine={`${r.owner}:${r.id}`}>
-      <td className="max-w-[340px]">
-        <Link href={openHref(r.owner, r.id)} className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent">
-          <span className="flex items-center gap-2 font-medium">
-            {r.name} {!r.enabled && <Tag>paused</Tag>} {r.private && <Tag>private</Tag>}
-          </span>
-          <span className="line-clamp-2 text-xs text-fg-2">{r.prompt}</span>
-        </Link>
-      </td>
+    <Tr dim={!r.enabled} data-routine={`${r.owner}:${r.id}`}>
+      <TitleCell href={openHref(r.owner, r.id)} title={r.name} tags={<>{!r.enabled && <Tag>paused</Tag>} {r.private && <Tag>private</Tag>}</>} sub={r.prompt} />
       <td className="whitespace-nowrap">
         {routineWho(r)}
         {r.owner !== WORKSPACE_ROUTINES && <div className="text-xs text-fg-2">the agent's own</div>}
@@ -127,6 +99,6 @@ function Row({ r, projectTitle }: { r: ListedRoutine; projectTitle?: string }) {
         {r.awaitingApproval && r.lastChatId && <div><Tag href={runHref(r, r.lastChatId)} tone="bad">needs approval</Tag></div>}
         {r.lastError && <div title={r.lastError}><Tag tone="bad">error</Tag></div>}
       </td>
-    </tr>
+    </Tr>
   );
 }

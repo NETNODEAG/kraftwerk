@@ -5,10 +5,11 @@ import { BundleView } from "./knowledge";
 import { BoardGlance, TaskPage, taskAt, taskHref } from "./boards";
 import { FileBrowser } from "./files";
 import { Overview } from "./overview";
-import { Button, cn, Dot, IconButton, ListRow, Select, Tabs, type DotTone } from "./ui";
+import { Button, Dot, IconButton, ListRow, Select, Tabs } from "./ui";
 import { SessionCrumb } from "./sessions";
 import { VIBE_ATTACH_EVENT, VIBE_SLOT_ID, VibePane, type VibeAttachment } from "./vibeables";
 import { WorkflowView } from "./workflow-view";
+import { runTone } from "./runs";
 import { RunForm } from "./run-launcher";
 import { routineWho } from "./routines";
 import { BROWSE_EVENT, ContextBrowser } from "./context-browser";
@@ -673,9 +674,4 @@ function PinApp({ options, onPin }: { options: string[]; onPin: (slug: string) =
       </Select>
     </div>
   );
-}
-
-/** A run's status as a dot. */
-function runTone(status?: string): DotTone {
-  return status === "ok" ? "ok" : status === "failed" ? "bad" : status === "running" ? "working" : "idle";
 }

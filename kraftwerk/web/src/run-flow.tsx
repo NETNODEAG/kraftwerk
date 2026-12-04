@@ -5,7 +5,7 @@ import type { PhaseView, RunDetail } from "./types";
 import { useIsDark } from "./editor";
 import { RunStatus, runTone } from "./runs";
 import { Elapsed, Icon, fmtCost, fmtDuration, fmtTokens } from "./shared";
-import { cn, Dot, Eyebrow, Hint, Tag } from "./ui";
+import { cn, Dot, Eyebrow, Hint, Pre, Stat, Tag } from "./ui";
 
 /*
  * A run as a flow diagram: one node per phase, in the order the run takes
@@ -185,17 +185,6 @@ export default function RunFlow({ run }: { run: RunDetail }) {
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <Eyebrow className="mb-px block">{label}</Eyebrow>
-      <div className="font-mono text-sm tabular-nums text-fg">{children}</div>
-    </div>
-  );
-}
-
-const OUT = "m-0 max-h-56 overflow-auto rounded-control bg-surface-2 px-3 py-2 font-mono text-[11.5px] leading-[1.5] break-words whitespace-pre-wrap text-fg-2";
-
 function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: number; following: boolean }) {
   return (
     <div className="flex flex-col gap-3.5 px-[18px] py-4">
@@ -229,14 +218,14 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
         <Hint>Not started yet.</Hint>
       ) : (
         <div className="flex flex-wrap gap-x-6 gap-y-3">
-          <Fact label="duration">{p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null ? fmtDuration(p.durationMs) : "–"}</Fact>
-          {p.attempts > 1 && <Fact label="attempts">{p.attempts}</Fact>}
+          <Stat label="duration">{p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null ? fmtDuration(p.durationMs) : "–"}</Stat>
+          {p.attempts > 1 && <Stat label="attempts">{p.attempts}</Stat>}
           {p.kind === "agent" && p.tokensIn != null && (
-            <Fact label="tokens in / out">
+            <Stat label="tokens in / out">
               {fmtTokens(p.tokensIn)} / {fmtTokens(p.tokensOut)}
-            </Fact>
+            </Stat>
           )}
-          {p.costUsd != null && p.costUsd > 0 && <Fact label="cost">{fmtCost(p.costUsd)}</Fact>}
+          {p.costUsd != null && p.costUsd > 0 && <Stat label="cost">{fmtCost(p.costUsd)}</Stat>}
         </div>
       )}
 
@@ -277,13 +266,13 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
       {p.stdout && (
         <div>
           <Eyebrow className="mb-1 block">output</Eyebrow>
-          <pre className={OUT}>{p.stdout}</pre>
+          <Pre boxed className="max-h-56">{p.stdout}</Pre>
         </div>
       )}
       {p.stderr && (
         <div>
           <Eyebrow className="mb-1 block">errors</Eyebrow>
-          <pre className={OUT}>{p.stderr}</pre>
+          <Pre boxed className="max-h-56">{p.stderr}</Pre>
         </div>
       )}
     </div>

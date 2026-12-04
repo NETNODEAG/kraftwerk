@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
-import { fmtAgo, Icon, Link } from "./shared";
-import { Button, EmptyState, Page, PageHeader, Panel, Tag, TextField } from "./ui";
+import { fmtAgo } from "./shared";
+import { Button, Tag, Tr, TitleCell, AgentLinks, AdminList } from "./ui";
 
 type Skill = ApiResult<"skills.list">["skills"][number];
 type Agent = ApiResult<"agents.list">["agents"][number];
@@ -37,75 +37,42 @@ export function SkillsAdmin() {
   const limitedTo = (s: Skill): Agent[] => (agents?.agents ?? []).filter((a) => !a.archived && a.skills?.includes(s.name));
 
   return (
-    <Page className="max-w-[1160px] px-6 py-6">
-      <PageHeader
-        icon={<Icon name="extension" className="text-[28px] text-fg-2" />}
-        title="Skills"
-        sub={data ? `${own} in the workspace${all.length > own ? ` · ${all.length - own} personal` : ""}` : undefined}
-        actions={
-          <>
-            {all.length > 0 && <TextField aria-label="filter skills" placeholder="filter" value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
-            <Button variant="primary" icon="add" href="/agents/chats" title="ask Ralv to make a skill">new skill</Button>
-          </>
-        }
-      />
-      <Panel>
-        {!data ? (
-          <EmptyState>loading…</EmptyState>
-        ) : all.length === 0 ? (
-          <EmptyState icon="extension">No skills yet. Ask Ralv to make the first one with "new skill".</EmptyState>
-        ) : shown.length === 0 ? (
-          <EmptyState>No skill matches "{q}".</EmptyState>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="skills-admin w-full border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-                  <th>skill</th>
-                  <th>source</th>
-                  <th>limited to</th>
-                  <th>changed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((s) => (
-                  <Row key={`${s.source}:${s.agent ?? ""}:${s.name}`} s={s} owner={agentName(s.agent)} limitedTo={agents ? limitedTo(s) : undefined} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-    </Page>
+    <AdminList
+      icon="extension"
+      title="Skills"
+      sub={data ? `${own} in the workspace${all.length > own ? ` · ${all.length - own} personal` : ""}` : undefined}
+      filterLabel="filter skills"
+      q={q}
+      onQ={setQ}
+      action={<Button variant="primary" icon="add" href="/agents/chats" title="ask Ralv to make a skill">new skill</Button>}
+      loading={!data}
+      total={all.length}
+      shown={shown.length}
+      empty={<>No skills yet. Ask Ralv to make the first one with "new skill".</>}
+      noMatch={<>No skill matches "{q}".</>}
+      name="skills-admin"
+      columns={["skill", "source", "limited to", "changed"]}
+    >
+      {shown.map((s) => (
+        <Row key={`${s.source}:${s.agent ?? ""}:${s.name}`} s={s} owner={agentName(s.agent)} limitedTo={agents ? limitedTo(s) : undefined} />
+      ))}
+    </AdminList>
   );
 }
 
 function Row({ s, owner, limitedTo }: { s: Skill; owner?: string; limitedTo?: Agent[] }) {
   const src = SOURCES[s.source];
   return (
-    <tr className="border-t border-line align-top [&>td]:px-[18px] [&>td]:py-3" data-skill={s.name}>
-      <td className="max-w-[420px]">
-        <Link href={`/skills/${encodeURIComponent(s.name)}`} className="flex min-w-0 flex-col gap-0.5 text-fg no-underline hover:text-accent">
-          <span className="font-medium">/{s.name}</span>
-          {s.description && <span className="line-clamp-2 text-xs text-fg-2">{s.description}</span>}
-        </Link>
-      </td>
+    <Tr data-skill={s.name}>
+      <TitleCell wide href={`/skills/${encodeURIComponent(s.name)}`} title={`/${s.name}`} sub={s.description} />
       <td className="whitespace-nowrap text-xs">
         <Tag title={`${src.title} — ${s.dir}`}>{src.label}</Tag>
         {s.source === "agent" && owner && <div className="mt-0.5 text-fg-2">{owner}</div>}
       </td>
       <td className="text-xs text-fg-2" title="agents whose skill allowlist names it; agents without an allowlist may use every skill">
-        {!limitedTo
-          ? ""
-          : limitedTo.length === 0
-            ? "—"
-            : limitedTo.map((a) => (
-                <div key={a.slug}>
-                  <Link href={`/agents/${encodeURIComponent(a.slug)}`}>{a.emoji || "🤖"} {a.name}</Link>
-                </div>
-              ))}
+        <AgentLinks agents={limitedTo} />
       </td>
       <td className="whitespace-nowrap text-xs text-fg-2" title={s.updatedAt}>{fmtAgo(s.updatedAt)}</td>
-    </tr>
+    </Tr>
   );
 }
