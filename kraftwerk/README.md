@@ -943,8 +943,9 @@ are in the overview's session picker, and every recent session names who it
 is with (the assistant, an agent, or coworkers). Its apps (the linked
 vibeables) are cards on the overview, between the composer and the recents:
 pin an app from the apps tab of the project's context column, or unpin it
-there; a card opens the project with the app at full size
-(`#/projects/<slug>?app=<vibeable>`). The project's boards and presentations
+there; a card opens the app in the project's workpane
+(`#/projects/<slug>?app=<vibeable>`), and "focus" there gives it the window:
+the app at full width with its chat and what runs it (`#/vibeables/<slug>`). The project's boards and presentations
 are tabs of the context column — the boards tab shows each board as its
 columns side by side, the presentations tab lists the decks with a "new
 presentation".
@@ -1291,10 +1292,15 @@ what it produces in `files/deliverables/` (or `files/inbox/` without a
 project). Because they are plain folders, agents read and write them like any
 directory, and you can drop files in with Finder.
 
-The **files** page (`#/files`) has the workspace and every project on the
-left, the folder in the middle, and a preview on the right for images, PDFs,
-video, audio, markdown, CSV and text. Drop files anywhere on the list to
-upload. A project's chat has the same browser in its context column. Files
+The file browser works like the Finder's column view: one column per folder,
+the selected file's preview last (images, PDFs, video, audio, markdown, CSV
+and text), arrows to walk, space for Quick Look, return to rename, ⌘⌫ for the
+trash. Drop files anywhere on it to upload into the open folder. It is the
+"Files" view of a place: the workspace's (`#/?view=files`) lists its own
+files and, under "Project files", every project's files as a folder by the
+project's name; a project's shows that project's files. The **files** page
+(`#/files`) has the same browser with the workspace and every project on the
+left. Files
 are versioned in the workspace git; a file over 25 MB stays local, listed in
 the files root's own `.gitignore` and marked "local only". Deleting goes to
 the trash (`trash/files/…`, mirroring the folders).

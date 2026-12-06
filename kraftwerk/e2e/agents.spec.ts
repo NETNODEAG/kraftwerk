@@ -42,15 +42,14 @@ test.describe("general chats landing", () => {
     for (const id of ids) await request.delete(`/api/chats/${id}`);
   });
 
-  test("Ralv's overview: a composer and the recent chats; an open chat is named next to Ralv, without tabs", async ({ page, request }) => {
-    await page.goto("/#/agents/chats");
-    // The rail's row to Ralv is "Chats".
+  test("the workspace's chats: Ralv's composer beside the list; an open chat is named in the title row, without tabs", async ({ page, request }) => {
+    await page.goto("/#/agents/chats?kind=chats");
+    // The rail's "Chats" is the workspace's list filtered to its chats.
     const chatRow = page.locator(".rail").getByRole("link", { name: "Chats", exact: true });
-    await expect(chatRow).toHaveAttribute("href", "#/agents/chats");
+    await expect(chatRow).toHaveAttribute("href", "#/agents/chats?kind=chats");
     await expect(chatRow).toHaveAttribute("aria-current", "page");
-    // Second, after Home and above Today.
-    await expect(page.locator(".rail a").nth(1)).toHaveAttribute("href", "#/agents/chats");
-    await expect(page.locator(".rail a").nth(2)).toHaveAttribute("href", "#/today");
+    // Second, after Home.
+    await expect(page.locator(".rail a").nth(1)).toHaveAttribute("href", "#/agents/chats?kind=chats");
     await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New chat with Ralv");
     await expect(page.getByRole("button", { name: "session with" })).toContainText("Ralv");
 
@@ -60,22 +59,25 @@ test.describe("general chats landing", () => {
     const latest = ((await newer.json()) as { id: string }).id;
     ids.push(latest);
 
-    // The bare route stays on the overview and lists both, newest first, each with Ralv.
+    // The route stays on the composer; the list beside it has both, newest first, with Ralv.
     await page.reload();
-    await expect(page).toHaveURL(/#\/agents\/chats$/);
-    const rows = page.locator("section[aria-label='recent sessions'] .recent-session");
+    await expect(page).toHaveURL(/#\/agents\/chats\?kind=chats$/);
+    const rows = page.getByRole("region", { name: "Contents" }).locator(".artifact-row");
     await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toHaveAttribute("data-chat", latest);
-    await expect(rows.first().locator(".recent-agent")).toHaveText("🎩 Ralv");
-    await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/agents/chats");
+    await expect(rows.first()).toHaveAttribute("data-key", `chats:${latest}`);
+    await expect(rows.first()).toContainText("Ralv");
+    await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/agents/chats?kind=chats");
 
-    await rows.first().locator("a").click();
-    await expect(page).toHaveURL(new RegExp(`#/agents/chats/${latest}$`));
+    // A row opens the chat in the chat column; the list, filtered as it was, stays.
+    await rows.first().click();
+    await expect(page).toHaveURL(new RegExp(`#/agents/chats/${latest}\\?kind=chats$`));
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toHaveAttribute("aria-current", "true");
     await expect(page.locator(".session-tab")).toHaveCount(0);
     await expect(page.locator(".space-title .session-crumb")).toContainText("new chat");
-    // The title leads back to the overview.
+    // The workspace's name leads back to it with nothing open.
     await page.locator(".space-title .project-home-link").click();
-    await expect(page).toHaveURL(/#\/agents\/chats$/);
+    await expect(page).toHaveURL(/#\/$/);
   });
 
   test("a new Ralv chat runs on the agent and model picked, from the choices the agent announces", async ({ page, request }) => {
@@ -117,10 +119,10 @@ test.describe("general chats landing", () => {
       ids.push(id);
 
       await page.goto("/#/agents/chats");
-      const row = page.locator(`section[aria-label='recent sessions'] .recent-session[data-chat='${id}']`);
-      await expect(row.locator(".recent-place")).toHaveText("📁 Chats probe");
-      await expect(row.locator(".recent-agent")).toHaveText("🧭 Assistant");
-      await row.locator("a").click();
+      const row = page.locator(`.artifact-row[data-key='chats:${id}']`);
+      await expect(row).toContainText("📁 Chats probe");
+      await expect(row).toContainText("assistant");
+      await row.click();
       // The context switches to the project: its route, its row in the rail.
       await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${id}$`));
       await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", `#/projects/${PROJECT}`);
@@ -166,10 +168,9 @@ test.describe("agent vibeables", () => {
     expect(readFileSync(path.join(fixture(), "agents", SLUG, "agent.yml"), "utf8")).toMatch(new RegExp(`^vibeables:\\n  - ${APP}$`, "m"));
 
     await page.goto(`/#/agents/${SLUG}/chat/new`);
-    const tab = page.locator(".ctx").getByRole("tab", { name: /apps/ });
-    await expect(tab).toContainText("1");
-    await tab.click();
-    await expect(page.locator(`.ctx a[href='#/vibeables/${APP}']`)).toBeVisible();
+    // What the agent is linked to is in its list.
+    const linked = page.locator(".artifact-row[data-artifact='vibeables']", { hasText: APP });
+    await expect(linked).toBeVisible();
 
     // Unlink in the modal over the chat: the column follows as soon as the modal closes, not on its next tick.
     await page.locator(".space-title .ctx-edit").click();
@@ -180,7 +181,7 @@ test.describe("agent vibeables", () => {
     await expect(modalRow).toContainText("none linked");
     await page.getByRole("button", { name: "close" }).click();
     await expect(page.locator(".edit-modal")).toHaveCount(0);
-    // The tab stays (the same tabs everywhere); its count drops.
-    await expect(page.locator(".ctx").getByRole("tab", { name: /apps/ })).toContainText("0", { timeout: 3_000 });
+    // The list follows.
+    await expect(linked).toHaveCount(0);
   });
 });

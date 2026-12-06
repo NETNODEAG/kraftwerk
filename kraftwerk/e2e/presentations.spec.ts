@@ -26,9 +26,11 @@ test.describe("presentations", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false }, presentations: { enabled: false } } });
   });
 
-  test("the context column and the settings navigation have no presentations until settings turn the feature on", async ({ page }) => {
+  test("the project's list and the settings navigation have no presentations until settings turn the feature on", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
-    await expect(page.getByRole("tab", { name: /presentations/ })).toHaveCount(0);
+    const decksTile = page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only presentations" });
+    await expect(page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only chats" })).toBeVisible();
+    await expect(decksTile).toHaveCount(0);
     await expect(page.locator(".rail a[href='#/presentations']")).toHaveCount(0);
 
     await page.goto("/#/settings");
@@ -40,9 +42,9 @@ test.describe("presentations", () => {
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^presentations: \{\}$/m);
 
     await page.goto(`/#/projects/${project}`);
-    // A project's decks are a tab of its context column; the rail has neither a presentations group nor rows under a project.
+    // A project's decks are a kind of its list; the rail has neither a presentations group nor rows under a project.
     await expect(page.locator(".rail a[href='#/presentations']")).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: /presentations/ })).toBeVisible();
+    await expect(decksTile).toBeVisible();
     await expect(page.locator(".rail [data-nested]")).toHaveCount(0);
     // The settings navigation gets the page too.
     await page.goto("/#/settings");
@@ -51,11 +53,10 @@ test.describe("presentations", () => {
     await expect(page.locator(".settings-nav a[href='#/presentations']")).toHaveAttribute("aria-current", "page");
   });
 
-  test("a deck is created from the project's presentations tab and is a folder; the editor shows its slides", async ({ page }) => {
+  test("a deck is created from the project's list and is a folder; the editor shows its slides", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
-    await page.getByRole("tab", { name: /presentations/ }).click();
-    await expect(page.locator(".ctx").getByText("No presentations linked.")).toBeVisible();
-    await page.locator(".ctx").getByRole("link", { name: "new presentation" }).click();
+    await expect(page.locator(".artifact-row[data-artifact='presentations']")).toHaveCount(0);
+    await page.getByRole("region", { name: "kinds" }).getByRole("link", { name: "new slides" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/new$`));
     await page.getByRole("textbox", { name: "presentation title" }).fill("Town hall");
     await page.getByRole("button", { name: "create presentation" }).click();
@@ -328,9 +329,9 @@ test.describe("presentations", () => {
     await expect(chat).toContainText("Build this presentation from my brief");
     await expect(chat).toContainText("revenue up 12 %");
     await expect(chat).toContainText("churn 2 %");
-    // A reload does not send the brief again: the same chat, opened from the bar, has it once.
+    // A reload does not send the brief again: the deck's chat is beside the slide again (focus mode is the editor with its chat), with the brief once.
     await page.reload();
-    await page.getByRole("button", { name: "chat", exact: true }).click();
+    await expect(page.getByRole("button", { name: "chat", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(chat).toContainText("revenue up 12 %");
     await expect(chat.getByText("Build this presentation from my brief")).toHaveCount(1);
 

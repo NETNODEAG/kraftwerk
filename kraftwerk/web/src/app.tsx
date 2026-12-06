@@ -5,11 +5,15 @@ import { api, useApi, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
 import { Button, cn, Dot, EmptyState, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, CHAT_ROUTES, columnOf, isBoardPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, setExpertMode, startWorkspace, useExpertMode, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
+import { COLUMN_PATH_EVENT, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, setExpertMode, startWorkspace, useExpertMode, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
-import { DashboardScreen } from "./dashboard";
-import { ArtifactPreview, ArtifactsScreen } from "./artifacts";
+import { ArtifactPreview, ArtifactsList } from "./artifacts";
+import { OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, parsePlace, placeOf, placeViewOf, samePlace } from "./place";
+import { aboutOf, pair, usePairs } from "./about";
+import { OpenHere } from "./chat-card";
+import { PlaceTitle } from "./place-title";
+import { FocusBar } from "./focus-bar";
 import { KnowledgeScreen } from "./knowledge";
 import { SkillsScreen } from "./skills";
 import { AgentsScreen } from "./agents";
@@ -23,6 +27,7 @@ import { WorkspacesScreen } from "./workspaces";
 import { GitScreen } from "./git";
 import { ReposScreen } from "./repos";
 import { VibeablesScreen } from "./vibeables";
+import { AppFocus } from "./app-focus";
 import { ProjectsScreen } from "./projects";
 import { EntitiesScreen } from "./entities";
 import { BoardsScreen } from "./boards";
@@ -65,7 +70,7 @@ function SplitHandle({ onResize }: { onResize: (px: number | null) => void }) {
       role="separator"
       aria-orientation="vertical"
       aria-label="resize chat and context"
-      title="drag to resize · double-click for one third · two thirds"
+      title="drag to resize · double-click for the usual split"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const shell = e.currentTarget.closest(".shell") as HTMLElement | null;
@@ -107,13 +112,39 @@ const remember = (key: string, value: string): void => {
   }
 };
 
+/** Below these widths there is no room for the places, then none for the contents either: they wait in the drawer. */
+const NO_RAIL = "(max-width: 1319px)";
+const NO_LIST = "(max-width: 1099px)";
+/** A phone: one column at a time (shell.css has the same number). */
+const PHONE = "(max-width: 800px)";
+const NAV_KEY = "kw-nav";
+
+/** Whether a media query matches, live. */
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const onChange = () => setOn(m.matches);
+    onChange();
+    m.addEventListener("change", onChange);
+    return () => m.removeEventListener("change", onChange);
+  }, [query]);
+  return on;
+}
+
 /**
- * Shell + hash router. Routes: #/ (home: everything in the workspace), #/today (the dashboard), #/runs (redirect to latest
+ * Shell + hash router. Four columns, each with one job: the places (the
+ * workspace, the projects, the agents: `rail.tsx`), what the place you are
+ * in holds (`ArtifactsList`), the chat, and what is beside the chat — the
+ * thing picked from the list, or the place's own overview and files
+ * (`ContextPanel`). The place and the chat are the path, the list's filter
+ * and the pick its query (`place.tsx`).
+ * Routes: #/ (the workspace: its overview and everything in it; #/today is an older name for it), #/runs (redirect to latest
  * run), #/runs/<id>, #/workflows, #/workflows/<slug>[/details | /runs],
  * #/knowledge[/<bundle>[/<concept-path>]], #/skills[/<name>],
  * #/agents[/new | /chats[/new | /<chatId>] | /<slug>[/info | /edit | /chat/<chatId>]],
  * #/repos, #/git, #/settings, #/workspaces.
- * A bare #/agents/<slug> opens the agent's most recent session; the profile
+ * A bare #/agents/<slug> is the agent's composer; the profile
  * lives at /info. Legacy #/team/* and #/chats[/<id>] links still land here.
  * ⌘K opens the agent palette (search.tsx) from anywhere.
  */
@@ -130,27 +161,85 @@ export function App() {
   const [workspaceRootLabel, setWorkspaceRootLabel] = useState("");
   const [workspaceRootAbs, setWorkspaceRootAbs] = useState("");
   const [switcher, setSwitcher] = useState<SwitcherEntry[]>([]);
-  // A conversation route shows the columns: the rail, the conversation, and
-  // its context. Every other route is a page of the workspace (the overview,
-  // workflows, knowledge, …) under the top bar; the conversation keeps its
-  // last path meanwhile and comes back with the next conversation link.
-  // A project's boards (#/projects/<slug>/boards/…) are a page: a board needs the width the conversation column lacks.
+  // A column route shows the four columns; every other route is a page of the workspace (workflows, knowledge,
+  // settings, …) under the top bar. The columns keep their last location meanwhile and come back with the next link into them.
+  // A project's boards and decks (#/projects/<slug>/boards/…) are pages: they need the width. That is focus mode,
+  // and the bar above them says so and leads back (focus-bar.tsx); a deck being presented has the screen to itself.
   const isBoardPage = isBoardPath(path);
   const isDeckPage = isPresentationPath(path);
-  const isChatRoute = CHAT_ROUTES.has(seg[0] ?? "") && !isBoardPage && !isDeckPage;
-  // Home (#/, and #/artifacts as it was called) is everything in the workspace, in the middle column with the rail beside it; the selected thing shows in the right column.
-  const isHome = seg.length === 0 || seg[0] === "artifacts";
-  // Today (#/today) sits there too: the dashboard of what needs you and what happened.
-  const isToday = seg[0] === "today";
-  const inColumn = isHome || isToday;
-  // A project's own page (#/projects/<slug>) is its Home; something picked there (?open=) shows in the right column instead of the project's context.
-  const projectPick = isChatRoute && seg[0] === "projects" && seg.length === 2 && seg[1] !== "new" && new URLSearchParams(hash.split("?")[1] ?? "").has("open");
-  const [chatPath, setChatPath] = useState(() => remembered(CHAT_PATH_KEY, "/agents/chats"));
-  // Editing the thing you talk to (its /info or /edit route) is a modal over the conversation.
-  const editScreen = isChatRoute ? editScreenOf(path) : null;
-  const effChat = isChatRoute && !editScreen ? path : chatPath;
+  // An app's page is its focus mode too (#/vibeables/<slug>): the app, its chat and what runs it.
+  const focusPage = isFocusPath(path) && !(isDeckPage && (seg[4] === "present" || seg[4] === "presenter"));
+  const isColumns = isColumnsPath(path);
+  const [colsAt, setColsAt] = useState(() => remembered(CHAT_PATH_KEY, "/"));
+  // Editing the thing you talk to (its /info or /edit route) is a modal over the columns.
+  const editScreen = isColumns ? editScreenOf(path) : null;
+  // Where the columns are: the hash, or where they were while a modal or a page is up.
+  const effLoc = isColumns && !editScreen ? hash : colsAt;
+  const [effPath] = effLoc.split("?");
+  const at = parsePlace(effLoc);
+  // The workpane shows what is open and nothing else: the chat alone, the thing alone, or both where they belong
+  // together (place.tsx, about.ts). A place with nothing open starts on its composer and its overview. A phone
+  // shows one column at a time anyway, so there every column stays reachable from the bar.
+  const phone = useMedia(PHONE);
+  const beside = besideOf(at);
+  const chatIn = phone || chatShows(at);
+  const pane = phone ? undefined : !chatIn ? "thing" : beside === "none" ? "chat" : "both";
+  // A chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it is about, once.
+  const pairs = usePairs();
+  const openChats = useApi("chats.list", at.chatId ? {} : null, { interval: 30_000 });
+  const landed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!at.chatId) return void (landed.current = undefined);
+    if (landed.current === at.chatId) return;
+    const meta = openChats?.chats.find((c) => c.id === at.chatId);
+    if (!meta) return;
+    landed.current = at.chatId;
+    const about = aboutOf(meta, pairs);
+    // Appended, not rebuilt: the link's own parameters (?focus=) stay.
+    if (about && at.open === undefined) navigate(`${effLoc}${effLoc.includes("?") ? "&" : "?"}open=${encodeURIComponent(about)}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at.chatId, openChats]);
+  // A chat started from the composer while a thing is open is about that thing: it opens beside it, and they stay together.
+  const openBeside = (href: string): boolean => {
+    const [to] = href.split("?");
+    const id = chatOfPath(to);
+    const thing = at.open && !isContextView(at.open) ? at.open : undefined;
+    if (!id || !thing || at.talking) return false;
+    pair(id, thing);
+    navigate(samePlace(placeOf(to), at.place) ? at.href({ kind: at.kind, open: thing, path: to }) : `${to}?open=${encodeURIComponent(thing)}`);
+    return true;
+  };
+  // The two lists (places, contents) fold away: the chat and what is beside it take the window. Remembered per browser.
+  const [navOpen, setNavOpen] = useState(() => {
+    try {
+      return localStorage.getItem(NAV_KEY) !== "closed";
+    } catch {
+      return true;
+    }
+  });
+  // A list is a column while it is unfolded and the window has room for it; otherwise it waits in the drawer, which
+  // the title row opens over the columns. shell.css lays the grid out by these two (data-rail, data-list).
+  const railIn = !useMedia(NO_RAIL) && navOpen;
+  const canFold = !useMedia(NO_LIST);
+  const listIn = canFold && navOpen;
+  const [drawer, setDrawer] = useState(false);
+  const toggleNav = () => {
+    setDrawer(false);
+    setNavOpen((o) => {
+      try {
+        localStorage.setItem(NAV_KEY, o ? "closed" : "open");
+      } catch {}
+      return !o;
+    });
+  };
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
   // Phones show one column at a time.
-  const [focus, setFocus] = useState<"side" | "chat" | "context">("chat");
+  const [focus, setFocus] = useState<"side" | "list" | "chat" | "context">("chat");
   const [ctxW, setCtxW] = useState<number | null>(readCtxW);
   const resizeCtx = (px: number | null) => {
     setCtxW(px);
@@ -159,23 +248,36 @@ export function App() {
       else localStorage.setItem(CTX_W_KEY, String(px));
     } catch {}
   };
-  // Picking a conversation (or Home) in the list on a phone opens it.
+  // A pick goes one column on, on a phone: a place shows its list, a chat the conversation, a thing the column beside it.
+  const was = useRef(at);
   useEffect(() => {
-    setFocus((f) => (f === "side" ? "chat" : f));
+    const prev = was.current;
+    was.current = at;
+    setDrawer(false);
+    if (prev.chatId !== at.chatId && at.chatId) setFocus("chat");
+    else if (prev.view !== at.view) setFocus(at.view ? "context" : at.talking || at.composing ? "chat" : "context");
+    else if (prev.open !== at.open && at.open) setFocus("context");
+    else setFocus((f) => (f === "side" ? "list" : f));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
   useEffect(() => {
-    if (isChatRoute && !editScreenOf(path)) {
-      setChatPath(path);
-      remember(CHAT_PATH_KEY, path);
+    if (isColumns && !editScreenOf(path)) {
+      setColsAt(hash);
+      remember(CHAT_PATH_KEY, hash);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
-  // A redirect of the column the hash is not about (see navigate in shared.tsx).
+  // Today was a second row for the workspace's overview; Home is that now, and old links land there.
+  useEffect(() => {
+    if (seg[0] === "today") navigate(`/${hash.includes("?") ? hash.slice(hash.indexOf("?")) : ""}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hash]);
+  // A redirect of the columns while the hash is not about them (see navigate in shared.tsx).
   useEffect(() => {
     const onPath = (e: Event) => {
       const to = (e as CustomEvent<string>).detail;
       if (columnOf(to) === "chat") {
-        setChatPath(to);
+        setColsAt(to);
         remember(CHAT_PATH_KEY, to);
       } else window.location.replace(`#${to}`);
     };
@@ -213,11 +315,12 @@ export function App() {
     link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }, [workspaceName, workspaceIcon]);
 
-  const chatSeg = effChat.split("/").filter(Boolean);
+  const chatSeg = effPath.split("/").filter(Boolean);
   const runsFilter = new URLSearchParams(hash.split("?")[1] ?? "").get("workflow") ?? undefined;
-  // The screens the routes already answer, now placed: conversations in the middle column, everything else as a page.
+  // The chat column: the screens the conversation routes already answer. The workspace itself (#/) talks to Ralv.
   let chatScreen: React.ReactNode;
-  if (chatSeg[0] === "chats") chatScreen = <AgentsScreen seg={chatSeg} />;
+  if (chatSeg.length === 0 || chatSeg[0] === "artifacts" || chatSeg[0] === "today") chatScreen = <AgentsScreen seg={["chats"]} />;
+  else if (chatSeg[0] === "chats") chatScreen = <AgentsScreen seg={chatSeg} />;
   else if (chatSeg[0] === "projects") chatScreen = <ProjectsScreen seg={chatSeg.slice(1)} />;
   else if (chatSeg[0] === "channels") chatScreen = <ChannelsScreen seg={chatSeg.slice(1)} />;
   else chatScreen = <AgentsScreen seg={chatSeg.slice(1)} />;
@@ -229,6 +332,7 @@ export function App() {
   else if (seg[0] === "runs") globalScreen = <LatestRun />;
   else if (seg[0] === "workflows")
     globalScreen = <WorkflowsScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} tab={seg[2] === "details" || seg[2] === "runs" ? seg[2] : "overview"} />;
+  else if (isAppFocusPath(path)) globalScreen = <AppFocus key={seg[1]} slug={decodeURIComponent(seg[1])} />;
   else if (seg[0] === "vibeables") globalScreen = <VibeablesScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
   else if (seg[0] === "knowledge") {
     // Concept ids are paths — everything after the bundle segment.
@@ -270,7 +374,7 @@ export function App() {
   else if (seg[0] === "presentations") globalScreen = <PresentationsScreen seg={seg.slice(1)} />;
 
   // Board and deck pages of a project are not overviews: no settings navigation above them.
-  const subnav = !!globalScreen && !isBoardPage && !isDeckPage && inSettingsSection(path);
+  const subnav = !!globalScreen && !isFocusPath(path) && inSettingsSection(path);
 
   // The workspace colour is the accent: derive the primary roles from it and
   // hand them to the stylesheet ([data-ws-accent] in tokens.css). Set only
@@ -332,32 +436,49 @@ export function App() {
       </header>
       {/* The settings section: its navigation under the top bar, and the page below counts both as the bar above it. */}
       {subnav && <SettingsNav path={path} />}
+      {focusPage && <FocusBar path={path} columns={colsAt} />}
       {globalScreen && (
-        <main className="shell shell-global" style={subnav ? ({ "--topbar-h": "108px" } as CSSProperties) : undefined}>
+        <main className="shell shell-global" style={subnav || focusPage ? ({ "--topbar-h": "108px" } as CSSProperties) : undefined}>
           <ChatAsideHost>{globalScreen}</ChatAsideHost>
         </main>
       )}
       <main
-        className={`shell three${inColumn ? " home" : ""}`}
+        className="shell cols"
         data-focus={focus}
+        data-pane={pane}
+        data-rail={railIn ? undefined : "out"}
+        data-list={listIn ? undefined : "out"}
+        data-drawer={drawer && !railIn ? "open" : undefined}
         hidden={!!globalScreen}
         style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as React.CSSProperties) : undefined}
       >
-        <ConversationsRail chatPath={isHome ? "/" : isToday ? "/today" : effChat} />
-        <section className="col-chat" aria-label={isHome ? "Home" : isToday ? "Today" : "Conversation"}>
-          {isHome ? <ArtifactsScreen /> : isToday ? <DashboardScreen /> : chatScreen}
-          <SplitHandle onResize={resizeCtx} />
-        </section>
-        {/* On Home the right column shows the selected thing instead of a context. */}
-        {isHome || projectPick ? <ArtifactPreview /> : <ContextPanel chatPath={inColumn ? "/" : effChat} workspace={{ name: workspaceName, icon: workspaceIcon }} />}
-        {editScreen && <EditModal back={effChat}>{editScreen}</EditModal>}
+        <PlaceLocation.Provider value={effLoc}>
+          <ConversationsRail chatPath={effPath} />
+          <PlaceTitle workspace={{ name: workspaceName, icon: workspaceIcon }} fold={canFold ? { open: navOpen, toggle: toggleNav } : undefined} drawer={railIn ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />
+          <section className="col-list" aria-label="Contents">
+            <ArtifactsList />
+          </section>
+          {chatIn && (
+            <section className="col-chat" aria-label="Conversation">
+              <OpenHere.Provider value={openBeside}>{chatScreen}</OpenHere.Provider>
+              <SplitHandle onResize={resizeCtx} />
+            </section>
+          )}
+          {/* Beside the chat, or alone: the thing opened from the list, else the place's own context. The context waits hidden with its state (the attached app, the browser). */}
+          {/* A place with nothing open is on its info, and starts there: its composer heads the info (a phone has it in the chat column). */}
+          <ContextPanel chatPath={effPath} hidden={beside === "thing" || (beside === "none" && !phone)} compose={!phone && !at.view && placeViewOf(at) === OVERVIEW_KEY} />
+          {beside === "thing" && <ArtifactPreview />}
+          {drawer && !railIn && <button type="button" className="nav-scrim" aria-label="close the lists" onClick={() => setDrawer(false)} />}
+          {editScreen && <EditModal back={effLoc}>{editScreen}</EditModal>}
+        </PlaceLocation.Provider>
       </main>
       {/* Phones show one column at a time; this picks which. */}
       {!globalScreen && (
         <nav className="places" aria-label="Sections">
-          <button className={focus === "side" ? "active" : ""} onClick={() => setFocus("side")}><Icon name="menu" /> list</button>
+          <button className={focus === "side" ? "active" : ""} onClick={() => setFocus("side")}><Icon name="menu" /> places</button>
+          <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
           <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="forum" /> chat</button>
-          <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> context</button>
+          <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> beside</button>
         </nav>
       )}
     </>

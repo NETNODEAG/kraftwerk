@@ -1,6 +1,8 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useApi } from "./api";
-import { Elapsed, Icon, Link, LocalNav, fmtAgo, navigate, useFeatures, useHashPath, type Features } from "./shared";
+import { Elapsed, Icon, Link, LocalNav, fmtAgo, isFocusPath, navigate, useFeatures, type Features } from "./shared";
+import { chatOfPath, chatShows, isContextView, placeCompose, placeHome, placeNewChat, placeOf, samePlace, usePlace, type Place, type PlaceState } from "./place";
+import { aboutOf, pair, thingOf, unpair, usePairs } from "./about";
 import { PlacesMap, type MapPlace } from "./places-map";
 import { EventsCalendar, type CalEvent } from "./events-calendar";
 import { BoardGlance, TaskPage, boardHref } from "./boards";
@@ -12,7 +14,6 @@ import { RunDetailView } from "./runs";
 import { BundleView } from "./knowledge";
 import { RepoPage } from "./repos";
 import { SkillView } from "./skills";
-import { ChatThread } from "./chat";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { chatHref, chatOwner } from "./dashboard";
@@ -21,17 +22,15 @@ import { Button, cn, Dot, EmptyState, Eyebrow } from "./ui";
 import type { EntitiesView, EntityBase } from "./types";
 
 /**
- * Home (#/, once #/artifacts): everything in the workspace, in one stream — chats, workflows,
- * their runs, routines, knowledge, skills, apps (vibeables), presentations, boards, repositories,
- * contacts, places and events, the
- * workspace's and every project's — newest first, like a desktop app's
- * artifacts page. What is going on right now (a run under way or waiting for a
- * decision, a chat whose agent is working or asks for approval) is pinned on
- * top under "Now". The tiles on top, in three groups (what you work with, what
- * came out, what the agents know), are the filter (one kind each, pressed
- * again for everything) and each has a + to make a new one; the search goes
- * by title. A row selects the thing: it shows in the right column (`ArtifactPreview`, #/?open=<key>), whose "open"
- * leads to where it lives. Only the kinds whose feature is on show.
+ * What a place holds, in one stream (the shell's second column, `ArtifactsList`): for the workspace everything
+ * in it — chats, workflows, their runs, routines, knowledge, skills, apps (vibeables), presentations, boards,
+ * repositories, contacts, places and events, its own and every project's — for a project or an agent what is
+ * theirs, newest first. What is going on right now (a run under way or waiting for a decision, a chat whose
+ * agent is working or asks for approval) is pinned on top under "Now". The tiles on top, in three groups (what
+ * you work with, what came out, what the agents know), are the filter (one kind each, pressed again for
+ * everything) and each has a + to make a new one; the filter field goes by title. A chat row opens the
+ * conversation in the chat column; every other row selects the thing, which shows beside the chat
+ * (`ArtifactPreview`, `?open=<key>`) with "open" leading to where it lives. Only the kinds whose feature is on show.
  */
 type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "boards" | "repos" | "contacts" | "places" | "events";
 
@@ -49,7 +48,7 @@ const justMade = new Set<string>();
 /** What the "+" of a kind says when it opens a window. */
 const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: "describe a workflow and Ralv makes it", skills: "describe a skill and Ralv makes it", runs: "run a workflow", tasks: "add a task to a board" };
 
-const KINDS: { id: Kind; group: Group; label: string; one: string; icon: string; hue: string; newHref: string; newTitle?: string }[] = [
+const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where the label does not fit. */ short?: string; one: string; icon: string; hue: string; newHref: string; newTitle?: string }[] = [
   // Chats are here to try out: the rail keeps listing them too. A row shows the conversation itself in the right column.
   { id: "chats", group: "create", label: "Chats", one: "Chat", icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: "new chat" },
   // Workflows have no form of their own: Ralv (or the CLI) writes them.
@@ -60,11 +59,11 @@ const KINDS: { id: Kind; group: Group; label: string; one: string; icon: string;
   { id: "routines", group: "create", label: "Routines", one: "Routine", icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
   { id: "boards", group: "create", label: "Boards", one: "Board", icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
   // A run is started from its workflow: the + leads to them.
-  { id: "runs", group: "results", label: "Workflow runs", one: "Workflow run", icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: "pick a workflow to run" },
+  { id: "runs", group: "results", label: "Workflow runs", short: "Runs", one: "Workflow run", icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: "pick a workflow to run" },
   // A task is added on its board: the + leads to them.
   { id: "tasks", group: "results", label: "Tasks", one: "Task", icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: "pick a board to add a task" },
-  { id: "presentations", group: "results", label: "Presentations", one: "Slides", icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
-  { id: "vibeables", group: "results", label: "Apps", one: "App", icon: "web", hue: "#2563eb", newHref: "/vibeables" },
+  { id: "presentations", group: "results", label: "Presentations", short: "Slides", one: "Slides", icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
+  { id: "vibeables", group: "results", label: "Apps", one: "App", icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
   { id: "knowledge", group: "context", label: "Knowledge", one: "Knowledge bundle", icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
   { id: "repos", group: "context", label: "Repos", one: "Repository", icon: "source", hue: "#475569", newHref: "/repos", newTitle: "clone a repository" },
   { id: "contacts", group: "context", label: "Contacts", one: "Contact", icon: "person", hue: "#7c3aed", newHref: "/contacts/new" },
@@ -79,6 +78,8 @@ interface Item {
   /** Where it lives, for "open"; absent when it lives right here (a workspace routine). */
   href?: string;
   project?: string;
+  /** The agent or channel it belongs to ("agent:<slug>", "channel:<slug>"): an agent's sessions and routines, a channel's conversation. */
+  owner?: string;
   updatedAt?: string;
   /** What the row says on the right instead of "Edited …" (a routine: when it fires next). */
   when?: string;
@@ -87,6 +88,10 @@ interface Item {
   live?: "working" | "waiting";
   /** A run under way: since when, for the ticking time on the row. */
   since?: string;
+  /** A chat: what opens with it (`about.ts`) — the `?open=` value. */
+  about?: string;
+  /** A chat: the list key of that thing, by which the thing finds its chat. */
+  thing?: string;
   /** More about it on the row's second line ("12 concepts"). */
   sub?: string;
   /** A place's coordinates, for the map. */
@@ -102,39 +107,41 @@ const enc = encodeURIComponent;
 const on = (f: Features, k: Kind) => k === "chats" || k === "workflows" || k === "runs" || k === "routines" || k === "knowledge" || k === "skills" || !!f[k === "tasks" ? "boards" : k];
 const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
 
-type HrefOf = (o: { kind?: Kind | "all"; open?: string }) => string;
+type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => string;
 
 /**
- * The page's state in its hash: the kind filtered to (#/?kind=places) and the selected thing (&open=<key>).
- * On a project (#/projects/<slug>) it is that project's page: the same state on the project's route, `project` set.
+ * The list's state in the location (`place.tsx`): the place it lists, the kind filtered to (`?kind=places`) and
+ * the thing open (`&open=<key>`; a view of the context column is not the list's business). `project` is set in a project's place.
  */
-function useArtifactsQuery(): { kind: Kind | "all"; open?: string; project?: string; href: HrefOf } {
-  const hash = useHashPath();
-  const [path, qs] = hash.split("?");
-  const seg = path.split("/").filter(Boolean);
-  const project = seg[0] === "projects" && seg.length === 2 && seg[1] !== "new" ? decodeURIComponent(seg[1]) : undefined;
-  const base = project ? `/projects/${enc(project)}` : "/";
-  const q = new URLSearchParams(qs ?? "");
-  const kind = q.get("kind");
-  const href: HrefOf = ({ kind, open }) => {
-    const out = new URLSearchParams();
-    if (kind && kind !== "all") out.set("kind", kind);
-    if (open) out.set("open", open);
-    const str = out.toString();
-    return str ? `${base}?${str}` : base;
+function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place: Place; project?: string; state: PlaceState; href: HrefOf } {
+  const state = usePlace();
+  const { place, kind, open } = state;
+  return {
+    kind: KINDS.some((k) => k.id === kind) ? (kind as Kind) : "all",
+    open: isContextView(open) ? undefined : open,
+    place,
+    project: place.kind === "project" ? place.slug : undefined,
+    state,
+    href: state.href,
   };
-  return { kind: KINDS.some((k) => k.id === kind) ? (kind as Kind) : "all", open: q.get("open") ?? undefined, project, href };
 }
 
 /** The kinds a project can hold: what is filed under it (chats, routines, boards, tasks, slides) and what it links to. */
 const PROJECT_KINDS = new Set<Kind>(["chats", "routines", "boards", "tasks", "presentations", "runs", "workflows", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
+/** An agent's: its sessions and routines, and what it is linked to. A channel's: its conversation. */
+const AGENT_KINDS = new Set<Kind>(["chats", "routines", "runs", "workflows", "knowledge", "vibeables"]);
+const CHANNEL_KINDS = new Set<Kind>(["chats"]);
+const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : place.kind === "channel" ? CHANNEL_KINDS : null);
 const LINKED: Partial<Record<Kind, "knowledge" | "vibeables" | "repos" | "workflows" | "contacts" | "places" | "events">> = { knowledge: "knowledge", vibeables: "vibeables", repos: "repos", workflows: "workflows", contacts: "contacts", places: "places", events: "events" };
 
 /**
- * Everything made in the workspace, newest first, with the projects' titles. With `only`, a project's own:
- * what is filed under it, what it links to, and the runs of the workflows it links to (a run names no project).
+ * Everything made in the workspace, newest first, with the projects' titles (`all`), and the place's own (`items`).
+ * A project's: what is filed under it, what it links to, and the runs of the workflows it links to (a run names
+ * no project). An agent's: its sessions and routines and what it is linked to. A channel's: its conversation.
  */
-function useArtifacts(only?: string) {
+function useArtifacts(place: Place) {
+  const only = place.kind === "project" ? place.slug : undefined;
+  const agent = place.kind === "agent" ? place.slug : undefined;
   const features = useFeatures();
   const chats = useApi("chats.list", {});
   const agents = useApi("agents.list", {}, { interval: 30_000 })?.agents ?? [];
@@ -154,6 +161,7 @@ function useArtifacts(only?: string) {
   const events = useApi("events.list", features.events ? {} : null, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
   const projects = useApi("projects.list", features.projects ? {} : null, { interval: 60_000 });
   const projectTitle = (slug?: string) => (slug ? (projects?.projects.find((p) => p.slug === slug)?.title ?? slug) : undefined);
+  const pairs = usePairs();
 
   const items: Item[] = ([
     // Every conversation, a channel's included; whose it is on the second line.
@@ -162,6 +170,9 @@ function useArtifacts(only?: string) {
       kind: "chats" as const,
       title: c.title || "New chat",
       href: chatHref(c),
+      about: aboutOf(c, pairs),
+      thing: thingOf(c, pairs),
+      owner: c.scope.kind === "agent" || c.scope.kind === "channel" ? `${c.scope.kind}:${c.scope.slug}` : undefined,
       project: c.scope.kind === "project" ? c.scope.slug : c.project,
       updatedAt: c.updatedAt,
       live: c.awaitingApproval ? ("waiting" as const) : c.busy ? ("working" as const) : undefined,
@@ -194,6 +205,7 @@ function useArtifacts(only?: string) {
       kind: "routines" as const,
       title: r.name,
       ...(r.owner === WORKSPACE_ROUTINES ? {} : { href: `/agents/${enc(r.owner)}/info` }),
+      owner: r.owner === WORKSPACE_ROUTINES ? undefined : `agent:${r.owner}`,
       project: r.project,
       updatedAt: r.lastRunAt,
       when: routineWhen(r),
@@ -257,51 +269,61 @@ function useArtifacts(only?: string) {
     ),
   ] as Item[]).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
   const links = useApi("projects.get", only ? { slug: only } : null, { interval: 30_000 })?.links;
-  const linked = (kind: Kind, slug: string) => {
+  const self = useApi("agents.get", agent ? { slug: agent } : null, { interval: 30_000 });
+  // What the place is linked to, by kind: a project's links, an agent's own lists.
+  const linkedTo = (kind: Kind, slug: string): boolean => {
+    if (agent) return kind === "workflows" ? !!self?.workflows.includes(slug) : kind === "knowledge" ? !!self?.knowledge.includes(slug) : kind === "vibeables" ? !!self?.vibeables?.includes(slug) : false;
     const lk = LINKED[kind];
     return !!lk && !!links?.[lk]?.some((l) => l.slug === slug);
   };
+  const workflowsHere = agent ? (self?.workflows ?? []) : (links?.workflows ?? []).map((l) => l.slug);
   const mine = (i: Item): boolean => {
-    if (i.project === only) return true;
-    if (i.project) return false;
+    if (place.kind === "channel") return i.owner === `channel:${place.slug}`;
+    if (agent ? i.owner === `agent:${agent}` : i.project === only) return true;
+    if (agent ? i.owner : i.project) return false;
     const slug = i.key.slice(i.kind.length + 1);
-    if (i.kind === "runs") return !!links?.workflows.some((l) => i.title === l.slug || slug.endsWith(`-${l.slug}`));
-    return linked(i.kind, slug);
+    if (i.kind === "runs") return workflowsHere.some((w) => i.title === w || slug.endsWith(`-${w}`));
+    return linkedTo(i.kind, slug);
   };
-  if (only) return { items: items.filter(mine), loading: !chats && !tasks && !decks && !boards && !links, projectTitle: () => undefined };
   const loading = !chats && !wfs && !runs && !routines && !know && !skills && !repos && !vibes && !decks && !boards && !contacts && !places && !events;
-  return { items, loading, projectTitle };
+  // The chat a thing belongs beside: the one about it that was active last.
+  const chatOf = new Map<string, Item>();
+  for (const i of items) if (i.kind === "chats" && i.thing && i.href && !chatOf.has(i.thing)) chatOf.set(i.thing, i);
+  if (place.kind === "workspace") return { items, all: items, chatOf, loading, projectTitle };
+  // In a project its own title goes without saying; an agent's sessions say which project they are filed under.
+  return { items: items.filter(mine), all: items, chatOf, loading: !chats && !tasks && !decks && !boards && !links && !self, projectTitle: only ? () => undefined : projectTitle };
 }
 
-export function ArtifactsScreen({ title = "Home" }: { title?: string }) {
+/**
+ * The second column: everything in the place you are in, in one stream. A row opens what it names and nothing
+ * else: a chat the conversation, any other row the thing (`?open=<key>`). The two show together only where they
+ * belong together (`about.ts`): a chat brings the thing it is about, a thing the chat about it. While a chat is
+ * open, a row's "beside" button puts its thing next to that chat instead, and from then on they belong together.
+ * The tiles above are the filter and each has a + to make a new one.
+ */
+export function ArtifactsList() {
   const features = useFeatures();
-  const { kind: filter, open, project: only, href: artifactsHref } = useArtifactsQuery();
-  const kinds = KINDS.filter((k) => on(features, k.id) && (!only || PROJECT_KINDS.has(k.id)));
-  // On a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
+  const { kind: filter, open, place, project: only, state, href: artifactsHref } = useArtifactsQuery();
+  const scope = kindsOf(place);
+  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)));
+  // In a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
   const at = only ? `/projects/${enc(only)}` : "";
   const newHref = (k: (typeof KINDS)[number]): string => {
+    if (k.id === "chats") return placeNewChat(place);
     if (!only) return k.newHref;
-    if (k.id === "chats") return `${at}/chat/new`;
     if (k.id === "boards" || k.id === "presentations") return `${at}/${k.id}/new`;
     if (k.id === "routines") return artifactsHref({ kind: "routines", open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}` });
     if (k.id === "runs") return artifactsHref({ kind: "workflows" });
     if (k.id === "tasks") return artifactsHref({ kind: "boards" });
     return k.newHref;
   };
-  // Filtering keeps the selection only when it is of the kind filtered to.
+  // Filtering keeps the pick only when it is of the kind filtered to.
   const setFilter = (kind: Kind | "all") => navigate(artifactsHref({ kind, open: kind === "all" || open?.startsWith(`${kind}:`) ? open : undefined }), { replace: true });
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<NewKind | null>(null);
-  // A chat or a run started from the "new" window shows beside the list, like anything picked in it.
-  const openHere = (href: string): boolean => {
-    const chat = chatIdOf(href);
-    const run = /^\/runs\/([^/?]+)$/.exec(href)?.[1];
-    if (!chat && !run) return false;
-    navigate(artifactsHref({ kind: filter, open: chat ? `chats:${chat}` : `runs:${decodeURIComponent(run!)}` }));
-    return true;
-  };
-  const { items, loading: none, projectTitle } = useArtifacts(only);
+  const openHere = useOpenStarted();
+  const { items, chatOf, loading: none, projectTitle } = useArtifacts(place);
 
   const needle = q.trim().toLowerCase();
   const shown = items.filter((i) => (filter === "all" || i.kind === filter) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)));
@@ -310,150 +332,179 @@ export function ArtifactsScreen({ title = "Home" }: { title?: string }) {
   const rank = (i: Item) => (i.live === "waiting" ? 0 : i.live === "working" ? 1 : 2);
   const stream = [...shown].sort((a, b) => rank(a) - rank(b));
   const now = stream.filter((i) => i.live).length;
+  // Inside this place the filter stays; a chat that lives in another place opens there.
+  const to = (path: string, opens?: string): string => (samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path }) : opens ? `${path}?open=${enc(opens)}` : path);
+  // A chat opens with what it is about, or alone; a thing with the chat about it, or alone.
+  const rowHref = (i: Item): string => {
+    if (i.kind === "chats" && i.href) return to(i.href, i.about);
+    const chat = chatOf.get(i.key);
+    return chat?.href ? to(chat.href, chat.about) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
+  };
+  const current = (i: Item): boolean => (i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key);
+  // The open chat, for "beside": a channel is its own conversation and has no id to pair with.
+  const chatHere = state.chatId;
 
   return (
-    <div className="artifacts-screen mx-auto flex w-full max-w-[920px] flex-col gap-6 px-6 pt-8 pb-12 max-[800px]:px-4">
-      <h1 className="m-0 text-3xl font-semibold tracking-[-0.02em] text-fg">{title}</h1>
+    <div className="artifacts-list flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-2 pb-6">
       {adding && (
         <OpenHere.Provider value={openHere}>
           <NewThingModal kind={adding} project={only} onClose={() => setAdding(null)} onMade={(key) => (justMade.add(key), navigate(artifactsHref({ kind: filter, open: key })))} />
         </OpenHere.Provider>
       )}
 
-      {kinds.length > 0 && (
-        // The tiles are the filter: one per kind, pressed again to show everything; the + beside the name makes a new one.
-        <section className="flex flex-col gap-4" aria-label="kinds">
+      {kinds.length > 1 && (
+        // The tiles are the filter: one per kind, pressed again to show everything; the + on its corner makes a new one.
+        <section className="group/kinds flex flex-col gap-2 px-0.5" aria-label="kinds">
           {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
-          <div key={g.id} role="group" aria-label={g.label} className="flex flex-col gap-2">
-          <Eyebrow>{g.label}</Eyebrow>
-          <div className="grid grid-cols-6 gap-3 max-[900px]:grid-cols-4 max-[600px]:grid-cols-3">
-          {kinds.filter((k) => k.group === g.id).map((k) => {
-            const pressed = filter === k.id;
-            return (
-              // The + sits on the tile's corner, so the name below has the tile's whole width.
-              <div key={k.id} className="relative flex flex-col gap-1.5 text-fg">
-                <button
-                  type="button"
-                  aria-pressed={pressed}
-                  aria-label={`show only ${k.label.toLowerCase()}`}
-                  title={pressed ? "show everything" : `show only ${k.label.toLowerCase()}`}
-                  className={cn(
-                    "grid h-[60px] cursor-pointer place-items-center rounded-2xl outline-offset-2 transition-[filter,box-shadow] hover:brightness-95",
-                    pressed && "shadow-[0_0_0_2px_currentColor]",
-                    filter !== "all" && !pressed && "opacity-55",
-                  )}
-                  style={{ background: `color-mix(in srgb, ${k.hue} 20%, var(--color-surface))`, color: k.hue }}
-                  onClick={() => setFilter(pressed ? "all" : k.id)}
-                >
-                  <Icon name={k.icon} className="text-[28px]" />
-                </button>
-                {NEW_KINDS.has(k.id) ? (
-                  // Made in a window over Home: nothing to leave for.
-                  <button
-                    type="button"
-                    aria-label={`new ${k.one.toLowerCase()}`}
-                    title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`}
-                    className="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 opacity-70 hover:bg-surface hover:opacity-100"
-                    style={{ color: k.hue }}
-                    onClick={() => setAdding(k.id as NewKind)}
-                  >
-                    <Icon name="add" className="ms-sm" />
-                  </button>
-                ) : (
-                  <Link
-                    href={newHref(k)}
-                    aria-label={`new ${k.one.toLowerCase()}`}
-                    title={k.newTitle ?? `new ${k.one.toLowerCase()}`}
-                    className="absolute top-1 right-1 grid size-6 place-items-center rounded-full no-underline opacity-70 hover:bg-surface hover:opacity-100"
-                    style={{ color: k.hue }}
-                  >
-                    <Icon name="add" className="ms-sm" />
-                  </Link>
-                )}
-                <span className={cn("line-clamp-2 text-center text-xs leading-tight [overflow-wrap:anywhere]", pressed && "font-medium")}>{k.label}</span>
-              </div>
-            );
-          })}
-          </div>
-          </div>
+            <div key={g.id} role="group" aria-label={g.label} className="grid grid-cols-5 gap-1.5">
+              {kinds.filter((k) => k.group === g.id).map((k) => {
+                const pressed = filter === k.id;
+                return (
+                  <div key={k.id} className="relative flex min-w-0 flex-col gap-1 text-fg">
+                    <button
+                      type="button"
+                      aria-pressed={pressed}
+                      aria-label={`show only ${k.label.toLowerCase()}`}
+                      title={pressed ? "show everything" : `show only ${k.label.toLowerCase()}`}
+                      className={cn(
+                        "grid h-10 cursor-pointer place-items-center rounded-xl outline-offset-2 transition-[filter,box-shadow] hover:brightness-95",
+                        pressed && "shadow-[0_0_0_2px_currentColor]",
+                        filter !== "all" && !pressed && "opacity-55",
+                      )}
+                      style={{ background: `color-mix(in srgb, ${k.hue} 20%, var(--color-surface))`, color: k.hue }}
+                      onClick={() => setFilter(pressed ? "all" : k.id)}
+                    >
+                      <Icon name={k.icon} className="text-[20px]" />
+                    </button>
+                    {NEW_KINDS.has(k.id) ? (
+                      // Made in a window over the columns: nothing to leave for.
+                      <button
+                        type="button"
+                        aria-label={`new ${k.one.toLowerCase()}`}
+                        title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`}
+                        className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 opacity-0 transition-opacity group-hover/kinds:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                        style={{ color: k.hue }}
+                        onClick={() => setAdding(k.id as NewKind)}
+                      >
+                        <Icon name="add" className="text-[14px]" />
+                      </button>
+                    ) : (
+                      <Link
+                        href={newHref(k)}
+                        aria-label={`new ${k.one.toLowerCase()}`}
+                        title={k.newTitle ?? `new ${k.one.toLowerCase()}`}
+                        className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full border border-line bg-surface no-underline opacity-0 transition-opacity group-hover/kinds:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                        style={{ color: k.hue }}
+                      >
+                        <Icon name="add" className="text-[14px]" />
+                      </Link>
+                    )}
+                    <span className={cn("-mx-1.5 truncate text-center text-[10px] leading-tight", pressed ? "font-medium text-fg" : "text-fg-2")} title={k.label}>{k.short ?? k.label}</span>
+                  </div>
+                );
+              })}
+            </div>
           ))}
         </section>
       )}
 
-      <div className="-mb-3 flex items-center gap-2">
-        <h2 className="m-0 flex-1 text-sm font-normal text-fg-2">{filter === "all" ? "Everything" : specOf(filter).label}</h2>
+      <div className="-mb-2 flex min-h-8 items-center gap-2 px-1.5">
+        <h2 className="m-0 flex-1 text-xs font-normal text-fg-2">{filter === "all" ? "Everything" : specOf(filter).label}</h2>
         {searching ? (
           <input
             autoFocus
             type="search"
-            aria-label="search home"
-            placeholder="Search"
+            aria-label="filter the list"
+            placeholder="Filter"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onBlur={() => !q && setSearching(false)}
-            className="w-56 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            className="w-40 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
           />
         ) : (
-          <button type="button" aria-label="search home" className="grid size-8 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
-            <Icon name="search" />
+          <button type="button" aria-label="filter the list" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
+            <Icon name="search" className="ms-sm" />
           </button>
         )}
       </div>
 
       <section className="flex flex-col" aria-label="everything">
         {kinds.length === 0 && (
-          <p className="m-0 py-3 text-sm text-fg-2">
+          <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
             Nothing to list yet: turn on apps, presentations, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
           </p>
         )}
-        {!loading && kinds.length > 0 && shown.length === 0 && <p className="m-0 py-3 text-sm text-fg-2">{needle ? `Nothing matches “${q.trim()}”.` : "Nothing here yet — make something above."}</p>}
+        {!loading && kinds.length > 0 && shown.length === 0 && (
+          <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
+            {needle ? (
+              `Nothing matches “${q.trim()}”.`
+            ) : filter === "boards" && only ? (
+              // A project's first board is its tasks board, made by opening it.
+              <>
+                No board yet. <Link href={`${at}/boards`} className="text-accent">Open the tasks board</Link> — it is created on first use.
+              </>
+            ) : (
+              "Nothing here yet."
+            )}
+          </p>
+        )}
         {stream.map((i, n) => {
           const k = specOf(i.kind);
           const project = projectTitle(i.project);
           // "Now" over what is going on, "Earlier" where the rest begins.
           const head = now === 0 ? undefined : n === 0 ? "Now" : n === now ? "Earlier" : undefined;
+          const when = i.live || i.when ? i.when : i.updatedAt ? fmtAgo(i.updatedAt) : undefined;
           return (
-            // A row selects; the preview on the right opens it where it lives.
             <Fragment key={i.key}>
-            {head && <Eyebrow className={cn("block px-2 pb-1", n > 0 && "pt-4")}>{head}</Eyebrow>}
+            {head && <Eyebrow className={cn("block px-1.5 pb-1", n > 0 && "pt-3")}>{head}</Eyebrow>}
+            <div className="group/row relative">
             <Link
               data-live={i.live}
-              href={artifactsHref({ kind: filter, open: i.key })}
+              href={rowHref(i)}
               data-artifact={i.kind}
               data-key={i.key}
-              aria-current={open === i.key ? "true" : undefined}
-              className="artifact-row flex items-center gap-3 rounded-xl px-2 py-2.5 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-surface-2"
+              aria-current={current(i) ? "true" : undefined}
+              title={i.title}
+              className="artifact-row flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
             >
-              <span className="grid size-9 flex-none place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${k.hue} 16%, var(--color-surface))`, color: k.hue }} title={k.one}>
-                <Icon name={k.icon} className="ms-sm" />
+              <span className="grid size-7 flex-none place-items-center rounded-md" style={{ background: `color-mix(in srgb, ${k.hue} 16%, var(--color-surface))`, color: k.hue }} title={k.one}>
+                <Icon name={k.icon} className="text-[16px]" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn("truncate text-[15px]", i.broken && "text-on-bad-soft")}>{i.title}</span>
-                <span className="truncate text-xs text-fg-2">
-                  {k.one}
-                  {i.sub ? ` · ${i.sub}` : ""}
-                  {project ? ` · 📁 ${project}` : ""}
-                  {i.broken && i.kind !== "runs" ? (i.kind === "routines" ? " · last run failed" : " · unreadable") : ""}
+                <span className={cn("truncate text-sm", i.broken && "text-on-bad-soft")}>{i.title}</span>
+                <span className="flex min-w-0 items-center gap-1 text-2xs text-fg-2">
+                  {i.live && <Dot tone={i.live === "waiting" ? "ask" : "working"} />}
+                  <span className="min-w-0 truncate">
+                    {k.one}
+                    {i.sub ? ` · ${i.sub}` : ""}
+                    {project ? ` · 📁 ${project}` : ""}
+                    {i.broken && i.kind !== "runs" ? (i.kind === "routines" ? " · last run failed" : " · unreadable") : ""}
+                  </span>
+                  {when && (
+                    <span className={cn("ml-auto flex-none pl-1 tabular-nums", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
+                      {when}
+                      {i.since && <> <Elapsed since={i.since} /></>}
+                    </span>
+                  )}
                 </span>
               </span>
-              {i.live ? (
-                <span className={cn("flex flex-none items-center gap-1.5 text-sm tabular-nums", i.live === "waiting" ? "text-accent" : "text-fg-2")}>
-                  <Dot tone={i.live === "waiting" ? "ask" : "working"} />
-                  {i.when}
-                  {i.since && <Elapsed since={i.since} />}
-                </span>
-              ) : i.when ? (
-                <span className="flex-none text-sm text-fg-2 tabular-nums" title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
-                  {i.when}
-                </span>
-              ) : (
-                i.updatedAt && (
-                  <span className="flex-none text-sm text-fg-2 tabular-nums" title={i.updatedAt}>
-                    Edited {fmtAgo(i.updatedAt)}
-                  </span>
-                )
-              )}
             </Link>
+            {chatHere && i.kind !== "chats" && open !== i.key && (
+              // row-beside: the tests put a thing beside the open chat by it.
+              <button
+                type="button"
+                aria-label={`open ${i.title} beside the chat`}
+                title="open beside the chat that is open: they stay together"
+                className="row-beside absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100"
+                onClick={() => {
+                  pair(chatHere, i.key);
+                  navigate(artifactsHref({ kind: filter, open: i.key }));
+                }}
+              >
+                <Icon name="splitscreen_right" className="text-[16px]" />
+              </button>
+            )}
+            </div>
             </Fragment>
           );
         })}
@@ -462,38 +513,78 @@ export function ArtifactsScreen({ title = "Home" }: { title?: string }) {
   );
 }
 
+/** A run started from the list or from a thing shows in the thing's place. */
+const runOf = (href: string): string | undefined => {
+  const run = /^\/runs\/([^/?]+)$/.exec(href)?.[1];
+  return run ? `runs:${decodeURIComponent(run)}` : undefined;
+};
+
+/** Where something started from the list (a tile's +) goes: a chat opens on its own, in its place; a run is shown as the thing. */
+function useOpenStarted(): (href: string) => boolean {
+  const { kind, place, state, href: artifactsHref } = useArtifactsQuery();
+  return (href) => {
+    const run = runOf(href);
+    if (run) return navigate(artifactsHref({ kind, open: run, path: state.talking ? undefined : placeHome(place) })), true;
+    if (!chatIdOf(href)) return false;
+    const [to] = href.split("?");
+    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, path: to }) : to);
+    return true;
+  };
+}
+
 /**
- * The right column of Home: the selected artifact itself — a deck's
+ * Where something started from a thing shown here goes: a chat started from a thing is about it — it opens in
+ * the chat column (in its own place when it belongs to one) with the thing beside it, and the two stay together;
+ * a run takes the thing's place.
+ */
+function useOpenHere(): (href: string) => boolean {
+  const { kind, open, place, href: artifactsHref } = useArtifactsQuery();
+  return (href) => {
+    const run = runOf(href);
+    if (run) return navigate(artifactsHref({ kind, open: run })), true;
+    if (!chatIdOf(href)) return false;
+    const [to] = href.split("?");
+    const id = chatOfPath(to);
+    if (id && open) pair(id, open);
+    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, open, path: to }) : open ? `${to}?open=${enc(open)}` : to);
+    return true;
+  };
+}
+
+/**
+ * The workpane's thing: what was opened from the list, alone or beside the chat it belongs with — the thing itself — a deck's
  * slides, an app running, a board's columns, a contact, place or event to
- * edit — under its name, with "open" to where it lives and a close back to
+ * edit — under its name, with "focus" (a project's board, task or deck, an
+ * app: its page with the window to itself) or "open" to where it lives, and a close back to
  * the list. Places (filtered to, or one selected) are on an OpenStreetMap
  * map, all of them; a selected one is zoomed to with its details under the
  * map, and a dot on the map selects its place. Events the same way on a
  * dense month calendar: the overview while filtered to them, the selected
- * one's month and details under it. Nothing selected: a hint.
+ * one's month and details under it. A chat is never shown here: `open=chats:<id>`
+ * (an older link) leads to the conversation in the chat column.
  */
 export function ArtifactPreview() {
-  const { kind, open, project: only, href: artifactsHref } = useArtifactsQuery();
-  const { items, loading } = useArtifacts(only);
+  const { kind, open, place, state, href: artifactsHref } = useArtifactsQuery();
+  const pairs = usePairs();
+  // Looked up in the whole workspace, not the place's own list: a thing stays beside a chat that opens in another place.
+  const { all: items, loading } = useArtifacts(place);
   // "+ routine": nothing to find yet — the form for a new one.
   const NEW_KEY = `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`;
   // A chat or a run started a moment ago (from a skill, a task, a workflow in this column) is not in the list yet: it shows all the same.
   const fresh = (): Item | undefined => {
     if (!open) return undefined;
-    if (open.startsWith("chats:")) return { key: open, kind: "chats", title: "New chat" };
     if (open.startsWith("runs:")) return { key: open, kind: "runs", title: "Workflow run" };
     const made = justMade.has(open) ? KINDS.find((x) => open.startsWith(`${x.id}:`)) : undefined;
     return made ? { key: open, kind: made.id, title: `New ${made.one.toLowerCase()}` } : undefined;
   };
   const item: Item | undefined = open === NEW_KEY ? { key: NEW_KEY, kind: "routines", title: "New routine" } : open ? (items.find((i) => i.key === open) ?? fresh()) : undefined;
-  // What is started from the thing shown here takes its place in the column; the list stays.
-  const openHere = (href: string): boolean => {
-    const chat = chatIdOf(href);
-    const run = /^\/runs\/([^/?]+)$/.exec(href)?.[1];
-    if (!chat && !run) return false;
-    navigate(artifactsHref({ kind, open: chat ? `chats:${chat}` : `runs:${decodeURIComponent(run!)}` }));
-    return true;
-  };
+  const openHere = useOpenHere();
+  // A chat belongs in the chat column: an `open=chats:<id>` link goes to the conversation.
+  const chatKey = open?.startsWith("chats:") ? open : undefined;
+  const chatTo = chatKey ? (items.find((i) => i.key === chatKey)?.href ?? (loading ? undefined : `/agents/chats/${chatKey.slice("chats:".length)}`)) : undefined;
+  useEffect(() => {
+    if (chatTo) navigate(chatTo, { replace: true });
+  }, [chatTo]);
   const k = item ? specOf(item.kind) : undefined;
   const [, a = "", b = "", c = ""] = (open ?? "").split(":");
   const mapped = kind === "places" || item?.kind === "places";
@@ -503,6 +594,8 @@ export function ArtifactPreview() {
   const close = artifactsHref({ kind });
   const dated = kind === "events" || item?.kind === "events";
   const cal: CalEvent[] = items.flatMap((i) => (i.kind === "events" && i.start ? [{ slug: i.key.slice("events:".length), title: i.title, start: String(i.start), end: i.end ? String(i.end) : undefined }] : []));
+  // Where the thing has the window and everything it takes to work on it.
+  const focusHref = item?.href && isFocusPath(item.href) ? item.href : undefined;
   const head = item && k && (
     <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2.5">
       <span className="grid size-8 flex-none place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${k.hue} 16%, var(--color-surface))`, color: k.hue }} title={k.one}>
@@ -511,17 +604,30 @@ export function ArtifactPreview() {
       <h2 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-fg" title={item.title}>
         {item.title}
       </h2>
-      {item.href && (
-        <Button variant="quiet" size="sm" icon="open_in_new" href={item.href} title={`open the ${k.one.toLowerCase()} where it lives`}>
-          open
+      {item.href &&
+        (focusHref ? (
+          // What is worked on or used at full width — a project's board, task or deck, an app — has a page with the window to itself: focus mode.
+          <Button variant="quiet" size="sm" icon="open_in_full" href={focusHref} title={`focus mode: the ${k.one.toLowerCase()} alone, with the window to itself`}>
+            focus
+          </Button>
+        ) : (
+          <Button variant="quiet" size="sm" icon="open_in_new" href={item.href} title={`open the ${k.one.toLowerCase()} where it lives`}>
+            open
+          </Button>
+        ))}
+      {!chatShows(state) && (
+        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place) })} title="start a chat about this, beside it">
+          chat
         </Button>
       )}
-      <Button variant="quiet" size="sm" icon="close" href={close} aria-label="close the preview" />
+      {/* Closed beside a chat: what the user had put there is no longer the chat's. */}
+      <span className="contents" onClickCapture={() => state.chatId && pairs[state.chatId] === open && unpair(state.chatId)}>
+        <Button variant="quiet" size="sm" icon="close" href={close} aria-label="close the preview" />
+      </span>
     </div>
   );
   return (
     <>
-      <div className="space-title flex min-w-0 items-center gap-2 px-1" />
       <aside className="ctx artifact-preview" aria-label="Preview" data-open={item?.key}>
         {dated ? (
           <>
@@ -563,13 +669,7 @@ export function ArtifactPreview() {
         ) : (
           <>
             {head}
-            {item.kind === "chats" ? (
-              // The conversation itself, composer included: it fills the column and scrolls on its own.
-              // The thread is laid out for a column with 20px at its sides (its bands bleed into that), so the column gives it.
-              <div className="artifact-chat flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-3">
-                <ChatThread key={item.key} id={a} />
-              </div>
-            ) : item.kind === "vibeables" ? (
+            {item.kind === "chats" ? null : item.kind === "vibeables" ? (
               <div className="ctx-body ctx-embed ctx-embed-vibe">
                 <VibePane key={item.key} slug={a} />
               </div>
@@ -584,7 +684,8 @@ export function ArtifactPreview() {
                 {item.kind === "repos" && <RepoPage slug={a} embedded />}
                 {item.kind === "presentations" && <DeckGlance project={a || undefined} name={b} />}
                 {item.kind === "boards" && <BoardPreview project={a || undefined} board={b} kind={kind} href={artifactsHref} />}
-                {item.kind === "tasks" && <div className="p-3"><TaskPage project={a || undefined} board={b} task={c} /></div>}
+                {/* Beside a chat the task is what that chat works on: no "work on this" of its own. */}
+                {item.kind === "tasks" && <div className="p-3"><TaskPage project={a || undefined} board={b} task={c} embedded={state.talking} /></div>}
                 {item.kind === "contacts" && <EntityPage kind={item.kind} slug={a} />}
                 </OpenHere.Provider>
               </div>

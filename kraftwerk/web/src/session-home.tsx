@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { api, failure, useApi } from "./api";
-import { ChatCard, ProjectSelect, sendFirst, useProjectChoices } from "./chat-card";
-import { Icon, Link, PROJECT_ASSISTANT, fmtAgo, navigate } from "./shared";
-import { ChatNameInput, sessionTitle } from "./sessions";
-import { Dot, IconButton, Popover, MenuItem } from "./ui";
-import type { Agent, ChatAgentId, ChatMeta } from "./types";
+import { ChatCard, ProjectSelect, sendFirst, useOpen, useProjectChoices } from "./chat-card";
+import { Icon, PROJECT_ASSISTANT } from "./shared";
+import { Popover } from "./ui";
+import type { Agent, ChatAgentId } from "./types";
 
 /**
- * The overview of a place you talk in, like a desktop app's project page:
- * a composer that starts a session — with the place's default (a project's
- * assistant, Ralv) or with a specific agent from the picker — then whatever
- * the place pins (`children`, e.g. a project's apps), then the recent
- * sessions, each saying who it is with, with a rename/delete menu. Used by a
- * project (`ProjectHome` in projects.tsx), by Ralv (`RalvHome`) and by an
- * agent (`AgentHome`, both in agents/landing.tsx).
+ * A place's composer — at the head of its info while nothing is open in it
+ * (`ContextPanel`), and alone in the chat column when a new chat is asked
+ * for: it starts
+ * a session — with the place's default (a project's assistant, Ralv) or
+ * with a specific agent from the picker — then whatever the place pins
+ * (`children`, e.g. a project's apps). The place's sessions are in the list
+ * beside it (`ArtifactsList`), not here. Used by a project (`ProjectHome` in
+ * projects.tsx), by Ralv (`RalvHome`) and by an agent (`AgentHome`, both in
+ * agents/landing.tsx).
  */
-export type HomeChat = ChatMeta & { busy: boolean; awaitingApproval?: boolean };
 
 export interface HomeDefault {
   emoji: string;
@@ -32,9 +32,6 @@ export function SessionHome({
   firstGroup,
   agentHint,
   exclude,
-  placeOf,
-  sessions,
-  hrefOf,
   create,
   pickProject,
   defaultControls,
@@ -48,10 +45,6 @@ export function SessionHome({
   agentHint?: string;
   /** An agent left out of the picker: the default itself, on an agent's overview. */
   exclude?: string;
-  /** Where a session is filed, shown beside its name (an agent's sessions: their project). */
-  placeOf?: (c: HomeChat) => string | undefined;
-  sessions: HomeChat[] | null;
-  hrefOf: (c: HomeChat) => string;
   /** Start a session: with the default (agent undefined) or the agent picked; resolves to the new chat's id and route, or an error. */
   create: (agent: string | undefined, project?: { slug: string; harness: ChatAgentId }) => Promise<{ id: string; href: string } | { error: string }>;
   /**
@@ -82,11 +75,8 @@ export function SessionHome({
   const first = firstGroup ? all.filter((a) => firstGroup.slugs.has(a.slug)) : [];
   const others = firstGroup ? all.filter((a) => !firstGroup.slugs.has(a.slug)) : all;
   const picked = who ? all.find((a) => a.slug === who) : undefined;
-  const labelOf = (slug: string) => {
-    const a = roster.find((x) => x.slug === slug);
-    return a ? `${a.emoji || "🤖"} ${a.name}` : slug;
-  };
 
+  const open = useOpen();
   const start = async (files: File[]) => {
     if (busy) return;
     setBusy(true);
@@ -101,7 +91,8 @@ export function SessionHome({
       setBusy(false);
       return setError(failed), false;
     }
-    navigate(r.href);
+    // Through the screen's own way of opening, so a chat started beside a thing keeps the thing (app.tsx).
+    open(r.href);
   };
 
   const whoLabel = picked ? `${picked.emoji || "🤖"} ${picked.name}` : `${byDefault.emoji} ${byDefault.name}`;
@@ -120,7 +111,8 @@ export function SessionHome({
   );
 
   return (
-    <div className="session-home mx-auto flex w-full max-w-[760px] animate-rise flex-col gap-7 px-6 pt-8 pb-12 max-[800px]:px-3 max-[800px]:pt-4">
+    // session-home: where it sits — the middle of the chat column, the head of a place's info — is the shell's (shell.css).
+    <div className="session-home flex animate-rise flex-col gap-7">
       <ChatCard
         label="start a session"
         value={text}
@@ -181,28 +173,6 @@ export function SessionHome({
       />
 
       {children}
-
-      <section className="flex flex-col gap-1" aria-label="recent sessions">
-        <h2 className="m-0 px-3 pb-1 text-sm font-medium text-fg-2">Recents</h2>
-        {sessions && sessions.length === 0 && <p className="m-0 px-3 text-sm text-fg-2">No sessions yet — start one above.</p>}
-        {(sessions ?? []).map((c) => (
-          <RecentRow
-            key={c.id}
-            chat={c}
-            href={hrefOf(c)}
-            place={placeOf?.(c)}
-            who={
-              c.scope.kind === "channel"
-                ? `👥 coworkers · #${c.scope.slug}`
-                : c.scope.kind === "agent"
-                  ? labelOf(c.scope.slug)
-                  : c.scope.kind === "project"
-                    ? `${PROJECT_ASSISTANT.emoji} ${PROJECT_ASSISTANT.name}`
-                    : `${byDefault.emoji} ${byDefault.name}`
-            }
-          />
-        ))}
-      </section>
     </div>
   );
 }
@@ -233,82 +203,5 @@ function WhoItem({ emoji, name, sub, on, onClick }: { emoji: string; name: strin
       </span>
       {on && <Icon name="check" className="ms-sm mt-0.5 text-accent" />}
     </button>
-  );
-}
-
-/** One recent session: its name, who it is with, when; the menu (rename, delete) on hover. */
-function RecentRow({ chat: c, href, who, place }: { chat: HomeChat; href: string; who: string; place?: string }) {
-  const [renaming, setRenaming] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const title = sessionTitle(c, "new session");
-  if (renaming)
-    return (
-      <div className="px-1.5 py-1">
-        <ChatNameInput
-          name={title}
-          className="w-full text-base"
-          onDone={(t) => {
-            setRenaming(false);
-            if (t) void api.request("chats.rename", { id: c.id, body: { title: t } }).catch(() => null);
-          }}
-        />
-      </div>
-    );
-  return (
-    <div className="recent-session group/recent relative flex items-center rounded-card transition-colors hover:bg-surface-2 has-[[aria-expanded=true]]:bg-surface-2" data-chat={c.id}>
-      <Link href={href} className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-[15px] text-fg no-underline">
-        {(c.busy || c.awaitingApproval) && <Dot tone={c.awaitingApproval ? "bad" : "working"} title={c.awaitingApproval ? "waiting for your approval" : "working"} />}
-        {c.scope.kind === "channel" && <Icon name="forum" className="ms-sm text-fg-2" />}
-        <span className="truncate">{title}</span>
-        {place && <span className="recent-place flex-none truncate text-xs text-fg-2">{place}</span>}
-      </Link>
-      <span className="recent-agent flex-none truncate rounded-full bg-surface-2 px-2 py-0.5 text-xs text-fg-2 max-w-[40%]" title={`session with ${who}`}>
-        {who}
-      </span>
-      <span className="flex-none px-3 text-sm text-fg-2 tabular-nums group-hover/recent:hidden group-has-[[aria-expanded=true]]/recent:hidden" title={c.updatedAt}>
-        {fmtAgo(c.updatedAt)}
-      </span>
-      <span className="hidden flex-none pr-1.5 group-hover/recent:inline-flex group-has-[[aria-expanded=true]]/recent:inline-flex pointer-coarse:inline-flex">
-        <Popover
-          align="end"
-          trigger={({ open, toggle }) => (
-            <IconButton
-              icon="more_horiz"
-              size="sm"
-              label={`more for ${title}`}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              onClick={() => {
-                setConfirming(false);
-                toggle();
-              }}
-            />
-          )}
-        >
-          {(close) => (
-            <>
-              <MenuItem
-                icon="edit"
-                title="rename"
-                onClick={() => {
-                  close();
-                  setRenaming(true);
-                }}
-              />
-              <MenuItem
-                icon="delete"
-                title={confirming ? "confirm delete" : "delete"}
-                danger
-                onClick={() => {
-                  if (!confirming) return setConfirming(true);
-                  close();
-                  void api.request("chats.delete", { id: c.id }).catch(() => null);
-                }}
-              />
-            </>
-          )}
-        </Popover>
-      </span>
-    </div>
   );
 }

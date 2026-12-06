@@ -3,15 +3,16 @@ import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
 import { Icon, Link, useFeatures } from "./shared";
+import { usePlace } from "./place";
 import { SortableProjects, freshSectionName } from "./rail-sort";
 import { Badge, Button, Dot, IconButton, ListRow } from "./ui";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 
 /**
- * The first column: who can be talked to. The general chat, every project,
- * every agent, each a link into the conversation routes
- * the screens already answer. It replaces the roster sidebars those screens
- * carry on wide windows (shell.css hides them there).
+ * The first column: the places. The workspace itself (Home, and its chats
+ * as a view of it), every project and every
+ * agent, each a link into the routes the screens already answer. It
+ * replaces the roster sidebars those screens carry (shell.css hides them).
  */
 export function ConversationsRail({ chatPath }: { chatPath: string }) {
   const features = useFeatures();
@@ -22,7 +23,11 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
   const seg = chatPath.split("/").filter(Boolean);
   const at = (kind: string, slug?: string) =>
     seg[0] === kind && (slug === undefined || (seg[1] ? decodeURIComponent(seg[1]) : undefined) === slug);
-  const general = seg[0] === "agents" && seg[1] === "chats";
+  // The workspace's two rows are one place: Home, and the same list filtered to its chats.
+  const now = usePlace();
+  const workspaceHere = now.place.kind === "workspace";
+  // Chats is the workspace's composer and conversations (#/agents/chats…); Home is its overview, which says what needs you.
+  const chatsHere = workspaceHere && seg[0] === "agents";
   const [fold, setFold] = useFold();
   // What waits for you, counted on every row that leads there.
   const waiting = useAttention() ?? [];
@@ -77,28 +82,25 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
   return (
     <nav className="rail" aria-label="Conversations">
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pt-2 pb-4">
+        {/* The workspace is a place too: its row, then its chats as a view of it. */}
         <ListRow
           href="/"
-          active={chatPath === "/"}
+          active={workspaceHere && !chatsHere}
           leading={<Icon name="home" />}
           title="Home"
-          innerProps={{ title: "Everything here: chats, workflows, routines and what they made" }}
+          innerProps={{ title: "The workspace: what needs you, what happened, and everything in it" }}
         />
-        <ListRow
-          href="/agents/chats"
-          active={general}
-          leading={<Icon name="chat" />}
-          title="Chats"
-          titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you" />}
-          innerProps={{ title: "Every chat with Ralv and in the projects; start a new one with Ralv, the chief of staff" }}
-        />
-        <ListRow
-          href="/today"
-          active={chatPath === "/today"}
-          leading={<Icon name="today" />}
-          title="Today"
-          innerProps={{ title: "Today: what needs you, what happened" }}
-        />
+        <div className="flex flex-col gap-0.5 pl-3">
+          <ListRow
+            size="sm"
+            href="/agents/chats?kind=chats"
+            active={chatsHere}
+            leading={<Icon name="chat" />}
+            title="Chats"
+            titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you" />}
+            innerProps={{ title: "Every chat of the workspace; start a new one with Ralv, the chief of staff" }}
+          />
+        </div>
 
         {features.projects && (
           <Group

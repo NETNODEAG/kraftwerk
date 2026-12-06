@@ -7,9 +7,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
 /**
- * Files in the browser: upload into the workspace, preview a text file, a
- * new folder, a rename, delete to the trash; and a project's files in the
- * project's context column, with a preview that replaces the list.
+ * Files in the browser, as columns like the Finder's: upload into the
+ * workspace, select a file and see it, a new folder, a rename, delete to
+ * the trash; the keyboard (arrows through the columns, space for Quick
+ * Look, letters, return, ⌘⌫); a project's files as the project's "Files"
+ * view; and the workspace's "Files" view with every project's files as a
+ * folder of its first column, under "Project files".
  */
 test.describe("files", () => {
   test.beforeAll(async ({ request }) => {
@@ -25,39 +28,134 @@ test.describe("files", () => {
 
   test("upload, preview, folder, rename, delete to the trash", async ({ page }) => {
     await page.goto("/#/files");
-    await expect(page.locator(".files-screen [aria-current=page]")).toContainText("Workspace");
-    await expect(page.getByText("Drop files here")).toBeVisible();
+    const files = page.locator(".files-screen");
+    await expect(files.locator("[aria-current=page]")).toContainText("Workspace");
+    await expect(files.getByText("Drop files here")).toBeVisible();
 
-    await page.getByLabel("Upload files").setInputFiles({ name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Kickoff\n\n- budget agreed\n") });
-    const row = page.locator(".files-row", { hasText: "notes.md" });
+    await files.getByLabel("Upload files").setInputFiles({ name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Kickoff\n\n- budget agreed\n") });
+    const row = files.getByRole("option", { name: "notes.md" });
     await expect(row).toBeVisible();
     expect(existsSync(path.join(fixture(), "kraftwerk-data/files/notes.md"))).toBe(true);
 
-    await row.getByRole("button", { name: "notes.md", exact: true }).click();
+    // A file picked shows in the last column, with what it is under it.
+    await row.click();
     await expect(page).toHaveURL(/#\/files\/workspace\?file=notes\.md$/);
-    await expect(page.locator(".files-preview .files-md h1")).toHaveText("Kickoff");
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    const preview = files.getByRole("region", { name: "Preview of notes.md" });
+    await expect(preview.locator(".files-md h1")).toHaveText("Kickoff");
+    await expect(preview).toContainText("Markdown document");
 
-    await page.getByTitle("New folder").click();
-    await page.getByLabel("Folder name").fill("minutes");
+    // A new folder is the selection, and a column of its own.
+    await files.getByRole("button", { name: "New folder" }).click();
+    await files.getByLabel("Folder name").fill("minutes");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".files-row", { hasText: "minutes" })).toBeVisible();
+    await expect(files.getByRole("option", { name: "minutes" })).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/#\/files\/workspace\/minutes$/);
+    await expect(files.getByRole("listbox", { name: "minutes" })).toContainText("Empty folder");
 
-    await row.hover();
-    await page.getByRole("button", { name: "Rename notes.md" }).click();
-    await page.getByLabel("New name").fill("kickoff.md");
+    // The toolbar acts on what is selected.
+    await row.click();
+    await files.getByRole("button", { name: "Rename notes.md" }).click();
+    await files.getByLabel("New name").fill("kickoff.md");
     await page.keyboard.press("Enter");
-    const renamed = page.locator(".files-row", { hasText: "kickoff.md" });
-    await expect(renamed).toBeVisible();
+    const renamed = files.getByRole("option", { name: "kickoff.md" });
+    await expect(renamed).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/\?file=kickoff\.md$/);
 
-    await renamed.hover();
-    await page.getByRole("button", { name: "Delete kickoff.md" }).click();
-    await page.getByRole("button", { name: "move to trash" }).click();
+    await files.getByRole("button", { name: "Delete kickoff.md" }).click();
+    await files.getByRole("button", { name: "move to trash" }).click();
     await expect(renamed).toHaveCount(0);
     await page.goto("/#/trash");
     await expect(page.locator(".trash-row", { hasText: "kickoff.md" })).toContainText("kraftwerk-data/files/kickoff.md");
   });
 
-  test("a project's files in its context column", async ({ page, request }) => {
+  test("the keyboard walks the columns like the Finder: arrows, space for Quick Look, letters, return, ⌘⌫", async ({ page, request }) => {
+    const put = async (dir: string, name: string, text: string) =>
+      expect(
+        (await request.post(`/api/files/upload?scope=workspace&path=${encodeURIComponent(dir)}`, { headers: { "x-file-name": name, "content-type": name.endsWith(".md") ? "text/markdown" : "text/plain" }, data: Buffer.from(text) })).status(),
+      ).toBe(201);
+    await put("plans", "alpha.md", "# Alpha plan\n");
+    await put("plans", "beta.txt", "Beta notes.");
+    await put("plans/deep", "inner.txt", "Deep inside.");
+    await put("", "readme.txt", "Read me first.");
+
+    await page.goto("/#/files");
+    const files = page.locator(".files-screen");
+    const columns = files.getByRole("listbox");
+    const option = (name: string) => files.getByRole("option", { name, exact: true });
+    await expect(option("plans")).toBeVisible();
+    await expect(columns).toHaveCount(1);
+    await files.locator(".files-columns").focus();
+
+    // End is the last entry, a file; up from it is the last folder: selected, it opens the next column.
+    await page.keyboard.press("End");
+    await expect(option("readme.txt")).toHaveAttribute("data-hot", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(page).toHaveURL(/#\/files\/workspace\/plans$/);
+    await expect(option("plans")).toHaveAttribute("data-hot", "true");
+    await expect(columns).toHaveCount(2);
+    await expect(option("alpha.md")).toBeVisible();
+
+    // Right: into the folder, on its first entry — a folder again, so a third column.
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(/#\/files\/workspace\/plans\/deep$/);
+    await expect(columns).toHaveCount(3);
+    await expect(option("deep")).toHaveAttribute("data-hot", "true");
+    // The folder that leads there is marked, not hot.
+    await expect(option("plans")).toHaveAttribute("aria-selected", "true");
+    await expect(option("plans")).not.toHaveAttribute("data-hot", "true");
+    await expect(option("inner.txt")).toBeVisible();
+
+    // Down to a file: the deeper column goes, the file shows.
+    await page.keyboard.press("ArrowDown");
+    await expect(page).toHaveURL(/#\/files\/workspace\/plans\?file=plans%2Falpha\.md$/);
+    await expect(columns).toHaveCount(2);
+    await expect(files.getByRole("region", { name: "Preview of alpha.md" }).locator(".files-md h1")).toHaveText("Alpha plan");
+
+    // Space: Quick Look; the arrows keep walking under it; space closes it.
+    const look = page.getByRole("dialog", { name: "Quick Look" });
+    await page.keyboard.press("Space");
+    await expect(look.locator(".files-md h1")).toHaveText("Alpha plan");
+    await page.keyboard.press("ArrowDown");
+    await expect(look.locator(".files-text")).toHaveText("Beta notes.");
+    await expect(option("beta.txt")).toHaveAttribute("data-hot", "true");
+    await page.keyboard.press("Space");
+    await expect(look).toHaveCount(0);
+
+    // Left: back to the column before, on the folder you were in.
+    await page.keyboard.press("ArrowLeft");
+    await expect(page).toHaveURL(/#\/files\/workspace\/plans$/);
+    await expect(option("plans")).toHaveAttribute("data-hot", "true");
+    await expect(files.getByRole("region", { name: /Preview of/ })).toHaveCount(0);
+
+    // Letters jump to a name, and an arrow in between starts a new one: "p", into the folder, "b" is beta — not "pb".
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("p");
+    await expect(option("plans")).toHaveAttribute("data-hot", "true");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("b");
+    await expect(option("beta.txt")).toHaveAttribute("data-hot", "true");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(option("plans")).toHaveAttribute("data-hot", "true");
+
+    // A letter jumps to the name; return renames it; ⌘⌫ moves it to the trash.
+    await page.keyboard.press("r");
+    await expect(option("readme.txt")).toHaveAttribute("data-hot", "true");
+    await page.keyboard.press("Enter");
+    await expect(files.getByLabel("New name")).toBeFocused();
+    await files.getByLabel("New name").fill("intro.txt");
+    await page.keyboard.press("Enter");
+    await expect(option("intro.txt")).toHaveAttribute("data-hot", "true");
+    await expect.poll(() => existsSync(path.join(fixture(), "kraftwerk-data/files/intro.txt"))).toBe(true);
+    await page.keyboard.press("Meta+Backspace");
+    await expect(option("intro.txt")).toHaveCount(0);
+    await expect.poll(() => existsSync(path.join(fixture(), "kraftwerk-data/files/intro.txt"))).toBe(false);
+    // The selection moves to the neighbour.
+    await expect(option("plans")).toHaveAttribute("data-hot", "true");
+  });
+
+  test("a project's files from the title row, in place of the chat", async ({ page, request }) => {
     const up = await request.post("/api/files/upload?scope=project:files-probe&path=briefing", {
       headers: { "x-file-name": "brief.txt", "content-type": "text/plain" },
       data: Buffer.from("Launch in November."),
@@ -65,14 +163,93 @@ test.describe("files", () => {
     expect(up.status()).toBe(201);
     const chat = (await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "project", slug: "files-probe" } } })).json()) as { id: string };
     await page.goto(`/#/projects/files-probe/chat/${chat.id}`);
-    await page.getByRole("tab", { name: /files/ }).click();
+    await page.locator(".space-title").getByRole("link", { name: "Files", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/files-probe/chat/${chat.id}\\?view=files$`));
+    await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
     const ctx = page.locator(".ctx .files-browser");
-    await ctx.getByRole("button", { name: "briefing", exact: true }).click();
-    await ctx.getByRole("button", { name: "brief.txt", exact: true }).click();
+    await ctx.getByRole("option", { name: "briefing" }).click();
+    await expect(ctx.getByRole("listbox")).toHaveCount(2);
+    await ctx.getByRole("option", { name: "brief.txt" }).click();
     await expect(ctx.locator(".files-text")).toHaveText("Launch in November.");
-    await expect(ctx.locator(".files-list")).toHaveCount(0);
-    await ctx.getByRole("button", { name: "Back to the folder" }).click();
-    await expect(ctx.locator(".files-row", { hasText: "brief.txt" })).toBeVisible();
+    // Double click: Quick Look, over the page.
+    await ctx.getByRole("option", { name: "brief.txt" }).dblclick();
+    const look = page.getByRole("dialog", { name: "Quick Look" });
+    await expect(look.locator(".files-text")).toHaveText("Launch in November.");
+    await page.keyboard.press("Escape");
+    await expect(look).toHaveCount(0);
+    // The path above the columns leads back up.
+    await ctx.getByRole("navigation", { name: "Folder" }).getByRole("button", { name: "Files probe" }).click();
+    await expect(ctx.getByRole("listbox")).toHaveCount(1);
     await request.delete(`/api/chats/${chat.id}`);
+  });
+
+  test("the workspace's files list the projects' files as folders of the first column, under \"Project files\"", async ({ page, request }) => {
+    const put = async (scope: string, dir: string, name: string, text: string) =>
+      expect((await request.post(`/api/files/upload?scope=${encodeURIComponent(scope)}&path=${encodeURIComponent(dir)}`, { headers: { "x-file-name": name, "content-type": "text/plain" }, data: Buffer.from(text) })).status()).toBe(201);
+    await put("workspace", "", "house-rules.txt", "Quiet after ten.");
+    await put("project:files-probe", "offers", "offer.txt", "CHF 12'000.");
+    const names = async (scope: string, dir = "") =>
+      ((await (await request.get(`/api/files/list?scope=${encodeURIComponent(scope)}&path=${encodeURIComponent(dir)}`)).json()) as { entries: { name: string }[] }).entries.map((e) => e.name);
+
+    await page.goto("/#/?view=files");
+    const ctx = page.locator(".ctx .files-browser");
+    const columns = ctx.getByRole("listbox");
+    const option = (name: string) => ctx.getByRole("option", { name, exact: true });
+    const crumbs = ctx.getByRole("navigation", { name: "Folder" });
+    // One column: the workspace's own files, then the divider, then a folder per project, by the project's name.
+    await expect(columns).toHaveCount(1);
+    await expect(option("house-rules.txt")).toBeVisible();
+    await expect(ctx.locator(".files-divider")).toHaveText("Project files");
+    const project = ctx.locator("[data-root='project:files-probe']");
+    await expect(project).toHaveAccessibleName("Files probe");
+    // The projects come after the workspace's own files.
+    expect(await ctx.locator(".files-col").first().locator(".files-row, .files-divider").evaluateAll((els) => {
+      const at = (sel: string) => els.findIndex((el) => el.matches(sel));
+      return at("[data-path='house-rules.txt']") < at(".files-divider") && at(".files-divider") < at("[data-root='project:files-probe']");
+    })).toBe(true);
+
+    // Picked, the project's files are the next column; the path says where that is.
+    await project.click();
+    await expect(columns).toHaveCount(2);
+    await expect(project).toHaveAttribute("data-hot", "true");
+    await expect(option("offers")).toBeVisible();
+    await expect(crumbs).toContainText("Workspace");
+    await expect(crumbs).toContainText("Files probe");
+
+    // The arrows cross from the workspace's column into the project's and back.
+    await ctx.locator(".files-columns").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(ctx.locator("[data-hot]")).toHaveCount(1);
+    await page.keyboard.press("o");
+    await expect(option("offers")).toHaveAttribute("data-hot", "true");
+    await expect(project).toHaveAttribute("aria-selected", "true");
+    await expect(project).not.toHaveAttribute("data-hot", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(option("offer.txt")).toHaveAttribute("data-hot", "true");
+    await expect(ctx.getByRole("region", { name: "Preview of offer.txt" }).locator(".files-text")).toHaveText("CHF 12'000.");
+    await expect(columns).toHaveCount(3);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(project).toHaveAttribute("data-hot", "true");
+    await expect(columns).toHaveCount(2);
+
+    // What is uploaded while a project is open lands in the project's files, not the workspace's.
+    await ctx.getByLabel("Upload files").setInputFiles({ name: "minutes.txt", mimeType: "text/plain", buffer: Buffer.from("Agreed.") });
+    await expect(option("minutes.txt")).toBeVisible();
+    expect(await names("project:files-probe")).toContain("minutes.txt");
+    expect(await names("workspace")).not.toContain("minutes.txt");
+
+    // Up from the first project is the workspace's own last file; the path leads back to the workspace too.
+    await project.click();
+    await crumbs.getByRole("button", { name: "Workspace" }).click();
+    await expect(columns).toHaveCount(1);
+    await expect(ctx.locator("[data-hot]")).toHaveCount(0);
+    await option("house-rules.txt").click();
+    await expect(ctx.getByRole("region", { name: "Preview of house-rules.txt" }).locator(".files-text")).toHaveText("Quiet after ten.");
+
+    // A project's own Files view has only its files: no projects in it.
+    await page.goto("/#/projects/files-probe?view=files");
+    await expect(option("offers")).toBeVisible();
+    await expect(ctx.locator(".files-divider")).toHaveCount(0);
   });
 });

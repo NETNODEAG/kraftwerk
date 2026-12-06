@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { api, failure } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
-import { Button, cn, EmptyState, IconButton, ListRow, Notice, SideHead, SideList, TextField, Loading } from "./ui";
+import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
 import type { FileEntry, FilesListing, FilesScopeInfo } from "./types";
 
 /**
  * Files (#/files): the material of the work, any format, as plain folders.
  * The workspace's own files plus one root per project (its files/ folder).
- * A folder tree on the left, the folder in the middle, the selected file
- * previewed on the right. Drop files anywhere on the list to upload;
- * delete goes to the trash. The same browser, compact, is the "files" tab
- * of a project's context column.
+ * The browser works like the Finder's column view: every folder on the way
+ * down is a column, a folder picked in one opens the next, a file picked
+ * shows in the last. The keyboard does what it does there — arrows walk the
+ * columns, space is Quick Look, return renames, ⌘⌫ moves to the trash,
+ * letters jump to a name. Drop files anywhere on it to upload into the
+ * folder that is open. The same browser is the "Files" view of a place.
  *
  * Routes: #/files/<scope>/<folder path>[?file=<path>] — scope is
- * "workspace" or "project:<slug>".
+ * "workspace" or "project:<slug>". The folder is the deepest one open, the
+ * file the one selected in it; with no file the folder itself is what is
+ * selected, in its parent's column.
  */
 
 const raw = (scope: string, p: string, download = false) => api.url("files.raw", { query: { scope, path: p, download } });
@@ -83,7 +88,7 @@ export function FilesScreen({ scope, dir, file }: { scope: string; dir: string; 
           scope={scope}
           dir={dir}
           file={file}
-          onOpen={(d, f) => navigate(filesHref(scope, d, f))}
+          onOpen={(d, f, replace) => navigate(filesHref(scope, d, f), replace ? { replace: true } : undefined)}
           onChanged={() => setRev((n) => n + 1)}
         />
       </div>
@@ -105,10 +110,63 @@ function ScopeRow({ s, active, icon }: { s: FilesScopeInfo; active: boolean; ico
   );
 }
 
+const parentOf = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+const nameOf = (p: string): string => p.split("/").pop() ?? p;
+/** The folders the columns show: the root and every folder on the way down to `dir`. */
+const chain = (dir: string): string[] => {
+  const seg = dir ? dir.split("/") : [];
+  return ["", ...seg.map((_, i) => seg.slice(0, i + 1).join("/"))];
+};
+const EMPTY: Record<string, FilesListing | undefined> = {};
+const WORKSPACE = "workspace";
+/** A row of a column: an entry of the root the column is of — or, in the workspace's first column, a project's files as a folder (`root`). */
+type Item = FileEntry & { scope: string; root?: FilesScopeInfo };
+const kindOf = (e: FileEntry): string => {
+  if (e.type === "dir") return "Folder";
+  const ext = e.name.includes(".") ? e.name.split(".").pop()!.toUpperCase() : "";
+  const m = e.mime ?? "";
+  const what = m.startsWith("image/") ? "image" : m.startsWith("video/") ? "video" : m.startsWith("audio/") ? "audio" : /markdown/.test(m) ? "Markdown document" : /csv|tab-separated|spreadsheet/.test(m) ? "table" : /presentation/.test(m) ? "presentation" : "document";
+  return ext && !/Markdown/.test(what) ? `${ext} ${what}` : what;
+};
+
+/** The listings of several folders of one root, reloaded every ten seconds; a folder that could not be read has none. */
+function useListings(scope: string, paths: string[], enabled = true): { by: Record<string, FilesListing | undefined>; error: string; reload: () => Promise<void> } {
+  // Kept with the root they are of: another root's folders have the same paths.
+  const [state, setState] = useState<{ scope: string; by: Record<string, FilesListing | undefined> }>({ scope, by: {} });
+  const by = state.scope === scope ? state.by : EMPTY;
+  const [error, setError] = useState("");
+  const key = paths.join("\n");
+  const reload = useCallback(async () => {
+    if (!enabled) return;
+    const want = key.split("\n");
+    const got = await Promise.all(want.map((p) => api.request("files.list", { query: { scope, path: p } }).catch(() => null)));
+    const next: Record<string, FilesListing | undefined> = {};
+    let failed = "";
+    got.forEach((r, i) => {
+      if (r?.ok && r.data && typeof r.data === "object") next[want[i]] = r.data;
+      else failed = r?.error ?? "could not load the folder";
+    });
+    setError(failed);
+    setState((was) => ({ scope, by: { ...(was.scope === scope ? was.by : {}), ...next } }));
+  }, [scope, key, enabled]);
+  useEffect(() => {
+    void reload();
+    const t = setInterval(() => void reload(), 10_000);
+    return () => clearInterval(t);
+  }, [reload]);
+  return { by, error, reload };
+}
+
 /**
- * One root's folder with its files: breadcrumb, new folder, upload (button
- * or drop), the list, and the selected file's preview. `compact` is the
- * context column: the preview replaces the list instead of sitting beside it.
+ * One root as columns, like the Finder: the folders down to `dir`, each in
+ * its column with the one picked in it marked, then the selected file's
+ * preview. `onOpen(dir, file)` moves the selection — `replace` when it was
+ * the keyboard walking, so the history is not one entry per arrow key.
+ * `compact` is the browser inside a place's view: no frame of its own.
+ * With `roots` it is the workspace's browser: its first column lists the
+ * workspace's files and, under "Project files", every project's files as a
+ * folder by the project's name. One picked becomes the root that is open
+ * (`onOpen`'s `scope`), its folders the columns after the first.
  */
 export function FileBrowser({
   scope,
@@ -117,48 +175,70 @@ export function FileBrowser({
   onOpen,
   onChanged,
   compact = false,
+  roots,
 }: {
   scope: string;
   dir: string;
   file?: string;
-  onOpen: (dir: string, file?: string) => void;
+  onOpen: (dir: string, file?: string, replace?: boolean, scope?: string) => void;
   onChanged?: () => void;
   compact?: boolean;
+  /** The projects' roots, offered as folders of the workspace's first column. */
+  roots?: FilesScopeInfo[];
 }) {
-  const [listing, setListing] = useState<FilesListing | null>(null);
-  const [error, setError] = useState("");
+  const cols = chain(dir);
+  const { by, error: loadError, reload } = useListings(scope, cols);
+  // A project's files open from the workspace's: the workspace's own first column stays before the project's.
+  const inProject = !!roots && scope !== WORKSPACE;
+  const home = useListings(WORKSPACE, [""], inProject);
+  const project = inProject ? roots.find((r) => r.scope === scope) : undefined;
+  const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState("");
   const [drag, setDrag] = useState(false);
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ path: string; name: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Quick Look: the selection at full size, over the page; the arrows keep walking under it.
+  const [look, setLook] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: "", at: 0 });
+  const error = failed || loadError;
 
-  const load = useCallback(async () => {
-    const r = await api.request("files.list", { query: { scope, path: dir } }).catch(() => null);
-    if (!r?.ok || !r.data || typeof r.data !== "object") {
-      setError(r?.error ?? "could not load the folder");
-      setListing(null);
-      return;
-    }
-    setError("");
-    setListing(r.data);
-  }, [scope, dir]);
+  const entriesOf = (p: string): FileEntry[] => by[p]?.entries ?? [];
+  // The column the keyboard is in: the folder's own once a file in it is selected, else its parent's, where the folder is.
+  const active = file ? dir : parentOf(dir);
+  const sel = file ?? (dir || undefined);
+  const selected = sel ? entriesOf(parentOf(sel)).find((e) => e.path === sel) : undefined;
+  const rootLabel = by[""]?.label ?? (scope === WORKSPACE ? "Workspace" : (project?.label ?? scope.replace(/^project:/, "")));
+  /** What a column lists: the folder's entries, and after the workspace's own the projects' files. */
+  const itemsOf = (s: string, p: string): Item[] => {
+    const own: Item[] = ((s === scope ? by[p] : home.by[p])?.entries ?? []).map((e) => ({ ...e, scope: s }));
+    if (!roots || s !== WORKSPACE || p !== "") return own;
+    return [...own, ...roots.map((r): Item => ({ name: r.label, path: "", type: "dir", modifiedAt: "", count: r.count, scope: r.scope, root: r }))];
+  };
+  // Where the selection is, the moment it moves: the owner may take a beat to hand it back (the Files page keeps
+  // it in the address), and the next key must already start from there.
+  const at = useRef({ scope, dir, file });
   useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 10_000);
-    return () => clearInterval(t);
-  }, [load]);
+    at.current = { scope, dir, file };
+  }, [scope, dir, file]);
+  const open = (d: string, f?: string, replace?: boolean, s: string = at.current.scope) => {
+    at.current = { scope: s, dir: d, file: f };
+    onOpen(d, f, replace, s);
+  };
+  const select = (e: FileEntry & { scope?: string; root?: FilesScopeInfo }, replace = false) =>
+    e.root ? open("", undefined, replace, e.scope) : e.type === "dir" ? open(e.path, undefined, replace, e.scope) : open(parentOf(e.path), e.path, replace, e.scope);
 
   const changed = async () => {
-    await load();
+    await reload();
     onChanged?.();
   };
 
   async function uploadAll(files: FileList | File[]) {
     const list = [...files];
     if (!list.length) return;
-    setError("");
+    setFailed("");
     for (const [i, f] of list.entries()) {
       setBusy(list.length > 1 ? `uploading ${i + 1} of ${list.length}…` : `uploading ${f.name}…`);
       const r = await api
@@ -168,7 +248,7 @@ export function FileBrowser({
           body: f,
         })
         .catch(() => null);
-      if (!r?.ok) setError(r?.error ?? `could not upload ${f.name}`);
+      if (!r?.ok) setFailed(r?.error ?? `could not upload ${f.name}`);
     }
     setBusy("");
     await changed();
@@ -177,195 +257,370 @@ export function FileBrowser({
   async function makeFolder(name: string) {
     const n = name.trim();
     setNewFolder(null);
+    strip.current?.focus();
     if (!n) return;
-    const error = failure(await api.request("files.mkdir", { body: { scope, path: dir ? `${dir}/${n}` : n } }));
-    if (error) setError(error);
+    const made = dir ? `${dir}/${n}` : n;
+    const error = failure(await api.request("files.mkdir", { body: { scope, path: made } }));
+    setFailed(error ?? "");
     await changed();
+    // Like the Finder: the new folder is the selection.
+    if (!error) open(made, undefined, true);
   }
 
   async function rename(from: string, name: string) {
     setRenaming(null);
+    strip.current?.focus();
     const n = name.trim();
-    if (!n || n === from.split("/").pop()) return;
-    const to = from.includes("/") ? `${from.slice(0, from.lastIndexOf("/"))}/${n}` : n;
+    if (!n || n === nameOf(from)) return;
+    const up = parentOf(from);
+    const to = up ? `${up}/${n}` : n;
     const error = failure(await api.request("files.move", { body: { scope, from, to } }));
-    if (error) setError(error);
-    else if (file === from) onOpen(dir, to);
+    setFailed(error ?? "");
+    if (!error) {
+      if (file === from) open(dir, to, true);
+      else if (dir === from) open(to, undefined, true);
+    }
     await changed();
   }
 
   async function remove(p: string) {
     setConfirmDelete(null);
+    setLook(false);
     const r = await api.request("files.delete", { query: { scope, path: p } }).catch(() => null);
-    if (!r?.ok) setError(r?.error ?? "could not delete");
-    if (file === p) onOpen(dir);
+    setFailed(r?.ok ? "" : (r?.error ?? "could not delete"));
+    if (r?.ok) {
+      // The selection moves to its neighbour, as it does in the Finder; the last one gone leaves the folder.
+      const list = entriesOf(parentOf(p));
+      const i = list.findIndex((e) => e.path === p);
+      const next = list[i + 1] ?? list[i - 1];
+      if (next) select(next, true);
+      else if (file === p) open(dir, undefined, true);
+      else open(parentOf(p), undefined, true);
+    }
+    strip.current?.focus();
     await changed();
   }
 
-  const crumbs = dir ? dir.split("/") : [];
-  const selected = file ? listing?.entries.find((e) => e.path === file) : undefined;
-  const showList = !(compact && file);
+  // The keyboard, as in the Finder's column view.
+  const onKey = (ev: KeyboardEvent): void => {
+    if (renaming || newFolder !== null) return;
+    if (ev.target instanceof HTMLElement && ev.target.closest("input, textarea, select, [contenteditable]")) return;
+    const { scope: s, dir, file } = at.current;
+    const sel = file ?? (dir || undefined);
+    // A project's files with nothing picked in them: the selection is the project's row, in the workspace's column.
+    const proj = !!roots && s !== WORKSPACE;
+    const onRoot = proj && !sel;
+    const list = itemsOf(onRoot ? WORKSPACE : s, file ? dir : parentOf(dir));
+    const i = onRoot ? list.findIndex((e) => e.root?.scope === s) : sel ? list.findIndex((e) => !e.root && e.scope === s && e.path === sel) : -1;
+    const to = (n: number) => {
+      const e = list[Math.max(0, Math.min(list.length - 1, n))];
+      if (e) select(e, true);
+    };
+    const mod = ev.metaKey || ev.ctrlKey;
+    // Letters add up to a name only while nothing else is pressed in between.
+    if (ev.key.length !== 1 || ev.key === " " || mod || ev.altKey) typed.current = { text: "", at: 0 };
+    let took = true;
+    if (ev.key === "ArrowDown") to(mod ? list.length - 1 : i + 1);
+    else if (ev.key === "ArrowUp") to(mod ? 0 : i === -1 ? list.length - 1 : i - 1);
+    else if (ev.key === "Home") to(0);
+    else if (ev.key === "End") to(list.length - 1);
+    else if (ev.key === "ArrowRight") {
+      // Into the folder that is selected: its first entry.
+      const first = !file && (dir || onRoot) ? itemsOf(s, dir)[0] : undefined;
+      if (first) select(first, true);
+    } else if (ev.key === "ArrowLeft") {
+      // Back to the column before: the folder you are in becomes the selection there — from a project's first column, the project.
+      if (file && dir) open(dir, undefined, true);
+      else if (!file && dir.includes("/")) open(parentOf(dir), undefined, true);
+      else if (proj && sel) open("", undefined, true);
+    } else if (ev.key === " ") {
+      if (sel) setLook((l) => !l);
+    } else if ((ev.key === "Enter" || ev.key === "F2") && !mod) {
+      if (sel) {
+        setLook(false);
+        setRenaming({ path: sel, name: nameOf(sel) });
+      }
+    } else if ((ev.key === "Backspace" && mod) || ev.key === "Delete") {
+      if (sel) void remove(sel);
+    } else if (ev.key.length === 1 && !mod && !ev.altKey) {
+      // Letters jump to the first name that starts with them.
+      const now = Date.now();
+      typed.current = { text: now - typed.current.at < 800 ? typed.current.text + ev.key.toLowerCase() : ev.key.toLowerCase(), at: now };
+      const hit = list.find((e) => e.name.toLowerCase().startsWith(typed.current.text));
+      if (hit) select(hit, true);
+    } else took = false;
+    if (took) ev.preventDefault();
+  };
+  const keyRef = useRef(onKey);
+  keyRef.current = onKey;
+  // Under Quick Look the focus may be anywhere: the keys still reach the columns.
+  useEffect(() => {
+    if (!look) return;
+    const on = (ev: KeyboardEvent) => {
+      if (ev.target instanceof Node && strip.current?.contains(ev.target)) return;
+      keyRef.current(ev);
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [look]);
+  useEffect(() => {
+    if (!sel) setLook(false);
+  }, [sel]);
+
+  // The selection is in sight: its row in its column, and the columns scrolled to their end.
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    el.scrollTo({ left: el.scrollWidth });
+    (sel ? el.querySelector(`[data-path="${CSS.escape(sel)}"]`) : inProject ? el.querySelector(`[data-root="${CSS.escape(scope)}"]`) : null)?.scrollIntoView({ block: "nearest" });
+  }, [sel, dir, by, scope, inProject]);
+
+  const count = entriesOf(dir).length;
+  const rowId = (p: string, s: string = scope) => `files-${s}-${p}`.replace(/[^\w-]/g, "_");
+  // The columns: the workspace's own first while a project's files are open from it, then the open root's folders.
+  const columns = [...(inProject ? [{ scope: WORKSPACE, path: "" }] : []), ...cols.map((path) => ({ scope, path }))];
 
   return (
-    <div
-      className={cn(
-        "files-browser h-full min-h-0",
-        compact ? "flex flex-col gap-2 px-1.5 py-1" : cn("grid gap-4", file ? "grid-cols-1 min-[900px]:grid-cols-[minmax(280px,1fr)_minmax(0,1.3fr)]" : "grid-cols-1")
-      )}
-    >
-      {showList && (
-        <div
-          className={cn(
-            "flex min-h-0 flex-col rounded-card outline-2 -outline-offset-2 outline-dashed transition-colors",
-            drag ? "bg-accent/5 outline-accent" : "outline-transparent"
+    <div className={cn("files-browser flex h-full min-h-0 flex-1 flex-col", compact ? "gap-1.5 px-1.5" : "gap-2")}>
+      <div className="flex min-h-8 items-center gap-1 px-0.5">
+        <nav className="flex min-w-0 flex-wrap items-center text-sm" aria-label="Folder">
+          {inProject && (
+            <>
+              <Crumb here={false} onClick={() => open("", undefined, false, WORKSPACE)}>{home.by[""]?.label ?? "Workspace"}</Crumb>
+              <Icon name="chevron_right" className="ms-sm text-fg-2" />
+            </>
           )}
-          onDragOver={(e) => {
-            if (![...e.dataTransfer.types].includes("Files")) return;
-            e.preventDefault();
-            setDrag(true);
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDrag(false);
-            void uploadAll(e.dataTransfer.files);
-          }}
-        >
-          <div className={cn("flex items-center gap-1", compact ? "px-1 pb-1.5 pt-0.5" : "px-0.5 pb-2.5 pt-1")}>
-            <nav className={cn("flex min-w-0 flex-wrap items-center", compact ? "text-sm" : "text-md")} aria-label="Folder">
-              <Crumb here={!crumbs.length} onClick={() => onOpen("")}>
-                {listing?.label ?? (scope === "workspace" ? "Workspace" : scope.replace(/^project:/, ""))}
-              </Crumb>
-              {crumbs.map((c, i) => (
-                <span key={i} className="inline-flex items-center text-fg-2">
-                  <Icon name="chevron_right" className="ms-sm" />
-                  <Crumb here={i === crumbs.length - 1} onClick={() => onOpen(crumbs.slice(0, i + 1).join("/"))}>
-                    {c}
-                  </Crumb>
-                </span>
-              ))}
-            </nav>
-            <span className="flex-1" />
-            {compact ? (
-              <>
-                <IconButton icon="create_new_folder" label="New folder" size="sm" onClick={() => setNewFolder("")} />
-                <IconButton icon="upload" label="Upload files" size="sm" onClick={() => input.current?.click()} />
-              </>
+          <Crumb here={!dir} onClick={() => open("")}>{rootLabel}</Crumb>
+          {cols.slice(1).map((p) => (
+            <span key={p} className="inline-flex items-center text-fg-2">
+              <Icon name="chevron_right" className="ms-sm" />
+              <Crumb here={p === dir} onClick={() => open(p)}>{nameOf(p)}</Crumb>
+            </span>
+          ))}
+        </nav>
+        <span className="flex-1" />
+        {sel && selected && (
+          // What is selected, and what can be done with it.
+          <span className="flex items-center gap-0.5 border-r border-line pr-1.5 mr-1">
+            <IconButton icon="visibility" size="sm" label="Quick Look" title="Quick Look (space)" onClick={() => setLook(true)} />
+            {selected.type === "file" && (
+              <a className={LINK_ICON} href={raw(scope, sel, true)} title="Download" aria-label={`Download ${selected.name}`}>
+                <Icon name="download" className="ms-sm" />
+              </a>
+            )}
+            <IconButton icon="edit" size="sm" label={`Rename ${selected.name}`} title="Rename (return)" onClick={() => setRenaming({ path: sel, name: selected.name })} />
+            {confirmDelete === sel ? (
+              <Button variant="danger" size="sm" autoFocus onClick={() => void remove(sel)} onBlur={() => setConfirmDelete(null)}>
+                move to trash
+              </Button>
             ) : (
+              <IconButton icon="delete" size="sm" label={`Delete ${selected.name}`} title="Move to the trash (⌘⌫)" onClick={() => setConfirmDelete(sel)} />
+            )}
+          </span>
+        )}
+        <IconButton icon="create_new_folder" label="New folder" title="New folder" size="sm" onClick={() => setNewFolder("")} />
+        <IconButton icon="upload" label="Upload" title="Upload files" size="sm" onClick={() => input.current?.click()} />
+        <input ref={input} type="file" multiple hidden aria-label="Upload files" onChange={(e) => e.target.files && void uploadAll(e.target.files)} />
+      </div>
+      {busy && <Notice>{busy}</Notice>}
+      {error && <Notice tone="bad">{error}</Notice>}
+
+      <div
+        ref={strip}
+        // files-columns: the tests send the keys here.
+        className={cn(
+          "files-columns flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden rounded-card border bg-surface outline-none transition-colors focus-visible:border-accent",
+          drag ? "border-dashed border-accent bg-accent/5" : "border-line",
+        )}
+        tabIndex={0}
+        role="group"
+        aria-label="Files"
+        aria-activedescendant={sel ? rowId(sel) : inProject ? rowId("", scope) : undefined}
+        onKeyDown={(e: ReactKeyboardEvent) => onKey(e.nativeEvent)}
+        onDragOver={(e) => {
+          if (![...e.dataTransfer.types].includes("Files")) return;
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          void uploadAll(e.dataTransfer.files);
+        }}
+      >
+        {columns.map((c) => {
+          const p = c.path;
+          const own = c.scope === scope;
+          const listing = own ? by[p] : home.by[p];
+          const items = itemsOf(c.scope, p);
+          // What is picked in this column: the next folder down, or in the last one the file.
+          const n = own ? cols.indexOf(p) : -1;
+          const picked = !own ? undefined : n < cols.length - 1 ? cols[n + 1] : file;
+          const adding = own && newFolder !== null && p === dir;
+          // The workspace's first column ends with the projects' files, under their own heading.
+          const firstRoot = items.findIndex((e) => e.root);
+          return (
+            <div
+              key={`${c.scope}:${p}`}
+              role="listbox"
+              aria-label={p ? nameOf(p) : own ? rootLabel : (home.by[""]?.label ?? "Workspace")}
+              // files-col: one folder; the tests count them.
+              className={cn("files-col flex w-60 flex-none flex-col gap-px overflow-y-auto border-r border-line py-1.5", !listing && "items-center justify-center")}
+            >
+              {adding && (
+                <div className="flex items-center gap-2 px-2 py-0.5">
+                  <Icon name="create_new_folder" className="text-[18px] text-fg-2" />
+                  <TextField
+                    className="h-7"
+                    autoFocus
+                    value={newFolder}
+                    placeholder="folder name"
+                    aria-label="Folder name"
+                    onChange={(e) => setNewFolder(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void makeFolder(newFolder);
+                      if (e.key === "Escape") (setNewFolder(null), strip.current?.focus());
+                    }}
+                    onBlur={() => newFolder !== null && void makeFolder(newFolder)}
+                  />
+                </div>
+              )}
+              {listing && listing.entries.length === 0 && !adding &&
+                (p !== "" ? (
+                  <p className="m-0 px-3 py-2 text-xs text-fg-2">Empty folder. Drop files here.</p>
+                ) : firstRoot >= 0 ? (
+                  <p className="m-0 px-3 py-2 text-xs text-fg-2">No workspace files yet. Drop files here.</p>
+                ) : (
+                  <EmptyState icon="upload_file" className="my-auto" action={<span className="font-mono text-2xs opacity-80">{listing.root}/</span>}>
+                    Drop files here, or{" "}
+                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-accent underline" onClick={() => input.current?.click()}>
+                      choose some
+                    </button>
+                    .
+                  </EmptyState>
+                ))}
+              {listing &&
+                items.map((e, k) => {
+                  const on = e.root ? inProject && e.scope === scope : own && e.path === picked;
+                  // The selection itself is in the accent; the folders that lead to it are only marked.
+                  const hot = on && (e.root ? !sel : e.path === sel);
+                  if (!e.root && own && renaming?.path === e.path)
+                    return (
+                      <div key={e.path} className="flex items-center gap-2 px-2 py-0.5">
+                        <Icon name={iconOf(e)} className="text-[18px] text-fg-2" />
+                        <TextField
+                          className="h-7"
+                          autoFocus
+                          value={renaming.name}
+                          aria-label="New name"
+                          onFocus={(ev) => ev.target.setSelectionRange(0, e.type === "file" && e.name.lastIndexOf(".") > 0 ? e.name.lastIndexOf(".") : e.name.length)}
+                          onChange={(ev) => setRenaming({ path: e.path, name: ev.target.value })}
+                          onKeyDown={(ev) => {
+                            if (ev.key === "Enter") void rename(e.path, renaming.name);
+                            if (ev.key === "Escape") (setRenaming(null), strip.current?.focus());
+                          }}
+                          onBlur={() => renaming && void rename(e.path, renaming.name)}
+                        />
+                      </div>
+                    );
+                  const row = (
+                    <div
+                      key={`${e.scope}:${e.path}`}
+                      id={rowId(e.path, e.scope)}
+                      role="option"
+                      aria-selected={on}
+                      aria-label={e.name}
+                      data-path={e.root ? undefined : e.path}
+                      // data-root: a project's files in the workspace's column; the tests find a project by it.
+                      data-root={e.root ? e.scope : undefined}
+                      data-hot={hot || undefined}
+                      title={e.root ? `${e.name} · project files (${e.root.root}/)` : e.name}
+                      className={cn(
+                        "files-row mx-1.5 flex flex-none cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm select-none",
+                        hot ? "bg-accent text-on-accent" : on ? "bg-surface-2 text-fg" : "text-fg hover:bg-surface-2/60",
+                      )}
+                      onClick={() => select(e)}
+                      onDoubleClick={() => e.type === "file" && setLook(true)}
+                    >
+                      <Icon name={e.root ? "folder_special" : iconOf(e)} fill={e.type === "dir"} className={cn("text-[18px]", hot ? "text-on-accent" : e.type === "dir" ? "text-accent" : "text-fg-2")} />
+                      <span className="min-w-0 flex-1 truncate">{e.name}</span>
+                      {e.local && <span className={cn("flex-none text-2xs", hot ? "text-on-accent/80" : "text-fg-2")} title="Over 25 MB: kept out of git, stays on this machine">local</span>}
+                      {e.root && e.root.count > 0 && <span className={cn("flex-none text-2xs tabular-nums", hot ? "text-on-accent/80" : "text-fg-2")}>{e.root.count}</span>}
+                      {e.type === "dir" && <Icon name="chevron_right" className={cn("ms-sm flex-none", hot ? "text-on-accent/80" : "text-fg-2")} />}
+                    </div>
+                  );
+                  return k === firstRoot ? (
+                    <div key="project-files" className="contents">
+                      {/* files-divider: where the workspace's own files end. */}
+                      <div className="files-divider mx-3 mt-2 mb-1 flex-none border-t border-line pt-2 text-2xs font-semibold tracking-[0.06em] text-fg-2 uppercase" role="presentation">
+                        Project files
+                      </div>
+                      {row}
+                    </div>
+                  ) : (
+                    row
+                  );
+                })}
+              {!listing && !error && <Loading />}
+            </div>
+          );
+        })}
+        {file && <FilePreview scope={scope} path={file} entry={selected} />}
+      </div>
+
+      <div className="flex min-h-5 items-center gap-3 px-1.5 text-2xs text-fg-2">
+        <span className="tabular-nums">
+          {count} item{count === 1 ? "" : "s"}
+          {selected && ` · ${selected.name} selected`}
+        </span>
+        <span className="flex-1" />
+        {/* What the keyboard does here; no room for it on a phone. */}
+        <span className="flex items-center gap-1.5 max-[900px]:hidden" aria-hidden>
+          <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> browse
+          <Kbd className="ml-2">space</Kbd> Quick Look
+          <Kbd className="ml-2">↵</Kbd> rename
+          <Kbd className="ml-2">⌘⌫</Kbd> trash
+        </span>
+      </div>
+
+      {look && sel && selected && (
+        <Modal label="Quick Look" page width={1080} className="files-look flex h-[84dvh] flex-col overflow-hidden" onClose={() => setLook(false)}>
+          <div className="flex flex-none items-center gap-2 border-b border-line py-2.5 pr-14 pl-4">
+            <Icon name={iconOf(selected)} className="text-[20px] text-fg-2" />
+            <span className="min-w-0 truncate text-base font-semibold" title={sel}>{selected.name}</span>
+            <span className="shrink-0 text-xs tabular-nums text-fg-2">
+              {selected.type === "dir" ? `${selected.count ?? 0} item${selected.count === 1 ? "" : "s"}` : fmtSize(selected.size ?? 0)}
+            </span>
+            <span className="flex-1" />
+            {selected.type === "file" && (
               <>
-                <Button variant="quiet" size="sm" icon="create_new_folder" onClick={() => setNewFolder("")} title="New folder">folder</Button>
-                <Button variant="quiet" size="sm" icon="upload" onClick={() => input.current?.click()} title="Upload files">upload</Button>
+                <a className={LINK_ICON} href={raw(scope, sel)} target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><Icon name="open_in_new" className="ms-sm" /></a>
+                <a className={LINK_ICON} href={raw(scope, sel, true)} title="Download" aria-label="Download"><Icon name="download" className="ms-sm" /></a>
               </>
             )}
-            <input ref={input} type="file" multiple hidden aria-label="Upload files" onChange={(e) => e.target.files && void uploadAll(e.target.files)} />
           </div>
-          {busy && <Notice>{busy}</Notice>}
-          {error && <Notice tone="bad">{error}</Notice>}
-          <div className="files-list flex min-h-0 flex-1 flex-col gap-px overflow-y-auto" role="list">
-            {newFolder !== null && (
-              <div className="flex items-center gap-2.5 px-2.5 py-1">
-                <Icon name="create_new_folder" className="text-[20px] text-fg-2" />
-                <TextField
-                  className="h-8"
-                  autoFocus
-                  value={newFolder}
-                  placeholder="folder name"
-                  aria-label="Folder name"
-                  onChange={(e) => setNewFolder(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void makeFolder(newFolder);
-                    if (e.key === "Escape") setNewFolder(null);
-                  }}
-                  onBlur={() => void makeFolder(newFolder)}
-                />
-              </div>
-            )}
-            {listing?.entries.map((e) =>
-              renaming?.path === e.path ? (
-                <div key={e.path} role="listitem" className="flex items-center gap-2.5 px-2.5 py-1">
-                  <Icon name={iconOf(e)} className="text-[20px] text-fg-2" />
-                  <TextField
-                    className="h-8"
-                    autoFocus
-                    value={renaming.name}
-                    aria-label="New name"
-                    onChange={(ev) => setRenaming({ path: e.path, name: ev.target.value })}
-                    onKeyDown={(ev) => {
-                      if (ev.key === "Enter") void rename(e.path, renaming.name);
-                      if (ev.key === "Escape") setRenaming(null);
-                    }}
-                    onBlur={() => void rename(e.path, renaming.name)}
-                  />
-                </div>
-              ) : (
-                <div key={e.path} role="listitem">
-                  <ListRow
-                    className="files-row"
-                    active={e.path === file}
-                    onClick={() => (e.type === "dir" ? onOpen(e.path) : onOpen(dir, e.path))}
-                    label={e.name}
-                    leading={<Icon name={iconOf(e)} className="text-[20px] text-fg-2" />}
-                    title={<span className="font-normal">{e.name}</span>}
-                    titleExtra={e.local ? <span className="text-xs font-normal text-fg-2" title="Over 25 MB: kept out of git, stays on this machine">local only</span> : undefined}
-                    meta={
-                      <>
-                        {e.type === "dir" ? `${e.count ?? 0} file${e.count === 1 ? "" : "s"}` : fmtSize(e.size ?? 0)}
-                        {!compact && ` · ${fmtAgo(e.modifiedAt)}`}
-                      </>
-                    }
-                    actions={
-                      <>
-                        {e.type === "file" && (
-                          <a className="inline-grid size-7 place-items-center rounded-control text-fg-2 no-underline hover:bg-surface-2 hover:text-fg" href={raw(scope, e.path, true)} title="Download" aria-label={`Download ${e.name}`}>
-                            <Icon name="download" className="ms-sm" />
-                          </a>
-                        )}
-                        <IconButton icon="edit" size="sm" label={`Rename ${e.name}`} onClick={() => setRenaming({ path: e.path, name: e.name })} />
-                        {confirmDelete === e.path ? (
-                          <Button variant="danger" size="sm" autoFocus onClick={() => void remove(e.path)} onBlur={() => setConfirmDelete(null)}>
-                            move to trash
-                          </Button>
-                        ) : (
-                          <IconButton icon="delete" size="sm" label={`Delete ${e.name}`} onClick={() => setConfirmDelete(e.path)} />
-                        )}
-                      </>
-                    }
-                  />
-                </div>
-              )
-            )}
-            {listing && listing.entries.length === 0 && newFolder === null && (
-              <EmptyState icon="upload_file" action={<span className="font-mono text-2xs opacity-80">{listing.root}/{dir ? `${dir}/` : ""}</span>}>
-                Drop files here, or{" "}
-                <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-accent underline" onClick={() => input.current?.click()}>
-                  choose some
-                </button>
-                .
+          <div className="flex min-h-0 flex-1 overflow-auto [&>*]:flex-1">
+            {selected.type === "dir" ? (
+              <EmptyState icon="folder" className="my-auto">
+                {selected.name} · {selected.count ?? 0} item{selected.count === 1 ? "" : "s"} · changed {fmtAgo(selected.modifiedAt)}
               </EmptyState>
+            ) : (
+              <FileBody scope={scope} path={sel} entry={selected} big />
             )}
-            {!listing && !error && <Loading />}
           </div>
-        </div>
-      )}
-      {file && (
-        <FilePreview
-          scope={scope}
-          path={file}
-          entry={selected}
-          onClose={() => onOpen(dir)}
-          compact={compact}
-        />
+        </Modal>
       )}
     </div>
   );
 }
 
 /** What a file looks like: images, PDFs, media and text inline; anything else as a download. */
-function FilePreview({ scope, path: p, entry, onClose, compact }: { scope: string; path: string; entry?: FileEntry; onClose: () => void; compact: boolean }) {
+function FileBody({ scope, path: p, entry, big = false }: { scope: string; path: string; entry?: FileEntry; big?: boolean }) {
   const mime = entry?.mime ?? "";
-  const name = p.split("/").pop() ?? p;
+  const name = nameOf(p);
   const src = raw(scope, p);
   const isText = /^text\/|json|yaml|xml/.test(mime) && !/html/.test(mime);
   const [text, setText] = useState<string | null>(null);
@@ -382,36 +637,45 @@ function FilePreview({ scope, path: p, entry, onClose, compact }: { scope: strin
     };
   }, [src, isText, entry?.size]);
 
-  let body: React.ReactNode;
-  if (!entry) body = <Loading />;
-  else if (mime.startsWith("image/")) body = <img className="m-auto max-h-full max-w-full flex-none object-contain p-4" src={src} alt={name} />;
-  else if (mime === "application/pdf") body = <iframe className={cn("w-full border-0 bg-white", compact ? "min-h-[60vh]" : "min-h-[70vh]")} src={src} title={name} />;
-  else if (mime.startsWith("video/")) body = <video className="m-auto max-h-full w-full p-4" src={src} controls />;
-  else if (mime.startsWith("audio/")) body = <audio className="m-auto w-full p-4" src={src} controls />;
-  else if (isText && text !== null) {
-    if (/markdown/.test(mime)) body = <div className="md-body files-md px-5 py-4" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }} />;
-    else if (/csv|tab-separated/.test(mime)) body = <CsvTable text={text} tab={/tab-separated/.test(mime)} />;
-    else body = <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
-  } else if (isText && (entry.size ?? 0) <= 2_000_000) body = <Loading />;
-  else
-    body = (
-      <EmptyState icon={iconOf(entry)} action={<Button variant="primary" size="sm" icon="download" href={undefined} onClick={() => (window.location.href = raw(scope, p, true))}>download</Button>}>
-        No preview for this kind of file.
-      </EmptyState>
-    );
-
+  if (!entry) return <Loading />;
+  if (mime.startsWith("image/")) return <img className="m-auto max-h-full max-w-full flex-none object-contain p-4" src={src} alt={name} />;
+  if (mime === "application/pdf") return <iframe className={cn("w-full border-0 bg-white", big ? "min-h-full" : "min-h-[60vh]")} src={src} title={name} />;
+  if (mime.startsWith("video/")) return <video className="m-auto max-h-full w-full p-4" src={src} controls />;
+  if (mime.startsWith("audio/")) return <audio className="m-auto w-full p-4" src={src} controls />;
+  if (isText && text !== null) {
+    if (/markdown/.test(mime)) return <div className={cn("md-body files-md px-5 py-4", big && "mx-auto max-w-[820px]")} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }} />;
+    if (/csv|tab-separated/.test(mime)) return <CsvTable text={text} tab={/tab-separated/.test(mime)} />;
+    return <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
+  }
+  if (isText && (entry.size ?? 0) <= 2_000_000) return <Loading />;
   return (
-    <section className={cn("files-preview flex min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface", compact && "min-h-[60vh]")} aria-label={`Preview of ${name}`}>
-      <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
-        {compact && <IconButton icon="arrow_back" label="Back to the folder" size="sm" onClick={onClose} />}
-        <span className="min-w-0 truncate text-base font-semibold" title={p}>{name}</span>
-        {entry?.size !== undefined && <span className="shrink-0 text-xs tabular-nums text-fg-2">{fmtSize(entry.size)}</span>}
-        <span className="flex-1" />
-        <a className={LINK_ICON} href={src} target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><Icon name="open_in_new" className="ms-sm" /></a>
-        <a className={LINK_ICON} href={raw(scope, p, true)} title="Download" aria-label="Download"><Icon name="download" className="ms-sm" /></a>
-        {!compact && <IconButton icon="close" label="Close the preview" size="sm" onClick={onClose} />}
+    <EmptyState icon={iconOf(entry)} className="my-auto" action={<Button variant="primary" size="sm" icon="download" onClick={() => (window.location.href = raw(scope, p, true))}>download</Button>}>
+      No preview for this kind of file.
+    </EmptyState>
+  );
+}
+
+/** The last column: the selected file, what it looks like and what it is. */
+function FilePreview({ scope, path: p, entry }: { scope: string; path: string; entry?: FileEntry }) {
+  const name = nameOf(p);
+  return (
+    <section className="files-preview flex min-h-0 min-w-80 flex-1 flex-col overflow-hidden" aria-label={`Preview of ${name}`}>
+      <div className="flex min-h-0 flex-1 overflow-auto [&>*]:flex-1">
+        <FileBody scope={scope} path={p} entry={entry} />
       </div>
-      <div className="flex min-h-0 flex-1 overflow-auto [&>*]:flex-1">{body}</div>
+      {entry && (
+        <div className="flex flex-none items-center gap-3 border-t border-line px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold text-fg" title={p}>{name}</div>
+            <div className="truncate text-xs text-fg-2">
+              {kindOf(entry)} · {fmtSize(entry.size ?? 0)} · changed {fmtAgo(entry.modifiedAt)}
+              {entry.local && " · local only"}
+            </div>
+          </div>
+          <a className={LINK_ICON} href={raw(scope, p)} target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><Icon name="open_in_new" className="ms-sm" /></a>
+          <a className={LINK_ICON} href={raw(scope, p, true)} title="Download" aria-label="Download"><Icon name="download" className="ms-sm" /></a>
+        </div>
+      )}
     </section>
   );
 }

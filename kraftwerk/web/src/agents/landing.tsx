@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Agent, ChatAgentId, ConfigOption } from "../types";
-import { SessionHome, createSession, type HomeChat } from "../session-home";
+import { SessionHome, createSession } from "../session-home";
 import { api, failure, useApi } from "../api";
 import { navigate } from "../shared";
-import type { Session } from "../sessions";
 import { Button, EmptyState, Select } from "../ui";
 
 /**
@@ -12,17 +11,13 @@ import { Button, EmptyState, Select } from "../ui";
  */
 
 /**
- * A bare #/agents/<slug> (and /chat/new): the agent's overview, like a
- * project's and Ralv's — a composer that starts a session with the agent (or,
- * from the picker, with another agent, which opens in that agent's place) and
- * the agent's recent sessions. An open session is named next to the agent in
- * the title row; there are no tabs.
+ * A bare #/agents/<slug> (and /chat/new): the agent's composer, like a
+ * project's and Ralv's — it starts a session with the agent (or, from the
+ * picker, with another agent, which opens in that agent's place). The agent's
+ * sessions are in the list beside it; an open one is named in the title row.
  */
 export function AgentHome({ slug }: { slug: string }) {
   const agents = useApi("agents.list", {}, { interval: 30_000 });
-  const chats = useApi("chats.list", {});
-  const projects = useApi("projects.list", {}, { interval: 60_000 });
-  const projectTitle = (p: string) => projects?.projects.find((x) => x.slug === p)?.title ?? p;
   const a = agents?.agents.find((x) => x.slug === slug);
   const name = a?.name ?? slug;
   const href = (agent: string, id: string) => `/agents/${encodeURIComponent(agent)}/chat/${id}`;
@@ -33,9 +28,6 @@ export function AgentHome({ slug }: { slug: string }) {
       byDefault={{ emoji: a?.emoji || "🤖", name, sub: a?.description, hint: `${a?.harness ?? "claude"} · its role, knowledge and skills` }}
       agentHint="opens in that agent's sessions"
       exclude={slug}
-      placeOf={(c) => (c.project ? `📁 ${projectTitle(c.project)}` : undefined)}
-      sessions={chats ? (chats.chats.filter((c) => c.scope.kind === "agent" && c.scope.slug === slug) as HomeChat[]) : null}
-      hrefOf={(c) => href(slug, c.id)}
       pickProject="filed"
       // Filed under a project, the session opens there, with the project's context.
       create={(agent, project) =>
@@ -48,26 +40,19 @@ export function AgentHome({ slug }: { slug: string }) {
 }
 
 /**
- * A bare #/agents/chats (the rail's "Chats", and /agents/chats/new): Ralv's
- * overview, like a project's — a composer that starts a chat with Ralv or
- * with a specific agent (that one opens in the agent's sessions), and the
- * recent chats: Ralv's and every project's, which open in their project. An open chat is named next to "Ralv" in the title row; there
- * are no tabs.
+ * The workspace's composer (at the head of Home's overview, and alone at #/agents/chats and /agents/chats/new):
+ * it starts a chat with Ralv or with a specific agent (that one opens in the
+ * agent's place). Every chat of the workspace is in the list beside it; an
+ * open one is named in the title row.
  */
 export function RalvHome() {
   const start = useStartChoice();
-  const chats = useApi("chats.list", {});
-  const projects = useApi("projects.list", {}, { interval: 60_000 });
-  const projectTitle = (p: string) => projects?.projects.find((x) => x.slug === p)?.title ?? p;
   return (
     <SessionHome
       placeholder="New chat with Ralv"
       byDefault={{ emoji: "🎩", name: "Ralv", sub: "chief of staff: knows the workspace, advises, launches things", hint: "knows the workspace" }}
       defaultControls={<StartPicker {...start} />}
       agentHint="opens in the agent's sessions"
-      placeOf={(c) => (projectOf(c) ? `📁 ${projectTitle(projectOf(c)!)}` : undefined)}
-      sessions={chats ? (allChats(chats.chats) as HomeChat[]) : null}
-      hrefOf={allHref}
       pickProject="assistant"
       // In a project: its assistant, or the agent picked with the session filed there; either opens in the project.
       create={(agent, project) => {
@@ -189,17 +174,6 @@ function StartPicker({ agent, picks, options, loading, error, setAgent, pick }: 
     </>
   );
 }
-
-// The project a chat is filed under: a project's own session, or an agent's or channel's filed there.
-const projectOf = (c: Session): string | undefined => (c.scope.kind === "project" ? c.scope.slug : c.project || undefined);
-// The rail's "Chats": Ralv's (no agent, channel or project) and every chat filed under a project.
-const allChats = (chats: Session[]): Session[] =>
-  chats.filter((c) => projectOf(c) || (c.scope.kind !== "agent" && c.scope.kind !== "channel"));
-// A project's chat opens in the project, so its context column and title row become the project's.
-const allHref = (c: Session): string => {
-  const p = projectOf(c);
-  return p ? `/projects/${encodeURIComponent(p)}/chat/${c.id}` : `/agents/chats/${c.id}`;
-};
 
 
 /* ---------- home ---------- */

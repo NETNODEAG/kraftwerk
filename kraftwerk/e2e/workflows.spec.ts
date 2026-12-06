@@ -364,19 +364,15 @@ test.describe("workflows screen", () => {
     await expect(page.getByText("scrap").first()).toBeVisible();
   });
 
-  test("the context column's workflows: ▶ unfolds the launcher, a routine that runs one shows under it", async ({ page, request }) => {
+  test("a workflow in the list: its row shows the launcher beside the composer, a routine that runs it is a row of its own", async ({ page, request }) => {
     expect((await request.put("/api/agents/ticker", { data: { name: "Ticker", harness: "claude" } })).ok()).toBeTruthy();
     expect((await request.post("/api/agents/ticker/routines", { data: { name: "Morning tick", schedule: "0 9 * * *", prompt: "Run the tick workflow.", enabled: true } })).ok()).toBeTruthy();
     await page.goto("/#/agents/chats");
-    const ctx = page.locator(".ctx");
-    await ctx.getByRole("tab", { name: /workflows/ }).click();
-    await expect(ctx.locator(".routine-line", { hasText: "Morning tick" })).toContainText(/Ticker · Morning tick · next/);
-
-    await ctx.getByRole("button", { name: "run tick" }).click();
-    await expect(ctx.getByText("This workflow takes no request.")).toBeVisible();
-    await expect(ctx.getByRole("button", { name: "Run", exact: true })).toBeVisible();
-    await ctx.getByRole("button", { name: /close the launcher of tick/ }).click();
-    await expect(ctx.getByText("This workflow takes no request.")).toHaveCount(0);
+    await expect(page.locator(".artifact-row[data-artifact='routines']", { hasText: "Morning tick" })).toBeVisible();
+    await page.locator(".artifact-row[data-key='workflows:tick']").click();
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await expect(preview.getByText("This workflow takes no request.")).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Run", exact: true })).toBeVisible();
     await request.delete("/api/agents/ticker");
   });
 });

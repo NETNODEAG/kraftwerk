@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { api, failure, live, withBase } from "./api";
-import { ChatCard, sendFirst } from "./chat-card";
-import { fmtAgo, Icon, navigate } from "./shared";
-import { Button, cn, Dot, EmptyState, Hint, IconButton, ListRow, Notice, Select, SideHead, SideList, SideNote, SideSearch, Tag, TextField, Title, type DotTone, Loading } from "./ui";
-import type { ChatAgentId, ChatMeta, VibeableInfo, VibeablesView, VibeableStatus } from "./types";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { api, failure, live, useApi, withBase } from "./api";
+import { sendFirst } from "./chat-card";
+import { Icon, navigate } from "./shared";
+import { Button, cn, Dot, EmptyState, Hint, IconButton, Notice, Tag, TextField, type DotTone, Loading } from "./ui";
+import type { ChatAgentId, ChatMeta, VibeableStatus } from "./types";
 
 /**
  * Vibeable: an app folder rendered live next to a chat. The picker opens one
@@ -281,34 +281,15 @@ export function VibeOffNote({ chatId, slug, onClosed }: { chatId: string; slug: 
 
 const AGENT_KEY = "kw-vibeable-agent";
 
-/** Start a chat on the given harness with the app open in its pane, and go there. */
-async function openInChat(slug: string, agent: ChatAgentId, text = "", files: File[] = []): Promise<void> {
-  const r = await api.request("chats.create", { body: { agent, scope: { kind: "general" } } });
-  if (!r.ok) throw new Error(failure(r));
-  const chat = r.data;
-  if (!chat.id) throw new Error(`HTTP ${r.status}`);
-  await setVibeable(chat.id, slug);
-  // What was typed on the app's page is the chat's first message.
-  const failed = await sendFirst(chat.id, text, files);
-  if (failed) throw new Error(failed);
-  navigate(`/agents/chats/${chat.id}`);
-}
-
 /**
- * Vibeables (#/vibeables): a sidebar with every app under the root, newest
- * change first, with a search box; the selected app renders in a preview
- * pane on the right. #/vibeables lands on the latest app, #/vibeables/new
- * is the create form (also the whole screen while there are no apps).
- * Shown only when kraftwerk.yml turns the feature on.
+ * Whether the screen a chat is shown on has the chat's app up itself (the
+ * app's focus page, `app-focus.tsx`): the chat then neither announces its
+ * app to the context column nor renders a second pane of it.
  */
-export function VibeablesScreen({ slug }: { slug?: string }) {
-  const [view, setView] = useState<VibeablesView | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [name, setName] = useState("");
-  const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [confirmRemove, setConfirmRemove] = useState(false);
+export const VibeHosted = createContext(false);
+
+/** The harness a chat about an app starts on, remembered per browser. */
+export function useAppAgent(): [ChatAgentId, (a: ChatAgentId) => void] {
   const [agent, setAgent] = useState<ChatAgentId>(() => {
     try {
       const v = localStorage.getItem(AGENT_KEY);
@@ -317,121 +298,66 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
       return "claude";
     }
   });
+  return [
+    agent,
+    (a) => {
+      setAgent(a);
+      try {
+        localStorage.setItem(AGENT_KEY, a);
+      } catch {}
+    },
+  ];
+}
 
-  const reload = useCallback(async () => {
-    try {
-      const r = await api.request("vibeables.list");
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      setView(r.data);
-      setLoadError("");
-    } catch (err) {
-      setLoadError((err as Error).message || "could not load the apps");
-    }
-  }, []);
+/** Start a chat on the given harness with the app attached (the agent works in the app's folder); answers its id. */
+export async function startAppChat(slug: string, agent: ChatAgentId, text = "", files: File[] = []): Promise<string> {
+  const r = await api.request("chats.create", { body: { agent, scope: { kind: "general" } } });
+  if (!r.ok) throw new Error(failure(r));
+  const chat = r.data;
+  if (!chat.id) throw new Error(`HTTP ${r.status}`);
+  await setVibeable(chat.id, slug);
+  // What was typed beside the app is the chat's first message.
+  const failed = await sendFirst(chat.id, text, files);
+  if (failed) throw new Error(failed);
+  return chat.id;
+}
 
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = async () => {
-      await reload();
-      if (alive) timer = setTimeout(tick, 15_000);
-    };
-    void tick();
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [reload]);
-
-  // Newest change first; the API lists alphabetically.
-  const apps = [...(view?.vibeables ?? [])].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
-  const needle = filter.trim().toLowerCase();
-  const shown = needle ? apps.filter((a) => a.slug.toLowerCase().includes(needle)) : apps;
+/**
+ * #/vibeables/new: the form that makes an app (also the whole screen while
+ * there are none). An app itself is its focus page (#/vibeables/<slug>,
+ * `AppFocus` in app-focus.tsx) and the list of them is the admin's
+ * (#/settings/apps), where a bare #/vibeables leads. Shown only when
+ * kraftwerk.yml turns the feature on.
+ */
+export function VibeablesScreen({ slug }: { slug?: string }) {
+  const view = useApi("vibeables.list", {}, { interval: 15_000 });
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const creating = slug === "new";
-  const current = slug && !creating ? apps.find((a) => a.slug === slug) : undefined;
+  const none = !!view?.enabled && view.vibeables.length === 0;
 
-  // Route changes refetch, so a row removed elsewhere does not linger for a poll interval.
   useEffect(() => {
-    void reload();
-  }, [slug, reload]);
-
-  // A bare #/vibeables lands on the app changed last.
-  const latest = apps[0]?.slug;
-  useEffect(() => {
-    if (!slug && latest) navigate(`/vibeables/${encodeURIComponent(latest)}`, { replace: true });
-  }, [slug, latest]);
-
-  const mark = (key: string, verb: string) => setBusy((b) => ({ ...b, [key]: verb }));
-  const unmark = (key: string) =>
-    setBusy((b) => {
-      const next = { ...b };
-      delete next[key];
-      return next;
-    });
-  const fail = (key: string, err: unknown) => setErrors((e) => ({ ...e, [key]: (err as Error).message }));
+    if (!creating && view?.enabled && view.vibeables.length > 0) navigate("/settings/apps", { replace: true });
+  }, [creating, view]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    if (!n || busy.__new) return;
-    mark("__new", "create");
-    setErrors((x) => ({ ...x, __new: "" }));
+    if (!n || busy) return;
+    setBusy(true);
+    setError("");
     try {
       const r = await api.request("vibeables.create", { body: { name: n } });
       if (!r.ok) throw new Error(failure(r));
-      const d = r.data;
       setName("");
-      await reload();
-      navigate(`/vibeables/${encodeURIComponent(d.slug ?? n)}`);
+      navigate(`/vibeables/${encodeURIComponent(r.data.slug ?? n)}`);
     } catch (err) {
-      fail("__new", err);
+      setError((err as Error).message);
     } finally {
-      unmark("__new");
+      setBusy(false);
     }
   };
-
-  const [ask, setAsk] = useState("");
-  const open = async (target: string, files: File[] = []) => {
-    mark(target, "open");
-    try {
-      await openInChat(target, agent, ask, files);
-      setAsk("");
-    } catch (err) {
-      fail(target, err);
-      unmark(target);
-      return false;
-    }
-  };
-
-  const remove = async (target: string) => {
-    mark(target, "remove");
-    setConfirmRemove(false);
-    try {
-      const r = await api.request("vibeables.delete", { slug: target });
-      if (!r.ok) throw new Error(r.error || "failed");
-      await reload();
-      navigate("/vibeables", { replace: true });
-    } catch (err) {
-      fail(target, err);
-      void reload();
-    } finally {
-      unmark(target);
-    }
-  };
-
-  const pickAgent = (a: ChatAgentId) => {
-    setAgent(a);
-    try {
-      localStorage.setItem(AGENT_KEY, a);
-    } catch {}
-  };
-
-  const stateOf = (a: VibeableInfo): { label: string; tone: DotTone } =>
-    a.configError
-      ? { label: "config error", tone: "bad" }
-      : a.hasIndex
-        ? { label: a.dev ? "dev" : "static", tone: "ok" }
-        : { label: "no index.html yet", tone: "idle" };
 
   let main: React.ReactNode;
   if (view && !view.enabled)
@@ -446,125 +372,25 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
         )}
       </EmptyState>
     );
-  else if (!view) main = <Loading />;
-  else if (creating || apps.length === 0)
+  else if (!view || !(creating || none)) main = <Loading />;
+  else
     main = (
       <form className="mx-auto flex w-full max-w-[560px] flex-col gap-2.5 px-4 py-10" onSubmit={(e) => void create(e)}>
         <div className="flex gap-2.5">
           <TextField className="flex-1 font-mono text-sm" value={name} placeholder="e.g. team-dashboard" aria-label="new app name" onChange={(e) => setName(e.target.value)} autoFocus />
-          <Button type="submit" variant="primary" icon="add" busy={!!busy.__new} disabled={!name.trim()}>
-            {busy.__new ? "creating…" : "new app"}
+          <Button type="submit" variant="primary" icon="add" busy={busy} disabled={!name.trim()}>
+            {busy ? "creating…" : "new app"}
           </Button>
         </div>
-        {errors.__new && <Notice tone="bad">{errors.__new}</Notice>}
+        {error && <Notice tone="bad">{error}</Notice>}
         <p className="m-0 text-xs text-fg-2">
           A small app built live with an agent. One folder each under <code title={view.root}>{view.root}</code>; part of the workspace, commit it from the git screen.
         </p>
       </form>
     );
-  else if (slug && !current) main = <EmptyState>no vibeable named {slug}</EmptyState>;
-  else if (current) {
-    const a = current;
-    const st = stateOf(a);
-    const verb = busy[a.slug];
-    main = (
-      // chat-main: the column's full-height flex box, so the pane fills what is left under the head.
-      <div className="chat-main gap-3">
-        <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2.5">
-          <Dot tone={st.tone} />
-          <Title>{a.slug}</Title>
-          <Tag tone={st.tone === "bad" ? "bad" : st.tone === "ok" ? "ok" : "neutral"}>{st.label}</Tag>
-          {a.updatedAt && <span className="text-xs text-fg-2" title={a.updatedAt}>changed {fmtAgo(a.updatedAt)}</span>}
-          <span className="max-w-[40ch] truncate font-mono text-xs text-fg-2" title={a.path}>{a.path}</span>
-          <span className="flex-1" />
-          {!confirmRemove ? (
-            <Button variant="danger" icon="delete" disabled={!!verb} onClick={() => setConfirmRemove(true)} title="Move the folder to the trash">
-              remove
-            </Button>
-          ) : (
-            <>
-              <Button variant="danger" icon="delete" onClick={() => void remove(a.slug)}>
-                confirm remove
-              </Button>
-              <Button variant="quiet" onClick={() => setConfirmRemove(false)}>cancel</Button>
-            </>
-          )}
-        </div>
-        {(a.configError || errors[a.slug]) && <Notice tone="bad">{a.configError || errors[a.slug]}</Notice>}
-        {/* Work on the app: the chat window — the app where the message starts, what to change, on which harness. */}
-        <ChatCard
-          label="work on this app"
-          className="flex-none"
-          chip={
-            <>
-              <Icon name="web" className="ms-sm" /> {a.slug}
-            </>
-          }
-          chipTitle="the chat opens with this app in its preview pane"
-          value={ask}
-          onChange={setAsk}
-          minRows={1}
-          inputLabel="what to change in the app"
-          placeholder="Say what to build or change (optional)"
-          onSend={(files) => open(a.slug, files)}
-          sendLabel="open in chat"
-          busy={verb === "open"}
-          disabled={!!verb}
-          skills
-          attach
-          controls={
-            <Select className="h-8 w-auto rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2" value={agent} onChange={(e) => pickAgent(e.target.value as ChatAgentId)} aria-label="agent for new chats">
-              <option value="claude">claude</option>
-              <option value="codex">codex</option>
-              <option value="pi">pi</option>
-              <option value="antigravity">antigravity</option>
-            </Select>
-          }
-          hint="opens a chat with the app beside it"
-        />
-        <VibePane key={a.slug} slug={a.slug} />
-      </div>
-    );
-  } else main = <Loading />;
 
   return (
-    <div className="runs-screen vibeables-screen">
-      <aside className="runs-side">
-        <SideHead
-          title="apps"
-          count={view?.enabled ? apps.length : undefined}
-          action={
-            view?.enabled && (
-              <Button size="sm" variant="quiet" icon="add" href="/vibeables/new">
-                new
-              </Button>
-            )
-          }
-        />
-        <SideSearch icon="filter_list" value={filter} placeholder="search apps" aria-label="search apps" onChange={(e) => setFilter(e.target.value)} />
-        <SideList>
-          {shown.map((a) => {
-            const st = stateOf(a);
-            return (
-              // vibeable-row + data-vibeable: the tests' handle on one app's row.
-              <div key={a.slug} className="vibeable-row" data-vibeable={a.slug}>
-                <ListRow
-                  href={`/vibeables/${encodeURIComponent(a.slug)}`}
-                  active={a.slug === slug}
-                  size="sm"
-                  leading={<Dot tone={st.tone} />}
-                  title={a.slug}
-                  sub={`${st.label}${a.dev ? ` · ${a.dev}` : ""}`}
-                  meta={a.updatedAt && <span title={a.updatedAt}>{fmtAgo(a.updatedAt)}</span>}
-                />
-              </div>
-            );
-          })}
-          {view && apps.length === 0 && <SideNote>nothing built yet</SideNote>}
-          {view && apps.length > 0 && shown.length === 0 && <SideNote>no vibeable matches</SideNote>}
-          {loadError && <Notice tone="bad">{loadError}</Notice>}
-        </SideList>
-      </aside>
+    <div className="runs-screen" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
       <div className="runs-main">{main}</div>
     </div>
   );

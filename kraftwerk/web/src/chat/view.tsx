@@ -1,10 +1,10 @@
 /** The chat view: loads a chat, follows its live events, and wires the header, thread and composer for an ordinary chat or a channel. */
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Agent, Channel, ChatMeta, StoredChatEvent } from "../types";
 import { api, live as socket, useApi } from "../api";
 import { Icon, Link, navigate, setPageTitle, useExpertMode, useFeatures } from "../shared";
-import { VIBE_SLOT_ID, VibeOffNote, VibePane, announceVibeable } from "../vibeables";
+import { VIBE_SLOT_ID, VibeHosted, VibeOffNote, VibePane, announceVibeable } from "../vibeables";
 import { AddCoworkerDialog } from "../channels";
 import { StripEnd } from "../sessions";
 import { Button, cn, Dot, EmptyState, Eyebrow, IconButton, Select, Tag, Title } from "../ui";
@@ -49,13 +49,15 @@ export function ChatThread({
   // An attached app shows in the context column: announce it, and render the
   // pane into the column's slot once it is in the DOM.
   const attachedSlug = meta?.vibeable && features.vibeables ? meta.vibeable : null;
+  // On the app's own focus page the app is up already (VibeHosted): nothing to announce or render.
+  const hosted = useContext(VibeHosted);
   const [vibeSlot, setVibeSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (!attachedSlug) return setVibeSlot(null);
+    if (!attachedSlug || hosted) return setVibeSlot(null);
     announceVibeable({ chatId: id, slug: attachedSlug });
     setVibeSlot(document.getElementById(VIBE_SLOT_ID));
     return () => announceVibeable(null);
-  }, [id, attachedSlug]);
+  }, [id, attachedSlug, hosted]);
   const live = useMemo(() => liveState(events), [events]);
 
   useEffect(() => {

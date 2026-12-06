@@ -51,14 +51,17 @@ test.describe("agents' chats in projects", () => {
     await pick.selectOption("moon-base");
     await expect.poll(async () => ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { project?: string } }).meta.project).toBe("moon-base");
     await expect(page.locator(".space-title .session-crumb")).toBeVisible();
-    // The agent's overview (its title in the title row) lists the session with its project.
+    // The agent's place (its title in the title row) lists the session with its project.
     await page.locator(".space-title .project-home-link").click();
     await expect(page).toHaveURL(/#\/agents\/desk-scout$/);
-    // Like a project and Ralv: a composer with the agent, no session tabs.
+    // Like a project: the agent's info takes the workpane; "+" is a composer with the agent, no session tabs.
+    await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
+    await page.locator(".space-title").getByRole("link", { name: "start a new chat" }).click();
     await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New session with Desk Scout");
     await expect(page.locator(".session-tab")).toHaveCount(0);
-    await expect(page.locator(`.recent-session[data-chat='${id}'] .recent-place`)).toHaveText("📁 Moon base");
-    await page.locator(`.recent-session[data-chat='${id}'] a`).click();
+    const row = page.locator(`.artifact-row[data-key='chats:${id}']`);
+    await expect(row).toContainText("📁 Moon base");
+    await row.click();
     await pick.selectOption("");
     await expect.poll(async () => ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { project?: string } }).meta.project).toBeUndefined();
   });

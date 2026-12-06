@@ -73,7 +73,28 @@ export const isPresentationPath = (path: string): boolean => {
   const seg = path.split("?")[0].split("/").filter(Boolean);
   return seg[0] === "projects" && seg[2] === "presentations";
 };
-export const columnOf = (path: string): "chat" | "side" => (CHAT_ROUTES.has(path.split("?")[0].split("/").filter(Boolean)[0] ?? "") && !isBoardPath(path) && !isPresentationPath(path) ? "chat" : "side");
+/** An app's page (#/vibeables/<slug>) is its focus mode: the app, its chat and what runs it (`app-focus.tsx`). */
+export const isAppFocusPath = (path: string): boolean => {
+  const seg = path.split("?")[0].split("/").filter(Boolean);
+  return seg[0] === "vibeables" && !!seg[1] && seg[1] !== "new";
+};
+/**
+ * Focus mode: one thing — a project's board, task or deck, an app — with the window to itself and everything
+ * it takes to work on it (the full editor, its chat, what runs it), the lists away. It is the one way to more
+ * room: nothing else enlarges a thing (`focus-bar.tsx` names the mode above it and leads back to the workpane).
+ */
+export const isFocusPath = (path: string): boolean => isBoardPath(path) || isPresentationPath(path) || isAppFocusPath(path);
+/**
+ * Whether `path` shows the columns (places | contents | chat | context): the workspace itself (#/, and the
+ * older #/today and #/artifacts, which lead there) and every conversation route; a project's board and deck
+ * pages are pages of their own (focus mode).
+ */
+export const isColumnsPath = (path: string): boolean => {
+  const first = path.split("?")[0].split("/").filter(Boolean)[0];
+  if (first === undefined || first === "artifacts" || first === "today") return true;
+  return CHAT_ROUTES.has(first) && !isBoardPath(path) && !isPresentationPath(path);
+};
+export const columnOf = (path: string): "chat" | "side" => (isColumnsPath(path) ? "chat" : "side");
 
 /** A column's screen resolved where it wants to be without touching the hash (see navigate). */
 export const COLUMN_PATH_EVENT = "kw-column-path";

@@ -11,7 +11,8 @@ import { makeProject } from "../test/helpers/project.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, "..");
-const dist = path.join(pkg, "web", "dist");
+// KRAFTWERK_E2E_DIST: a build somewhere else, so a branch can be tested without replacing the web/dist a running daemon serves.
+const dist = process.env.KRAFTWERK_E2E_DIST ? path.resolve(process.env.KRAFTWERK_E2E_DIST) : path.join(pkg, "web", "dist");
 if (!existsSync(path.join(dist, "index.html"))) {
   const r = spawnSync("npm", ["run", "build:web"], { cwd: pkg, stdio: "inherit" });
   if (r.status !== 0) process.exit(1);

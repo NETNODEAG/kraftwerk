@@ -492,8 +492,7 @@ function useThings(): Thing[] {
         .filter((c) => c.title)
         .slice(0, 60)
         .map((c): Thing => ({ type: "chat", id: c.id, name: c.title!, icon: "chat", href: chatHref(c) })),
-      page("Home", "/", "home", "everything stream"),
-      page("Today", "/today", "today", "dashboard attention"),
+      page("Home", "/", "home", "everything stream today dashboard attention"),
       page("Settings", "/settings", "settings", "base"),
       page("All agents", "/settings/agents", "smart_toy", "admin"),
       page("All routines", "/settings/routines", "schedule", "admin"),
@@ -503,7 +502,7 @@ function useThings(): Thing[] {
       page("Files", "/files", "folder_open"),
       ...(features.boards ? [page("All boards", "/boards", "view_kanban")] : []),
       ...(features.presentations ? [page("All presentations", "/presentations", "slideshow", "slides decks")] : []),
-      ...(features.vibeables ? [page("All apps", "/vibeables", "web", "vibeables")] : []),
+      ...(features.vibeables ? [page("All apps", "/settings/apps", "web", "vibeables")] : []),
       ...(features.repos ? [page("Repositories", "/repos", "source", "repos")] : []),
       ...(features.git ? [page("Git", "/git", "commit", "sync changes commit")] : []),
       page("Trash", "/trash", "delete", "deleted restore"),

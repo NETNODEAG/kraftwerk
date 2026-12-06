@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * Apps in a project: a vibeable pinned in the project's context column
- * shows on the project's overview, between the new-session composer and the
- * recents, opens from there at full size (and back beside the project's
- * chat), and leaves the overview when unpinned. The rail has no rows under
- * a project. No message is sent, so no agent spawns.
+ * Apps in a project: a vibeable pinned to the project (its links, edited
+ * from the pencil) shows under the project's new-session composer, opens
+ * from there by itself in the workpane (and from there in focus mode), and
+ * leaves when unpinned. The rail has no rows under a project. No message is sent,
+ * so no agent spawns.
  */
 test.describe("project apps", () => {
   const PROJECT = "apps-probe";
@@ -24,34 +24,76 @@ test.describe("project apps", () => {
     // The composer for a new session, with the project's pinned apps under it.
     await page.goto(`/#/projects/${PROJECT}/chat/new`);
     const card = page.locator(`.projects-screen a.pinned-app[data-app='kanban']`);
-    await expect(page.getByRole("region", { name: "recent sessions" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
     await expect(card).toHaveCount(0);
 
-    await page.getByRole("tab", { name: /apps/ }).click();
-    await page.getByRole("combobox", { name: "pin an app to this project" }).selectOption("kanban");
+    // Pinned among the project's links, in the window over the columns.
+    const links = page.locator(".edit-modal [data-link-kind=vibeables]");
+    const setPinned = async (on: boolean) => {
+      await page.locator(".space-title .ctx-edit").click();
+      if (on) {
+        await links.getByRole("button", { name: "link" }).click();
+        await links.getByRole("combobox", { name: "link apps" }).selectOption("kanban");
+        await links.getByRole("button", { name: "link", exact: true }).click();
+        await expect(links.getByRole("link", { name: "kanban" })).toBeVisible();
+      } else {
+        await links.getByRole("button", { name: "unlink kanban" }).click();
+        await expect(links).toContainText("none linked");
+      }
+      await page.getByRole("button", { name: "close" }).click();
+      await expect(page.locator(".edit-modal")).toHaveCount(0);
+    };
+    await setPinned(true);
     await expect(card).toBeVisible();
     await expect(card).toContainText("kanban");
     await expect(page.locator(".rail [data-nested]")).toHaveCount(0);
-    // Pinned apps leave the picker.
-    await expect(page.getByRole("combobox", { name: "pin an app to this project" }).locator("option", { hasText: "kanban" })).toHaveCount(0);
     expect(((await (await request.get(`/api/projects/${PROJECT}`)).json()) as { vibeables: string[] }).vibeables).toEqual(["kanban"]);
+    // It is a row of the project's list too.
+    await expect(page.locator(".artifact-row[data-artifact='vibeables']", { hasText: "kanban" })).toBeVisible();
 
-    // The card opens the app at full size, in the chat's place, under the project's title.
-    await page.getByRole("tab", { name: /overview/ }).click();
+    // The card opens the app by itself: it takes the workpane, under the project's title.
     await card.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?app=kanban$`));
-    await expect(page.getByRole("tab", { name: /apps/ })).toHaveAttribute("aria-selected", "true");
+    const ctx = page.getByRole("complementary", { name: "Context" });
     await expect(page.locator(".ctx-embed-vibe:not([hidden])")).toBeVisible();
-    await expect(page.locator(".ctx[data-full]")).toBeVisible();
-    await expect(page.locator(".col-chat")).toBeHidden();
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "thing");
+    await expect(page.locator(".col-chat")).toHaveCount(0);
     await expect(page.locator(".space-title")).toContainText("Apps probe");
-    await page.getByRole("button", { name: "beside the chat" }).click();
-    await expect(page.locator(".ctx[data-full]")).toHaveCount(0);
-    await expect(page.locator(".col-chat")).toBeVisible();
+    // Focus mode is the one way to more room: the app at full width with its chat; exit leads back to where it was opened.
+    await expect(ctx.getByRole("button", { name: /full size|beside the chat/ })).toHaveCount(0);
+    await ctx.getByRole("link", { name: "focus", exact: true }).click();
+    await expect(page).toHaveURL(/#\/vibeables\/kanban$/);
+    const bar = page.getByRole("navigation", { name: "Focus mode" });
+    await expect(bar).toContainText("kanban");
+    await expect(bar).toContainText("App");
+    await expect(page.getByRole("region", { name: "App kanban" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "agent chat" })).toBeVisible();
+    await expect(page.locator(".settings-nav")).toHaveCount(0);
+    await expect(page.locator(".rail")).toBeHidden();
+    await bar.getByRole("link", { name: "Exit focus" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?app=kanban$`));
+    await expect(page.locator(".ctx-embed-vibe:not([hidden])")).toBeVisible();
+    // The same from its row of the list, and Escape is the same step back.
+    await page.locator(".artifact-row[data-artifact='vibeables']", { hasText: "kanban" }).click();
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await preview.getByRole("link", { name: "focus", exact: true }).click();
+    await expect(page).toHaveURL(/#\/vibeables\/kanban$/);
+    await expect(bar).toBeVisible();
+    await page.locator("body").press("Escape");
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=vibeables%3Akanban$`));
+    await expect(preview.getByRole("heading", { level: 2, name: "kanban" })).toBeVisible();
+    // The project with nothing open: the card is under the composer that heads its info.
+    await page.locator(".space-title .project-home-link").click();
+    await ctx.locator("a.pinned-app[data-app='kanban']").click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?app=kanban$`));
 
-    await page.getByRole("button", { name: /Back to the list/ }).click();
-    await page.locator(".ctx a[href='#/vibeables/kanban']").hover();
-    await page.getByRole("button", { name: "unpin kanban" }).click();
+    // Closed, the project is on its info; unpinned, the card under the composer is gone.
+    await ctx.getByRole("button", { name: "close the app" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}$`));
+    await expect(ctx.getByRole("region", { name: "overview" })).toBeVisible();
+    await setPinned(false);
+    await page.goto(`/#/projects/${PROJECT}/chat/new`);
+    await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
     await expect(card).toHaveCount(0);
   });
 });

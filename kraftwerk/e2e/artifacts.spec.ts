@@ -8,10 +8,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
 /**
- * Artifacts: the rail's entry under Home lists everything made in the
- * workspace — here a project's deck and a contact — newest first, with a
- * tile per enabled kind to make a new one, chips to filter by kind and a
- * search; a row opens the thing where it lives. No agent is involved.
+ * The list of a place (the second column): everything in the workspace —
+ * here a project's deck and a contact — newest first, with a tile per
+ * enabled kind that filters and makes a new one, and a filter by title; a
+ * row shows the thing beside the chat. No agent is involved.
  */
 test.describe("artifacts", () => {
   const PROJECT = "artifacts-probe";
@@ -33,11 +33,14 @@ test.describe("artifacts", () => {
   });
 
   test("lists what was made, filters by kind, searches, opens a row", async ({ page }) => {
-    await page.goto("/#/today");
+    await page.goto("/#/agents/chats?kind=chats");
     await page.locator(".rail a[href='#/']").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(page.locator(".rail a[href='#/']")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    // Home is the workspace: its name heads the list, its overview takes the workpane; Ralv's composer is one click off.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
+    await expect(page.locator(".space-title").getByRole("link", { name: "start a new chat" })).toHaveAttribute("href", "#/agents/chats");
 
     // A tile per enabled kind, with a + to make a new one; the apps tile is missing while vibeables are off.
     const tiles = page.getByRole("region", { name: "kinds" });
@@ -64,23 +67,26 @@ test.describe("artifacts", () => {
     await contactsTile.click();
     await expect(rows.filter({ hasText: "Quarterly review" })).toHaveCount(1);
 
-    await page.getByRole("button", { name: "search home" }).click();
-    await page.getByRole("searchbox", { name: "search home" }).fill("quarterly");
+    await page.getByRole("button", { name: "filter the list" }).click();
+    await page.getByRole("searchbox", { name: "filter the list" }).fill("quarterly");
     await expect(rows).toHaveCount(1);
 
-    // A row selects: the deck shows on the right, its slides drawn; "open" leads to where it lives.
+    // Nothing picked: the workspace's own context is beside the chat.
     const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview).toContainText("Pick something");
+    await expect(preview).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Context" }).getByRole("region", { name: "overview" })).toBeVisible();
+    // A row selects: the deck shows in the workpane, its slides drawn; "focus" gives it the window, on its own page.
     await rows.first().click();
     await expect(page).toHaveURL(/#\/\?open=presentations/);
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     await expect(preview.getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
     await expect(preview.locator("[data-slide]")).toHaveCount(2);
-    await preview.getByRole("link", { name: "open" }).click();
+    await preview.getByRole("link", { name: "focus", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review$`));
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toBeVisible();
   });
 
-  test("a contact shows on the right, to edit in place; close goes back to the hint", async ({ page }) => {
+  test("a contact shows on the right, to edit in place; close brings the workspace's context back", async ({ page }) => {
     await page.goto("/#/");
     await page.locator(".artifact-row", { hasText: "Erika Muster" }).click();
     const preview = page.getByRole("complementary", { name: "Preview" });
@@ -88,7 +94,8 @@ test.describe("artifacts", () => {
     await expect(preview.locator("input").first()).toBeVisible();
     await preview.getByRole("link", { name: "close the preview" }).click();
     await expect(page).toHaveURL(/#\/$/);
-    await expect(preview).toContainText("Pick something");
+    await expect(preview).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Context" })).toBeVisible();
   });
 
   test("places: a map of all of them; a place zooms in with its details", async ({ page, request }) => {
@@ -140,7 +147,7 @@ test.describe("artifacts", () => {
     }
   });
 
-  test("a project's page is its own Home: only what is in the project, picked things on the right", async ({ page }) => {
+  test("a project lists only what is in it; picked things show beside its chat", async ({ page }) => {
     await page.goto(`/#/projects/${PROJECT}`);
     await expect(page.getByRole("heading", { level: 1, name: "Artifacts probe" })).toBeVisible();
     const tiles = page.getByRole("region", { name: "kinds" });
@@ -152,7 +159,7 @@ test.describe("artifacts", () => {
     // The contact is the workspace's, and the project does not link to it.
     await expect(rows.filter({ hasText: "Erika Muster" })).toHaveCount(0);
     // Nothing picked: the project's context stays on the right.
-    await expect(page.locator(".ctx").getByRole("tab", { name: "overview" })).toBeVisible();
+    await expect(page.locator(".ctx").getByRole("region", { name: "overview" })).toBeVisible();
 
     await rows.filter({ hasText: "Quarterly review" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations`));
@@ -386,7 +393,8 @@ test.describe("artifacts", () => {
 
       await preview.getByRole("button", { name: "delete" }).click();
       await expect(row).toHaveCount(0);
-      await expect(preview).toContainText("Pick something");
+      // Nothing is picked any more: the workspace's context is back.
+      await expect(preview).toHaveCount(0);
     } finally {
       await request.delete("/api/routines/weekly-digest");
       await request.delete("/api/agents/routine-owner");
@@ -394,7 +402,7 @@ test.describe("artifacts", () => {
     }
   });
 
-  test("chats are artifacts too: the first tile, a row per chat, the conversation on the right", async ({ page, request }) => {
+  test("chats are in the list too: the first tile, a row per chat, the conversation in the chat column", async ({ page, request }) => {
     const id = ((await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "kraftwerk" } } })).json()) as { id: string }).id;
     try {
       expect((await request.patch(`/api/chats/${id}`, { data: { title: "Plan the offsite" } })).ok()).toBeTruthy();
@@ -402,7 +410,7 @@ test.describe("artifacts", () => {
       const tiles = page.getByRole("region", { name: "kinds" });
       // First, before Workflows.
       await expect(tiles.getByRole("button").first()).toHaveAttribute("aria-label", "show only chats");
-      // + is a chat window over Home: the message, who gets it, send.
+      // + is a chat window over the columns: the message, who gets it, send.
       await tiles.getByRole("button", { name: "new chat" }).click();
       const making = page.getByRole("dialog", { name: "new chat" });
       await expect(making.getByRole("textbox", { name: "message" })).toBeFocused();
@@ -411,17 +419,21 @@ test.describe("artifacts", () => {
       await tiles.getByRole("button", { name: "show only chats" }).click();
       await expect(page).toHaveURL(/kind=chats/);
       await expect(page.locator(".artifact-row:not([data-artifact='chats'])")).toHaveCount(0);
+      // Home filtered to its chats is still Home; the rail's Chats row is the same list with Ralv's composer.
+      await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/");
 
+      // A chat row opens the conversation in the chat column; the list and its filter stay.
       const row = page.locator(".artifact-row", { hasText: "Plan the offsite" });
       await expect(row).toContainText("Ralv");
       await row.click();
-      const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("heading", { level: 2, name: "Plan the offsite" })).toBeVisible();
-      // The conversation itself, to write in; "open" leads to it in the chat screen.
-      await expect(preview.locator(".artifact-chat textarea")).toBeVisible();
-      await expect(preview.getByRole("link", { name: "open" })).toHaveAttribute("href", `#/agents/chats/${id}`);
-      // The rail keeps its Chats entry.
-      await expect(page.locator(".rail a[href='#/agents/chats']")).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/agents/chats/${id}\\?kind=chats$`));
+      await expect(row).toHaveAttribute("aria-current", "true");
+      await expect(page.locator(".space-title .session-crumb")).toContainText("Plan the offsite");
+      await expect(page.getByRole("region", { name: "Conversation" }).locator("textarea")).toBeVisible();
+      await expect(page.getByRole("complementary", { name: "Preview" })).toHaveCount(0);
+      // An old link to a chat as a pick lands on the conversation.
+      await page.goto(`/#/?open=${encodeURIComponent(`chats:${id}`)}`);
+      await expect(page).toHaveURL(new RegExp(`#/agents/chats/${id}$`));
     } finally {
       await request.delete(`/api/chats/${id}`);
     }

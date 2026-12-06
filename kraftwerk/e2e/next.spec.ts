@@ -30,14 +30,16 @@ test.describe("next: what needs you", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false } } });
   });
 
-  test("Today lists what needs you, owner first, and starts the way through", async ({ page }) => {
-    await page.goto("/#/today");
-    const rows = page.locator(".today-section").first().locator(".today-row.waiting");
+  test("Home lists what needs you, owner first, and starts the way through", async ({ page }) => {
+    await page.goto("/#/");
+    // Home is the workspace's overview, under Ralv's composer.
+    const today = page.getByRole("complementary", { name: "Context" });
+    const rows = today.locator(".today-section").first().locator(".today-row.waiting");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("🦊 Nx Lisa");
     await expect(rows.nth(1)).toContainText("📁 Nx Relaunch");
     await expect(rows.nth(0)).toContainText("needs approval");
-    await page.getByRole("button", { name: /^start/ }).click();
+    await today.locator(".today-section").first().getByRole("button", { name: /^start/ }).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/nx-lisa/chat/${agentChat}\\?focus=`));
   });
 

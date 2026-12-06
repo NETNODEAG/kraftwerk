@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, failure, live, useApi, withBase } from "./api";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
+import { chatBeside } from "./about";
 import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, Title, Loading, MenuItem, MenuSep } from "./ui";
 import type { PresentationDetail, RenderWarning, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
@@ -38,6 +39,14 @@ const exportHref = (at: DeckAt, format: "pptx" | "pdf" | "html"): string => with
 const assetOf = (at: DeckAt, version: string) => (src: string): string =>
   /^(https?:|data:|blob:|\/)/i.test(src) ? src : withBase(`/api/presentations/${enc(at.name)}/file?path=${enc(src.replace(/^\.\//, ""))}${at.project ? `&project=${enc(at.project)}` : ""}&v=${enc(version)}`);
 const chatKey = (at: DeckAt) => `kw-deck-chat:${at.project ?? ""}/${at.name}`;
+/** The deck's chat in this browser: its own (one per deck), or the chat it was put beside in the workpane. */
+const deckChat = (at: DeckAt): string | null => {
+  try {
+    return localStorage.getItem(chatKey(at)) ?? chatBeside(`presentations:${at.project ?? ""}:${at.name}`) ?? null;
+  } catch {
+    return null;
+  }
+};
 
 /* ---------- the list ---------- */
 
@@ -135,13 +144,6 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
           ))}
           {data && !data.enabled && <SideNote>{data.error}</SideNote>}
           {data?.enabled && decks.length === 0 && <SideNote>no {project ? "" : "workspace "}presentations yet</SideNote>}
-          {project && (
-            <SideNote>
-              <Link href={`/projects/${enc(project)}`} className="text-accent">
-                ← back to the project
-              </Link>
-            </SideNote>
-          )}
         </SideList>
       </aside>
       <div className="runs-main">{main}</div>
@@ -287,7 +289,8 @@ function DeckEditor({ project, name }: DeckAt) {
   const [editSlot, setEditSlot] = useState<string | null>(null);
   /** The slot whose source (HTML, chart data, embed, markdown with HTML) is open beside the slide. */
   const [sourceSlot, setSourceSlot] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"none" | "format" | "design" | "chat" | "comments" | "history" | "markdown" | "source">("none");
+  // Focus mode is the full editor with its chat: a deck that has one opens with it beside the slide.
+  const [panel, setPanel] = useState<"none" | "format" | "design" | "chat" | "comments" | "history" | "markdown" | "source">(() => (deckChat(at) ? "chat" : "none"));
   /** The box a new comment will be about. */
   const [commentSlot, setCommentSlot] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState("");
@@ -301,13 +304,7 @@ function DeckEditor({ project, name }: DeckAt) {
   const [zoom, setZoom] = useState<number | null>(null);
   const [assetRev, setAssetRev] = useState(0);
   const [stageW, setStageW] = useState(0);
-  const [chatId, setChatId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(chatKey(at));
-    } catch {
-      return null;
-    }
-  });
+  const [chatId, setChatId] = useState<string | null>(() => deckChat(at));
   const [ask, setAsk] = useState("");
   const [pasteTick, setPasteTick] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -696,7 +693,8 @@ function DeckEditor({ project, name }: DeckAt) {
       {/* The bar: the deck, what goes on a slide, how it shows, how to show it and take it away. */}
       <header className="flex flex-wrap items-center gap-2" aria-label="presentation toolbar">
         <div className={group}>
-          <IconButton icon="arrow_back" label="all presentations" size="sm" href={back} />
+          {/* A project's deck is in focus mode: the bar above leads back, and the list has the other decks. */}
+          {!project && <IconButton icon="arrow_back" label="all presentations" size="sm" href={back} />}
           <input value={draft.title} aria-label="presentation title" className="h-8 w-[200px] border-0 bg-transparent px-1 text-sm font-semibold text-fg outline-none" onChange={(e) => update((d) => ({ ...d, title: e.target.value }), "title")} />
         </div>
         <div className={group}>

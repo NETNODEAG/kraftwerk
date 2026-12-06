@@ -23,7 +23,7 @@ test.describe("skills landing", () => {
     await expect(page.locator(".shell-global .runs-side a[aria-current=page]")).toContainText(`/${NAME}`);
   });
 
-  test("a skill opened on Home is used from there: its command plus the user's text starts a new chat beside the list", async ({ page }) => {
+  test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays beside it", async ({ page }) => {
     await page.goto(`/#/?kind=skills&open=${encodeURIComponent(`skills:${NAME}`)}`);
     const run = page.getByRole("region", { name: "use this skill" });
     await expect(run.locator("code")).toHaveText(`/${NAME}`);
@@ -31,10 +31,11 @@ test.describe("skills landing", () => {
     await expect(run.getByLabel("chat with")).toHaveValue("");
     await run.getByLabel("what to do with the skill").fill("tidy this up");
     await run.getByRole("button", { name: "send to a new chat" }).click();
-    // The chat takes the skill's place beside the list: Home stays.
-    await expect(page).toHaveURL(/kind=skills&open=chats%3A[\w-]+$/);
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.locator(".artifact-chat")).toContainText(`/${NAME} tidy this up`);
+    // The chat opens in the chat column; the skill stays beside it and the list stays filtered.
+    await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+\?kind=skills&open=skills%3A/);
+    await expect(page.getByRole("region", { name: "Conversation" })).toContainText(`/${NAME} tidy this up`);
+    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "use this skill" })).toBeVisible();
+    await expect(page.locator(".artifact-row", { hasText: `/${NAME}` })).toHaveAttribute("aria-current", "true");
   });
 
   test("on the skill's own page the chat opens in a panel beside it; / offers skills and @ picks the agent in a chat window", async ({ page, request }) => {

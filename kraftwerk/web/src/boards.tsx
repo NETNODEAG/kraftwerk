@@ -1299,11 +1299,6 @@ export function BoardsScreen({ seg, project }: { seg: string[]; project?: string
             </SideNote>
           )}
           {project && data?.enabled && <LinkBoard project={project} />}
-          {project && (
-            <SideNote>
-              <Link href={`/projects/${enc(project)}`} className="text-accent">← back to the project</Link>
-            </SideNote>
-          )}
         </SideList>
       </aside>
       <div className="runs-main">{main}</div>

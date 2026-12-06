@@ -1,4 +1,3 @@
-import { ArtifactsScreen } from "./artifacts";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -63,12 +62,6 @@ const HARNESSES: Array<{ id: ChatAgentId; label: string; hint: string }> = [
 const runsOn = (p: { harness: ChatAgentId; model?: string; effort?: string }): string =>
   [p.harness, p.model, p.effort ? `effort ${p.effort}` : ""].filter(Boolean).join(" · ");
 
-type ProjectChat = ChatMeta & { busy: boolean; awaitingApproval?: boolean };
-/** The project's own chats, plus the channels that started as one of them and the agents' chats filed under it (meta.project). */
-const chatsOf = (chats: ProjectChat[] | undefined, slug: string): ProjectChat[] =>
-  (chats ?? []).filter((c) => (c.scope.kind === "project" && c.scope.slug === slug) || c.project === slug);
-/** Every chat of a project opens here — a channel session too; it just renders in channel mode. */
-const chatHref = (c: ProjectChat, slug: string): string => `/projects/${encodeURIComponent(slug)}/chat/${c.id}`;
 
 async function putProject(slug: string, patch: Record<string, unknown>, keepalive = false): Promise<ProjectDetail> {
   const r = await api.request("projects.save", { slug, body: patch, keepalive });
@@ -141,16 +134,16 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
   else if (mode === "new" || (mode === "home" && projects.length === 0)) main = <NewProject root={view.root} onCreated={reload} />;
   else if (mode === "home") main = <Loading />;
   else if (slug && !current) main = <EmptyState icon="folder_off">no project named {slug}</EmptyState>;
-  else if (mode === "chat" && slug && chatId === "new") main = <ProjectHome key={slug} slug={slug} title={current?.title ?? slug} />;
-  else if (mode === "chat" && slug && chatId)
+
+  else if (mode === "chat" && slug && chatId && chatId !== "new")
     main = (
       <div className="chat-main">
         <ProjectChatMain key={chatId} chatId={chatId} title={current?.title ?? slug} goal={current?.goal} />
       </div>
     );
   else if (mode === "info" && slug) main = <ProjectPage key={slug} slug={slug} onChanged={reload} />;
-  // The project's own Home: everything in it, the same stream as #/. A new session starts at /chat/new.
-  else if (slug) main = <ArtifactsScreen key={slug} title={current?.title ?? slug} />;
+  // No chat open (a bare project, /chat/new): the composer. Everything in the project is in the list beside it.
+  else if (slug) main = <ProjectHome key={slug} slug={slug} title={current?.title ?? slug} />;
   else main = <Loading />;
 
   return (
@@ -258,15 +251,14 @@ function NewProject({ root, onCreated }: { root?: string; onCreated: () => Promi
 
 /** Who a new session is with: the project's assistant ("") or an agent's slug. */
 /**
- * A bare #/projects/<slug>: the project's overview (`SessionHome`): a composer
- * that starts a session with the project's assistant or with any agent, filed
- * under the project; the apps pinned to it; the recent sessions. The context
- * column beside it stays the project's.
+ * The project's composer (`SessionHome`), at the head of its info (a bare #/projects/<slug>) and alone at /chat/new:
+ * it starts a session with the project's assistant or with any agent, filed
+ * under the project; the apps pinned to it under it. The project's sessions and
+ * everything else in it are in the list beside it.
  */
-function ProjectHome({ slug, title }: { slug: string; title: string }) {
+export function ProjectHome({ slug, title }: { slug: string; title: string }) {
   const features = useFeatures();
   const project = useApi("projects.get", { slug });
-  const chats = useApi("chats.list", {});
   const harness = HARNESSES.find((h) => h.id === project?.harness) ?? HARNESSES[0];
   // The apps pinned to the project (its linked vibeables), between the composer and the recents.
   const apps = features.vibeables ? (project?.links.vibeables ?? []).filter((l) => l.found).map((l) => l.slug) : [];
@@ -282,8 +274,6 @@ function ProjectHome({ slug, title }: { slug: string; title: string }) {
       // The project's agents first, then everyone else: any agent can work in the project's context.
       firstGroup={{ label: "agents of the project", slugs: new Set((project?.links.agents ?? []).map((l) => l.slug)) }}
       agentHint="works with the project's context"
-      sessions={chats ? chatsOf(chats.chats, slug) : null}
-      hrefOf={(c) => chatHref(c, slug)}
       create={(agent) =>
         createSession(agent ? { agent: "claude", scope: { kind: "agent", slug: agent }, project: slug } : { agent: harness.id, scope: { kind: "project", slug } }, href)
       }
@@ -503,7 +493,8 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
       // Gone: nothing typed is saved into it any more.
       removedRef.current = true;
       await onChanged();
-      navigate("/", { replace: true });
+      // Not a replace: Home is a column route too, and a replace under the edit modal would move only the columns.
+      navigate("/");
     } catch (err) {
       setError((err as Error).message);
       setSaving(false);

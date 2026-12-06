@@ -22,7 +22,8 @@ export type OverviewOf =
   | { kind: "project"; project: ProjectDetail }
   | { kind: "agent"; agent: AgentDetail; journal: string }
   | { kind: "channel"; channel: ChannelView }
-  | { kind: "workspace" };
+  /** `brief`: under the workspace's dashboard, which already says what needs you. */
+  | { kind: "workspace"; brief?: boolean };
 
 /** Your own actor here (human:<handle>, from me.get): Overview sets it before its sections render. */
 let mine = "";
@@ -175,7 +176,7 @@ export function Overview({ of }: { of: OverviewOf }) {
     );
   }
 
-  return <WorkspaceOverview waiting={waiting} agents={agents} status={status} />;
+  return <WorkspaceOverview waiting={waiting} agents={agents} status={status} brief={of.brief} />;
 }
 
 function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDetail; journal: string; waiting: AttentionItem[]; status?: Record<string, AgentStatus> }) {
@@ -217,12 +218,12 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
   );
 }
 
-function WorkspaceOverview({ waiting, agents, status }: { waiting: AttentionItem[]; agents: Agent[]; status?: Record<string, AgentStatus> }) {
+function WorkspaceOverview({ waiting, agents, status, brief }: { waiting: AttentionItem[]; agents: Agent[]; status?: Record<string, AgentStatus>; brief?: boolean }) {
   const projects = useApi("projects.list", {}, { interval: 30_000 });
   const active = (projects?.projects ?? []).filter((p) => p.status === "active");
   return (
     <div className={OV}>
-      <NeedsYou items={waiting} />
+      {!brief && <NeedsYou items={waiting} />}
       {projects?.enabled && (
         <Section size="lg" title="projects" count={active.length}>
           {active.length === 0 && <p className={DIM}>No active projects.</p>}

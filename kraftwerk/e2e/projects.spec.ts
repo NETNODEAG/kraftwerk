@@ -75,20 +75,21 @@ test.describe("projects", () => {
   });
 
   test("a chat opened in the project lists under it and not under the general chats", async ({ page, request }) => {
-    // The project's own page is its Home: everything in it, nothing yet; the + on chats leads to the composer.
+    // The project is a place: its name heads the list of everything in it — nothing yet; the + on chats opens a chat window.
     await page.goto("/#/projects/relaunch-the-website");
     await expect(page.getByRole("heading", { level: 1, name: "Relaunch the website" })).toBeVisible();
     await page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "new chat" }).click();
-    // A chat window over the project's Home: the project's assistant by default.
+    // A chat window over the columns: the project's assistant by default.
     const making = page.getByRole("dialog", { name: "new chat" });
     await expect(making.getByLabel("chat with").locator("option").first()).toHaveText("🧭 Assistant (default)");
-    // Started without a message: no agent spawns. The chat opens beside the list, the project's Home stays.
+    // Started without a message: no agent spawns. The chat opens in the chat column, the list stays beside it.
     await making.getByRole("button", { name: "start chat" }).click();
-    await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\?.*open=chats%3Achat-/);
-    chatId = decodeURIComponent(page.url()).split("open=chats:")[1];
-    await expect(page.getByRole("complementary", { name: "Preview" }).locator(".artifact-chat textarea")).toBeVisible();
+    await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-[\w-]+$/);
+    chatId = page.url().split("/chat/")[1];
+    await expect(page.getByRole("region", { name: "Conversation" }).locator("textarea")).toBeVisible();
+    await expect(page.locator(`.artifact-row[data-key='chats:${chatId}']`)).toHaveAttribute("aria-current", "true");
 
-    // The composer page is still there (#/projects/<slug>/chat/new), with the recent sessions.
+    // The composer is still there (#/projects/<slug>/chat/new).
     await page.goto("/#/projects/relaunch-the-website/chat/new");
     await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New session in Relaunch the website");
     await expect(page.getByRole("button", { name: "session with" })).toContainText("Assistant");
@@ -103,24 +104,28 @@ test.describe("projects", () => {
     await expect(page.locator(".space-title .session-crumb")).toBeVisible();
     await expect(page.getByRole("button", { name: "add coworker" })).toBeVisible();
 
-    // The context column's overview reads the project's memory: where it stands (state.md) and lately (log.md).
+    // "Project info" in the title row shows the project in place of the chat: where it stands (state.md) and lately (log.md).
     const ctx = page.locator(".ctx");
-    await ctx.getByRole("tab", { name: "overview" }).click();
+    await expect(ctx).toBeHidden();
+    const views = page.locator(".space-title").getByRole("navigation", { name: "views of this place" });
+    await views.getByRole("link", { name: "Project info" }).click();
     await expect(ctx.locator("section", { hasText: "where it stands" })).toContainText("Nothing recorded yet");
     await expect(ctx.locator("section", { hasText: "lately" })).toContainText("Created");
+    // "Workpane" is the chat again.
+    await views.getByRole("link", { name: "Workpane" }).click();
 
-    // Renamed from the session menu; the title row and the overview's recents show the new name.
+    // Renamed from the session menu; the title row and the list show the new name.
     await page.getByRole("button", { name: "session menu" }).click();
     await page.getByRole("menuitem", { name: "rename" }).click();
     await page.getByRole("textbox", { name: "chat name" }).fill("Kickoff");
     await page.keyboard.press("Enter");
     await expect(page.locator(".space-title .session-crumb")).toContainText("Kickoff");
 
-    // The general chats do not know it.
+    // In the workspace it is a project's chat: no link takes it for one of Ralv's.
     await page.goto("/#/agents/chats");
     await expect(page.locator(`a[href='#/agents/chats/${chatId}']`)).toHaveCount(0);
 
-    // The project's title leads back to the overview, which lists the session.
+    // The project's title leads back to the project with no chat open; the list has the session.
     await page.goto(`/#/projects/relaunch-the-website/chat/${chatId}`);
     await page.locator(".space-title .project-home-link").click();
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website$/);
@@ -137,11 +142,10 @@ test.describe("projects", () => {
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website$/);
     await expect(page.getByRole("dialog", { name: "edit" })).toHaveCount(0);
 
-    // A bare project URL stays on the overview; a row shows its session on the right, "open" leads to it.
+    // The row opens the session in the chat column.
     await recent.click();
-    await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\?open=chats/);
-    await page.getByRole("complementary", { name: "Preview" }).getByRole("link", { name: "open", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/relaunch-the-website/chat/${chatId}$`));
+    await expect(recent).toHaveAttribute("aria-current", "true");
   });
 
   test("a new chat picks its project: from Home's chat window and from Ralv's composer", async ({ page, request }) => {
@@ -159,8 +163,8 @@ test.describe("projects", () => {
       await making.getByLabel("in project").selectOption("relaunch-the-website");
       await expect(making.getByLabel("chat with").locator("option").first()).toHaveText("🧭 Assistant (default)");
       await making.getByRole("button", { name: "start chat" }).click();
-      await expect(page).toHaveURL(/open=chats%3Achat-/);
-      made.push(decodeURIComponent(page.url()).split("open=chats:")[1]);
+      await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-[\w-]+$/);
+      made.push(page.url().split("/chat/")[1]);
       expect(await scopeOf(made[0])).toEqual({ kind: "project", slug: "relaunch-the-website" });
 
       // Ralv's composer: the same pick; the session opens in the project.
