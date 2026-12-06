@@ -78,7 +78,10 @@ test.describe("repositories", () => {
     await commit.getByRole("button").click();
     await expect(commit.locator(".git-diff")).toContainText("# widgets");
     writeFileSync(path.join(fixture(), "kraftwerk-data/repos/widgets/README.md"), "# widgets\n");
-    await page.locator(".repo-page a[href='#/repos']").click();
+    // The clone's page is its focus mode: the bar above is the way back, the page has no "repositories" arrow of its own.
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Repository");
+    await expect(page.locator(".repo-page a[href='#/repos']")).toHaveCount(0);
+    await page.goto("/#/repos");
     await expect(page).toHaveURL(/#\/repos$/);
 
     await row.getByRole("button", { name: "remove" }).click();

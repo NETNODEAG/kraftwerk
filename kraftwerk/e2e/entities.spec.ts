@@ -56,7 +56,10 @@ test.describe("contacts, places and events", () => {
     const file = path.join(fixture(), "kraftwerk-data", "places", "netnode-office.md");
     expect(readFileSync(file, "utf8")).toMatch(/^address: Zentralstrasse 1, 6003 Luzern$/m);
     expect(readFileSync(file, "utf8")).not.toMatch(/mapsUrl/);
-    // The list beside the page names it.
+    // The place's page is its focus mode; the list of places names it.
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Place");
+    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+    await page.goto("/#/places");
     await expect(page.locator(".runs-side").getByRole("link", { name: /NETNODE Office/ })).toBeVisible();
   });
 

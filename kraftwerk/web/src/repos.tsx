@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
 import { DiffView, FileStatus, NOTE, PANEL_EMPTY } from "./git";
 import { fmtAgo, Icon, Link } from "./shared";
+import { FocusPage, useFocused } from "./focus-page";
 import { Button, cn, Field, Notice, Page, PageHeader, Panel, Tag, TextField, Title, Loading } from "./ui";
 import type { RepoDetail, RepoInfo, ReposView } from "./types";
 
@@ -49,9 +50,11 @@ const ITEM_BUTTON =
 const ITEM_PATH = "min-w-0 truncate font-mono text-[12.5px] group-hover/item:underline";
 
 function BackHead({ title, embedded, children }: { title: string; embedded?: boolean; children?: React.ReactNode }) {
+  // In focus mode the bar above is the way back.
+  const focused = useFocused();
   return (
     <header className="flex flex-wrap items-center gap-3">
-      {!embedded && (
+      {!embedded && !focused && (
         <Button size="sm" variant="quiet" icon="arrow_back" href="/repos" title="all repositories">
           repositories
         </Button>
@@ -67,7 +70,19 @@ function BackHead({ title, embedded, children }: { title: string; embedded?: boo
 const needsForce = (r: RepoInfo): boolean => !!(r.error || r.dirty || r.ahead === undefined || r.ahead);
 
 export function ReposScreen({ slug }: { slug?: string }) {
-  if (slug) return <RepoPage slug={slug} />;
+  // A repository's page is its focus mode: the clone's state, changes and commits, with the chat about it beside it.
+  if (slug)
+    return (
+      <FocusPage
+        key={slug}
+        thing={`repos:${slug}`}
+        label={`Repository ${slug}`}
+        about={`This chat is about the repository "${slug}" (repo:${slug}).`}
+        empty="Say what to do in this repository: “what changed since yesterday?”, “fix the failing test and commit”."
+      >
+        <RepoPage slug={slug} />
+      </FocusPage>
+    );
   return <ReposList />;
 }
 

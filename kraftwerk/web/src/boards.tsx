@@ -5,6 +5,7 @@ import { api, failure, useApi } from "./api";
 import { FileBrowser } from "./files";
 import { linkRefs } from "./refs";
 import { ChatCard, WhoSelect, startChat, useOpen } from "./chat-card";
+import { FocusComposer, FocusPage, useFocused } from "./focus-page";
 import { fmtAgo, Icon, Link, navigate, useFeatures } from "./shared";
 import {
   Badge,
@@ -588,6 +589,8 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
   const [ask, setAsk] = useState("");
   const [who, setWho] = useState("");
   const open = useOpen();
+  // In focus mode "work on this" is the chat panel's composer.
+  const focused = useFocused();
   // Edited in place; null = showing the server's value.
   const [title, setTitle] = useState<string | null>(null);
   const [due, setDue] = useState<string | null>(null);
@@ -828,7 +831,7 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 @[880px]:grid-cols-[minmax(0,1fr)_280px] @[880px]:grid-rows-[auto_1fr]">
           <div className="flex min-w-0 flex-col gap-6 @[880px]:row-span-2">
             {/* Work on it: the chat window — the task where the message starts, what to add, who, send. */}
-            {!embedded && <ChatCard
+            {!embedded && <FocusComposer><ChatCard
               label="work on this task"
               chip={
                 <>
@@ -849,8 +852,8 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
               onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
               attach
               controls={<WhoSelect label="work with" value={who} onChange={setWho} agents={team} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
-              hint="starts a chat about this task"
-            />}
+              hint={focused ? undefined : "starts a chat about this task"}
+            /></FocusComposer>}
 
             <section className="flex flex-col gap-2" aria-label="description">
               <div className="flex items-center gap-2">
@@ -1262,6 +1265,26 @@ export function BoardsScreen({ seg, project }: { seg: string[]; project?: string
         Workspace boards: the work that belongs to no project, as columns of tasks. A project's boards live with the project.
       </EmptyState>
     );
+
+  // A board, its settings or one of its tasks is in focus mode: the thing with its chat beside it, the other boards one step back.
+  if (board && (board.startsWith("@") || !data || (data.enabled && !data.error))) {
+    const isTask = !!sub && sub !== "settings";
+    const thing = isTask ? `tasks:${project ?? ""}:${board}:${sub}` : `boards:${project ?? ""}:${board}`;
+    return (
+      <FocusPage
+        key={thing}
+        thing={thing}
+        label={isTask ? `Task ${sub}` : `Board ${shown?.title ?? board}`}
+        project={project}
+        // A task starts its chat from its own "work on this" window, which names the task to the agent.
+        own={isTask}
+        about={`This chat is about the board "${shown?.title ?? board}" (board ${board}${project ? ` of the project ${project}` : ", a workspace board"}).`}
+        empty={isTask ? "Work on this task with an agent: say what to do or look at, and who should do it." : "Say what to do on this board: “add the tasks from these notes”, “what is stuck in review?”."}
+      >
+        {main}
+      </FocusPage>
+    );
+  }
 
   return (
     <div className="runs-screen">

@@ -945,7 +945,19 @@ vibeables) are cards on the overview, between the composer and the recents:
 pin an app from the apps tab of the project's context column, or unpin it
 there; a card opens the app in the project's workpane
 (`#/projects/<slug>?app=<vibeable>`), and "focus" there gives it the window:
-the app at full width with its chat and what runs it (`#/vibeables/<slug>`). The project's boards and presentations
+the app at full width with its chat and what runs it (`#/vibeables/<slug>`).
+
+**Focus mode.** Every thing has one page of its own, and that page is its
+focus mode: the thing with the window to itself and the chat about it beside
+it. That goes for an app, a deck, a board, a task, a workflow
+(`#/workflows/<slug>`), a run (`#/runs/<id>`), a knowledge bundle, a skill,
+a repository and a contact, place or event. "focus" on a thing in the
+workpane leads there; "Exit focus" (or Esc) in the bar above leads back to
+the columns with the thing open. The chat panel shows the chat about the
+thing that was used last, or a composer that starts one; "chat" in the bar
+hides and shows it, remembered per kind. The lists are elsewhere: a place's
+list, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
+`…/skills`, `…/apps`). The project's boards and presentations
 are tabs of the context column — the boards tab shows each board as its
 columns side by side, the presentations tab lists the decks with a "new
 presentation".
@@ -1132,8 +1144,8 @@ itself, live, and works like ChatGPT's presentation editor:
 - **Design.** The design panel switches the theme with a preview of the
   slide in each and takes CSS for this deck; slides carry their number
   (`data-n`, `data-nn`, `data-of`) for the theme to show.
-- **Agent.** "Ask an agent" under the slide opens a chat docked beside the
-  deck with the deck and the slide named; the agent edits `deck.md` and the
+- **Agent.** "Ask an agent" under the slide opens the deck's chat beside the
+  editor (the focus page's chat panel) with the deck and the slide named; the agent edits `deck.md` and the
   slide changes in front of you (the server watches an open deck's folder,
   so an agent's save shows at once). "ask" on a box has one-click
   requests: shorten, rewrite clearer, bullet points, make it a chart,
@@ -1270,8 +1282,9 @@ kraftwerk contacts remove anna-meier                 # to the trash
 Over the API each kind is its own route family — `contacts.list|get|create|save|delete`,
 `places.*`, `events.*` (`GET /api/events?from=&to=`) — and `refs.resolve`
 resolves tokens or every reference found in a text. In the inspector each
-kind is a page of the workspace (expert mode) with the list beside the open
-entry; a project's context column shows its contacts, places and events.
+kind has a list page (`#/contacts`, `#/places`, `#/events`) and an entry's
+own page is its focus mode (`#/contacts/<slug>`), with the chat about it
+beside it; a place's list shows its contacts, places and events.
 
 ## Files
 

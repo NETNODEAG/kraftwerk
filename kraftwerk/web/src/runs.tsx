@@ -2,8 +2,10 @@ import { DecisionPanel } from "./decision";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import type { RunDetail, RunListItem, PhaseView, FileView } from "./types";
+import type { RunDetail, PhaseView, FileView } from "./types";
 import { createChatAndOpen } from "./chat";
+import { startChat } from "./chat-card";
+import { FocusPage, useFocused } from "./focus-page";
 import { api, useApi } from "./api";
 import {
   Link,
@@ -12,12 +14,11 @@ import {
   fmtCost,
   fmtTokens,
   fmtSize,
-  fmtWhen,
   Elapsed,
   useExpertMode,
   Icon,
 } from "./shared";
-import { Button, cn, Dot, EmptyState, Hint, ListRow, Panel, Pre, SideHead, SideList, SideNote, SideSearch, Stat, Tabs, Tag, Title, type DotTone, Loading } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, Panel, Pre, Stat, Tabs, Tag, Title, type DotTone, Loading } from "./ui";
 
 // The flow diagram brings its own library; it loads when the tab is first opened.
 const RunFlow = lazy(() => import("./run-flow"));
@@ -57,68 +58,35 @@ export function DecisionTag() {
 export const STATS = "mb-[22px] flex flex-wrap gap-[26px]";
 
 /**
- * Full-width runs screen: a sidebar with every run (latest on top) for
- * quick switching, and a main area with two tabs — "run" (phase timeline)
- * and "artifacts" (file browser with a large viewer). Finished runs open
- * on artifacts, running ones on the timeline.
+ * A run's page (#/runs/<id>) is its focus mode: the run (its flow, its
+ * phases, its artifacts in a large viewer) with the chat about it beside
+ * it — a chat on the run, which has its trace in context. The list of runs
+ * is the workspace's list filtered to runs, and a workflow's "runs" tab.
  */
-export function RunsScreen({ id, workflow }: { id: string; workflow?: string }) {
-  const data = useApi("runs.list", {}, { fast: true });
-  const runs = data?.runs ?? [];
-  // The workflows list links here with ?workflow=<name>; the box is free text after that.
-  const [filter, setFilter] = useState(workflow ?? "");
-  const shown = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    if (!needle) return runs;
-    return runs.filter((r) =>
-      [r.workflow, r.request, r.id].some((s) => s?.toLowerCase().includes(needle))
-    );
-  }, [runs, filter]);
-
+export function RunsScreen({ id }: { id: string }) {
   return (
-    <div className="runs-screen">
-      <aside className="runs-side">
-        <SideHead title="runs" back={{ href: "/workflows", label: "back to workflows" }} count={filter ? `${shown.length} / ${runs.length}` : runs.length} />
-        <SideSearch icon="filter_list" value={filter} placeholder="filter by workflow or request" aria-label="filter runs" onChange={(e) => setFilter(e.target.value)} />
-        <SideList label="runs list">
-          {shown.map((r) => (
-            <SideRow key={r.id} r={r} active={r.id === id} />
-          ))}
-          {data && runs.length === 0 && <SideNote>no runs yet</SideNote>}
-          {runs.length > 0 && shown.length === 0 && <SideNote>no run matches “{filter}”</SideNote>}
-        </SideList>
-      </aside>
-      <div className="runs-main">
-        <RunDetailView key={id} id={id} />
-      </div>
-    </div>
-  );
-}
-
-function SideRow({ r, active }: { r: RunListItem; active: boolean }) {
-  return (
-    <ListRow
-      href={`/runs/${r.id}`}
-      active={active}
-      size="sm"
-      leading={<Dot tone={runTone(r.status)} title={r.status} />}
-      title={r.workflow ?? "unknown"}
-      meta={fmtWhen(r.startedAt)}
-      sub={
-        <span className="flex gap-2">
-          <span className="min-w-0 flex-1 truncate" title={r.request}>
-            {r.status === "running" && r.currentPhase ? `${r.currentPhase}` : (r.request ?? "")}
-          </span>
-          <span className="shrink-0 tabular-nums">{r.status === "running" ? <Elapsed since={r.startedAt} /> : fmtDuration(r.durationMs)}</span>
-        </span>
-      }
-    />
+    <FocusPage
+      key={id}
+      thing={`runs:${id}`}
+      label={`Workflow run ${id}`}
+      start={async (text, files) => {
+        const r = await startChat({ scope: { kind: "run", runId: id }, text, files });
+        if ("error" in r) throw new Error(r.error);
+        return r.id;
+      }}
+      hint="has the run's trace"
+      empty="Ask about this run: “why did it stop?”, “summarise what it produced”. The agent has the run's trace and files."
+      placeholder="Ask about this run (optional)"
+    >
+      <RunDetailView key={id} id={id} />
+    </FocusPage>
   );
 }
 
 /* ---------- detail ---------- */
 
 export function RunDetailView({ id }: { id: string }) {
+  const focused = useFocused();
   const run = useApi("runs.get", { id }, { fast: true });
   const live = run?.status === "running";
   const [tab, setTab] = useState<"run" | "artifacts" | null>(null);
@@ -146,7 +114,7 @@ export function RunDetailView({ id }: { id: string }) {
     setBusy(null);
     const r = await api.request("runs.delete", { id }).catch(() => null);
     if (r?.ok) {
-      navigate(run?.workflow ? `/workflows/${encodeURIComponent(run.workflow)}` : "/workflows");
+      navigate(run?.workflow ? `/workflows/${encodeURIComponent(run.workflow)}` : "/?kind=runs");
       return;
     }
     setBusy(r?.error ?? "remove failed");
@@ -183,9 +151,12 @@ export function RunDetailView({ id }: { id: string }) {
         )}
         {busy && <span className="text-xs text-bad">{busy}</span>}
         <span className="flex-1" />
-        <Button size="sm" variant="quiet" title="chat with an agent about this run" onClick={() => void createChatAndOpen("claude", { kind: "run", runId: id })}>
-          ⌬ discuss
-        </Button>
+        {/* In focus mode the chat about the run is the panel beside it. */}
+        {!focused && (
+          <Button size="sm" variant="quiet" title="chat with an agent about this run" onClick={() => void createChatAndOpen("claude", { kind: "run", runId: id })}>
+            ⌬ discuss
+          </Button>
+        )}
         <Tabs
           className="border-b-0 px-0"
           label="run sections"

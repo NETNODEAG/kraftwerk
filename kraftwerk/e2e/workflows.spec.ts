@@ -99,9 +99,12 @@ test.describe("workflows screen", () => {
     await head.getByRole("button", { name: /remove/ }).click();
     await expect(page).toHaveURL(/#\/workflows\/boom/);
     await expect.poll(() => existsSync(path.join(fixture(), "output", "runs", "2026-01-01-0900-00-boom"))).toBe(false);
+    // Every run is the workspace's list filtered to runs, where a bare #/runs leads.
     await page.goto("/#/runs");
-    await expect(page.locator(".shell-global .runs-side")).toContainText("why is the sky blue");
-    await expect(page.locator(".shell-global .runs-side")).not.toContainText("boom");
+    await expect(page).toHaveURL(/#\/\?kind=runs$/);
+    const list = page.getByRole("region", { name: "Contents" });
+    await expect(list).toContainText("why is the sky blue");
+    await expect(list).not.toContainText("boom");
   });
 
   test("a run has a timeline and a flow view; a click on a flow node shows that phase", async ({ page }) => {
@@ -172,47 +175,27 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".settings-nav")).toHaveCount(0);
   });
 
-  test("lists workflows with run counts, searches, and keeps runs under workflows", async ({ page }) => {
+  test("a bare #/workflows is the list under the gear; a workflow opens on its own page, and its runs are its runs tab", async ({ page }) => {
     await page.goto("/#/workflows");
+    await expect(page).toHaveURL(/#\/settings\/workflows$/);
     await expect(page.locator(".settings-nav")).not.toContainText("workflow runs");
     await expect(page.locator(".settings-nav a", { hasText: "workflows" })).toBeVisible();
 
-    // The list is a sidebar; a bare #/workflows lands on the workflow that ran last.
-    await expect(page).toHaveURL(/#\/workflows\/[a-z]+$/);
-    const rows = page.locator(".shell-global .runs-side .wf-row");
-    await expect(rows).toHaveCount(4);
-    const ask = rows.filter({ hasText: "answers a question" });
-    await expect(ask.locator(".wf-runs")).toContainText("1 run");
-    await ask.click();
+    // The workflow's page is its focus mode: its own view with the request box, no list of workflows beside it.
+    await page.locator(".shell-global a[href='#/workflows/ask']").first().click();
     await expect(page).toHaveURL(/#\/workflows\/ask$/);
-    await expect(ask.getByRole("link").first()).toHaveAttribute("aria-current", "page");
-    const tick = rows.filter({ hasText: "writes a stamp" });
-    await expect(tick.locator(".wf-runs")).toContainText("no runs yet");
-    // The page beside it is the workflow's own view, with the request box.
-    await expect(page.locator(".shell-global .runs-main h1")).toHaveText("ask");
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Workflow");
+    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+    const main = page.locator(".shell-global .runs-main");
+    await expect(main.locator("h1")).toHaveText("ask");
     await expect(page.locator(".run-panel").getByLabel("request")).toHaveValue("why is the sky blue");
 
-    await page.getByLabel("search workflows").fill("stamp");
-    await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText("tick");
-    await page.getByLabel("search workflows").fill("zzz");
-    await expect(page.locator(".wf-nomatch")).toContainText("no workflow matches");
-    await page.getByLabel("search workflows").fill("");
-    await expect(rows).toHaveCount(4);
-
-    // The run count opens the runs screen filtered to that workflow.
-    await ask.locator(".wf-runs").click();
-    await expect(page).toHaveURL(/#\/runs\/2026-01-01-1000-00-ask\?workflow=ask/);
-    await expect(page.getByLabel("filter runs")).toHaveValue("ask");
-    await expect(page.locator(".shell-global").getByRole("navigation", { name: "runs list" }).getByRole("link")).toHaveCount(1);
-    await page.getByLabel("filter runs").fill("nothing-like-this");
-    await expect(page.locator(".shell-global .runs-side")).toContainText("no run matches");
-    await page.locator(".shell-global").getByRole("link", { name: "back to workflows" }).click();
-    await expect(page).toHaveURL(/#\/workflows\/[a-z]+$/);
-
-    // The side head reaches the runs screen too.
-    await page.locator(".shell-global .runs-side").getByRole("link", { name: /^runs/ }).click();
+    // The runs of a workflow are its "runs" tab; a run opens on its own page.
+    await main.getByRole("tab", { name: /^runs/ }).click();
+    await expect(page).toHaveURL(/#\/workflows\/ask\/runs$/);
+    await main.locator("a[href='#/runs/2026-01-01-1000-00-ask']").first().click();
     await expect(page).toHaveURL(/#\/runs\/2026-01-01-1000-00-ask$/);
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Workflow run");
   });
 
   test("the workflow page shows a board: one column per step plus done, each run at the phase it is at", async ({ page }) => {
@@ -357,8 +340,10 @@ test.describe("workflows screen", () => {
     await page.goto("/#/workflows/scrap/details");
     await page.getByRole("button", { name: "delete workflow" }).click();
     await page.getByRole("button", { name: "confirm delete" }).click();
-    await expect(page).not.toHaveURL(/#\/workflows\/scrap/);
-    await expect(page.locator(".runs-side a", { hasText: "scrap" })).toHaveCount(0);
+    // Back on the list of workflows, where it is no longer.
+    await expect(page).toHaveURL(/#\/settings\/workflows$/);
+    await expect(page.locator(".shell-global a[href='#/workflows/ask']").first()).toBeVisible();
+    await expect(page.locator(".shell-global a[href='#/workflows/scrap']")).toHaveCount(0);
     expect(existsSync(dir)).toBe(false);
     await page.goto("/#/trash");
     await expect(page.getByText("scrap").first()).toBeVisible();

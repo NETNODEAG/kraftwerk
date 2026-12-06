@@ -5,10 +5,12 @@ import { Link, useHashPath } from "./shared";
 import { IconButton } from "./ui";
 
 /**
- * A page of the workspace (a skill, a workflow, a task, a knowledge bundle)
- * has no column for a conversation: a chat started on it opens in this
- * panel at the page's right edge, so the thing it was started from stays in
+ * A page of the workspace that is not a thing's focus page (a list, a form,
+ * the files) has no place for a conversation: a chat started on it opens in
+ * this panel at the page's right edge, so what it was started from stays in
  * view. "open" takes the chat to its own route; leaving the page closes it.
+ * A focus page has its own chat panel (`FocusFrame` in focus-page.tsx), which
+ * takes such a chat first.
  */
 export function ChatAsideHost({ children }: { children: ReactNode }) {
   const [chat, setChat] = useState<{ id: string; href: string } | null>(null);

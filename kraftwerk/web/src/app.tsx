@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { AttentionItem, Notification, NotificationKind, NotificationsView, RunListItem } from "./types";
 import { api, useApi, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
-import { Button, cn, Dot, EmptyState, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
+import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
 import { COLUMN_PATH_EVENT, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, setExpertMode, startWorkspace, useExpertMode, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
@@ -168,7 +168,9 @@ export function App() {
   const isBoardPage = isBoardPath(path);
   const isDeckPage = isPresentationPath(path);
   // An app's page is its focus mode too (#/vibeables/<slug>): the app, its chat and what runs it.
-  const focusPage = isFocusPath(path) && !(isDeckPage && (seg[4] === "present" || seg[4] === "presenter"));
+  // A deck being presented has the screen to itself: no bar.
+  const presenting = (isDeckPage && (seg[4] === "present" || seg[4] === "presenter")) || (seg[0] === "presentations" && (seg[2] === "present" || seg[2] === "presenter"));
+  const focusPage = isFocusPath(path) && !presenting;
   const isColumns = isColumnsPath(path);
   const [colsAt, setColsAt] = useState(() => remembered(CHAT_PATH_KEY, "/"));
   // Editing the thing you talk to (its /info or /edit route) is a modal over the columns.
@@ -272,6 +274,11 @@ export function App() {
     if (seg[0] === "today") navigate(`/${hash.includes("?") ? hash.slice(hash.indexOf("?")) : ""}`, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
+  // A run's page is #/runs/<id>; the list of runs is the workspace's list filtered to them, where a bare #/runs leads.
+  useEffect(() => {
+    if (seg[0] === "runs" && !seg[1]) window.location.replace("#/?kind=runs");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hash]);
   // A redirect of the columns while the hash is not about them (see navigate in shared.tsx).
   useEffect(() => {
     const onPath = (e: Event) => {
@@ -316,7 +323,6 @@ export function App() {
   }, [workspaceName, workspaceIcon]);
 
   const chatSeg = effPath.split("/").filter(Boolean);
-  const runsFilter = new URLSearchParams(hash.split("?")[1] ?? "").get("workflow") ?? undefined;
   // The chat column: the screens the conversation routes already answer. The workspace itself (#/) talks to Ralv.
   let chatScreen: React.ReactNode;
   if (chatSeg.length === 0 || chatSeg[0] === "artifacts" || chatSeg[0] === "today") chatScreen = <AgentsScreen seg={["chats"]} />;
@@ -328,8 +334,8 @@ export function App() {
   let globalScreen: React.ReactNode = null;
   if (isBoardPage) globalScreen = <BoardsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
   else if (isDeckPage) globalScreen = <PresentationsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
-  else if (seg[0] === "runs" && seg[1]) globalScreen = <RunsScreen id={seg[1]} workflow={runsFilter} />;
-  else if (seg[0] === "runs") globalScreen = <LatestRun />;
+  else if (seg[0] === "runs" && seg[1]) globalScreen = <RunsScreen id={decodeURIComponent(seg[1])} />;
+  else if (seg[0] === "runs") globalScreen = <Loading />;
   else if (seg[0] === "workflows")
     globalScreen = <WorkflowsScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} tab={seg[2] === "details" || seg[2] === "runs" ? seg[2] : "overview"} />;
   else if (isAppFocusPath(path)) globalScreen = <AppFocus key={seg[1]} slug={decodeURIComponent(seg[1])} />;
@@ -757,32 +763,6 @@ function WorkspaceSwitcher({
         </div>
       )}
     </span>
-  );
-}
-
-/** The runs screen lives at #/runs/<id>; #/runs lands on the latest run. */
-function LatestRun() {
-  const [empty, setEmpty] = useState<{ outputDir: string } | null>(null);
-  useEffect(() => {
-    let alive = true;
-    api
-      .call("runs.list")
-      .then((data) => {
-        if (!alive) return;
-        if (data.runs.length > 0) navigate(`/runs/${data.runs[0].id}`, { replace: true });
-        else setEmpty({ outputDir: data.outputDir });
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  if (!empty) return <Loading />;
-  return (
-    <EmptyState icon="play_circle">
-      No runs found in <code>{empty.outputDir}</code>. Start one from the{" "}
-      <a href="#/workflows" className="text-accent">workflows</a> list or with <code>kraftwerk run &lt;workflow&gt; [request]</code>.
-    </EmptyState>
   );
 }
 

@@ -5,7 +5,8 @@ import type { SkillDetail, SkillInfo } from "./types";
 import { api, failure, useApi } from "./api";
 import { Icon, navigate } from "./shared";
 import { ChatCard, WhoSelect, startChat, useOpen } from "./chat-card";
-import { Dot, EmptyState, Fact, Facts, ListRow, Panel, Pre, SideHead, SideList, SideNote, Tabs, Tag, Title, Loading } from "./ui";
+import { FocusComposer, FocusPage, useFocused } from "./focus-page";
+import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Title, Loading } from "./ui";
 
 /**
  * Skills: browsable instruction packages. Workspace skills (the kraftwerk
@@ -26,68 +27,23 @@ function sourceTag(source: SkillInfo["source"]) {
 }
 
 export function SkillsScreen({ name }: { name?: string }) {
-  const data = useApi("skills.list", {});
-  const skills = data?.skills ?? [];
-  const workspace = skills.filter((s) => s.source === "workspace");
-  const local = skills.filter((s) => s.source !== "workspace");
-  // A bare #/skills lands on the first workspace skill (else the first local one).
-  const first = workspace[0] ?? local[0];
+  // A skill's page is its focus mode; the list of skills is the workspace's list and the admin's, where a bare #/skills leads.
   useEffect(() => {
-    if (!name && first) navigate(`/skills/${encodeURIComponent(first.name)}`, { replace: true });
-  }, [name, first?.name]);
-
-  const row = (s: SkillInfo) => (
-    <ListRow
-      key={`${s.source}:${s.name}`}
-      href={`/skills/${encodeURIComponent(s.name)}`}
-      active={s.name === name}
-      size="sm"
-      leading={<Dot tone={s.source === "workspace" ? "ok" : "idle"} />}
-      title={`/${s.name}`}
-      titleExtra={s.source !== "workspace" && sourceTag(s.source)}
-      sub={s.description || "no description"}
-    />
-  );
-
+    if (!name) navigate("/settings/skills", { replace: true });
+  }, [name]);
+  if (!name) return <Loading />;
   return (
-    <div className="runs-screen">
-      <aside className="runs-side">
-        <SideHead title="workspace skills" />
-        <SideList>
-          {workspace.map(row)}
-          {data && workspace.length === 0 && <SideNote>no workspace skills yet</SideNote>}
-          {local.length > 0 && (
-            <>
-              <SideHead title="local (this machine / repo)" divided />
-              {local.map(row)}
-            </>
-          )}
-        </SideList>
-      </aside>
-      <div className="runs-main">
-        {name ? (
-          <SkillView key={name} name={name} />
-        ) : data && !first ? (
-          <SkillsHome root={data.root} />
-        ) : (
-          <Loading />
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ---------- home ---------- */
-
-/** No skills anywhere yet: the one thing to do, and where. */
-function SkillsHome({ root }: { root: string }) {
-  return (
-    // empty-action: the hook the landing test reads.
-    <div className="empty-action py-6">
-      <EmptyState icon="extension">
-        Create <code>{root}/&lt;name&gt;/SKILL.md</code> and it appears here and in every session's <code>/</code> menu.
-      </EmptyState>
-    </div>
+    <FocusPage
+      key={name}
+      thing={`skills:${name}`}
+      label={`Skill ${name}`}
+      // The skill's own "use this skill" window is the composer: the chat starts with its command.
+      own
+      hint="starts with the skill's command"
+      empty="Use this skill: add what it should work on and who does it. The chat opens here, beside the skill."
+    >
+      <SkillView key={name} name={name} />
+    </FocusPage>
   );
 }
 
@@ -122,7 +78,9 @@ export function SkillView({ name }: { name: string }) {
       </div>
       {skill.description && <p className="-mt-2 mb-0 mx-0.5 text-sm leading-[1.6] text-fg-2">{skill.description}</p>}
 
-      <SkillRun name={skill.name} />
+      <FocusComposer>
+        <SkillRun name={skill.name} />
+      </FocusComposer>
 
       <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 max-[1020px]:grid-cols-1">
         <Panel
@@ -193,6 +151,8 @@ export function SkillView({ name }: { name: string }) {
  * here. Agents whose skill allowlist leaves this skill out are not offered.
  */
 export function SkillRun({ name }: { name: string }) {
+  // In focus mode the window is the chat panel's composer: narrow, and the chat opens right there.
+  const focused = useFocused();
   const agents = useApi("agents.list", {}, { interval: 30_000 });
   const open = useOpen();
   const [who, setWho] = useState("");
@@ -229,7 +189,7 @@ export function SkillRun({ name }: { name: string }) {
       onWho={(slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
       attach
       controls={<WhoSelect value={who} onChange={setWho} agents={roster} />}
-      hint="starts a new chat"
+      hint={focused ? undefined : "starts a new chat"}
     />
   );
 }

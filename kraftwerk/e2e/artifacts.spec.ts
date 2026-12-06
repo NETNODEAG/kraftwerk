@@ -184,7 +184,7 @@ test.describe("artifacts", () => {
     await rows.filter({ hasText: wf!.name || wf!.slug }).first().click();
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByRole("heading", { level: 2, name: wf!.name || wf!.slug })).toBeVisible();
-    await expect(preview.getByRole("link", { name: "open" })).toHaveAttribute("href", `#/workflows/${wf!.slug}`);
+    await expect(preview.getByRole("link", { name: "focus", exact: true })).toHaveAttribute("href", `#/workflows/${wf!.slug}`);
     // The workflow's own view, in the column.
     await expect(preview).toContainText("writes a stamp");
     } finally {
@@ -229,7 +229,7 @@ test.describe("artifacts", () => {
       await rows.filter({ hasText: "finished batch" }).click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "stream-probe" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "open", exact: true })).toHaveAttribute("href", `#/runs/${ids[0]}`);
+      await expect(preview.getByRole("link", { name: "focus", exact: true })).toHaveAttribute("href", `#/runs/${ids[0]}`);
       await expect(preview).toContainText("finished batch");
     } finally {
       for (const id of ids) rmSync(path.join(root, "output", "runs", id), { recursive: true, force: true });
@@ -249,7 +249,7 @@ test.describe("artifacts", () => {
       await row.click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "artifact-notes" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "open" })).toHaveAttribute("href", "#/knowledge/artifact-notes");
+      await expect(preview.getByRole("link", { name: "focus", exact: true })).toHaveAttribute("href", "#/knowledge/artifact-notes");
       await expect(preview).toContainText("Pricing");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -269,7 +269,7 @@ test.describe("artifacts", () => {
       await row.click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "/artifact-skill" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "open" })).toHaveAttribute("href", "#/skills/artifact-skill");
+      await expect(preview.getByRole("link", { name: "focus", exact: true })).toHaveAttribute("href", "#/skills/artifact-skill");
       await expect(preview).toContainText("Collect the week's runs.");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -306,7 +306,7 @@ test.describe("artifacts", () => {
       await row.click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "probe-repo" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "open" })).toHaveAttribute("href", "#/repos/probe-repo");
+      await expect(preview.getByRole("link", { name: "focus", exact: true })).toHaveAttribute("href", "#/repos/probe-repo");
       // The repo's own page, without its way back: the changed file and the commit.
       await expect(preview.locator(".repo-file[data-file='README.md']")).toBeVisible();
       await expect(preview.locator(".repo-commit")).toContainText("first");

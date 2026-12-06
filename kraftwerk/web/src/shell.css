@@ -185,6 +185,14 @@ body.kw-resizing iframe { pointer-events: none; }
 .kside-reopen:hover { color: var(--text); }
 
 .runs-main { min-width: 0; padding: 18px 22px 40px; }
+/* Focus mode (focus-page.tsx): the thing scrolls with the window, its chat stays beside it at the window's height. */
+.focus-page[data-chat="closed"] { grid-template-columns: minmax(0, 1fr); }
+.focus-page[data-chat="open"] { grid-template-columns: minmax(0, 1fr) min(480px, 40%); }
+.focus-chat { position: sticky; top: var(--topbar-h); display: flex; flex-direction: column; min-width: 0; height: calc(100vh - var(--topbar-h)); padding: 12px 14px 12px 0; }
+@media (max-width: 900px) {
+  .focus-page[data-chat="open"] { grid-template-columns: minmax(0, 1fr); }
+  .focus-chat { position: static; height: 70vh; padding: 0 12px 12px; }
+}
 /* The file browser is columns that scroll by themselves: it takes the window's height, no more. */
 .files-screen > .runs-main { height: calc(100vh - var(--topbar-h)); padding-bottom: 12px; }
 .ctx-body.ctx-files { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 10px; }

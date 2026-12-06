@@ -83,7 +83,50 @@ export const isAppFocusPath = (path: string): boolean => {
  * it takes to work on it (the full editor, its chat, what runs it), the lists away. It is the one way to more
  * room: nothing else enlarges a thing (`focus-bar.tsx` names the mode above it and leads back to the workpane).
  */
-export const isFocusPath = (path: string): boolean => isBoardPath(path) || isPresentationPath(path) || isAppFocusPath(path);
+export const isFocusPath = (path: string): boolean => focusOf(path) !== undefined;
+
+/** What a focus page shows: the thing's list key (`?open=` in place.tsx — none on a project's boards or decks page with nothing open), what to call it, its name, its project. */
+export interface FocusThing {
+  key?: string;
+  /** The list's kind (`Kind` in artifacts.tsx): the chat panel's fold is remembered by it. */
+  kind: string;
+  what: string;
+  name: string;
+  project?: string;
+}
+
+const FOCUS_KINDS: Record<string, string> = { workflows: "Workflow", runs: "Workflow run", knowledge: "Knowledge bundle", skills: "Skill", repos: "Repository", contacts: "Contact", places: "Place", events: "Event", vibeables: "App" };
+
+/**
+ * The focus page at `path`, if it is one. Every thing's own address is its focus page: a workflow, a run, a
+ * knowledge bundle, a skill, a repository, a contact, place or event, an app, a board, a task, a deck — the
+ * workspace's (#/boards/<board>) and a project's (#/projects/<slug>/boards/<board>). A kind's bare address
+ * (#/repos, #/contacts) and its "new" form are not: they are lists and forms, not a thing.
+ */
+export function focusOf(path: string): FocusThing | undefined {
+  const seg = path.split("?")[0].split("/").filter(Boolean).map((s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  });
+  const inProject = seg[0] === "projects" && (seg[2] === "boards" || seg[2] === "presentations");
+  const project = inProject ? seg[1] : undefined;
+  const kind = inProject ? seg[2] : seg[0];
+  const [a, b] = inProject ? seg.slice(3) : seg.slice(1);
+  if (kind === "boards") {
+    if (!a || a === "new") return project ? { kind, what: "Boards", name: "", project } : undefined;
+    if (b && b !== "settings") return { key: `tasks:${project ?? ""}:${a}:${b}`, kind: "tasks", what: "Task", name: b, project };
+    return { key: `boards:${project ?? ""}:${a}`, kind, what: "Board", name: a, project };
+  }
+  if (kind === "presentations") {
+    if (!a || a === "new") return project ? { kind, what: "Presentations", name: "", project } : undefined;
+    return { key: `presentations:${project ?? ""}:${a}`, kind, what: "Slides", name: a, project };
+  }
+  if (!a || a === "new" || !FOCUS_KINDS[kind]) return undefined;
+  return { key: `${kind}:${a}`, kind, what: FOCUS_KINDS[kind], name: a };
+}
 /**
  * Whether `path` shows the columns (places | contents | chat | context): the workspace itself (#/, and the
  * older #/today and #/artifacts, which lead there) and every conversation route; a project's board and deck

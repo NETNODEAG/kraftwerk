@@ -25,6 +25,13 @@ test.describe("presentations", () => {
     await request.delete(`/api/projects/${project}`);
     await request.put("/api/settings", { data: { projects: { enabled: false }, presentations: { enabled: false } } });
   });
+  // These tests measure the slide: the editor has the page's width here (focus mode's chat panel starts hidden, as after
+  // "chat" in the bar; asking the agent opens it, and that is remembered).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("kw-focus-chat")) localStorage.setItem("kw-focus-chat", JSON.stringify({ presentations: false }));
+    });
+  });
 
   test("the project's list and the settings navigation have no presentations until settings turn the feature on", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);

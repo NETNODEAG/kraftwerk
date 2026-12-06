@@ -84,6 +84,15 @@ function write(change: (own: Record<string, string>) => void): void {
 
 /** Put a thing beside a chat for good: opening either brings the other. A thing has one chat: the one paired last. */
 export function pair(chatId: string, key: string): void {
+  // A deck's older record of its one chat (the deck page wrote it) gives way to the pair.
+  const [kind, project, name] = key.split(":");
+  if (kind === "presentations" && name) {
+    try {
+      localStorage.removeItem(`${DECK}${project}/${name}`);
+    } catch {
+      /* no storage */
+    }
+  }
   write((own) => {
     for (const [id, k] of Object.entries(own)) if (k === key) delete own[id];
     own[chatId] = key;

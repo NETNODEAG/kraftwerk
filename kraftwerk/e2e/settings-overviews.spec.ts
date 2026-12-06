@@ -81,9 +81,11 @@ test.describe("settings overviews", () => {
       await page.getByRole("textbox", { name: "filter knowledge" }).fill("overview");
       await bundle.getByRole("link", { name: /overview-notes/ }).click();
       await expect(page).toHaveURL(/#\/knowledge\/overview-notes$/);
-      // The bundle's own page still marks "knowledge" in the navigation.
-      await expect(nav.locator("a", { hasText: "knowledge" })).toHaveAttribute("aria-current", "page");
+      // The bundle's own page is its focus mode: the focus bar above it, not the settings navigation.
+      await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("overview-notes");
+      await expect(nav).toHaveCount(0);
 
+      await page.goto("/#/settings/knowledge");
       await nav.locator("a", { hasText: "workflows" }).click();
       await expect(page).toHaveURL(/#\/settings\/workflows$/);
       await expect(nav.locator("a", { hasText: "workflows" })).toHaveAttribute("aria-current", "page");

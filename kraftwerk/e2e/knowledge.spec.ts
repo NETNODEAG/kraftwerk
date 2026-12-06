@@ -6,24 +6,26 @@ import { expect, test } from "@playwright/test";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
-/** Where #/knowledge lands: on the create form while there are no bundles, on the latest bundle once one exists. */
+/** Where #/knowledge leads: to the list of bundles under the gear; the create form is #/knowledge/new, and a bundle opens on its own page (focus mode). */
 test.describe("knowledge landing", () => {
   const NAME = "landing-probe";
   test.afterAll(() => rmSync(path.join(fixture(), "knowledge", NAME), { recursive: true, force: true }));
 
-  test("empty workspace shows only the create form, a bundle becomes the landing", async ({ page, request }) => {
+  test("a bare #/knowledge is the list of bundles; \"new bundle\" is the create form, a bundle opens on its own page", async ({ page, request }) => {
     await page.goto("/#/knowledge");
+    await expect(page).toHaveURL(/#\/settings\/knowledge$/);
+    await page.getByRole("link", { name: "new bundle" }).click();
+    await expect(page).toHaveURL(/#\/knowledge\/new$/);
     await expect(page.locator(".empty-action").getByPlaceholder("bundle name, e.g. customer-support")).toBeVisible();
 
     const created = await request.post("/api/knowledge", { data: { name: NAME } });
     expect(created.ok()).toBeTruthy();
-    await page.reload();
-    await expect(page).toHaveURL(new RegExp(`#/knowledge/${NAME}`));
-    await expect(page.locator(".shell-global .runs-side a[aria-current=page]")).toContainText(NAME);
-
-    // The explicit "new" route keeps the form reachable.
-    await page.goto("/#/knowledge/new");
-    await expect(page.getByPlaceholder("bundle name, e.g. customer-support")).toBeVisible();
+    await page.goto("/#/knowledge");
+    await page.locator(`[data-bundle='${NAME}']`).getByRole("link", { name: NAME }).click();
+    // The bundle's page is its focus mode: no list of bundles beside it.
+    await expect(page).toHaveURL(new RegExp(`#/knowledge/${NAME}$`));
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText(NAME);
+    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
   });
 });
 

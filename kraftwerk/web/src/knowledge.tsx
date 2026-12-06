@@ -1,79 +1,47 @@
 import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { BundleDetail, ConceptDetail, KnowledgeIndex } from "./types";
+import type { BundleDetail, ConceptDetail } from "./types";
 import { ChatCard, startChat, useOpen } from "./chat-card";
+import { FocusComposer, FocusPage } from "./focus-page";
 import { api, failure, useApi } from "./api";
 import { navigate, Icon, Link, LocalNav } from "./shared";
-import { Button, cn, Dot, EmptyState, Fact, Facts, Hint, ListRow, Notice, Panel, Pre, SideHead, SideList, SideNote, Tabs, Tag, TextField, Title, Loading } from "./ui";
+import { Button, cn, EmptyState, Fact, Facts, Hint, Notice, Panel, Pre, Tabs, Tag, TextField, Title, Loading } from "./ui";
 import { exportBundlePdf } from "./export";
 // The rich-text editor (MDXEditor + CodeMirror) is heavy: loaded the first time a page is edited as a document.
 const DocEditor = lazy(() => import("./editor").then((m) => ({ default: m.DocEditor })));
 const editorHelpers = () => import("./editor");
 
 /**
- * Knowledge: OKF bundles under the project's knowledge/ root.
- * Sidebar lists bundles; a bundle page lists its concepts with trust
+ * Knowledge: OKF bundles under the project's knowledge/ root. A bundle's
+ * page (#/knowledge/<bundle>) is its focus mode; it lists its concepts with trust
  * tier / status / staleness; a concept page shows frontmatter (provenance,
  * sources, verification) plus the markdown body, with a human-verify
  * button and a "curate in chat" entry that opens a knowledge-scoped chat.
  */
 
 export function KnowledgeScreen({ bundle, conceptId }: { bundle?: string; conceptId?: string }) {
-  const data = useApi("knowledge.list", {});
-  // Bundles just moved to the trash, hidden until the poll stops listing them (else the landing would pick one again).
-  const [gone, setGone] = useState<string[]>([]);
+  // A bundle's page is its focus mode; the list of bundles is the workspace's list and the admin's, where a bare #/knowledge leads.
   useEffect(() => {
-    if (data) setGone((g) => g.filter((n) => data.bundles.some((b) => b.name === n)));
-  }, [data]);
-  const bundles = (data?.bundles ?? []).filter((b) => !gone.includes(b.name));
-  // #/knowledge/new is the create form; a bare #/knowledge lands on the bundle
-  // touched last (like #/channels lands on the latest channel).
-  const creating = bundle === "new";
-  const latest = bundles.reduce<KnowledgeIndex["bundles"][number] | undefined>(
-    (a, b) => (!a || (b.updatedAt ?? "") > (a.updatedAt ?? "") ? b : a),
-    undefined
-  );
-  useEffect(() => {
-    if (!bundle && latest) navigate(`/knowledge/${encodeURIComponent(latest.name)}`, { replace: true });
-  }, [bundle, latest?.name]);
-
-  return (
-    <div className="runs-screen">
-      <aside className="runs-side">
-        <SideHead title="bundles" action={<Button size="sm" variant="quiet" icon="add" href="/knowledge/new">new</Button>} />
-        <SideList>
-          {bundles.map((b) => (
-            <ListRow
-              key={b.name}
-              href={`/knowledge/${encodeURIComponent(b.name)}`}
-              active={b.name === bundle}
-              size="sm"
-              leading={<Dot tone="ok" />}
-              title={b.name}
-              meta={b.concepts}
-              sub={`${b.okfVersion ? `okf ${b.okfVersion}` : "okf"}${b.updatedAt ? ` · ${b.updatedAt.slice(0, 10)}` : ""}`}
-            />
-          ))}
-          {data && bundles.length === 0 && <SideNote>no bundles yet</SideNote>}
-        </SideList>
-      </aside>
-      <div className="runs-main">
-        {bundle && !creating ? (
-          <BundleView
-            key={bundle}
-            name={bundle}
-            conceptId={conceptId}
-            onRemoved={() => {
-              setGone((g) => [...g, bundle]);
-              navigate("/knowledge", { replace: true });
-            }}
-          />
-        ) : creating || (data && !latest) ? (
-          <KnowledgeHome />
-        ) : (
-          <Loading />
-        )}
+    if (!bundle) navigate("/settings/knowledge", { replace: true });
+  }, [bundle]);
+  // #/knowledge/new is the create form.
+  if (!bundle || bundle === "new")
+    return (
+      <div className="runs-screen" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+        <div className="runs-main">{bundle ? <KnowledgeHome /> : <Loading />}</div>
       </div>
-    </div>
+    );
+  return (
+    <FocusPage
+      key={bundle}
+      thing={`knowledge:${bundle}`}
+      label={`Knowledge bundle ${bundle}`}
+      // The bundle's own "ask this bundle" window is the composer: its chat knows the bundle's pages.
+      own
+      hint="knows the bundle's pages"
+      empty="Ask the bundle something, or say what to add or correct: the agent curates its pages and you read them beside the chat."
+    >
+      <BundleView key={bundle} name={bundle} conceptId={conceptId} onRemoved={() => navigate("/settings/knowledge", { replace: true })} />
+    </FocusPage>
   );
 }
 
@@ -201,7 +169,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
       return;
     }
     if (onRemoved) onRemoved();
-    else navigate("/knowledge", { replace: true });
+    else navigate("/settings/knowledge", { replace: true });
   }
   if (!data) return <Loading />;
   if ("error" in data) return <EmptyState icon="menu_book">bundle not found</EmptyState>;
@@ -251,7 +219,9 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
         )}
       </div>
       {removeError && <Notice tone="bad">{removeError}</Notice>}
-      <BundleAsk name={name} />
+      <FocusComposer>
+        <BundleAsk name={name} />
+      </FocusComposer>
 
       {tab === "activity" ? (
         data.log ? (

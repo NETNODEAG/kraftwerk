@@ -5,6 +5,7 @@ import { api, failure, useApi } from "./api";
 import { RecordsPanel } from "./projects";
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
+import { FocusPage } from "./focus-page";
 import { Button, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 
@@ -120,6 +121,20 @@ export function EntitiesScreen({ kind, slug }: { kind: EntityKind; slug?: string
   const creating = slug === "new";
   const past = kind === "events" ? new Set(items.filter((e) => str(e.end || e.start).slice(0, 10) < today()).map((e) => e.slug)) : new Set<string>();
 
+  // One entry's page is its focus mode: its fields and notes, with the chat about it beside it.
+  if (slug && !creating)
+    return (
+      <FocusPage
+        key={`${kind}/${slug}`}
+        thing={`${kind}:${slug}`}
+        label={`${spec.singular} ${slug}`}
+        about={`This chat is about the ${spec.singular} ${spec.singular}:${slug}.`}
+        empty={`Say what to do with this ${spec.singular}: “add what we agreed on the phone”, “draft a mail to them”.`}
+      >
+        <EntityPage key={`${kind}/${slug}`} kind={kind} slug={slug} />
+      </FocusPage>
+    );
+
   return (
     <div className="runs-screen">
       <aside className="runs-side">
@@ -143,9 +158,7 @@ export function EntitiesScreen({ kind, slug }: { kind: EntityKind; slug?: string
         </SideList>
       </aside>
       <div className="runs-main">
-        {slug && !creating ? (
-          <EntityPage key={`${kind}/${slug}`} kind={kind} slug={slug} />
-        ) : creating ? (
+        {creating ? (
           <NewEntity kind={kind} />
         ) : (
           <EmptyState icon={spec.icon} action={data?.enabled ? <Button variant="primary" icon="add" href={`/${kind}/new`}>new {spec.singular}</Button> : undefined}>

@@ -75,10 +75,10 @@ export function DashboardScreen() {
   const bundles: BundleInfo[] = knowData?.bundles ?? [];
   const workspaceSkills = (skillsData?.skills ?? []).filter((s) => s.source === "workspace");
   const mini: Array<[count: number | undefined, label: string, href: string]> = [
-    [wfData?.workflows.length, "workflows", "/workflows"],
-    [runsData ? runs.length : undefined, "runs", "/runs"],
-    [knowData ? bundles.length : undefined, "bundles", "/knowledge"],
-    [skillsData ? workspaceSkills.length : undefined, "skills", "/skills"],
+    [wfData?.workflows.length, "workflows", "/settings/workflows"],
+    [runsData ? runs.length : undefined, "runs", "/?kind=runs"],
+    [knowData ? bundles.length : undefined, "bundles", "/settings/knowledge"],
+    [skillsData ? workspaceSkills.length : undefined, "skills", "/settings/skills"],
     [chatsData ? chats.length : undefined, "chats", "/agents/chats"],
   ];
 

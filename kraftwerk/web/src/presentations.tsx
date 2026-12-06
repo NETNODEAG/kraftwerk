@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, failure, live, useApi, withBase } from "./api";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
-import { chatBeside } from "./about";
+import { chatBeside, pair } from "./about";
+import { sendFirst } from "./chat-card";
+import { FocusFrame, useFocusChat } from "./focus-page";
 import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, Title, Loading, MenuItem, MenuSep } from "./ui";
 import type { PresentationDetail, RenderWarning, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
-import { ChatThread } from "./chat";
 import { stageHeight, type SlotView, type StageTemplate } from "../../src/core/presentations/html";
 import { setSlot } from "../../src/core/presentations/slots";
 import { mergeDrafts, type DeckDraft } from "../../src/core/presentations/merge";
@@ -38,15 +39,8 @@ export const deckHref = (at: DeckAt): string => (at.project ? `/projects/${enc(a
 const exportHref = (at: DeckAt, format: "pptx" | "pdf" | "html"): string => withBase(`/api/presentations/${enc(at.name)}/export?format=${format}${at.project ? `&project=${enc(at.project)}` : ""}`);
 const assetOf = (at: DeckAt, version: string) => (src: string): string =>
   /^(https?:|data:|blob:|\/)/i.test(src) ? src : withBase(`/api/presentations/${enc(at.name)}/file?path=${enc(src.replace(/^\.\//, ""))}${at.project ? `&project=${enc(at.project)}` : ""}&v=${enc(version)}`);
-const chatKey = (at: DeckAt) => `kw-deck-chat:${at.project ?? ""}/${at.name}`;
-/** The deck's chat in this browser: its own (one per deck), or the chat it was put beside in the workpane. */
-const deckChat = (at: DeckAt): string | null => {
-  try {
-    return localStorage.getItem(chatKey(at)) ?? chatBeside(`presentations:${at.project ?? ""}:${at.name}`) ?? null;
-  } catch {
-    return null;
-  }
-};
+/** A deck's list key: what its chat is paired with (`about.ts`). */
+const deckKey = (at: DeckAt): string => `presentations:${at.project ?? ""}:${at.name}`;
 
 /* ---------- the list ---------- */
 
@@ -69,15 +63,8 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
   if (elsewhere) return <EmptyState icon="slideshow">opening the deck…</EmptyState>;
 
   if (name && presenting) return <PresentMode key={`${project ?? ""}/${name}`} {...at(name)} presenter={seg[1] === "presenter"} start={Number(seg[2]) || 1} />;
-  // An open deck takes the whole page: the list of decks is one click back.
-  if (name && data?.enabled && !data.error)
-    return (
-      <div className="runs-screen" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
-        <div className="runs-main" style={{ padding: "14px 18px 24px" }}>
-          <DeckEditor key={`${project ?? ""}/${name}`} {...at(name)} />
-        </div>
-      </div>
-    );
+  // An open deck is in focus mode: the editor with its chat beside it, the list of decks one step back.
+  if (name && data?.enabled && !data.error) return <DeckEditor key={`${project ?? ""}/${name}`} {...at(name)} />;
 
   let main: ReactNode;
   if (data && !data.enabled)
@@ -289,8 +276,9 @@ function DeckEditor({ project, name }: DeckAt) {
   const [editSlot, setEditSlot] = useState<string | null>(null);
   /** The slot whose source (HTML, chart data, embed, markdown with HTML) is open beside the slide. */
   const [sourceSlot, setSourceSlot] = useState<string | null>(null);
-  // Focus mode is the full editor with its chat: a deck that has one opens with it beside the slide.
-  const [panel, setPanel] = useState<"none" | "format" | "design" | "chat" | "comments" | "history" | "markdown" | "source">(() => (deckChat(at) ? "chat" : "none"));
+  const [panel, setPanel] = useState<"none" | "format" | "design" | "comments" | "history" | "markdown" | "source">("none");
+  // Focus mode is the full editor with its chat: the one chat of the deck, beside the editor (focus-page.tsx).
+  const chat = useFocusChat(deckKey(at));
   /** The box a new comment will be about. */
   const [commentSlot, setCommentSlot] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState("");
@@ -304,7 +292,6 @@ function DeckEditor({ project, name }: DeckAt) {
   const [zoom, setZoom] = useState<number | null>(null);
   const [assetRev, setAssetRev] = useState(0);
   const [stageW, setStageW] = useState(0);
-  const [chatId, setChatId] = useState<string | null>(() => deckChat(at));
   const [ask, setAsk] = useState("");
   const [pasteTick, setPasteTick] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -465,7 +452,14 @@ function DeckEditor({ project, name }: DeckAt) {
     if (brief) sendRef.current?.(buildBrief(brief));
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!detail || !draft || !theme) return <Loading />;
+  if (!detail || !draft || !theme)
+    return (
+      <div className="runs-screen" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>
+        <div className="runs-main">
+          <Loading />
+        </div>
+      </div>
+    );
   const layouts = Object.entries(theme.layouts);
   const deckWarnings = detail.warnings.filter((w) => w.slide === 0);
   const slideWarnings = (n: number) => detail.warnings.filter((w) => w.slide === n);
@@ -644,35 +638,41 @@ function DeckEditor({ project, name }: DeckAt) {
     setMenu("none");
   };
 
-  /* The agent beside the deck: one chat per deck, kept across visits. */
-  const sendToAgent = async (given?: string) => {
-    const text = (given ?? ask).trim();
-    if (!text) return;
-    setError("");
+  /* The agent beside the deck: one chat per deck, kept across visits. Answers the chat's id; throws what went wrong. */
+  const tell = async (text: string, files: File[] = []): Promise<string> => {
     const flag = project ? ` --project ${project}` : "";
-    let id = chatId;
+    // Asked before the chats were read: the pair this browser remembers is known at once.
+    let id = chat.id ?? (chat.loading ? chatBeside(deckKey(at)) : undefined);
     let first = false;
     if (!id) {
       const scope = project ? { kind: "project", slug: project } : { kind: "general" };
       const r = await api.request("chats.create", { body: { agent: "claude", scope } });
-      if (!r.ok) return setError(failure(r));
+      if (!r.ok) throw new Error(failure(r));
       id = r.data.id;
       first = true;
-      setChatId(id);
-      try {
-        localStorage.setItem(chatKey(at), id);
-      } catch {
-        /* a private window: the chat lives as long as the page */
-      }
+      // The deck's chat from now on: opening either brings the other.
+      pair(id, deckKey(at));
     }
     const message = first
       ? `You are working on the presentation "${draft.title}" (presentation:${name}, file ${detail.path}/deck.md) beside me; I see every change you save at once. I am on slide ${idx + 1}. ${text}\n\n` +
         `Edit deck.md directly (slots hold markdown or HTML; \`npx kraftwerk presentations show ${name}${flag}\` lists the layouts, slots and the theme's pieces), then run \`npx kraftwerk presentations check ${name}${flag}\` and look at the PNGs \`npx kraftwerk presentations render ${name} --png${flag}\` writes before you answer. Keep your answer short.`
       : `(slide ${idx + 1}) ${text}`;
-    const m = await api.request("chats.message", { id, body: { text: message } });
-    if (!m.ok) return setError(failure(m));
+    const failed = await sendFirst(id, message, files);
+    if (failed) throw new Error(failed);
+    chat.pick(id);
+    return id;
+  };
+  const sendToAgent = async (given?: string) => {
+    const text = (given ?? ask).trim();
+    if (!text) return;
+    setError("");
+    try {
+      await tell(text);
+    } catch (err) {
+      return setError((err as Error).message);
+    }
     if (given === undefined) setAsk("");
-    setPanel("chat");
+    chat.setOpen(true);
     setSourceSlot(null);
   };
 
@@ -689,12 +689,25 @@ function DeckEditor({ project, name }: DeckAt) {
   const side = sourceView || panel !== "none";
 
   return (
+    <FocusFrame
+      thing={deckKey(at)}
+      label={`Slides ${draft.title}`}
+      className="px-[18px] pt-3.5 pb-6"
+      chat={chat}
+      project={project}
+      start={(text, files) => {
+        if (!text.trim()) throw new Error("Say what to change on the deck first.");
+        return tell(text.trim(), files);
+      }}
+      hint="edits deck.md; the slide follows"
+      empty="Ask here or below the slide: “make slide 3 a comparison”, “add a chart of these numbers”, “tighten every title”. The agent edits the deck and you watch it change."
+      placeholder="Say what to change on the deck"
+    >
     <div className="flex flex-col gap-3">
       {/* The bar: the deck, what goes on a slide, how it shows, how to show it and take it away. */}
       <header className="flex flex-wrap items-center gap-2" aria-label="presentation toolbar">
         <div className={group}>
-          {/* A project's deck is in focus mode: the bar above leads back, and the list has the other decks. */}
-          {!project && <IconButton icon="arrow_back" label="all presentations" size="sm" href={back} />}
+          {/* A deck is in focus mode: the bar above leads back, and the list has the other decks. */}
           <input value={draft.title} aria-label="presentation title" className="h-8 w-[200px] border-0 bg-transparent px-1 text-sm font-semibold text-fg outline-none" onChange={(e) => update((d) => ({ ...d, title: e.target.value }), "title")} />
         </div>
         <div className={group}>
@@ -838,10 +851,6 @@ function DeckEditor({ project, name }: DeckAt) {
           <button type="button" className={cn(tool, panel === "design" && "bg-surface-2 text-fg")} aria-pressed={panel === "design"} onClick={() => openPanel("design")}>
             <Icon name="palette" className="ms-sm" />
             design
-          </button>
-          <button type="button" className={cn(tool, panel === "chat" && "bg-surface-2 text-fg")} aria-pressed={panel === "chat"} onClick={() => openPanel("chat")}>
-            <Icon name="forum" className="ms-sm" />
-            chat
           </button>
           <button type="button" className={cn(tool, panel === "comments" && "bg-surface-2 text-fg")} aria-pressed={panel === "comments"} aria-label="comments" onClick={() => (panel === "comments" ? setPanel("none") : openComments(sel.length === 1 ? sel[0] : undefined))}>
             <Icon name="comment" className="ms-sm" />
@@ -1145,38 +1154,6 @@ function DeckEditor({ project, name }: DeckAt) {
             />
           ) : panel === "comments" ? (
             <CommentsPanel at={at} comments={comments} slide={idx + 1} slot={commentSlot} onSlot={setCommentSlot} onGo={(n, slot) => (pick(n - 1), slot && setSel([slot]))} onClose={() => setPanel("none")} />
-          ) : panel === "chat" ? (
-            <div className="sticky top-3 flex h-[calc(100vh-130px)] flex-col overflow-hidden rounded-xl border border-line bg-surface" role="region" aria-label="agent chat">
-              <div className="flex items-center gap-2 border-b border-line px-3 py-2 text-sm">
-                <Icon name="forum" className="ms-sm text-fg-2" />
-                <span className="font-semibold">Agent</span>
-                <span className="text-xs text-fg-2">edits deck.md; the slide follows</span>
-                <span className="flex-1" />
-                {chatId && (
-                  <IconButton
-                    icon="add_comment"
-                    label="new chat"
-                    size="sm"
-                    onClick={() => {
-                      setChatId(null);
-                      try {
-                        localStorage.removeItem(chatKey(at));
-                      } catch {
-                        /* ignore */
-                      }
-                    }}
-                  />
-                )}
-                <IconButton icon="close" label="close chat" size="sm" onClick={() => setPanel("none")} />
-              </div>
-              {chatId ? (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <ChatThread key={chatId} id={chatId} />
-                </div>
-              ) : (
-                <EmptyState icon="auto_awesome">Ask below the slide: “make slide 3 a comparison”, “add a chart of these numbers”, “tighten every title”. The agent edits the deck and you watch it change.</EmptyState>
-              )}
-            </div>
           ) : panel === "markdown" && slide ? (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap gap-1 text-xs text-fg-2">
@@ -1194,6 +1171,7 @@ function DeckEditor({ project, name }: DeckAt) {
         </div>
       )}
     </div>
+    </FocusFrame>
   );
 
   async function saveSource() {

@@ -6,21 +6,24 @@ import { expect, test } from "@playwright/test";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
-/** Where #/skills lands: on a one-line "how to add one" while there are none, on the first workspace skill once one exists. */
+/** Where #/skills leads: to the list of skills under the gear; a skill opens on its own page (focus mode). */
 test.describe("skills landing", () => {
   const NAME = "landing-probe";
   test.afterAll(() => rmSync(path.join(fixture(), "skills", NAME), { recursive: true, force: true }));
 
-  test("empty workspace shows only the hint, a skill becomes the landing", async ({ page }) => {
+  test("a bare #/skills is the list of skills; a skill opens on its own page", async ({ page }) => {
     await page.goto("/#/skills");
-    await expect(page.locator(".empty-action")).toContainText("SKILL.md");
+    await expect(page).toHaveURL(/#\/settings\/skills$/);
 
     const dir = path.join(fixture(), "skills", NAME);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "SKILL.md"), "---\nname: landing-probe\ndescription: probes the landing\n---\n# Landing probe\n");
     await page.reload();
-    await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}`));
-    await expect(page.locator(".shell-global .runs-side a[aria-current=page]")).toContainText(`/${NAME}`);
+    await page.getByRole("link", { name: `/${NAME}` }).click();
+    // The skill's page is its focus mode: no list of skills beside it.
+    await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
+    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Skill");
+    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
   });
 
   test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays beside it", async ({ page }) => {
@@ -38,7 +41,7 @@ test.describe("skills landing", () => {
     await expect(page.locator(".artifact-row", { hasText: `/${NAME}` })).toHaveAttribute("aria-current", "true");
   });
 
-  test("on the skill's own page the chat opens in a panel beside it; / offers skills and @ picks the agent in a chat window", async ({ page, request }) => {
+  test("on the skill's own page the chat opens in the panel beside it; / offers skills and @ picks the agent in a chat window", async ({ page, request }) => {
     expect((await request.put("/api/agents/card-probe", { data: { name: "Card Probe", emoji: "🃏", harness: "claude" } })).status()).toBe(200);
     try {
       await page.goto(`/#/skills/${NAME}`);
@@ -51,12 +54,11 @@ test.describe("skills landing", () => {
       await expect(field).toHaveValue("look at this ");
       await run.getByLabel("chat with").selectOption("");
       await run.getByRole("button", { name: "send to a new chat" }).click();
-      // The page stays; the chat is beside it, and "open" leads to its own place.
-      const aside = page.getByRole("complementary", { name: "Chat started here" });
-      await expect(aside).toContainText(`/${NAME} look at this`);
+      // The page stays; the chat is in focus mode's chat panel beside the skill, which "chat" in the bar hides.
+      const aside = page.getByRole("region", { name: "agent chat" });
+      await expect(aside.locator(".chat-thread")).toContainText(`/${NAME} look at this`);
       await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
-      await expect(aside.getByRole("link", { name: "open" })).toHaveAttribute("href", /#\/agents\/chats\/chat-/);
-      await aside.getByRole("button", { name: "close the chat panel" }).click();
+      await aside.getByRole("button", { name: "hide the chat" }).click();
       await expect(aside).toHaveCount(0);
 
       // Home's composer is the same window: "/" at the start offers the skills.

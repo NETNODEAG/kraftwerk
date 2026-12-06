@@ -606,13 +606,14 @@ export function ArtifactPreview() {
       </h2>
       {item.href &&
         (focusHref ? (
-          // What is worked on or used at full width — a project's board, task or deck, an app — has a page with the window to itself: focus mode.
-          <Button variant="quiet" size="sm" icon="open_in_full" href={focusHref} title={`focus mode: the ${k.one.toLowerCase()} alone, with the window to itself`}>
+          // Every thing's own page is its focus mode: the window to itself, its full tools and its chat beside it.
+          <Button variant="quiet" size="sm" icon="open_in_full" href={focusHref} title={`focus mode: the ${k.one.toLowerCase()} with the window to itself, its chat beside it`}>
             focus
           </Button>
         ) : (
-          <Button variant="quiet" size="sm" icon="open_in_new" href={item.href} title={`open the ${k.one.toLowerCase()} where it lives`}>
-            open
+          // A routine has no page of its own (it is edited right here): an agent's own leads to its agent.
+          <Button variant="quiet" size="sm" icon="smart_toy" href={item.href} title="this routine is the agent's own: open the agent's profile">
+            agent
           </Button>
         ))}
       {!chatShows(state) && (
