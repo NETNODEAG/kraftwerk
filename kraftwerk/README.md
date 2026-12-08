@@ -947,14 +947,27 @@ there; a card opens the app in the project's workpane
 (`#/projects/<slug>?app=<vibeable>`), and "focus" there gives it the window:
 the app at full width with its chat and what runs it (`#/vibeables/<slug>`).
 
+**What a chat works on.** A chat keeps the things it works on with it, and
+they show as chips at the head of the chat. A thing is linked when the agent
+makes or changes it in the chat (a workflow, a deck, an app, a knowledge
+bundle, a skill) — it then opens beside the chat by itself —, when the chat
+is started from it, and when you pin it: with a chat open, a row of the list
+opens its thing beside the chat for a look, and the pin on the row or in the
+thing's head links it. A chip shows its thing beside the chat; the chip of
+the one that shows closes the side again. Closing never unlinks: the × on a
+chip does. A reference in a message (`workflow:deploy`) opens beside the
+chat as well. The links are stored with the chat (`POST` and `DELETE
+/api/chats/<id>/things`), so they are the same in every browser.
+
 **Focus mode.** Every thing has one page of its own, and that page is its
 focus mode: the thing with the window to itself and the chat about it beside
 it. That goes for an app, a deck, a board, a task, a workflow
 (`#/workflows/<slug>`), a run (`#/runs/<id>`), a knowledge bundle, a skill,
 a repository and a contact, place or event. "focus" on a thing in the
 workpane leads there; "Exit focus" (or Esc) in the bar above leads back to
-the columns with the thing open. The chat panel shows the chat about the
-thing that was used last, or a composer that starts one; "chat" in the bar
+the chat in the panel with the thing beside it. The chat panel shows the
+chat that works on the thing — the one open in the columns, else the one
+used last —, or a composer that starts one; "chat" in the bar
 hides and shows it, remembered per kind. The lists are elsewhere: a place's
 list, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
 `…/skills`, `…/apps`). The project's boards and presentations

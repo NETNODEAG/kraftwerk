@@ -1,10 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useApi } from "./api";
-import { pair, thingOf, usePairs } from "./about";
+import { api, useApi } from "./api";
+import { link, thingsOf } from "./about";
+import { columnsChat } from "./place";
 import { ChatThread } from "./chat";
 import { ChatCard, OpenHere, WhoSelect, chatIdOf, startChat } from "./chat-card";
 import { Icon } from "./shared";
+import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 
 /**
@@ -15,10 +17,12 @@ import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
  * under `FocusBar`, which leads back to the workpane and carries the frame's
  * "chat" switch (`FOCUS_TOOLS`).
  *
- * The chat is the one about the thing that was used last (`about.ts`: the
- * chat's own link — its app, its task, its run, its bundle — or the pair
- * this browser remembers). With none yet, the panel is a composer that
- * starts one and puts it beside the thing for good; a page with a chat
+ * The chat is the one that works on the thing (`about.ts`: its app, task,
+ * run or bundle, or a thing linked to it): the chat open in the columns if
+ * it is one of them, else the one used last — so the workpane and focus
+ * mode show the same conversation, and "Exit focus" lands on it with the
+ * thing beside it (`useFocusShown`). With none yet, the panel is a composer
+ * that starts one and links it to the thing; a page with a chat
  * window of its own (a task's "work on this", a bundle's "ask") shows that
  * window there instead (`FocusComposer`). A chat started anywhere on the
  * page (`useOpen`) opens in the panel too. Whether the panel shows is
@@ -49,15 +53,44 @@ export interface FocusChat {
   pick: (id: string | null) => void;
 }
 
-/** The chat about `thing` (its list key) — the one used last — and the panel's fold, remembered per kind. */
+/** The chat that works on `thing` (its list key), of the ones given: the one open in the columns, else the one used last. */
+function chatAbout(thing: string, chats: ChatMeta[]): string | undefined {
+  const about = [...chats].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).filter((c) => thingsOf(c).includes(thing));
+  const inColumns = columnsChat();
+  return (about.find((c) => c.id === inColumns) ?? about[0])?.id;
+}
+
+/** The same, asked for now: for a page that sends to the thing's chat before the chats were read. */
+export async function findChatAbout(thing: string): Promise<string | undefined> {
+  const chats = await api.call("chats.list").catch(() => null);
+  return chats ? chatAbout(thing, chats.chats) : undefined;
+}
+
+/** What the focus page that is up shows: the thing, and the chat in its panel while the panel is open. */
+let shown: { thing: string; chat?: string } | null = null;
+const watchers = new Set<() => void>();
+function show(next: typeof shown): void {
+  if (shown?.thing === next?.thing && shown?.chat === next?.chat) return;
+  shown = next;
+  for (const fn of watchers) fn();
+}
+
+/** The focus page's thing and the chat beside it, for the bar above the page (`FocusBar`). */
+export function useFocusShown(): { thing: string; chat?: string } | null {
+  return useSyncExternalStore(
+    (fn) => (watchers.add(fn), () => void watchers.delete(fn)),
+    () => shown,
+  );
+}
+
+/** The chat that works on `thing` (its list key) and the panel's fold, remembered per kind. */
 export function useFocusChat(thing: string): FocusChat {
   const kind = thing.slice(0, thing.indexOf(":"));
   const chats = useApi("chats.list", {}, { interval: 15_000 });
-  const pairs = usePairs();
-  // undefined: the thing's latest chat; null: a new one is being written; an id: the one started or picked here.
+  // undefined: the thing's own chat; null: a new one is being written; an id: the one started or picked here.
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const [open, setOpenState] = useState(() => folds()[kind] !== false);
-  const latest = [...(chats?.chats ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).find((c) => thingOf(c, pairs) === thing)?.id;
+  const latest = chatAbout(thing, chats?.chats ?? []);
   return {
     id: picked === undefined ? latest : (picked ?? undefined),
     loading: picked === undefined && !chats,
@@ -113,7 +146,7 @@ export interface FocusFrameProps {
   controls?: ReactNode;
   /** The page brings the composer itself (`FocusComposer`). */
   own?: boolean;
-  /** The chat records the thing itself in a way a pair would hide (an app's chat): nothing is paired. */
+  /** The chat records the thing itself (an app's chat has it attached): nothing more is linked. */
   linked?: boolean;
   /** One line beside "Agent" in the panel's head. */
   hint?: string;
@@ -159,8 +192,8 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
         if ("error" in r) throw new Error(r.error);
         id = r.id;
       }
-      // From now on they belong together: the workpane brings one with the other.
-      if (!linked) pair(id, thing);
+      // From now on the chat works on it: the workpane brings one with the other.
+      if (!linked) void link(id, thing);
       chat.pick(id);
       setAsk("");
     } catch (err) {
@@ -174,10 +207,15 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
   const take = (href: string): boolean => {
     const id = chatIdOf(href);
     if (!id) return false;
-    if (!linked) pair(id, thing);
+    if (!linked) void link(id, thing);
     chat.pick(id);
     return true;
   };
+  // The bar above leads back to this chat with the thing beside it.
+  useEffect(() => {
+    show({ thing, chat: chat.open ? chat.id : undefined });
+    return () => show(null);
+  }, [thing, chat.id, chat.open]);
   const roster = (agents?.agents ?? []).filter((a) => !a.archived);
   const thread = chat.id ? <ChatThread key={chat.id} id={chat.id} /> : null;
 

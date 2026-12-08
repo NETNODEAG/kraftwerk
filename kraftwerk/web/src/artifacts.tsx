@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { useApi } from "./api";
 import { Elapsed, Icon, Link, LocalNav, fmtAgo, isFocusPath, navigate, useFeatures, type Features } from "./shared";
 import { chatOfPath, chatShows, isContextView, placeCompose, placeHome, placeNewChat, placeOf, samePlace, usePlace, type Place, type PlaceState } from "./place";
-import { aboutOf, pair, thingOf, unpair, usePairs } from "./about";
+import { VIBE_VIEW, aboutOf, closeBeside, isGiven, link, openOf, ownApp, thingsOf, unlink, useClosed, type ChatLike } from "./about";
 import { PlacesMap, type MapPlace } from "./places-map";
 import { EventsCalendar, type CalEvent } from "./events-calendar";
 import { BoardGlance, TaskPage, boardHref } from "./boards";
@@ -32,7 +32,7 @@ import type { EntitiesView, EntityBase } from "./types";
  * conversation in the chat column; every other row selects the thing, which shows beside the chat
  * (`ArtifactPreview`, `?open=<key>`) with "open" leading to where it lives. Only the kinds whose feature is on show.
  */
-type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "boards" | "repos" | "contacts" | "places" | "events";
+export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "boards" | "repos" | "contacts" | "places" | "events";
 
 /** The tiles' groups: what you start and steer work with, what the work made, what the agents work from. */
 type Group = "create" | "results" | "context";
@@ -71,7 +71,7 @@ const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where 
   { id: "events", group: "context", label: "Events", one: "Event", icon: "event", hue: "#a16207", newHref: "/events/new" },
 ];
 
-interface Item {
+export interface Item {
   key: string;
   kind: Kind;
   title: string;
@@ -90,8 +90,8 @@ interface Item {
   since?: string;
   /** A chat: what opens with it (`about.ts`) — the `?open=` value. */
   about?: string;
-  /** A chat: the list key of that thing, by which the thing finds its chat. */
-  thing?: string;
+  /** A chat: the chat itself, for the things linked to it (`thingsOf`), by which a thing finds its chat. */
+  chat?: ChatLike;
   /** More about it on the row's second line ("12 concepts"). */
   sub?: string;
   /** A place's coordinates, for the map. */
@@ -105,7 +105,9 @@ interface Item {
 const enc = encodeURIComponent;
 // Chats, workflows, routines, knowledge and skills are always there; every other kind is a feature that can be off.
 const on = (f: Features, k: Kind) => k === "chats" || k === "workflows" || k === "runs" || k === "routines" || k === "knowledge" || k === "skills" || !!f[k === "tasks" ? "boards" : k];
-const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
+export const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
+/** The kind a list key names (`presentations:<project>:<name>`), if it is one the list knows. */
+export const kindOfKey = (key: string): (typeof KINDS)[number] | undefined => KINDS.find((x) => key.startsWith(`${x.id}:`));
 
 type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => string;
 
@@ -139,7 +141,7 @@ const LINKED: Partial<Record<Kind, "knowledge" | "vibeables" | "repos" | "workfl
  * A project's: what is filed under it, what it links to, and the runs of the workflows it links to (a run names
  * no project). An agent's: its sessions and routines and what it is linked to. A channel's: its conversation.
  */
-function useArtifacts(place: Place) {
+export function useArtifacts(place: Place) {
   const only = place.kind === "project" ? place.slug : undefined;
   const agent = place.kind === "agent" ? place.slug : undefined;
   const features = useFeatures();
@@ -161,7 +163,8 @@ function useArtifacts(place: Place) {
   const events = useApi("events.list", features.events ? {} : null, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
   const projects = useApi("projects.list", features.projects ? {} : null, { interval: 60_000 });
   const projectTitle = (slug?: string) => (slug ? (projects?.projects.find((p) => p.slug === slug)?.title ?? slug) : undefined);
-  const pairs = usePairs();
+  // A chat whose side was closed in this browser opens alone (`aboutOf` reads it).
+  useClosed();
 
   const items: Item[] = ([
     // Every conversation, a channel's included; whose it is on the second line.
@@ -170,8 +173,8 @@ function useArtifacts(place: Place) {
       kind: "chats" as const,
       title: c.title || "New chat",
       href: chatHref(c),
-      about: aboutOf(c, pairs),
-      thing: thingOf(c, pairs),
+      about: aboutOf(c),
+      chat: c,
       owner: c.scope.kind === "agent" || c.scope.kind === "channel" ? `${c.scope.kind}:${c.scope.slug}` : undefined,
       project: c.scope.kind === "project" ? c.scope.slug : c.project,
       updatedAt: c.updatedAt,
@@ -286,19 +289,19 @@ function useArtifacts(place: Place) {
     return linkedTo(i.kind, slug);
   };
   const loading = !chats && !wfs && !runs && !routines && !know && !skills && !repos && !vibes && !decks && !boards && !contacts && !places && !events;
-  // The chat a thing belongs beside: the one about it that was active last.
+  // The chat a thing belongs beside: the one working on it that was active last.
   const chatOf = new Map<string, Item>();
-  for (const i of items) if (i.kind === "chats" && i.thing && i.href && !chatOf.has(i.thing)) chatOf.set(i.thing, i);
+  for (const i of items) if (i.kind === "chats" && i.chat && i.href) for (const key of thingsOf(i.chat)) if (!chatOf.has(key)) chatOf.set(key, i);
   if (place.kind === "workspace") return { items, all: items, chatOf, loading, projectTitle };
   // In a project its own title goes without saying; an agent's sessions say which project they are filed under.
   return { items: items.filter(mine), all: items, chatOf, loading: !chats && !tasks && !decks && !boards && !links && !self, projectTitle: only ? () => undefined : projectTitle };
 }
 
 /**
- * The second column: everything in the place you are in, in one stream. A row opens what it names and nothing
- * else: a chat the conversation, any other row the thing (`?open=<key>`). The two show together only where they
- * belong together (`about.ts`): a chat brings the thing it is about, a thing the chat about it. While a chat is
- * open, a row's "beside" button puts its thing next to that chat instead, and from then on they belong together.
+ * The second column: everything in the place you are in, in one stream. A chat row opens the conversation, with
+ * the thing it worked on last beside it (`about.ts`). Any other row opens the thing (`?open=<key>`): beside the
+ * chat that is open — a look that leaves the chat as it is, until the row's pin (or the one in the thing's head)
+ * links it to that chat — and with no chat open, with the chat that worked on it last, or alone.
  * The tiles above are the filter and each has a + to make a new one.
  */
 export function ArtifactsList() {
@@ -323,7 +326,7 @@ export function ArtifactsList() {
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<NewKind | null>(null);
   const openHere = useOpenStarted();
-  const { items, chatOf, loading: none, projectTitle } = useArtifacts(place);
+  const { items, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
 
   const needle = q.trim().toLowerCase();
   const shown = items.filter((i) => (filter === "all" || i.kind === filter) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)));
@@ -334,15 +337,19 @@ export function ArtifactsList() {
   const now = stream.filter((i) => i.live).length;
   // Inside this place the filter stays; a chat that lives in another place opens there.
   const to = (path: string, opens?: string): string => (samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path }) : opens ? `${path}?open=${enc(opens)}` : path);
-  // A chat opens with what it is about, or alone; a thing with the chat about it, or alone.
+  // The open chat: a thing opens beside it. A channel is its own conversation and has no id to link to.
+  const chatHere = state.chatId;
+  const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
+  // A chat opens with what it worked on last, or alone; a thing beside the open chat, else with the chat that worked on it last, or alone.
   const rowHref = (i: Item): string => {
     if (i.kind === "chats" && i.href) return to(i.href, i.about);
+    if (chatHere) return artifactsHref({ kind: filter, open: here ? openOf(here, i.key) : i.key });
     const chat = chatOf.get(i.key);
-    return chat?.href ? to(chat.href, chat.about) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
+    return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
   };
-  const current = (i: Item): boolean => (i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key);
-  // The open chat, for "beside": a channel is its own conversation and has no id to pair with.
-  const chatHere = state.chatId;
+  // The chat's own app is the context column's apps view, and still this row.
+  const current = (i: Item): boolean =>
+    i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key || (state.open === VIBE_VIEW && !!here && ownApp(here) === i.key);
 
   return (
     <div className="artifacts-list flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-2 pb-6">
@@ -489,19 +496,19 @@ export function ArtifactsList() {
                 </span>
               </span>
             </Link>
-            {chatHere && i.kind !== "chats" && open !== i.key && (
-              // row-beside: the tests put a thing beside the open chat by it.
+            {chatHere && here && i.kind !== "chats" && !thingsOf(here).includes(i.key) && (
+              // row-link: the tests link a thing to the open chat by it.
               <button
                 type="button"
-                aria-label={`open ${i.title} beside the chat`}
-                title="open beside the chat that is open: they stay together"
-                className="row-beside absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100"
+                aria-label={`link ${i.title} to the chat`}
+                title="link to the chat that is open: one of the things it works on, kept with it"
+                className="row-link absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100"
                 onClick={() => {
-                  pair(chatHere, i.key);
+                  void link(chatHere, i.key);
                   navigate(artifactsHref({ kind: filter, open: i.key }));
                 }}
               >
-                <Icon name="splitscreen_right" className="text-[16px]" />
+                <Icon name="push_pin" className="text-[16px]" />
               </button>
             )}
             </div>
@@ -533,8 +540,8 @@ function useOpenStarted(): (href: string) => boolean {
 }
 
 /**
- * Where something started from a thing shown here goes: a chat started from a thing is about it — it opens in
- * the chat column (in its own place when it belongs to one) with the thing beside it, and the two stay together;
+ * Where something started from a thing shown here goes: a chat started from a thing works on it — it opens in
+ * the chat column (in its own place when it belongs to one) with the thing beside it, linked to it from then on;
  * a run takes the thing's place.
  */
 function useOpenHere(): (href: string) => boolean {
@@ -545,7 +552,7 @@ function useOpenHere(): (href: string) => boolean {
     if (!chatIdOf(href)) return false;
     const [to] = href.split("?");
     const id = chatOfPath(to);
-    if (id && open) pair(id, open);
+    if (id && open) void link(id, open);
     navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, open, path: to }) : open ? `${to}?open=${enc(open)}` : to);
     return true;
   };
@@ -565,7 +572,6 @@ function useOpenHere(): (href: string) => boolean {
  */
 export function ArtifactPreview() {
   const { kind, open, place, state, href: artifactsHref } = useArtifactsQuery();
-  const pairs = usePairs();
   // Looked up in the whole workspace, not the place's own list: a thing stays beside a chat that opens in another place.
   const { all: items, loading } = useArtifacts(place);
   // "+ routine": nothing to find yet — the form for a new one.
@@ -579,6 +585,9 @@ export function ArtifactPreview() {
   };
   const item: Item | undefined = open === NEW_KEY ? { key: NEW_KEY, kind: "routines", title: "New routine" } : open ? (items.find((i) => i.key === open) ?? fresh()) : undefined;
   const openHere = useOpenHere();
+  // The chat this shows beside, and whether the thing is one of its things or only looked at.
+  const here = state.chatId ? items.find((i) => i.key === `chats:${state.chatId}`)?.chat : undefined;
+  const linked = !!here && !!open && thingsOf(here).includes(open);
   // A chat belongs in the chat column: an `open=chats:<id>` link goes to the conversation.
   const chatKey = open?.startsWith("chats:") ? open : undefined;
   const chatTo = chatKey ? (items.find((i) => i.key === chatKey)?.href ?? (loading ? undefined : `/agents/chats/${chatKey.slice("chats:".length)}`)) : undefined;
@@ -621,8 +630,29 @@ export function ArtifactPreview() {
           chat
         </Button>
       )}
-      {/* Closed beside a chat: what the user had put there is no longer the chat's. */}
-      <span className="contents" onClickCapture={() => state.chatId && pairs[state.chatId] === open && unpair(state.chatId)}>
+      {here && open && item.kind !== "chats" && (
+        // thing-link: the tests link the thing to the chat, and take it off, by it.
+        <Button
+          variant="quiet"
+          size="sm"
+          icon={linked ? "keep" : "push_pin"}
+          aria-pressed={linked}
+          disabled={linked && isGiven(here, open)}
+          className={cn("thing-link", linked && "text-accent")}
+          onClick={() => void (linked ? unlink(here.id, open) : link(here.id, open))}
+          title={
+            !linked
+              ? "link to this chat: one of the things it works on, kept with it"
+              : isGiven(here, open)
+                ? "this chat is about it"
+                : "linked to this chat: it comes back with it. Click to take it off"
+          }
+        >
+          {linked ? "linked" : "link"}
+        </Button>
+      )}
+      {/* Closed beside a chat, the thing stays the chat's: its chip brings it back (chat-things.tsx). */}
+      <span className="contents" onClickCapture={() => state.chatId && closeBeside(state.chatId)}>
         <Button variant="quiet" size="sm" icon="close" href={close} aria-label="close the preview" />
       </span>
     </div>

@@ -29,6 +29,19 @@ export const refHref = (token: string): string => {
   return `#/${REF_ROUTES[kind]}/${encodeURIComponent(slug)}`;
 };
 
+/** The kinds whose route is also their list kind: a reference to one names a thing the workpane can show. */
+const THING_ROUTES = new Set(["knowledge", "vibeables", "repos", "workflows", "contacts", "places", "events"]);
+
+/** The list key of the thing a reference's href names (`#/workflows/<slug>` → `workflows:<slug>`); none for a place (an agent, a project). */
+export function refKey(href: string): string | undefined {
+  const [route, slug, more] = href.replace(/^#\//, "").split("/");
+  if (!slug || more !== undefined) return undefined;
+  const name = decodeURIComponent(slug);
+  // A reference names a workspace deck; a project's is reached from its project.
+  if (route === "presentations") return `presentations::${name}`;
+  return THING_ROUTES.has(route) ? `${route}:${name}` : undefined;
+}
+
 const REF_CLASS = "md-ref rounded-[5px] bg-surface-2 px-1 py-px font-mono text-[0.9em] text-accent no-underline hover:underline";
 
 /** Rendered (sanitized) HTML with every reference in its text linked; links, code and preformatted text are left alone. */

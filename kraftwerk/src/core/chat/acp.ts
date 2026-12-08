@@ -111,6 +111,14 @@ export function filesChangedOf(meta: unknown): Extract<ChatEvent, { type: "files
   return { type: "files_changed", paths: [], complete: false, unavailable: typeof r.reason === "string" ? r.reason : r.status };
 }
 
+/** The files a tool call names: where it works (`locations`) and what its diffs change. At most a handful are kept. */
+function toolPaths(u: { locations?: Array<{ path?: unknown }> | null; content?: Array<{ type?: unknown; path?: unknown }> | null }): string[] | undefined {
+  const out = new Set<string>();
+  for (const l of u.locations ?? []) if (typeof l?.path === "string" && l.path) out.add(l.path);
+  for (const c of u.content ?? []) if (c?.type === "diff" && typeof c.path === "string" && c.path) out.add(c.path);
+  return out.size ? [...out].slice(0, 12) : undefined;
+}
+
 const PLAN_PRIORITIES = new Set(["high", "medium", "low"]);
 const PLAN_STATUSES = new Set(["pending", "in_progress", "completed"]);
 
@@ -228,23 +236,27 @@ export function translateUpdate(root: string, params: SessionNotification): Chat
     }
     case "tool_call": {
       const compaction = compactionOf(u._meta);
+      const paths = toolPaths(u);
       return {
         type: "tool_call",
         callId: u.toolCallId,
         title: u.title,
         kind: u.kind ?? undefined,
         status: u.status ?? undefined,
+        ...(paths ? { paths } : {}),
         ...sub,
         ...(compaction ? { compaction } : {}),
       };
     }
     case "tool_call_update": {
       const compaction = compactionOf(u._meta);
+      const paths = toolPaths(u);
       return {
         type: "tool_update",
         callId: u.toolCallId,
         title: u.title ?? undefined,
         status: u.status ?? undefined,
+        ...(paths ? { paths } : {}),
         ...sub,
         ...(compaction ? { compaction } : {}),
       };

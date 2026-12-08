@@ -25,6 +25,7 @@ import {
   subscribeChat,
 } from "../../core/chat/sessions.js";
 import { attachmentPath, readMeta, saveAttachment } from "../../core/chat/store.js";
+import { linkThing, unlinkThing } from "../../core/chat/things.js";
 import type { ChatAgentId, ChatPerson, ChatScope } from "../../core/chat/types.js";
 import { remoteCaller, type Trust } from "../trust.js";
 import { personOf } from "../person.js";
@@ -238,6 +239,20 @@ export const chatRoutes = [
       const { slug } = await c.body();
       return metaOf(await setChatVibeable(c.params.id, slug || null));
     },
+  ),
+  route(
+    {
+      name: "chats.link",
+      method: "POST",
+      path: "/api/chats/:id/things",
+      summary: "link a thing to the chat by its key {thing}: one of the things it works on (meta.things), the latest last",
+      errors: 400,
+      body: z.object({ thing: z.string() }),
+    },
+    async (c) => metaOf(await validChat(linkThing(c.params.id, (await c.body()).thing))),
+  ),
+  route({ name: "chats.unlink", method: "DELETE", path: "/api/chats/:id/things/:thing", summary: "take a thing off the chat", errors: 400 }, async (c) =>
+    metaOf(await validChat(unlinkThing(c.params.id, c.params.thing))),
   ),
   route({ name: "chats.fork", method: "POST", path: "/api/chats/:id/fork", summary: "a new chat continuing a copy of this one's session", errors: 400 }, async (c) => metaOf(await forkChat(c.params.id, await chatPersonOf(c.trust)))),
   route({ name: "chats.resetSession", method: "POST", path: "/api/chats/:id/reset-session", summary: "forget the agent's session; the next message starts fresh", errors: 400 }, async (c) =>

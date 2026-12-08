@@ -3,6 +3,12 @@
 // ("Run npm install"), or with "ask a question" in the prompt one form
 // question, then replies with what the human chose and ends the turn. Lets
 // a test produce real waiting requests without spawning a coding agent.
+// "make workflow <slug>", "read workflow <slug>", "refine workflow <slug>" and
+// "make bundle <name> quietly" write (or only name) files in the session's
+// folder, the way an agent's tools would: what a turn links to its chat
+// (core/chat/things.ts).
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk/unstable";
 
@@ -11,12 +17,17 @@ const m = methods.agent;
 let n = 0;
 // One setting, the model, so a test can switch it (session/set_config_option); "which model" in a prompt says the current one.
 let model = "fast";
+// Where the session works (session/new): the files a prompt asks for are written under it.
+let cwd = process.cwd();
 const configOptions = () => [
   { id: "model", name: "Model", category: "model", type: "select", currentValue: model, options: [{ value: "fast", name: "Fast" }, { value: "smart", name: "Smart" }] },
 ];
 agent({ name: "fake-acp-agent" })
   .onRequest(m.initialize, () => ({ protocolVersion: PROTOCOL_VERSION, agentCapabilities: {}, authMethods: [] }))
-  .onRequest(m.session.new, () => ({ sessionId: `fake-${++n}`, configOptions: configOptions() }))
+  .onRequest(m.session.new, ({ params }) => {
+    cwd = params.cwd ?? process.cwd();
+    return { sessionId: `fake-${++n}`, configOptions: configOptions() };
+  })
   .onRequest(m.session.setConfigOption, ({ params }) => {
     if (params.configId !== "model" || !["fast", "smart"].includes(params.value)) throw new Error(`no such setting: ${params.configId}=${params.value}`);
     model = params.value;
@@ -38,6 +49,24 @@ agent({ name: "fake-acp-agent" })
       said = `temp: ${process.env.KRAFTWERK_TEMP ?? ""}|${process.env.TMPDIR ?? ""}|${/## Temporary files/.test(text) ? "briefed" : "unbriefed"}`;
     } else if (/which model/i.test(text)) {
       said = `model: ${model}`;
+    } else if (/(make|read|refine) workflow ([a-z0-9-]+)/.test(text)) {
+      // A tool call as an agent reports it: "make" writes the file and names it, "read" only names it, "refine" changes it and names the workflow in a command.
+      const [, verb, slug] = /(make|read|refine) workflow ([a-z0-9-]+)/.exec(text);
+      const file = path.join(cwd, "workflows", slug, "workflow.yml");
+      if (verb !== "read") {
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, `name: ${slug}\ndescription: ${verb} at ${Date.now()}\nsteps:\n  - name: go\n    run: echo go\n`);
+      }
+      const call = verb === "refine" ? { title: `kraftwerk validate ${slug}`, kind: "execute" } : { title: verb === "make" ? "Write workflow.yml" : "Read workflow.yml", kind: verb === "make" ? "edit" : "read", locations: [{ path: file }] };
+      await client.notify(methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "tool_call", toolCallId: `w${Date.now()}`, status: "completed", ...call } });
+      // Named as a reference, the way an agent points at what it made.
+      said = `${verb}: workflow:${slug}`;
+    } else if (/make bundle ([a-z0-9-]+) quietly/.test(text)) {
+      // Files written with no tool call naming them (a script, a harness that reports no paths).
+      const name = /make bundle ([a-z0-9-]+) quietly/.exec(text)[1];
+      mkdirSync(path.join(cwd, "knowledge", name), { recursive: true });
+      writeFileSync(path.join(cwd, "knowledge", name, "index.md"), `# ${name}\n`);
+      said = `made: ${name}`;
     } else if (/ask a question/i.test(text)) {
       const r = await client.request(methods.client.elicitation.create, {
         sessionId: params.sessionId,

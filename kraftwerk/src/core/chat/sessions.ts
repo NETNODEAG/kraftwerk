@@ -12,6 +12,7 @@ import { type Channel } from "../channels.js";
 import { moveToTrash } from "../trash.js";
 import { removeSessionTemp } from "../temp.js";
 import { attachmentPath, copyChatFiles, listChatMetas, newChatId, readMetaAt, safeChatDir, writeMeta } from "./store.js";
+import { watchTurn } from "./things.js";
 import { postChannelMessage } from "./channel-turns.js";
 import { expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
@@ -205,6 +206,8 @@ export async function postMessage(
     void writeMeta(state.meta).catch(() => {});
   }
   const turnStart = emit(state, { type: "user_message", text, ...(attachments ? { attachments } : {}), by }).seq;
+  // What the agent makes or changes while it works is linked to the chat (things.ts).
+  const watch = watchTurn(state, seat, turnStart);
 
   // The turn runs in the background; the HTTP request returns immediately
   // and the browser follows along on the SSE stream.
@@ -218,6 +221,7 @@ export async function postMessage(
       const body = await expandSkillInvocation(state.meta.scope, text);
       const promptText = context ? `<context>\n${context}\n</context>\n\n${body}` : body;
       const { stopReason, failure } = await backend.prompt(promptText, promptFiles(id, attachments));
+      await watch.settle();
       emit(state, { type: "turn_end", stopReason });
       // After turn_end, so the card stays live (a turn_end settles the
       // failures reported before it): this one is why the turn ended.
@@ -239,6 +243,7 @@ export async function postMessage(
         }).catch(() => {});
       }
     } catch (err) {
+      await watch.settle();
       emit(state, { type: "error", message: (err as Error).message });
       if (isUnattended(state.meta.scope)) {
         void pushNotification({

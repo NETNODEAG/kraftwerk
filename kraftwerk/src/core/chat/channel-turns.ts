@@ -5,6 +5,7 @@ import { attachmentPath, writeMeta } from "./store.js";
 import { scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
 import { type ChatState, type Seat, dropSeat, emit, forgetFailedResume, newSeat } from "./state.js";
+import { watchTurn } from "./things.js";
 
 /**
  * Channels: how a post wakes the agents it mentions, and how each agent
@@ -91,6 +92,7 @@ async function runSeatTurn(state: ChatState, channel: Channel, seat: Seat, hops:
   seat.busySince = new Date().toISOString();
   const me: Author = { kind: "agent", slug: seat.key };
   const start = emit(state, { type: "turn_start" }, me).seq;
+  const watch = watchTurn(state, seat, start);
   try {
     const backend = await ensureBackend(state, seat);
     const context = seat.needsContext ? await scopeContext(state.meta, seat) : "";
@@ -98,6 +100,7 @@ async function runSeatTurn(state: ChatState, channel: Channel, seat: Seat, hops:
     const delta = transcriptSince(state, seat.seenSeq, start, seat.key);
     seat.seenSeq = start;
     if (!delta && !context) {
+      await watch.settle();
       emit(state, { type: "turn_end", stopReason: "nothing_new" }, me);
       return;
     }
@@ -105,6 +108,7 @@ async function runSeatTurn(state: ChatState, channel: Channel, seat: Seat, hops:
       (context ? `<context>\n${context}\n</context>\n\n` : "") +
       (delta ? `New messages in #${channel.slug}:\n\n${delta}` : `You joined #${channel.slug}. Nothing addressed to you yet — reply with one short line saying you are here.`);
     const { stopReason, failure } = await backend.prompt(prompt);
+    await watch.settle();
     emit(state, { type: "turn_end", stopReason }, me);
     if (failure) emit(state, { type: "failure", ...failure }, me);
     // Handover: agents this one @mentioned get its message, within the hop budget.
@@ -119,6 +123,7 @@ async function runSeatTurn(state: ChatState, channel: Channel, seat: Seat, hops:
       for (const target of next) void wakeSeat(state, channel, target, hops + 1);
     }
   } catch (err) {
+    await watch.settle();
     emit(state, { type: "error", message: (err as Error).message }, me);
     forgetFailedResume(state, seat);
     dropSeat(seat);

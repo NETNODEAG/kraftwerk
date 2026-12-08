@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, useApi } from "./api";
 import { Icon, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
 import { FILES_KEY, OVERVIEW_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
-import { VIBE_VIEW } from "./about";
+import { VIBE_VIEW, closeBeside } from "./about";
 import { DashboardScreen } from "./dashboard";
 import { FileBrowser } from "./files";
 import { Overview } from "./overview";
@@ -98,6 +98,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
   // Closing the app's pane leaves the chat alone (or the place as it starts); an attached app stays the chat's.
   const closeApp = () => {
     if (!attachedRef.current) setOpen((o) => ({ ...o, vibeables: null }));
+    if (at.chatId) closeBeside(at.chatId);
     navigate(at.href({ kind: at.kind }));
   };
   // The app attached to the current chat (announced by the chat, rendered by it into the slot below).

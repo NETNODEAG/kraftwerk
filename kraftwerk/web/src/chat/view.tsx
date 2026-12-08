@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { Agent, Channel, ChatMeta, StoredChatEvent } from "../types";
 import { api, live as socket, useApi } from "../api";
 import { Icon, Link, navigate, setPageTitle, useExpertMode, useFeatures } from "../shared";
+import { announceTouched } from "../about";
 import { VIBE_SLOT_ID, VibeHosted, VibeOffNote, VibePane, announceVibeable } from "../vibeables";
 import { AddCoworkerDialog } from "../channels";
 import { StripEnd } from "../sessions";
@@ -70,8 +71,14 @@ export function ChatThread({
         setMeta(d.meta);
         setEvents(d.events);
         const last = d.events[d.events.length - 1]?.seq ?? 0;
+        let newest = last;
         stop = socket.subscribe(`chat.${id}`, { after: last }, (data) => {
           const ev = data as StoredChatEvent;
+          // What the agent made or changed just now shows beside the chat (chat-things.tsx); a replayed event is history.
+          if (ev.seq > newest) {
+            newest = ev.seq;
+            if (ev.type === "touched") announceTouched({ chatId: id, things: ev.things });
+          }
           setEvents((prev) =>
             prev.some((p) => p.seq === ev.seq) ? prev : [...prev, ev]
           );

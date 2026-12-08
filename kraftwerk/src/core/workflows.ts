@@ -133,6 +133,11 @@ async function locate(): Promise<Located[]> {
   return found.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
+/** Where each workflow is on disk: its folder, or its lone yml. */
+export async function workflowPaths(): Promise<Array<{ slug: string; path: string }>> {
+  return (await locate()).map((l) => ({ slug: l.slug, path: l.baseDir ?? l.yamlPath }));
+}
+
 /**
  * Move a workflow to the trash: its folder, or its lone yml. Refused while
  * one of its runs is still going; its finished runs stay where they are.

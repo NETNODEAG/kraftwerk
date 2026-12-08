@@ -1,7 +1,7 @@
 import { useApi } from "./api";
 import { Icon, Link } from "./shared";
 import { FILES_KEY, OVERVIEW_KEY, besideOf, placeCompose, placeViewOf, placeHome, placeNewChat, usePlace } from "./place";
-import { unpair, usePairs } from "./about";
+import { closeBeside, openOf, reopen, thingsOf } from "./about";
 import { SessionCrumb } from "./sessions";
 import { cn, IconButton } from "./ui";
 
@@ -32,8 +32,7 @@ export function PlaceTitle({
 }) {
   const state = usePlace();
   const { place, chatId, kind, open, href, talking } = state;
-  const pairs = usePairs();
-  // Beside an open chat: nothing until something is opened with it; a button before the views closes what is.
+  // Beside an open chat: nothing until something is opened with it; a button before the views closes what is, and brings back what the chat works on.
   const view = placeViewOf(state);
   const alone = besideOf(state) === "none" || !!view;
   // The three views of the right side, at the row's end: the place's info, its files, and the workpane — the chat
@@ -52,6 +51,8 @@ export function PlaceTitle({
     { id: "work", label: "Workpane", icon: "forum", href: !view ? state.location : kept ? href({ kind, open }) : href({ kind, path: placeCompose(place) }) },
   ];
   const viewNow = view ?? "work";
+  const chat = useApi("chats.list", chatId ? {} : null)?.chats.find((c) => c.id === chatId);
+  const last = chat ? thingsOf(chat).at(-1) : undefined;
   const agents = useApi("agents.list", place.kind === "agent" ? {} : null, { interval: 30_000 });
   const projects = useApi("projects.list", place.kind === "project" ? {} : null, { interval: 30_000 });
   const agent = place.kind === "agent" ? agents?.agents.find((a) => a.slug === place.slug) : undefined;
@@ -118,9 +119,21 @@ export function PlaceTitle({
             className={cn(HEAD_BUTTON, "side-toggle text-fg-2 max-[800px]:hidden")}
             title="close what is beside the chat: the chat alone"
             aria-label="close what is beside the chat"
-            onClick={() => chatId && pairs[chatId] === open && unpair(chatId)}
+            onClick={() => chatId && closeBeside(chatId)}
           >
             <Icon name="right_panel_close" className="ms-sm" />
+          </Link>
+        )}
+        {chatId && chat && last && alone && !view && (
+          // side-open: the tests bring back what the chat works on by it.
+          <Link
+            href={href({ kind, open: openOf(chat, last) })}
+            className={cn(HEAD_BUTTON, "side-open text-fg-2 max-[800px]:hidden")}
+            title="show what this chat works on beside it"
+            aria-label="show what the chat works on beside it"
+            onClick={() => reopen(chatId)}
+          >
+            <Icon name="right_panel_open" className="ms-sm" />
           </Link>
         )}
         {/* place-views: the tests switch the right side by it. */}

@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { useApi } from "./api";
 import { Icon, focusOf, navigate } from "./shared";
 import { parsePlace } from "./place";
-import { VIBE_VIEW } from "./about";
-import { FOCUS_TOOLS } from "./focus-page";
+import { VIBE_VIEW, openOf } from "./about";
+import { chatHref } from "./dashboard";
+import { FOCUS_TOOLS, useFocusShown } from "./focus-page";
 import { Button, Kbd } from "./ui";
 
 const enc = encodeURIComponent;
@@ -14,8 +15,10 @@ const enc = encodeURIComponent;
  * mode this is and where you are, carries the page's switches (the chat
  * beside the thing: `FOCUS_TOOLS`, filled by `FocusFrame`), and "Exit focus"
  * (or Escape, while nothing else wants the key) leads back to the columns
- * as they were, with the thing open in the workpane — beside its chat, if
- * one was open. A project's thing comes back in its project; anything else
+ * with the thing open in the workpane: beside the chat the page's panel
+ * shows, in that chat's place — the same conversation in both layouts.
+ * With no chat in the panel (none yet, or the panel hidden) the columns
+ * come back as they were: a project's thing in its project; anything else
  * belongs to no place and comes back in the place the columns are in.
  */
 export function FocusBar({ path, columns }: { path: string; /** Where the columns are (they keep their place under a page). */ columns: string }) {
@@ -33,6 +36,10 @@ export function FocusBar({ path, columns }: { path: string; /** Where the column
     const has = cols.open === thing.key || (thing.kind === "vibeables" && (cols.open === VIBE_VIEW || cols.app === thing.name));
     exit = has && !cols.view ? cols.location : cols.href({ kind: cols.kind, open: thing.key });
   }
+  // The chat in the page's panel: back to it, with the thing beside it.
+  const shown = useFocusShown();
+  const beside = useApi("chats.list", shown?.chat ? {} : null)?.chats.find((c) => c.id === shown?.chat && shown.thing === thing.key);
+  if (beside && thing.key) exit = `${chatHref(beside)}?open=${enc(openOf(beside, thing.key))}`;
   const what = thing.what;
   const where = project ? `📁 ${projectTitle}` : thing.name;
 

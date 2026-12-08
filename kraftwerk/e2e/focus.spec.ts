@@ -83,9 +83,21 @@ test.describe("focus mode", () => {
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}/details$`));
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
 
-    // They belong together from now on: a reload brings the chat back, "new chat" starts over.
+    // They belong together from now on: a reload brings the chat back.
     await page.reload();
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
+
+    // The same conversation in both layouts: "Exit focus" lands on that chat with the workflow beside it, linked to it, and "focus" leads back to it.
+    await bar.getByRole("link", { name: "Exit focus" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?open=workflows%3A${WF}$`));
+    const talk = page.getByRole("region", { name: "Conversation" });
+    await expect(talk).toContainText("add a review step");
+    await expect(talk.getByRole("navigation", { name: "Linked to this chat" }).locator(`[data-thing='workflows:${WF}']`)).toBeVisible();
+    await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
+    await preview.getByRole("link", { name: "focus", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}$`));
+    await expect(chat.locator(".chat-thread")).toContainText("add a review step");
+    // "new chat" starts over.
     await chat.getByRole("button", { name: "new chat" }).click();
     await expect(chat.getByRole("textbox", { name: "what to do with it" })).toBeVisible();
 

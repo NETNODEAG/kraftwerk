@@ -45,7 +45,7 @@ export const DECK_FILE = "deck.md";
 export const ASSETS_DIR = "assets";
 export const EXPORTS_DIR = "exports";
 export const COMMENTS_FILE = "comments.json";
-const PRESENTATIONS_DIR = "presentations";
+export const PRESENTATIONS_DIR = "presentations";
 
 export interface PresentationRef {
   project?: string;

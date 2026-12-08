@@ -45,6 +45,10 @@ test.describe("skills landing", () => {
     expect((await request.put("/api/agents/card-probe", { data: { name: "Card Probe", emoji: "🃏", harness: "claude" } })).status()).toBe(200);
     try {
       await page.goto(`/#/skills/${NAME}`);
+      // The chat started from the skill in the workpane is linked to it: focus mode shows the same conversation. "new chat" starts over.
+      const panel = page.getByRole("region", { name: "agent chat" });
+      await expect(panel.locator(".chat-thread")).toContainText(`/${NAME} tidy this up`);
+      await panel.getByRole("button", { name: "new chat" }).click();
       const run = page.getByRole("region", { name: "use this skill" });
       // "@" offers the agents; picking one sets who the chat is with and leaves the text clean.
       const field = run.getByLabel("what to do with the skill");

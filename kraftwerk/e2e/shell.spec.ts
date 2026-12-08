@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 /**
  * The shell's four columns: the places (the rail), what the place you are
  * in holds (the list), and the workpane — the chat and the thing. The
- * workpane shows what was opened and nothing else: a chat alone, a thing
- * alone, and both only where they belong together (a thing put beside a
- * chat, a chat started from a thing). Neither replaces the list. Overview
- * and files are the place's own views, reached from its head.
+ * workpane shows what was opened: a chat alone, a thing alone, and a thing
+ * beside the chat — one the chat works on (linked to it: its chips), or one
+ * opened for a look while the chat is open. Neither replaces the list.
+ * Overview and files are the place's own views, reached from its head.
  */
 test.describe("four columns", () => {
   const PROJECT = "shell-probe";
@@ -31,7 +31,7 @@ test.describe("four columns", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false }, presentations: { enabled: false } } });
   });
 
-  test("the workpane shows what is opened: a chat alone, a thing alone, both once they belong together", async ({ page, request }) => {
+  test("the workpane shows what is opened: a chat, a thing, and a thing beside the chat — a look until it is linked", async ({ page, request }) => {
     await page.goto(`/#/projects/${PROJECT}`);
     const list = page.getByRole("region", { name: "Contents" });
     const chat = page.getByRole("region", { name: "Conversation" });
@@ -41,6 +41,9 @@ test.describe("four columns", () => {
     const crumb = page.locator(".space-title .session-crumb");
     const deck = rows.filter({ hasText: "Shell deck" });
     const shell = page.locator("main.shell");
+    const things = chat.getByRole("navigation", { name: "Linked to this chat" });
+    const chip = things.locator("[data-thing^='presentations:']");
+    const pin = preview.locator(".thing-link");
 
     // Nothing open: the place's head and its info, which takes the workpane.
     await expect(page.getByRole("heading", { level: 1, name: "Shell probe" })).toBeVisible();
@@ -57,30 +60,48 @@ test.describe("four columns", () => {
     await expect(chat).toHaveCount(0);
     await expect(context).toBeHidden();
 
-    // A chat is opened: the chat alone. The list is still the list.
+    // A chat is opened: the chat alone, nothing linked to it. The list is still the list.
     await rows.filter({ hasText: "First talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect(crumb).toContainText("First talk");
     await expect(preview).toHaveCount(0);
     await expect(context).toBeHidden();
+    await expect(things).toHaveCount(0);
     await expect(rows).toHaveCount(3);
     await expect(rows.filter({ hasText: "First talk" })).toHaveAttribute("aria-current", "true");
 
-    // The deck is put beside the chat: both, and from now on they belong together.
-    await deck.hover();
-    await list.getByRole("button", { name: "open Shell deck beside the chat" }).click();
+    // A row clicked while the chat is open shows its thing beside the chat: a look, the chat stays.
+    await deck.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
     await expect(shell).toHaveAttribute("data-pane", "both");
     await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
     await expect(crumb).toContainText("First talk");
     await expect(deck).toHaveAttribute("aria-current", "true");
+    await expect(chip).toContainText("Shell deck");
+    await expect(chip).toHaveClass(/border-dashed/);
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    // Not linked: the chat comes back alone.
+    await rows.filter({ hasText: "Second talk" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
+    await rows.filter({ hasText: "First talk" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
+    await expect(things).toHaveCount(0);
+
+    // The pin in the thing's head links it: one of the chat's things, kept by the server.
+    await deck.click();
+    await pin.click();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await expect(chip).not.toHaveClass(/border-dashed/);
+    await expect(chip.getByRole("link")).toHaveAttribute("aria-current", "true");
+    const linked = async (): Promise<string[]> => ((await (await request.get(`/api/chats/${first}`)).json()) as { meta: { things?: string[] } }).meta.things ?? [];
+    expect(await linked()).toEqual([`presentations:${PROJECT}:shell-deck`]);
 
     // Another chat has nothing to do with the deck: it opens alone.
     await rows.filter({ hasText: "Second talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
     await expect(preview).toHaveCount(0);
-    // The first brings its deck, and the deck its chat.
+    // The first brings its deck, and with no chat open the deck its chat.
     await rows.filter({ hasText: "First talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
     await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
@@ -90,15 +111,38 @@ test.describe("four columns", () => {
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
     await expect(crumb).toContainText("First talk");
 
-    // Closed beside the chat, the deck is no longer the chat's: each opens alone again.
+    // Closed beside the chat, the deck stays linked: the chat opens alone, and its chip or the title row brings the deck back.
     await preview.getByRole("link", { name: "close the preview" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(shell).toHaveAttribute("data-pane", "chat");
+    await expect(chip).toContainText("Shell deck");
+    await expect(chip.getByRole("link")).not.toHaveAttribute("aria-current", "true");
+    await rows.filter({ hasText: "Second talk" }).click();
+    await rows.filter({ hasText: "First talk" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
+    await chip.getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
+    await expect(shell).toHaveAttribute("data-pane", "both");
+    // The chip of the thing that shows closes the side again; the title row's button opens it.
+    await chip.getByRole("link").click();
+    await expect(shell).toHaveAttribute("data-pane", "chat");
+    await page.locator(".space-title .side-open").click();
+    await expect(shell).toHaveAttribute("data-pane", "both");
+    await rows.filter({ hasText: "Second talk" }).click();
+    await rows.filter({ hasText: "First talk" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
+
+    // The chip's × takes the link off: the deck is still beside the chat, as a look.
+    await things.getByRole("button", { name: "unlink Shell deck" }).click();
+    await expect(chip).toHaveClass(/border-dashed/);
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    expect(await linked()).toEqual([]);
+    await page.locator(".space-title .project-home-link").click();
     await deck.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations[^/]*$`));
     await expect(chat).toHaveCount(0);
 
-    // A chat started from the thing is about it: the composer comes beside it, and the new chat stays there.
+    // A chat started from the thing works on it: the composer comes beside it, and the new chat is linked to it.
     await preview.getByRole("link", { name: "chat", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/new\\?open=presentations`));
     await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
@@ -107,6 +151,7 @@ test.describe("four columns", () => {
     const made = /chat\/(chat-[\w-]+)/.exec(page.url())![1];
     try {
       await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
+      await expect(chip).not.toHaveClass(/border-dashed/);
       await page.locator(".space-title .project-home-link").click();
       await deck.click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${made}\\?open=presentations`));
@@ -153,10 +198,10 @@ test.describe("four columns", () => {
     await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect(crumb).toContainText("First talk");
 
-    // A thing open by itself is kept the same way, and a row of the list leaves the files for the workpane.
+    // A thing opened beside the chat is kept the same way, and a row of the list leaves the files for the workpane.
     await page.locator(".artifact-row", { hasText: "Shell deck" }).click();
     await files.click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations[^/]*&view=files$`));
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations[^/]*&view=files$`));
     await expect(page.getByRole("complementary", { name: "Preview" })).toHaveCount(0);
     await work.click();
     await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();

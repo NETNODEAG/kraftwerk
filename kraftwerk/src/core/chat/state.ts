@@ -287,4 +287,4 @@ export function emit(state: ChatState, ev: ChatEvent, from?: Author): StoredChat
 }
 
 /** Events that change a chat's state as lists show it — not the streamed text in between. */
-const STATUS_EVENTS = new Set<string>(["user_message", "turn_start", "turn_end", "error", "failure", "permission_request", "permission_resolved", "elicitation_request", "elicitation_resolved", "files_changed"]);
+const STATUS_EVENTS = new Set<string>(["user_message", "turn_start", "turn_end", "error", "failure", "permission_request", "permission_resolved", "elicitation_request", "elicitation_resolved", "files_changed", "touched"]);

@@ -47,6 +47,16 @@ export interface ChatMeta {
   /** Slug of the vibeable open in this chat's preview pane (cwd is its folder while set). */
   vibeable?: string;
   /**
+   * The things this chat works on, by their key (`presentations:<project>:<name>`,
+   * `workflows:<slug>`, `vibeables:<slug>`, `knowledge:<bundle>`, ...; see
+   * core/things.ts), the one linked or changed last at the end. A person
+   * links one (a chat started from a thing, a thing pinned beside the
+   * chat), and the agent's own work does: what it makes or changes in a
+   * turn is linked when the turn finds it (chat/things.ts). A client shows
+   * them with the chat and opens one beside it.
+   */
+  things?: string[];
+  /**
    * The project this chat belongs to when its scope is not the project
    * itself: a channel that started as a project chat. Lists the chat under
    * the project and hands every seat the project's context.
@@ -181,8 +191,9 @@ export type ChatEvent =
   | { type: "user_message"; text: string; steered?: boolean; attachments?: Attachment[]; by?: ChatPerson }
   | { type: "text"; text: string; subagent?: string }
   | { type: "thought"; text: string; subagent?: string }
-  | { type: "tool_call"; callId: string; title: string; kind?: string; status?: string; subagent?: string; compaction?: Compaction }
-  | { type: "tool_update"; callId: string; title?: string; status?: string; subagent?: string; compaction?: Compaction }
+  /** `paths`: the files the call names (ACP `locations`, and the files of its diffs), absolute as the agent reports them. */
+  | { type: "tool_call"; callId: string; title: string; kind?: string; status?: string; paths?: string[]; subagent?: string; compaction?: Compaction }
+  | { type: "tool_update"; callId: string; title?: string; status?: string; paths?: string[]; subagent?: string; compaction?: Compaction }
   /** The agent delegated to a subagent running as its own session; its events follow tagged with `subagent: sessionId`. */
   | { type: "subagent"; sessionId: string; name: string; task: string }
   | { type: "subagent_state"; sessionId: string; state: "completed" | "failed" | "cancelled" | "disconnected" }
@@ -196,6 +207,8 @@ export type ChatEvent =
   | { type: "commands"; commands: AgentCommand[] }
   | { type: "config"; options: ConfigOption[] }
   | ({ type: "auth" } & AuthStatus)
+  /** Things of the workspace the agent made or changed in this turn, by key: linked to the chat from here on (`ChatMeta.things`). */
+  | { type: "touched"; things: string[] }
   /** What the agent says it changed this turn (AIR file change report); `unavailable` names why there is no list. */
   | { type: "files_changed"; paths: string[]; complete: boolean; uncertainty?: string; unavailable?: string }
   | { type: "elicitation_request"; requestId: string; message: string; fields: ElicitationField[] }

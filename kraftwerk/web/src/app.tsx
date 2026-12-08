@@ -9,8 +9,10 @@ import { COLUMN_PATH_EVENT, columnOf, isAppFocusPath, isBoardPath, isColumnsPath
 import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
 import { ArtifactPreview, ArtifactsList } from "./artifacts";
-import { OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, parsePlace, placeOf, placeViewOf, samePlace } from "./place";
-import { aboutOf, pair, usePairs } from "./about";
+import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, parsePlace, placeOf, placeViewOf, samePlace } from "./place";
+import { aboutOf, link, migratePairs, openOf } from "./about";
+import { refKey } from "./refs";
+import { ChatThings } from "./chat-things";
 import { OpenHere } from "./chat-card";
 import { PlaceTitle } from "./place-title";
 import { FocusBar } from "./focus-bar";
@@ -46,7 +48,7 @@ import { SkillsAdmin } from "./skills-admin";
 import { inSettingsSection, SettingsNav, TopbarTools } from "./workspace-tabs";
 import { ContextPanel } from "./context-panel";
 
-const CHAT_PATH_KEY = "kw-chat-path";
+const CHAT_PATH_KEY = COLUMNS_KEY;
 /** Width of the context column in px, set by dragging the divider; absent = two thirds. */
 const CTX_W_KEY = "kw-ctx-w";
 const readCtxW = (): number | null => {
@@ -186,8 +188,9 @@ export function App() {
   const beside = besideOf(at);
   const chatIn = phone || chatShows(at);
   const pane = phone ? undefined : !chatIn ? "thing" : beside === "none" ? "chat" : "both";
-  // A chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it is about, once.
-  const pairs = usePairs();
+  // Things put beside a chat were remembered per browser before the server kept them: handed over once.
+  useEffect(() => void migratePairs(), []);
+  // A chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it worked on last, once.
   const openChats = useApi("chats.list", at.chatId ? {} : null, { interval: 30_000 });
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -196,20 +199,30 @@ export function App() {
     const meta = openChats?.chats.find((c) => c.id === at.chatId);
     if (!meta) return;
     landed.current = at.chatId;
-    const about = aboutOf(meta, pairs);
+    const about = aboutOf(meta);
     // Appended, not rebuilt: the link's own parameters (?focus=) stay.
     if (about && at.open === undefined) navigate(`${effLoc}${effLoc.includes("?") ? "&" : "?"}open=${encodeURIComponent(about)}`, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at.chatId, openChats]);
-  // A chat started from the composer while a thing is open is about that thing: it opens beside it, and they stay together.
+  // A chat started from the composer while a thing is open works on that thing: it opens beside it, linked to it.
   const openBeside = (href: string): boolean => {
     const [to] = href.split("?");
     const id = chatOfPath(to);
     const thing = at.open && !isContextView(at.open) ? at.open : undefined;
     if (!id || !thing || at.talking) return false;
-    pair(id, thing);
+    void link(id, thing);
     navigate(samePlace(placeOf(to), at.place) ? at.href({ kind: at.kind, open: thing, path: to }) : `${to}?open=${encodeURIComponent(thing)}`);
     return true;
+  };
+  // A reference in the conversation (`workflow:deploy`, `presentation:kickoff`) opens its thing beside the chat instead of
+  // leaving for the thing's page: a look, like a row of the list (a modified click still follows the link).
+  const openRef = (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !at.talking) return;
+    const key = refKey((e.target as HTMLElement).closest?.("a.md-ref")?.getAttribute("href") ?? "");
+    if (!key) return;
+    e.preventDefault();
+    const meta = openChats?.chats.find((c) => c.id === at.chatId);
+    navigate(at.href({ kind: at.kind, open: meta ? openOf(meta, key) : key }));
   };
   // The two lists (places, contents) fold away: the chat and what is beside it take the window. Remembered per browser.
   const [navOpen, setNavOpen] = useState(() => {
@@ -465,7 +478,9 @@ export function App() {
             <ArtifactsList />
           </section>
           {chatIn && (
-            <section className="col-chat" aria-label="Conversation">
+            <section className="col-chat" aria-label="Conversation" onClickCapture={openRef}>
+              {/* What the open chat works on: chips that show a thing beside it (chat-things.tsx). */}
+              {at.chatId && <ChatThings key={at.chatId} chatId={at.chatId} />}
               <OpenHere.Provider value={openBeside}>{chatScreen}</OpenHere.Provider>
               <SplitHandle onResize={resizeCtx} />
             </section>

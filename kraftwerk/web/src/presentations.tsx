@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, failure, live, useApi, withBase } from "./api";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
-import { chatBeside, pair } from "./about";
+import { link } from "./about";
 import { sendFirst } from "./chat-card";
-import { FocusFrame, useFocusChat } from "./focus-page";
+import { FocusFrame, findChatAbout, useFocusChat } from "./focus-page";
 import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, Title, Loading, MenuItem, MenuSep } from "./ui";
 import type { PresentationDetail, RenderWarning, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
@@ -641,8 +641,8 @@ function DeckEditor({ project, name }: DeckAt) {
   /* The agent beside the deck: one chat per deck, kept across visits. Answers the chat's id; throws what went wrong. */
   const tell = async (text: string, files: File[] = []): Promise<string> => {
     const flag = project ? ` --project ${project}` : "";
-    // Asked before the chats were read: the pair this browser remembers is known at once.
-    let id = chat.id ?? (chat.loading ? chatBeside(deckKey(at)) : undefined);
+    // Asked before the chats were read: look the deck's chat up now.
+    let id = chat.id ?? (chat.loading ? await findChatAbout(deckKey(at)) : undefined);
     let first = false;
     if (!id) {
       const scope = project ? { kind: "project", slug: project } : { kind: "general" };
@@ -651,7 +651,7 @@ function DeckEditor({ project, name }: DeckAt) {
       id = r.data.id;
       first = true;
       // The deck's chat from now on: opening either brings the other.
-      pair(id, deckKey(at));
+      await link(id, deckKey(at));
     }
     const message = first
       ? `You are working on the presentation "${draft.title}" (presentation:${name}, file ${detail.path}/deck.md) beside me; I see every change you save at once. I am on slide ${idx + 1}. ${text}\n\n` +

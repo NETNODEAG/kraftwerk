@@ -103,6 +103,18 @@ export function parsePlace(location: string): PlaceState {
   };
 }
 
+/** Where the columns are, kept for the tab (sessionStorage): they wait there while a page is over them. */
+export const COLUMNS_KEY = "kw-chat-path";
+
+/** The chat open in the columns, also while a page (a thing's focus page) is over them. */
+export function columnsChat(): string | undefined {
+  try {
+    return chatOfPath(sessionStorage.getItem(COLUMNS_KEY) ?? "");
+  } catch {
+    return undefined;
+  }
+}
+
 /** The location the columns show: the shell provides it, so a modal's or a page's route over the columns does not move them. */
 export const PlaceLocation = createContext<string | null>(null);
 
