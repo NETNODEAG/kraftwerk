@@ -224,6 +224,8 @@ test.describe("files", () => {
     await expect(option("offers")).toHaveAttribute("data-hot", "true");
     await expect(project).toHaveAttribute("aria-selected", "true");
     await expect(project).not.toHaveAttribute("data-hot", "true");
+    // The folder's own column is read first: the arrow has nowhere to go before.
+    await expect(option("offer.txt")).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(option("offer.txt")).toHaveAttribute("data-hot", "true");
     await expect(ctx.getByRole("region", { name: "Preview of offer.txt" }).locator(".files-text")).toHaveText("CHF 12'000.");
@@ -251,5 +253,53 @@ test.describe("files", () => {
     await page.goto("/#/projects/files-probe?view=files");
     await expect(option("offers")).toBeVisible();
     await expect(ctx.locator(".files-divider")).toHaveCount(0);
+  });
+
+  test("a column's edge changes its width: dragged, fitted to the longest name by a double-click, kept for the browser", async ({ page }) => {
+    const LONG = "minutes-of-the-quarterly-steering-committee-meeting-final-v3.md";
+    await page.goto("/#/files");
+    const files = page.locator(".files-screen");
+    await files.getByLabel("Upload files").setInputFiles({ name: LONG, mimeType: "text/markdown", buffer: Buffer.from("# Minutes\n") });
+    const col = files.locator(".files-col").first();
+    const edge = files.locator(".files-edge").first();
+    const name = files.getByRole("option", { name: LONG }).locator(".files-name");
+    const width = async (): Promise<number> => Math.round((await col.boundingBox())!.width);
+    const cut = (): Promise<boolean> => name.evaluate((el) => el.scrollWidth > el.clientWidth);
+    await expect(name).toBeVisible();
+    expect(await width()).toBe(240);
+    expect(await cut()).toBe(true);
+
+    // Dragged: the column follows the pointer, and stops at its narrowest.
+    const at = (await edge.boundingBox())!;
+    await page.mouse.move(at.x, at.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 100, at.y + 40, { steps: 4 });
+    await page.mouse.up();
+    expect(await width()).toBe(340);
+    await expect(edge).toHaveAttribute("aria-valuenow", "340");
+    const now = (await edge.boundingBox())!;
+    await page.mouse.move(now.x, now.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(now.x - 600, now.y + 40, { steps: 4 });
+    await page.mouse.up();
+    expect(await width()).toBe(120);
+
+    // A double-click fits the column to its longest name: the whole name reads.
+    await edge.dblclick();
+    expect(await cut()).toBe(false);
+    const fitted = await width();
+    expect(fitted).toBeGreaterThan(340);
+
+    // The keyboard moves the edge too, and the arrows do not walk the files meanwhile.
+    await edge.focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await width()).toBe(fitted + 16);
+    await expect(files.locator("[data-hot]")).toHaveCount(0);
+
+    // The width belongs to the column's place and is kept for this browser.
+    await page.reload();
+    await expect(name).toBeVisible();
+    expect(await width()).toBe(fitted + 16);
+    expect(await cut()).toBe(false);
   });
 });

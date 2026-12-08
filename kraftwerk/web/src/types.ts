@@ -65,7 +65,7 @@ export type {
   VerifiedEntry,
   TrustTier,
 } from "../../src/okf";
-export type { RepoCommit, RepoDetail, RepoFile, RepoInfo, ReposView } from "../../src/core/repos";
+export type { RepoCommit, RepoDetail, RepoFile, RepoFileText, RepoInfo, ReposView, RepoTree } from "../../src/core/repos";
 export type { VibeableConfig, VibeableDev, VibeableEvent, VibeableInfo, VibeableStatus, VibeablesView } from "../../src/core/vibeables";
 export type { LinkState, ProjectDetail, ProjectHit, ProjectLayout, ProjectLinks, ProjectStatus, ProjectSummary, ProjectsView, SystemOfRecord } from "../../src/core/projects";
 export type { Notification, NotificationKind, NotificationsView } from "../../src/core/notifications";

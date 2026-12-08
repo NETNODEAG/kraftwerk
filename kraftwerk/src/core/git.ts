@@ -821,7 +821,7 @@ let syncAuthor: () => { name: string; email: string } | null = () => null;
 export function setSyncAuthor(fn: () => { name: string; email: string } | null): void {
   syncAuthor = fn;
 }
-async function authorEnv(repoRoot: string, who: "git" | "sync"): Promise<NodeJS.ProcessEnv> {
+export async function authorEnv(repoRoot: string, who: "git" | "sync"): Promise<NodeJS.ProcessEnv> {
   const pick = who === "sync" ? syncAuthor() : null;
   if (pick) return { GIT_AUTHOR_NAME: pick.name, GIT_AUTHOR_EMAIL: pick.email, GIT_COMMITTER_NAME: pick.name, GIT_COMMITTER_EMAIL: pick.email };
   if ((await git(["config", "user.email"], repoRoot)).stdout.trim()) return {};

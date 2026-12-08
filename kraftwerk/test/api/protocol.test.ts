@@ -110,6 +110,8 @@ const ROUTES = [
   "GET /api/repos/:slug repos.get",
   "GET /api/repos/:slug/commits/:hash repos.commit",
   "GET /api/repos/:slug/diff repos.diff",
+  "GET /api/repos/:slug/file repos.file",
+  "GET /api/repos/:slug/tree repos.tree",
   "GET /api/routines routines.list",
   "GET /api/runs runs.list",
   "GET /api/runs/:id runs.get",
@@ -205,6 +207,8 @@ const ROUTES = [
   "POST /api/remote-boards/:board/tasks remoteTasks.create",
   "POST /api/remote-boards/:board/tasks/:task/log remoteTasks.log",
   "POST /api/repos repos.add",
+  "POST /api/repos/:slug/commits repos.commitFiles",
+  "POST /api/repos/:slug/discard repos.discard",
   "POST /api/repos/:slug/update repos.update",
   "POST /api/restart server.restart",
   "POST /api/routines routines.save",
@@ -238,6 +242,7 @@ const ROUTES = [
   "PUT /api/projects/:slug projects.save",
   "PUT /api/remote-boards/:board remoteBoards.save",
   "PUT /api/remote-boards/:board/tasks/:task remoteTasks.save",
+  "PUT /api/repos/:slug/file repos.save",
   "PUT /api/settings settings.save",
 ];
 

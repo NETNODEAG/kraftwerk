@@ -307,8 +307,10 @@ test.describe("artifacts", () => {
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "probe-repo" })).toBeVisible();
       await expect(preview.getByRole("link", { name: "focus", exact: true })).toHaveAttribute("href", "#/repos/probe-repo");
-      // The repo's own page, without its way back: the changed file and the commit.
+      // The repo's editor, without its way back: the changed file against the last commit, and the commits.
       await expect(preview.locator(".repo-file[data-file='README.md']")).toBeVisible();
+      await expect(preview.locator(".repo-code[data-mode=diff]")).toContainText("changed");
+      await preview.getByRole("tab", { name: "commits" }).click();
       await expect(preview.locator(".repo-commit")).toContainText("first");
       await expect(preview.getByRole("link", { name: "repositories" })).toHaveCount(0);
     } finally {

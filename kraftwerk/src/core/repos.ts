@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { gitignoreHas, ignoreEntryFor, reposRootFor, resolveWorkspace, type ResolvedWorkspace } from "../config.js";
 import { workspaceRoot } from "./context.js";
 import { moveToTrash } from "./trash.js";
 import { newestMtime } from "./mtime.js";
-import { commitLog, commitPatch, DENY, diffAgainstHead, git, gitNet, label, literal, parseStatus, sshCommandFor, type GitCommit, type GitDiff } from "./git.js";
+import { authorEnv, commitLog, commitPatch, DENY, diffAgainstHead, git, gitNet, label, literal, NET_TIMEOUT, parseStatus, sshCommandFor, type GitCommit, type GitDiff } from "./git.js";
 
 /**
  * Repositories: the git clones an agent works on, kept under one root
@@ -58,6 +59,8 @@ export interface RepoFile {
   code: string;
   /** modified, added, deleted, renamed, untracked, conflicted. */
   status: string;
+  /** A secret or a key: neither shown nor committed from the UI. */
+  secret?: boolean;
 }
 
 export type RepoCommit = GitCommit;
@@ -224,7 +227,7 @@ export async function repoDetail(slug: string): Promise<RepoDetail | null> {
     git(["diff", "HEAD", "--shortstat"], dir),
     git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], dir),
   ]);
-  if (status.ok) detail.files = parseStatus(status.stdout).map((f) => ({ path: f.path, code: f.code, status: label(f.code) }));
+  if (status.ok) detail.files = parseStatus(status.stdout).map((f) => ({ path: f.path, code: f.code, status: label(f.code), ...(DENY.some((re) => re.test(f.path)) ? { secret: true } : {}) }));
   detail.commits = commits;
   if (stat.ok) {
     const ins = /(\d+) insertion/.exec(stat.stdout);
@@ -262,6 +265,203 @@ export async function repoCommitDiff(slug: string, hash: string): Promise<GitDif
   if (!/^[0-9a-f]{7,40}$/.test(hash)) return { diff: "", error: "invalid commit" };
   const { dir } = await cloneDir(slug);
   return commitPatch(dir, hash);
+}
+
+/* ---------- the editor: a clone's files, read and written ---------- */
+
+/** The files of a clone, for the editor's tree. */
+export interface RepoTree {
+  /** Tracked and untracked paths (what .gitignore names is left out), sorted. */
+  files: string[];
+  /** The clone has more files than a tree is given; the rest is reached in a terminal. */
+  truncated?: boolean;
+}
+
+/** One file of a clone, as the editor opens it. */
+export interface RepoFileText {
+  path: string;
+  /** The working tree's text. Absent for a file that is gone from it, is binary, or is larger than an editor takes. */
+  content?: string;
+  /** The text of the last commit, for the diff. Absent when HEAD has no such file (a new one). */
+  head?: string;
+  /** Why there is no content. */
+  missing?: "deleted" | "binary" | "large";
+  /** What was read, to be sent back with a save: a file somebody else changed meanwhile is not overwritten. */
+  rev?: string;
+  size: number;
+}
+
+/** A tree lists at most this many files. */
+const MAX_TREE = 20_000;
+/** An editor is given a file up to this size. */
+const MAX_FILE = 2 * 1024 * 1024;
+
+const revOf = (data: Buffer | string): string => createHash("sha1").update(data).digest("hex");
+
+/**
+ * A path inside a clone, as the API takes it: relative, forward slashes, no
+ * way up and nothing inside .git. Null for anything else.
+ */
+function repoPath(file: string): string | null {
+  if (!file || file.includes("\0") || file.includes("\\") || path.isAbsolute(file)) return null;
+  const parts = file.split("/");
+  if (parts.some((s) => !s || s === "." || s === ".." || s === ".git")) return null;
+  return parts.join("/");
+}
+
+/**
+ * Where a clone's path is on disk — only when it really is inside the clone:
+ * a symlink that leads out of it (a committed link to ~/.ssh) is refused,
+ * for a read as for a write. A file that is not there yet is judged by the
+ * folder it would be in.
+ */
+async function inClone(dir: string, file: string): Promise<string | null> {
+  const real = await fs.realpath(dir);
+  const abs = path.join(real, ...file.split("/"));
+  let at = abs;
+  for (;;) {
+    const there = await fs.realpath(at).catch(() => null);
+    if (there) return there === real || there.startsWith(real + path.sep) ? abs : null;
+    const up = path.dirname(at);
+    if (up === at) return null;
+    at = up;
+  }
+}
+
+/** The files of a clone: what git tracks plus what is new and not ignored. */
+export async function repoTree(slug: string): Promise<RepoTree> {
+  const { dir } = await cloneDir(slug);
+  const r = await git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], dir);
+  if (!r.ok) throw new Error(r.stderr || "could not list the files");
+  const files = [...new Set(r.stdout.split("\0").filter(Boolean))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return files.length > MAX_TREE ? { files: files.slice(0, MAX_TREE), truncated: true } : { files };
+}
+
+/**
+ * One file of a clone: its text in the working tree and at HEAD. The rule
+ * of the diff holds here too — a secret or a key is never sent.
+ */
+export async function repoFile(slug: string, file: string): Promise<RepoFileText | { error: string }> {
+  const p = repoPath(file);
+  if (!p) return { error: "invalid path" };
+  const { dir } = await cloneDir(slug);
+  if (DENY.some((re) => re.test(p))) return { error: "not shown: secret or key" };
+  const abs = await inClone(dir, p);
+  if (!abs) return { error: "not shown: outside the repository" };
+  const st = await fs.stat(abs).catch(() => null);
+  if (st && !st.isFile()) return { error: "not shown: not a file" };
+  const out: RepoFileText = { path: p, size: st?.size ?? 0 };
+  if (!st) out.missing = "deleted";
+  else if (st.size > MAX_FILE) out.missing = "large";
+  else {
+    const data = await fs.readFile(abs);
+    if (data.subarray(0, 8000).includes(0)) out.missing = "binary";
+    else {
+      out.content = data.toString("utf8");
+      out.rev = revOf(data);
+    }
+  }
+  if (out.missing === "binary" || out.missing === "large") return out;
+  // `HEAD:<path>` is not a pathspec: the path is taken as it is.
+  const size = await git(["cat-file", "-s", `HEAD:${p}`], dir);
+  if (size.ok && Number(size.stdout.trim()) <= MAX_FILE) {
+    const head = await git(["show", `HEAD:${p}`], dir);
+    if (head.ok && !head.stdout.slice(0, 8000).includes("\0")) out.head = head.stdout;
+  }
+  if (!st && out.head === undefined) return { error: "not shown: no such file" };
+  return out;
+}
+
+/**
+ * Write a file of a clone. `rev` is what the editor read (`repoFile`): when
+ * the file is no longer that — an agent is working in the clone too — the
+ * save is refused as a conflict instead of undoing their change. Without
+ * `rev` only a new file is written.
+ */
+export async function saveRepoFile(slug: string, file: string, content: string, rev?: string): Promise<{ ok: boolean; error?: string; conflict?: boolean; rev?: string }> {
+  const p = repoPath(file);
+  if (!p) return { ok: false, error: "invalid path" };
+  const { dir } = await cloneDir(slug);
+  if (DENY.some((re) => re.test(p))) return { ok: false, error: "not written: secret or key" };
+  if (Buffer.byteLength(content) > MAX_FILE) return { ok: false, error: "not written: larger than an editor takes" };
+  const abs = await inClone(dir, p);
+  if (!abs) return { ok: false, error: "not written: outside the repository" };
+  const st = await fs.stat(abs).catch(() => null);
+  if (st && !st.isFile()) return { ok: false, error: "not written: not a file" };
+  if (st) {
+    const now = revOf(await fs.readFile(abs));
+    if (now !== rev) return { ok: false, conflict: true, error: rev ? "the file changed on disk since it was opened" : "there is a file of this name already" };
+  } else if (rev) return { ok: false, conflict: true, error: "the file is gone from disk since it was opened" };
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await fs.writeFile(abs, content);
+  return { ok: true, rev: revOf(content) };
+}
+
+/** The change of one path as the status has it, or nothing when the path is not a change. */
+async function changeOf(dir: string, p: string): Promise<{ path: string; code: string } | undefined> {
+  const status = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", literal(p)], dir);
+  return status.ok ? parseStatus(status.stdout).find((f) => f.path === p) : undefined;
+}
+
+/**
+ * Take back the change of one file: back to what the last commit has. A file
+ * the last commit does not have (a new one, staged or not) is not deleted
+ * but moved to the trash, where it can be put back.
+ */
+export async function discardRepoFile(slug: string, file: string): Promise<{ ok: boolean; error?: string }> {
+  const p = repoPath(file);
+  if (!p) return { ok: false, error: "invalid path" };
+  const { dir } = await cloneDir(slug);
+  if (!(await changeOf(dir, p))) return { ok: false, error: "not a changed file in this repository" };
+  if ((await git(["cat-file", "-e", `HEAD:${p}`], dir)).ok) {
+    const r = await git(["restore", "--source=HEAD", "--staged", "--worktree", "--", literal(p)], dir);
+    return r.ok ? { ok: true } : { ok: false, error: r.stderr || "git restore failed" };
+  }
+  const drop = await git(["rm", "-q", "--cached", "--ignore-unmatch", "--", literal(p)], dir);
+  if (!drop.ok) return { ok: false, error: drop.stderr || "git rm --cached failed" };
+  const abs = await inClone(dir, p);
+  if (abs) await moveToTrash("files", `repos/${slug}/${p}`, abs);
+  return { ok: true };
+}
+
+/**
+ * Commit the given changed files of a clone, and only those. Like the
+ * workspace commit: every path must be a change the status lists (a folder
+ * would stage what is beneath it), a secret or a key is refused, and only
+ * untracked files are staged — `git commit -- <paths>` takes a tracked
+ * file's content from the working tree, so what was staged otherwise stays
+ * as it was, also when a hook rejects the commit. Pushing is not done here.
+ */
+export async function commitRepo(slug: string, paths: string[], message: string): Promise<{ ok: boolean; error?: string; committed?: number }> {
+  const text = message.trim();
+  if (!text) return { ok: false, error: "commit message required" };
+  if (paths.length === 0) return { ok: false, error: "no files selected" };
+  const { dir } = await cloneDir(slug);
+  const status = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all"], dir);
+  if (!status.ok) return { ok: false, error: status.stderr || "git status failed" };
+  const changed = new Map(parseStatus(status.stdout).map((f) => [f.path, f.code]));
+  for (const p of paths) {
+    if (!changed.has(p)) return { ok: false, error: `${p} is not a changed file in this repository` };
+    if (DENY.some((re) => re.test(p))) return { ok: false, error: `${p} is a secret or a key: commit it in a terminal if it is meant to be in the repository` };
+  }
+  const fresh = paths.filter((p) => changed.get(p) === "??");
+  if (fresh.length) {
+    const add = await git(["add", "--", ...fresh.map(literal)], dir);
+    if (!add.ok) return { ok: false, error: add.stderr || "git add failed" };
+  }
+  // A hook (lint, tests) may take its time.
+  const commit = await git(["commit", "-m", text, "--", ...paths.map(literal)], dir, NET_TIMEOUT, await authorEnv(dir, "git"));
+  if (!commit.ok) {
+    let error = commit.stderr || commit.stdout.trim() || "git commit failed";
+    if (fresh.length) {
+      const specs = fresh.map(literal);
+      let reset = await git(["reset", "-q", "HEAD", "--", ...specs], dir);
+      if (!reset.ok) reset = await git(["rm", "-q", "--cached", "--", ...specs], dir);
+      if (!reset.ok) error += ` (${fresh.length} path(s) left staged)`;
+    }
+    return { ok: false, error };
+  }
+  return { ok: true, committed: paths.length };
 }
 
 /** Every clone under the root, alphabetically. Folders without .git are skipped. */

@@ -1321,7 +1321,10 @@ directory, and you can drop files in with Finder.
 The file browser works like the Finder's column view: one column per folder,
 the selected file's preview last (images, PDFs, video, audio, markdown, CSV
 and text), arrows to walk, space for Quick Look, return to rename, ⌘⌫ for the
-trash. Drop files anywhere on it to upload into the open folder. It is the
+trash. Drag a column's right edge to make it wider or narrower, or
+double-click the edge to fit the column to its longest file name; the widths
+are remembered in the browser. Drop files anywhere on it to upload into the
+open folder. It is the
 "Files" view of a place: the workspace's (`#/?view=files`) lists its own
 files and, under "Project files", every project's files as a folder by the
 project's name; a project's shows that project's files. The **files** page
@@ -1474,11 +1477,20 @@ The folder is the registry. Whatever has a `.git` directly under the root is
 a repository, whether the "repositories" screen cloned it, `kraftwerk repos
 add <url>` did, or an agent ran `git clone` there. Every entry is read live
 from git: origin, branch, head, uncommitted changes, ahead/behind. Each
-clone has a page (`#/repos/<name>`, the "changes" button) that shows what
-is happening inside: the changed files with their diff against HEAD, the
-line counts, and the recent commits with the unpushed ones marked — click
-a commit for its patch. It polls, so an agent working in the clone is
-watched live. Secrets (`.env`, keys) are never shown, as on the git screen.
+clone has a page (`#/repos/<name>`, the "changes" button), and that page is
+a code editor (Monaco, the editor of VS Code): the clone's files as a tree,
+the files you open as tabs, and each of them alone or against the last
+commit ("diff", side by side where there is room). ⌘S saves. Beside the
+tree are the changed files — tick the ones to commit, write a message,
+commit; "discard" takes a file's change back (a new file goes to the trash)
+— and the recent commits with the unpushed ones marked, each with its
+patch. Pushing, branches and merges stay with the agent and the terminal.
+The page polls, so an agent working in the clone is watched live: an open
+file follows the disk until you edit it, and a save that would undo a
+change made meanwhile is refused and asked about. "Work in this repository"
+starts a chat that knows which clone it is about; it opens beside the code.
+Secrets (`.env`, keys) are never shown, saved or committed from here, as on
+the git screen; files over 2 MB and binaries are not opened.
 The list clones by url, fetches and fast-forwards clean clones, and removes
 them (refusing while they hold unpushed or uncommitted work). Cloning uses
 your own git credentials and never prompts, so a private remote has to work

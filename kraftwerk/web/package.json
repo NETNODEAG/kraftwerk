@@ -33,6 +33,7 @@
     "dompurify": "^3.4.17",
     "leaflet": "1.9.4",
     "marked": "^18.2.0",
+    "monaco-editor": "^0.58.0",
     "qrcode-generator": "^2.0.4",
     "yaml": "2.9.1"
   }

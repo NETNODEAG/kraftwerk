@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { api, failure } from "./api";
@@ -200,6 +200,20 @@ export function FileBrowser({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   // Quick Look: the selection at full size, over the page; the arrows keep walking under it.
   const [look, setLook] = useState(false);
+  // The columns' widths, by position as in the Finder: dragged at a column's edge, kept for this browser.
+  const [widths, setWidths] = useState<number[]>(storedWidths);
+  const setWidth = (n: number, w: number, keep: boolean): void =>
+    setWidths((old) => {
+      const next = Array.from({ length: Math.max(old.length, n + 1) }, (_, k) => (k === n ? clampWidth(w) : (old[k] ?? 0)));
+      if (keep) {
+        try {
+          localStorage.setItem(WIDTHS_KEY, JSON.stringify(next));
+        } catch {
+          /* private mode: the widths last as long as the page */
+        }
+      }
+      return next;
+    });
   const input = useRef<HTMLInputElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
@@ -451,7 +465,7 @@ export function FileBrowser({
           void uploadAll(e.dataTransfer.files);
         }}
       >
-        {columns.map((c) => {
+        {columns.map((c, at) => {
           const p = c.path;
           const own = c.scope === scope;
           const listing = own ? by[p] : home.by[p];
@@ -462,13 +476,16 @@ export function FileBrowser({
           const adding = own && newFolder !== null && p === dir;
           // The workspace's first column ends with the projects' files, under their own heading.
           const firstRoot = items.findIndex((e) => e.root);
+          const label = p ? nameOf(p) : own ? rootLabel : (home.by[""]?.label ?? "Workspace");
+          const width = widths[at] || COL_W;
           return (
+            <Fragment key={`${c.scope}:${p}`}>
             <div
-              key={`${c.scope}:${p}`}
               role="listbox"
-              aria-label={p ? nameOf(p) : own ? rootLabel : (home.by[""]?.label ?? "Workspace")}
+              aria-label={label}
               // files-col: one folder; the tests count them.
-              className={cn("files-col flex w-60 flex-none flex-col gap-px overflow-y-auto border-r border-line py-1.5", !listing && "items-center justify-center")}
+              className={cn("files-col flex flex-none flex-col gap-px overflow-y-auto py-1.5", !listing && "items-center justify-center")}
+              style={{ width }}
             >
               {adding && (
                 <div className="flex items-center gap-2 px-2 py-0.5">
@@ -546,7 +563,8 @@ export function FileBrowser({
                       onDoubleClick={() => e.type === "file" && setLook(true)}
                     >
                       <Icon name={e.root ? "folder_special" : iconOf(e)} fill={e.type === "dir"} className={cn("text-[18px]", hot ? "text-on-accent" : e.type === "dir" ? "text-accent" : "text-fg-2")} />
-                      <span className="min-w-0 flex-1 truncate">{e.name}</span>
+                      {/* files-name: a column fitted to its names measures these. */}
+                      <span className="files-name min-w-0 flex-1 truncate">{e.name}</span>
                       {e.local && <span className={cn("flex-none text-2xs", hot ? "text-on-accent/80" : "text-fg-2")} title="Over 25 MB: kept out of git, stays on this machine">local</span>}
                       {e.root && e.root.count > 0 && <span className={cn("flex-none text-2xs tabular-nums", hot ? "text-on-accent/80" : "text-fg-2")}>{e.root.count}</span>}
                       {e.type === "dir" && <Icon name="chevron_right" className={cn("ms-sm flex-none", hot ? "text-on-accent/80" : "text-fg-2")} />}
@@ -566,6 +584,8 @@ export function FileBrowser({
                 })}
               {!listing && !error && <Loading />}
             </div>
+            <ColumnEdge label={label} width={width} onResize={(w, keep) => setWidth(at, w, keep)} />
+            </Fragment>
           );
         })}
         {file && <FilePreview scope={scope} path={file} entry={selected} />}
@@ -652,6 +672,90 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
     <EmptyState icon={iconOf(entry)} className="my-auto" action={<Button variant="primary" size="sm" icon="download" onClick={() => (window.location.href = raw(scope, p, true))}>download</Button>}>
       No preview for this kind of file.
     </EmptyState>
+  );
+}
+
+/** A column's width until somebody changes it, and how narrow and wide it goes. */
+const COL_W = 240;
+const COL_MIN = 120;
+const COL_MAX = 720;
+const WIDTHS_KEY = "kw-files-cols";
+const clampWidth = (w: number): number => Math.round(Math.min(COL_MAX, Math.max(COL_MIN, w)));
+
+/** The widths this browser remembers, by column position; 0 for a column nobody changed. */
+function storedWidths(): number[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(WIDTHS_KEY) ?? "[]");
+    return Array.isArray(kept) ? kept.map((w) => (typeof w === "number" && w >= COL_MIN && w <= COL_MAX ? w : 0)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The width at which a column shows its longest name whole (up to the widest a column goes). */
+function fitWidth(col: HTMLElement): number {
+  const range = document.createRange();
+  let need = 0;
+  for (const name of col.querySelectorAll<HTMLElement>(".files-name")) {
+    // The text as laid out, also where the row cuts it off.
+    range.selectNodeContents(name);
+    need = Math.max(need, col.offsetWidth - name.clientWidth + Math.ceil(range.getBoundingClientRect().width) + 1);
+  }
+  return need ? clampWidth(need) : COL_W;
+}
+
+/**
+ * The right edge of a column, as in the Finder: drag it to change the
+ * column's width, double-click it to fit the column to its longest name.
+ * With the keyboard, the arrows move it.
+ */
+function ColumnEdge({ label, width, onResize }: { label: string; width: number; onResize: (width: number, keep: boolean) => void }) {
+  const from = useRef<{ x: number; width: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const move = (e: ReactPointerEvent, keep: boolean): void => {
+    if (from.current) onResize(from.current.width + e.clientX - from.current.x, keep);
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Width of ${label}`}
+      aria-valuenow={width}
+      aria-valuemin={COL_MIN}
+      aria-valuemax={COL_MAX}
+      tabIndex={0}
+      title="drag to change the width · double-click to fit the names"
+      // files-edge: the tests drag a column's edge by it. The line is 1px; the grip around it is wider.
+      className={cn(
+        "files-edge relative z-10 w-px flex-none cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:-right-1 after:-left-1 after:content-[''] hover:bg-accent hover:after:bg-accent/20 focus-visible:bg-accent focus-visible:after:bg-accent/20",
+        dragging ? "bg-accent after:bg-accent/20" : "bg-line",
+      )}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        from.current = { x: e.clientX, width: (e.currentTarget.previousElementSibling as HTMLElement).offsetWidth };
+        setDragging(true);
+      }}
+      onPointerMove={(e) => move(e, false)}
+      onPointerUp={(e) => {
+        move(e, true);
+        from.current = null;
+        setDragging(false);
+      }}
+      onPointerCancel={() => {
+        from.current = null;
+        setDragging(false);
+      }}
+      onDoubleClick={(e) => onResize(fitWidth(e.currentTarget.previousElementSibling as HTMLElement), true)}
+      // The columns' own keys (the arrows walk the files) stay out of it.
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        onResize(width + (e.key === "ArrowRight" ? 16 : -16), true);
+      }}
+    />
   );
 }
 

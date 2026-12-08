@@ -712,7 +712,8 @@ export function ArtifactPreview() {
                 {item.kind === "routines" && <RoutinePreview owner={a} id={b} onOpen={(key) => navigate(artifactsHref({ kind, open: key }), { replace: true })} />}
                 {item.kind === "knowledge" && <BundlePreview name={a} />}
                 {item.kind === "skills" && <SkillView name={a} />}
-                {item.kind === "repos" && <RepoPage slug={a} embedded />}
+                {/* Beside a chat the clone needs no chat window of its own. */}
+                {item.kind === "repos" && <RepoPage slug={a} embedded ask={!chatShows(state)} />}
                 {item.kind === "presentations" && <DeckGlance project={a || undefined} name={b} />}
                 {item.kind === "boards" && <BoardPreview project={a || undefined} board={b} kind={kind} href={artifactsHref} />}
                 {/* Beside a chat the task is what that chat works on: no "work on this" of its own. */}

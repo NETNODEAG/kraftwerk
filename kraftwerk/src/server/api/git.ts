@@ -5,7 +5,7 @@ import { gitCommit, gitCommitDiff, gitDiff, gitFetch, gitLog, gitPull, gitPush, 
 import { startGitResolve } from "../../core/git-resolve.js";
 import { hostingFor } from "../cloud.js";
 import { setupSync } from "../sync-setup.js";
-import { addRepo, listRepos, openRepos, removeRepo, repoCommitDiff, repoDetail, repoDiff, updateRepo } from "../../core/repos.js";
+import { addRepo, commitRepo, discardRepoFile, listRepos, openRepos, removeRepo, repoCommitDiff, repoDetail, repoDiff, repoFile, repoTree, saveRepoFile, updateRepo } from "../../core/repos.js";
 import { ApiError, fail, reply, route, statusByMessage } from "./router.js";
 
 const repoErrors = statusByMessage(/^no repository/);
@@ -78,6 +78,32 @@ export const gitRoutes = [
     const d = await repoCommitDiff(c.params.slug, c.params.hash);
     return reply(d.error ? (/^no such commit/.test(d.error) ? 404 : 400) : 200, d);
   }),
+  // The editor: the clone's files, read and written; a change taken back; the changes committed. Pushing stays with the agent and the terminal.
+  route({ name: "repos.tree", method: "GET", path: "/api/repos/:slug/tree", summary: "the clone's files: tracked plus new, ignored ones left out", errors: repoErrors }, async (c) => repoTree(c.params.slug)),
+  route({ name: "repos.file", method: "GET", path: "/api/repos/:slug/file", summary: "one file ?path=: its text in the working tree and at HEAD, never a secret", errors: repoErrors }, async (c) => {
+    const f = await repoFile(c.params.slug, c.query.get("path") ?? "");
+    return "error" in f ? fail(/^not shown/.test(f.error) ? 404 : 400, f.error) : f;
+  }),
+  route(
+    { name: "repos.save", method: "PUT", path: "/api/repos/:slug/file", summary: "write one file {path, content, rev?}; 409 when it changed on disk since rev was read", errors: 400, body: z.object({ path: z.string(), content: z.string(), rev: z.string().optional() }) },
+    async (c) => {
+      const b = await c.body();
+      const result = await saveRepoFile(c.params.slug, b.path, b.content, b.rev);
+      return reply(result.ok ? 200 : result.conflict ? 409 : 400, result);
+    },
+  ),
+  route({ name: "repos.discard", method: "POST", path: "/api/repos/:slug/discard", summary: "take back the change of one file {path}; a new file goes to the trash", errors: 400, body: z.object({ path: z.string() }) }, async (c) => {
+    const result = await discardRepoFile(c.params.slug, (await c.body()).path);
+    return reply(result.ok ? 200 : 400, result);
+  }),
+  route(
+    { name: "repos.commitFiles", method: "POST", path: "/api/repos/:slug/commits", summary: "commit the given changed files {paths, message}; nothing is pushed", errors: 400, body: z.object({ paths: z.array(z.string()), message: z.string() }) },
+    async (c) => {
+      const b = await c.body();
+      const result = await commitRepo(c.params.slug, b.paths, b.message);
+      return reply(result.ok ? 200 : 400, result);
+    },
+  ),
   route({ name: "repos.update", method: "POST", path: "/api/repos/:slug/update", summary: "fetch, fast-forward when clean", errors: 400 }, async (c) => {
     const result = await updateRepo(c.params.slug);
     return reply(result.ok ? 200 : result.repo || result.off ? 409 : 404, result);
