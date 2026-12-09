@@ -76,6 +76,33 @@ describe("chats API: the title the agent gives its session", () => {
     assert.equal(meta.titledBy, undefined);
   });
 
+  it("a chat stays in the list while its meta is written, and the last of many writes is the one kept", async () => {
+    // meta.json is replaced whole and a chat's writes go in order (store.ts `writeMeta`): written in place, a list read
+    // in the middle of a write found half a file and left the chat out for that moment (it failed the 0.114.0 publish).
+    const id = ((await (await send("/api/chats", "POST", { agent: "claude", scope: { kind: "general" } })).json()) as ChatMeta).id;
+    let writing = true;
+    let reads = 0;
+    const missing: number[] = [];
+    const reader = (async () => {
+      while (writing) {
+        if (!(await listed(id))) missing.push(reads);
+        reads++;
+      }
+    })();
+    for (let round = 0; round < 25; round++) {
+      const answers = await Promise.all(Array.from({ length: 8 }, (_, n) => send(`/api/chats/${id}`, "PATCH", { title: `t${round}-${n}` })));
+      for (const a of answers) assert.equal(a.status, 200);
+    }
+    const last = await send(`/api/chats/${id}`, "PATCH", { title: "the last one" });
+    assert.equal(last.status, 200);
+    writing = false;
+    await reader;
+    assert.ok(reads > 0, "the list was read while writing");
+    assert.deepEqual(missing, [], `the chat was missing from ${missing.length} of ${reads} lists`);
+    assert.equal((await listed(id)).title, "the last one");
+    assert.equal((await chat(id)).meta.title, "the last one");
+  });
+
   it("a chat whose agent names nothing keeps the start of its first message", async () => {
     const id = ((await (await send("/api/chats", "POST", { agent: "claude", scope: { kind: "general" } })).json()) as ChatMeta).id;
     await turn(id, "which model   are you?");

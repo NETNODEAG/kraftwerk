@@ -26,10 +26,36 @@ export function newChatId(): string {
   return `chat-${stamp}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export async function writeMeta(meta: ChatMeta): Promise<void> {
+/** The write of a chat's meta.json that is under way, per file: the next one waits for it. */
+const metaWrites = new Map<string, Promise<void>>();
+let metaWriteSeq = 0;
+
+/**
+ * Write a chat's meta.json. The file is replaced whole (written beside it, then renamed) and a chat's writes go one
+ * after the other, in the order they were asked for: a reader — every chat list re-reads every meta.json — never
+ * finds a half-written file (which made the chat vanish from the list for that moment), and an earlier state never
+ * lands after a later one. The meta is taken as it is when this is called.
+ */
+export function writeMeta(meta: ChatMeta): Promise<void> {
   const dir = safeChatDir(meta.id);
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, "meta.json"), JSON.stringify(meta, null, 2));
+  const file = path.join(dir, "meta.json");
+  const body = JSON.stringify(meta, null, 2);
+  const write = async (): Promise<void> => {
+    await fs.mkdir(dir, { recursive: true });
+    const tmp = `${file}.${process.pid}.${++metaWriteSeq}.tmp`;
+    try {
+      await fs.writeFile(tmp, body);
+      await fs.rename(tmp, file);
+    } catch (e) {
+      await fs.rm(tmp, { force: true }).catch(() => {});
+      throw e;
+    }
+  };
+  const next = (metaWrites.get(file) ?? Promise.resolve()).then(write, write);
+  metaWrites.set(file, next);
+  const done = (): void => void (metaWrites.get(file) === next && metaWrites.delete(file));
+  next.then(done, done);
+  return next;
 }
 
 export async function readMeta(id: string): Promise<ChatMeta | null> {
