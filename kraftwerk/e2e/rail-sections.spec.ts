@@ -57,8 +57,11 @@ test.describe("rail sections", () => {
     // Fold: the section's projects hide; unfold brings them back.
     await rail.locator("[data-sort='sort-beta']").dragTo(section);
     await expect.poll(async () => (await order()).slice(-2)).toEqual(["#Clients", "sort-beta"]);
+    // Open, a section does not count the rows right under it; folded, it says how many it holds.
+    await expect(section.locator(".section-count")).toHaveCount(0);
     await section.locator("button[aria-expanded]").click();
     await expect(rail.locator("[data-sort='sort-beta']")).toHaveCount(0);
+    await expect(section.locator(".section-count")).toHaveText("1");
     await section.locator("button[aria-expanded]").click();
     await expect(rail.locator("[data-sort='sort-beta']")).toBeVisible();
 

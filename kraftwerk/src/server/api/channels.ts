@@ -9,7 +9,7 @@ import { fail, route } from "./router.js";
 async function view(c: Channel) {
   const meta = await ensureChannelChat(c);
   const live = (await listChats()).find((x) => x.id === meta.id);
-  return { ...c, chatId: meta.id, busy: live?.busy ?? false, awaitingApproval: live?.awaitingApproval ?? false, updatedAt: meta.updatedAt };
+  return { ...c, chatId: meta.id, busy: live?.busy ?? false, awaitingApproval: live?.awaitingApproval ?? false, ...(live?.activity ? { activity: live.activity } : {}), updatedAt: meta.updatedAt };
 }
 
 async function existing(slug: string): Promise<Channel> {

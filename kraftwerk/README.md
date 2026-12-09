@@ -923,7 +923,8 @@ selected place is zoomed to, with its details under the map, and a dot on
 the map selects its place), events on a month calendar (a selected event
 brings its month, with its details under it).
 
-**Chats** (Ralv) works like a project's overview: the rail's "Chats" row shows a composer that
+**Chats** (Ralv) works like a project's overview: Home filtered to its chats (the chat glyph
+above the list; `#/agents/chats`) shows a composer that
 starts a chat with Ralv (or, from the picker, with a specific agent, which
 opens in that agent's sessions) and the recent chats — Ralv's and every
 chat in a project, tagged with the project. A project's chat opens in the
@@ -935,8 +936,12 @@ that starts a session with that agent and its recent sessions, each with
 the project it is filed under. An open session is named next to the
 agent's name, which leads back; there are no tabs.
 
-**In the rail.** Home, Chats, Artifacts, the projects and the agents —
-nothing else. Boards and presentations are on the Artifacts page (and in a
+**In the rail.** Home, the projects and the agents — nothing else. Home is
+the workspace's one row: its chats are the same list filtered, so they have
+no row of their own, and what waits in them is counted on Home. A project's
+row is its name on one line, as tall as a row of the list, with no mark in
+front of it (only a paused, done or archived one says so, after the name);
+a section counts its projects only while it is folded. Boards and presentations are on the Artifacts page (and in a
 project's context column); channels open from a project's recents or
 `#/channels`. A project is one row, with nothing under it. Its agents
 are in the overview's session picker, and every recent session names who it
@@ -958,6 +963,93 @@ the one that shows closes the side again. Closing never unlinks: the × on a
 chip does. A reference in a message (`workflow:deploy`) opens beside the
 chat as well. The links are stored with the chat (`POST` and `DELETE
 /api/chats/<id>/things`), so they are the same in every browser.
+
+**The list shows the work, not every trace of it.** A board task stands
+for the sessions its agents opened: such a trace has a row of its own only
+while it is going on (it then leads the list, under Now), when the list is
+filtered to its kind (the strip of glyphs above it: one per kind, pressed
+again for everything) or searched. Unfiltered, the list ends after
+yesterday; "show older" brings the rest. The strip shows every kind the
+place can hold, also one it has none of: that one is grey, and hovering it
+says so and how to add the first ("No boards in this project yet. Press +
+(new board) to add the first."); the others say how many there are.
+
+**Triggers are in the rail.** Routines, workflows and skills start
+something and hold no work themselves, so they are not in the list's strip
+or its stream: they are three rows under "Triggers" in the rail, each with
+how many the place has. A row shows them in the list column — a routine
+with when it fires next, a workflow with its runs and a red mark when the
+newest failed — and, pressed again (or with "show everything" above the
+list), gives the list back. The + on a row defines a new routine, or asks
+Ralv for a workflow or a skill. What a trigger started is in the list as
+work: the newest chat of a routine and the newest run of a workflow have a
+row, the earlier ones are under the chats and runs filters. In a project
+the rows show the project's routines and workflows; skills are the
+workspace's, usable by every session in it. A kind you picked stays
+picked when you go from Home to a project and back: the rail's rows carry
+it. The title above the list is the place's name alone; its pencil shows
+when you point at the row.
+
+**A chat's name** is the start of its first message until its agent names
+the session — claude generates a short title a few seconds into the first
+turn — and that is the chat's name from then on, until you rename it; a
+name you chose is never replaced.
+
+**The top bar.** On the left is the K of Kraftwerk AI, as the workspace's
+pulse: still while nothing goes on, moving while something is at work
+anywhere in the workspace (one chat thinking shimmers, one run fills the K
+as far as it is, anything else circles it), a check for a moment when that
+ends (a cross when a run failed), and an exclamation mark for a moment when
+something new starts waiting for you. What already waits is counted on the
+"next" button, not on the K. The K is the logo and leads to this
+kraftwerk's own page with every workspace (`http://kraftwerk.localhost:<port>`
+under the daemon, which carries the same logo, moving while something
+works in any workspace; `#/workspaces` where a workspace is served alone).
+The small button beside it shows what is at work, each a link, and holds
+the expert-mode switch. The workspace's name stands in the middle
+of the bar; "runs on this machine" and "local only" are icons with a
+tooltip until the window is very wide (1900 px), and keep their words
+whenever they say something else (the cloud, a cloud that does not answer).
+
+**The browser tab** tells several open tabs apart: what is open comes
+first ("Ralv Vorstellung · Ralv — Basecamp", "Tasks · Ausschreibungen —
+Basecamp"), with a mark before it for what that is doing — "●" at work,
+"!" waits for you, "✓" through while you were in another tab — and the
+same in the tab's icon: at rest the workspace's icon (the K where it has
+none), and the K's signal while the open chat (or, with none open,
+anything in the workspace) is at work, waits, or has just finished. A
+browser redraws a background tab's icon about once a second, so there it
+ticks rather than runs.
+
+**The signal.** The list is divided by time — Now (what is going on),
+Recent (what changed in the last three hours), Today, Yesterday, This week,
+Older — and a row of it is one line: what the
+thing is, its name, and when it changed (a routine: how long until it
+fires). What it is
+is a small dot matrix, the thing's signal: the glyph of its kind (a speech
+bubble for a chat, a clock for a routine, a play triangle for a run, ...).
+At rest the glyph stands in grey without a tile, red when the thing is
+broken; whose it is and where it is filed are in the row's tooltip. A dark
+tile appears only while something is going on in the thing, and shows what:
+
+| the tile shows | it means |
+| --- | --- |
+| three dots in the bubble | the chat's agent is thinking |
+| a tail of light round the edge | something runs: a tool in a chat, a workflow one of whose runs is under way, a routine that is running |
+| lines typed in the bubble | the agent writes its answer |
+| the glyph filling up | a run: the steps that are done |
+| an exclamation mark, flashing | it waits for you: an approval, a question, a decision |
+| one dot walking the edge | a routine that fires within ten minutes |
+| a check, for a moment | what was going on has ended |
+| a cross | it ended in a failure |
+| light sweeping across | the thing was just made or changed, by you or an agent |
+
+The open chat has the same signal in its title and on its "working…" line,
+and in the rail an agent or a project has it beside its name while an agent
+is at work there.
+`GET /api/chats` says what an agent is doing in `activity` (`thinking`,
+`working` or `writing`) while the chat is busy. The K is the logo's glyph
+(Kraftwerk AI). Every glyph and state at every size is on `#/signal`.
 
 **Focus mode.** Every thing has one page of its own, and that page is its
 focus mode: the thing with the window to itself and the chat about it beside

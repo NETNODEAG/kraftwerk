@@ -6,7 +6,7 @@ import { resolveVibeable } from "../vibeables.js";
 import { announcedOptions, deleteAgentSession, listAgentSessions } from "./acp.js";
 import { listPiModels, piOptions } from "./pi.js";
 import { chatHref, pushNotification } from "../notifications.js";
-import type { Attachment, ChatAgentId, ChatMeta, ConfigOption, ChatPerson, ChatScope, ElicitationAnswer, StoredChatEvent } from "./types.js";
+import type { Attachment, ChatActivity, ChatAgentId, ChatMeta, ConfigOption, ChatPerson, ChatScope, ElicitationAnswer, StoredChatEvent } from "./types.js";
 import type { PromptFile } from "./backend.js";
 import { type Channel } from "../channels.js";
 import { moveToTrash } from "../trash.js";
@@ -16,7 +16,7 @@ import { watchTurn } from "./things.js";
 import { postChannelMessage } from "./channel-turns.js";
 import { expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
-import { MAIN, type Seat, chatLabel, chatStates, dropBackend, dropSeat, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, mainSeat, newSeat, ownerLabel, routineRef } from "./state.js";
+import { MAIN, type Seat, chatLabel, chatStates, dropBackend, dropSeat, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, mainSeat, newSeat, ownerLabel, routineRef, titleFromMessage } from "./state.js";
 import { currentPerson } from "../person.js";
 export { agentFilesContext, agentJournalContext, agentVibeablesContext, vibeableContext } from "./context.js";
 export { disposeAllBackends, disposeWorkspaceBackends } from "./state.js";
@@ -164,13 +164,26 @@ export function agentActivity(): Map<string, { working: AgentActivity[]; waiting
   return out;
 }
 
-export async function listChats(): Promise<Array<ChatMeta & { busy: boolean; awaitingApproval: boolean }>> {
+/** A chat as a list shows it: its meta with what is going on in it right now. */
+export type ChatRow = ChatMeta & {
+  busy: boolean;
+  awaitingApproval: boolean;
+  /** While busy: what the agent is doing (thinking, working, writing). */
+  activity?: ChatActivity;
+};
+
+export async function listChats(): Promise<ChatRow[]> {
   const metas = await listChatMetas();
-  return metas.map((m) => ({
-    ...(chatStates().get(m.id)?.meta ?? m),
-    busy: chatStates().has(m.id) ? isBusy(chatStates().get(m.id)!) : false,
-    awaitingApproval: chatAwaitingApproval(m.id),
-  }));
+  return metas.map((m) => {
+    const state = chatStates().get(m.id);
+    const busy = state ? isBusy(state) : false;
+    return {
+      ...(state?.meta ?? m),
+      busy,
+      awaitingApproval: chatAwaitingApproval(m.id),
+      ...(busy ? { activity: state?.activity ?? "thinking" } : {}),
+    };
+  });
 }
 
 export async function getChat(
@@ -202,7 +215,7 @@ export async function postMessage(
   seat.busySince = new Date().toISOString();
   const isFirst = !state.events.some((e) => e.type === "user_message");
   if (isFirst && !state.meta.title) {
-    state.meta.title = text.replace(/\s+/g, " ").trim().slice(0, 80);
+    state.meta.title = titleFromMessage(text);
     void writeMeta(state.meta).catch(() => {});
   }
   const turnStart = emit(state, { type: "user_message", text, ...(attachments ? { attachments } : {}), by }).seq;
@@ -577,6 +590,8 @@ export async function renameChat(id: string, title: unknown): Promise<{ meta?: C
   const state = await loadState(id);
   if (!state) return { error: "not found" };
   state.meta.title = title.replace(/\s+/g, " ").trim().slice(0, 80);
+  // A name a person chose is theirs: the agent's own title for its session no longer replaces it.
+  delete state.meta.titledBy;
   await writeMeta(state.meta);
   return { meta: state.meta };
 }

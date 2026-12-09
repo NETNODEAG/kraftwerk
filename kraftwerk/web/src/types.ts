@@ -19,6 +19,7 @@ export type {
 } from "../../src/core/workflows";
 export type {
   ChatAgentId,
+  ChatActivity,
   ChatScope,
   ChatMeta,
   ChatPerson,
@@ -76,5 +77,5 @@ export type { AttentionItem, AttentionOwner, AttentionView } from "../../src/cor
 export type { FileEntry, FilesListing, FilesScopeInfo } from "../../src/core/files";
 
 /** A channel as /api/channels returns it: the definition plus its transcript's chat id and live state. */
-export type ChannelView = import("../../src/core/channels").Channel & { chatId: string; busy: boolean; awaitingApproval: boolean; updatedAt: string };
+export type ChannelView = import("../../src/core/channels").Channel & { chatId: string; busy: boolean; awaitingApproval: boolean; activity?: import("../../src/core/chat/types").ChatActivity; updatedAt: string };
 export type { DecisionView, DecisionRequest, DecisionAnswer, DecisionOption } from "../../src/core/decisions";

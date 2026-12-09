@@ -98,8 +98,12 @@ export const workspaceRoutes = [
       workspaceRoot: member ? "" : root,
       workspaceRootLabel: member ? "" : tildify(root),
     };
+    const hub = currentHub();
     return {
       version: await getPkgVersion(),
+      // Where this kraftwerk's own page is (all workspaces, what needs you across them) when a daemon serves this
+      // workspace next to others: the logo leads there. Not for a member, who sees their workspace and not the machine.
+      hub: !member && hub.daemon ? `http://kraftwerk.localhost:${hub.port}` : undefined,
       // A differing disk version means an upgrade landed while this process
       // runs — the UI offers a relaunch when a supervisor can respawn us.
       diskVersion: await getDiskVersion(),

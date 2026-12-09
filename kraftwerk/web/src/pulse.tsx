@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from "react";
+import { useApi, workspaceInPath } from "./api";
+import { useAttention } from "./attention";
+import { chatHref } from "./dashboard";
+import { Link, setExpertMode, useExpertMode } from "./shared";
+import { Signal, type SignalState } from "./signal";
+import { cn, Eyebrow, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
+
+/** How long the K says that something new waits for you, or that something ended. */
+const ASKED_MS = 2600;
+
+/** True for a moment after a count went up (the first count known is not a rise). */
+function useRose(n: number | undefined): boolean {
+  const before = useRef(n);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const rose = before.current !== undefined && n !== undefined && n > before.current;
+    before.current = n ?? before.current;
+    if (!rose) return;
+    setOn(true);
+    const id = setTimeout(() => setOn(false), ASKED_MS);
+    return () => clearTimeout(id);
+  }, [n]);
+  return on;
+}
+
+/**
+ * The logo in the top bar, as the workspace's pulse: the K of "Kraftwerk AI"
+ * on its tile. It is still while nothing goes on and moves only for
+ * something that happens — work under way anywhere in the workspace (one
+ * thing thinking shimmers, anything else circles the K; a lone run fills it
+ * as far as it is), its end (a check, or a cross when a run failed), and the
+ * moment something new starts waiting for you. What already waits is the
+ * "next" button's to say: twenty open reviews would flash for ever and the K
+ * would never be seen. The K itself always stays readable: writing, which
+ * covers a tile with lines, is "at work" here.
+ *
+ * The K is the logo, and a logo leads home: to this kraftwerk's own page with
+ * every workspace (Lukas, 2026-12-08). The small button beside it says what
+ * the movement is about — what is at work, each a link — and holds the
+ * product's own switch, expert mode.
+ */
+export function Pulse() {
+  const chats = useApi("chats.list", {});
+  const runs = useApi("runs.list", {}, { fast: true });
+  const waiting = useAttention();
+  const busy = (chats?.chats ?? []).filter((c) => c.busy && !c.awaitingApproval);
+  const running = (runs?.runs ?? []).filter((r) => r.status === "running" && !r.awaitingDecision);
+  const n = busy.length + running.length;
+  const asked = useRose(waiting?.length);
+
+  // An end the page has seen: something that was at work is through — a check for a moment, a cross when it was a run
+  // that failed. Not something that stopped to wait for you (a chat asking for approval, a run at a decision): that
+  // has not ended, and a check there would say it had.
+  const atWork = [...busy.map((c) => `c:${c.id}`), ...running.map((r) => `r:${r.id}`)];
+  const open = new Set([...(chats?.chats ?? []).filter((c) => c.busy).map((c) => `c:${c.id}`), ...(runs?.runs ?? []).filter((r) => r.status === "running").map((r) => `r:${r.id}`)]);
+  const before = useRef<string[]>([]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [ended, setEnded] = useState<"done" | "failed">();
+  useEffect(() => {
+    const gone = before.current.filter((id) => !open.has(id));
+    before.current = atWork;
+    if (!gone.length) return;
+    const failed = gone.some((id) => id.startsWith("r:") && runs?.runs.find((r) => `r:${r.id}` === id)?.status === "failed");
+    setEnded(failed ? "failed" : "done");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setEnded(undefined), ASKED_MS);
+    // What is at work, and what of it only waits, are read when the set changes.
+  }, [atWork.join("|"), [...open].join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const loneChat = n === 1 ? busy[0] : undefined;
+  const loneRun = n === 1 ? running[0] : undefined;
+  const state: SignalState | undefined = asked
+    ? "waiting"
+    : n === 0
+      ? ended
+      : loneChat?.activity === "thinking"
+        ? "thinking"
+        : loneRun?.phasesTotal
+          ? "progress"
+          : "working";
+  const says = asked ? "something new waits for you" : n === 0 ? "all quiet" : `${n} at work`;
+
+  // Where the logo leads: this kraftwerk's own page — every workspace, and what needs you across them — where a
+  // daemon serves this one (reached the way this page was: on its path, on <name>.localhost, or as the server names
+  // it); a workspace served alone has its list of workspaces instead.
+  const meta = useApi("meta.get", {}, { interval: 30_000 });
+  const { protocol, hostname, port } = window.location;
+  const hub = workspaceInPath ? "/" : hostname.endsWith(".localhost") ? `${protocol}//kraftwerk.localhost${port ? `:${port}` : ""}/` : meta?.hub;
+  const mark = <Signal glyph="k" state={state ?? "idle"} size={32} progress={loneRun?.phasesTotal ? loneRun.phasesDone / loneRun.phasesTotal : undefined} />;
+  // pulse: the tests find the logo by it.
+  const logo = { className: "pulse grid size-8 flex-none place-items-center rounded-lg no-underline outline-offset-2", title: `Kraftwerk AI · ${says} — to all workspaces`, "aria-label": `Kraftwerk AI: ${says}`, "data-at-work": n };
+
+  return (
+    <span className="flex flex-none items-center gap-0.5">
+      {hub ? <a href={hub} {...logo}>{mark}</a> : <Link href="/workspaces" {...logo}>{mark}</Link>}
+    <Popover
+      className="w-[320px]"
+      trigger={({ open, toggle }) => (
+        // pulse-more: the tests open the panel by it.
+        <IconButton size="sm" icon="expand_more" label="what is at work, and expert mode" title={n ? `${n} at work — show what` : "what is at work, and expert mode"} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
+      )}
+    >
+      {(close) => (
+        <div className="pulse-panel flex flex-col gap-1">
+          <Eyebrow className="px-2.5 pt-1.5">{n === 0 ? "Kraftwerk AI" : `At work · ${n}`}</Eyebrow>
+          {n === 0 && <p className="m-0 px-2.5 pb-1.5 text-sm text-fg-2">All quiet: nothing is at work in this workspace.</p>}
+          {busy.map((c) => (
+            <ListRow
+              key={c.id}
+              size="sm"
+              href={chatHref(c)}
+              onClick={close}
+              leading={<Signal glyph="chats" state={c.activity ?? "thinking"} size={24} />}
+              title={(c.title || "New chat").replace(/^(?:⏰|📋)\s*/u, "")}
+              meta={c.activity ?? "thinking"}
+            />
+          ))}
+          {running.map((r) => (
+            <ListRow
+              key={r.id}
+              size="sm"
+              href={`/runs/${encodeURIComponent(r.id)}`}
+              onClick={close}
+              leading={<Signal glyph="runs" state={r.phasesTotal ? "progress" : "working"} progress={r.phasesTotal ? r.phasesDone / r.phasesTotal : undefined} size={24} />}
+              title={r.workflow ?? "a run"}
+              meta={r.currentPhase ?? "running"}
+            />
+          ))}
+          <div className="mt-1 border-t border-line pt-1">
+            <ExpertToggle />
+          </div>
+        </div>
+      )}
+    </Popover>
+    </span>
+  );
+}
+
+/**
+ * Expert mode switch: on = the full view, off = radically simplified UI
+ * (tool activity collapses to "working…", harness/paths hidden). It lives
+ * under the K, not in the bar: it is set once in a while, and its width
+ * there kept the workspace's name out of the middle.
+ */
+function ExpertToggle() {
+  const on = useExpertMode();
+  return (
+    <button
+      type="button"
+      // expert-toggle: the tests flip the mode by it.
+      className="expert-toggle flex w-full cursor-pointer items-center gap-2.5 rounded-control border-0 bg-transparent px-2.5 py-1.5 text-left font-[inherit] hover:bg-surface-2"
+      title={on ? "Expert mode on — full detail" : "Expert mode off — simplified view"}
+      aria-pressed={on}
+      onClick={() => setExpertMode(!on)}
+    >
+      <span className="grid min-w-0 flex-1">
+        <span className="text-sm font-semibold text-fg">Expert mode</span>
+        <span className={cn("text-xs text-fg-2")}>{on ? "on: every tool call, path and setting" : "off: the simplified view"}</span>
+      </span>
+      <SwitchTrack checked={on} />
+    </button>
+  );
+}

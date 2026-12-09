@@ -18,8 +18,10 @@ import { OpenHere, chatIdOf } from "./chat-card";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { chatHref, chatOwner } from "./dashboard";
 import { NEW_ROUTINE, RoutinePreview, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
-import { Button, cn, Dot, EmptyState, Eyebrow } from "./ui";
-import type { EntitiesView, EntityBase } from "./types";
+import { Button, cn, EmptyState, Eyebrow } from "./ui";
+import { LiveSignal, Signal, type SignalState } from "./signal";
+import { chatSignal } from "./sessions";
+import type { ChatMeta, EntitiesView, EntityBase } from "./types";
 
 /**
  * What a place holds, in one stream (the shell's second column, `ArtifactsList`): for the workspace everything
@@ -44,6 +46,52 @@ const GROUPS: { id: Group; label: string }[] = [
 
 /** Made in the "new" window a moment ago: shown in the preview before the lists have caught up. */
 const justMade = new Set<string>();
+/** Where a row stands in time, as the list's dividers name it: going on now, or the day it last changed — by the calendar, so "Yesterday" is the day before and not "24 hours ago". A thing with no time (a routine that never ran) is with the oldest. */
+function dayOf(i: Item): "Now" | "Recent" | "Today" | "Yesterday" | "This week" | "Older" {
+  if (i.live) return "Now";
+  // What changed in the last hours is still at hand, whatever the calendar says: it stays right under what is going on.
+  if (i.updatedAt && Date.now() - new Date(i.updatedAt).getTime() < RECENT_MS) return "Recent";
+  const at = atOf(i);
+  if (!at) return "Older";
+  const then = new Date(at);
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const days = Math.ceil((midnight.getTime() - then.getTime()) / 86_400_000);
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "This week" : "Older";
+}
+
+/** How long something that changed stays under "Recent" (Lukas, 2026-12-08). */
+const RECENT_MS = 3 * 3_600_000;
+/** The start of the day the page was loaded on: where something with no time of its own, but a place among today's, stands in the stream — last of today's, never among what really changed. */
+const TODAY_0 = (() => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+})();
+/** The time a row is sorted and filed under a day by. */
+const atOf = (i: Item): string | undefined => i.sortAt ?? i.updatedAt;
+/**
+ * Routines, workflows and skills are triggers (Lukas, 2026-12-09): they start something and hold no work themselves;
+ * the work is in what they start (a routine's chats, a workflow's runs). As triggers they stand in the rail
+ * (rail.tsx `Triggers`), whose rows show them here, in the list column. The list by itself keeps to the work: the
+ * triggers have no button in its strip and no row in its stream, and what a trigger started is one row per trigger,
+ * the newest.
+ */
+export const TRIGGER_KINDS: readonly Kind[] = ["routines", "workflows", "skills"];
+const ofTrigger = (key: string): boolean => TRIGGER_KINDS.some((k) => key.startsWith(`${k}:`));
+/** The unfiltered list shows at least this many rows before it ends after yesterday. */
+const RECENT_MIN = 12;
+/** A bare "3h": that it is ago goes without saying in a list of what was. */
+const short = (iso?: string): string => fmtAgo(iso).replace(/ ago$/, "");
+/** How long until a time to come: "in 4m", "in 20h", "in 3d". */
+function fmtIn(iso: string): string {
+  const m = Math.round((Date.parse(iso) - Date.now()) / 60e3);
+  if (m < 1) return "now";
+  if (m < 60) return `in ${m}m`;
+  return m < 48 * 60 ? `in ${Math.round(m / 60)}h` : `in ${Math.round(m / 1440)}d`;
+}
+/** A routine that fires within this time shows it: its tile counts down (the signal's `queued`). */
+const ROUTINE_SOON_MS = 10 * 60_000;
 
 /** What the "+" of a kind says when it opens a window. */
 const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: "describe a workflow and Ralv makes it", skills: "describe a skill and Ralv makes it", runs: "run a workflow", tasks: "add a task to a board" };
@@ -51,15 +99,16 @@ const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: "describe a workf
 const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where the label does not fit. */ short?: string; one: string; icon: string; hue: string; newHref: string; newTitle?: string }[] = [
   // Chats are here to try out: the rail keeps listing them too. A row shows the conversation itself in the right column.
   { id: "chats", group: "create", label: "Chats", one: "Chat", icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: "new chat" },
-  // Workflows have no form of their own: Ralv (or the CLI) writes them.
-  { id: "workflows", group: "create", label: "Workflows", one: "Workflow", icon: "account_tree", hue: "#0e7490", newHref: "/agents/chats", newTitle: "ask Ralv to make a workflow" },
-  // Skills, like workflows, are written by Ralv (or by hand, as <skills root>/<name>/SKILL.md); one is used from its page, which starts a chat with its command.
-  { id: "skills", group: "create", label: "Skills", one: "Skill", icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: "ask Ralv to make a skill" },
+  // The order is how often they are reached for (Lukas, 2026-12-09): chats, then what runs by itself and what it runs with — routines, skills, workflows and their runs.
   // A routine made here is the workspace's own (not an agent's): its form opens in the right column.
   { id: "routines", group: "create", label: "Routines", one: "Routine", icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
-  { id: "boards", group: "create", label: "Boards", one: "Board", icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
+  // Skills, like workflows, are written by Ralv (or by hand, as <skills root>/<name>/SKILL.md); one is used from its page, which starts a chat with its command.
+  { id: "skills", group: "create", label: "Skills", one: "Skill", icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: "ask Ralv to make a skill" },
+  // Workflows have no form of their own: Ralv (or the CLI) writes them.
+  { id: "workflows", group: "create", label: "Workflows", one: "Workflow", icon: "account_tree", hue: "#0e7490", newHref: "/agents/chats", newTitle: "ask Ralv to make a workflow" },
   // A run is started from its workflow: the + leads to them.
-  { id: "runs", group: "results", label: "Workflow runs", short: "Runs", one: "Workflow run", icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: "pick a workflow to run" },
+  { id: "runs", group: "create", label: "Workflow runs", short: "Runs", one: "Workflow run", icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: "pick a workflow to run" },
+  { id: "boards", group: "create", label: "Boards", one: "Board", icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
   // A task is added on its board: the + leads to them.
   { id: "tasks", group: "results", label: "Tasks", one: "Task", icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: "pick a board to add a task" },
   { id: "presentations", group: "results", label: "Presentations", short: "Slides", one: "Slides", icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
@@ -86,6 +135,20 @@ export interface Item {
   broken?: boolean;
   /** Going on right now, pinned on top: a run under way, a chat whose agent is working; "waiting" when it needs you. */
   live?: "working" | "waiting";
+  /**
+   * The thing this one is a trace of, by its key: a run's workflow, the routine or the task a chat was opened for.
+   * The list shows the thing and folds its traces into it — a trace has a row of its own only while it is going on,
+   * and where the list is filtered to its kind or searched.
+   */
+  parent?: string;
+  /** Where it stands in the stream when that is not when it last changed: a routine that never ran but will is with today's, not at the very end behind "show older". */
+  sortAt?: string;
+  /** Why it is `broken`, for the tooltip, where it is not that the thing cannot be read. */
+  brokenWhy?: string;
+  /** What its signal shows while something is going on in it (`signal.tsx`): what a chat's agent is doing, how far a run is, a workflow one of whose runs is under way, a routine that runs, waits for you or is about to fire. */
+  signal?: SignalState;
+  /** A run under way whose steps are known: the share that is done, 0–1. */
+  progress?: number;
   /** A run under way: since when, for the ticking time on the row. */
   since?: string;
   /** A chat: what opens with it (`about.ts`) — the `?open=` value. */
@@ -115,7 +178,7 @@ type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => stri
  * The list's state in the location (`place.tsx`): the place it lists, the kind filtered to (`?kind=places`) and
  * the thing open (`&open=<key>`; a view of the context column is not the list's business). `project` is set in a project's place.
  */
-function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place: Place; project?: string; state: PlaceState; href: HrefOf } {
+export function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place: Place; project?: string; state: PlaceState; href: HrefOf } {
   const state = usePlace();
   const { place, kind, open } = state;
   return {
@@ -128,12 +191,16 @@ function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place: Place;
   };
 }
 
-/** The kinds a project can hold: what is filed under it (chats, routines, boards, tasks, slides) and what it links to. */
-const PROJECT_KINDS = new Set<Kind>(["chats", "routines", "boards", "tasks", "presentations", "runs", "workflows", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
+/**
+ * The kinds a project shows: what is filed under it (chats, routines, boards, tasks, slides), what it links to, and
+ * the workspace's skills — they are not the project's, but every session in it can use them, so the rail's Skills
+ * row shows them in a project as on Home.
+ */
+const PROJECT_KINDS = new Set<Kind>(["chats", "workflows", "skills", "routines", "boards", "tasks", "presentations", "runs", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
 /** An agent's: its sessions and routines, and what it is linked to. A channel's: its conversation. */
 const AGENT_KINDS = new Set<Kind>(["chats", "routines", "runs", "workflows", "knowledge", "vibeables"]);
 const CHANNEL_KINDS = new Set<Kind>(["chats"]);
-const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : place.kind === "channel" ? CHANNEL_KINDS : null);
+export const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : place.kind === "channel" ? CHANNEL_KINDS : null);
 const LINKED: Partial<Record<Kind, "knowledge" | "vibeables" | "repos" | "workflows" | "contacts" | "places" | "events">> = { knowledge: "knowledge", vibeables: "vibeables", repos: "repos", workflows: "workflows", contacts: "contacts", places: "places", events: "events" };
 
 /**
@@ -166,12 +233,53 @@ export function useArtifacts(place: Place) {
   // A chat whose side was closed in this browser opens alone (`aboutOf` reads it).
   useClosed();
 
+  // What the runs under way say about their workflows: one waits for a decision, or one is working.
+  const runningOf = new Map<string, SignalState>();
+  for (const r of runs?.runs ?? []) {
+    if (!r.workflow || r.status !== "running") continue;
+    if (r.awaitingDecision) runningOf.set(r.workflow, "waiting");
+    else if (!runningOf.has(r.workflow)) runningOf.set(r.workflow, "working");
+  }
+  const chatById = new Map((chats?.chats ?? []).map((c) => [c.id, c]));
+  // A routine's tile: its run waits for you, its run is under way, or it fires within the next minutes.
+  const routineSignal = (r: { enabled: boolean; nextRunAt?: string; lastChatId?: string; awaitingApproval?: boolean }): SignalState | undefined => {
+    const run = r.lastChatId ? chatById.get(r.lastChatId) : undefined;
+    if (r.awaitingApproval || run?.awaitingApproval) return "waiting";
+    if (run?.busy) return "working";
+    const due = r.enabled && r.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : NaN;
+    return due > 0 && due <= ROUTINE_SOON_MS ? "queued" : undefined;
+  };
+
+  // The routine or the task a chat was opened for (an unattended session): the chat is a trace of it.
+  const chatParent = (c: { scope: ChatMeta["scope"] }): string | undefined => {
+    const sc = c.scope;
+    if (sc.kind === "agent" && sc.task) {
+      const at = sc.task.split("/");
+      return at.length === 3 ? `tasks:${at[0]}:${at[1]}:${at[2]}` : at.length === 2 ? `tasks::${at[0]}:${at[1]}` : undefined;
+    }
+    if ((sc.kind !== "agent" && sc.kind !== "project" && sc.kind !== "kraftwerk") || !sc.routine) return undefined;
+    const list = routines?.routines ?? [];
+    // An agent's own routine, else one of the workspace's (which may name the agent or the project it runs for).
+    const r = (sc.kind === "agent" ? list.find((x) => x.owner === sc.slug && x.id === sc.routine) : undefined) ?? list.find((x) => x.owner === WORKSPACE_ROUTINES && x.id === sc.routine);
+    return r ? `routines:${r.owner}:${r.id}` : undefined;
+  };
+  // Each workflow's newest run (the list is newest first) and how many it has.
+  const lastRun = new Map<string, NonNullable<typeof runs>["runs"][number]>();
+  const runCount = new Map<string, number>();
+  for (const r of runs?.runs ?? []) {
+    if (!r.workflow) continue;
+    if (!lastRun.has(r.workflow)) lastRun.set(r.workflow, r);
+    runCount.set(r.workflow, (runCount.get(r.workflow) ?? 0) + 1);
+  }
+
   const items: Item[] = ([
     // Every conversation, a channel's included; whose it is on the second line.
     ...(chats?.chats ?? []).map((c) => ({
       key: `chats:${c.id}`,
       kind: "chats" as const,
-      title: c.title || "New chat",
+      // A routine's run is titled "⏰ <routine>" and a task's session "📋 <task>" (core/routines.ts, board-wake.ts) for the bell; in the list the emoji only repeats the glyph of the routine or the task.
+      title: (c.title || "New chat").replace(/^(?:⏰|📋)\s*/u, ""),
+      parent: chatParent(c),
       href: chatHref(c),
       about: aboutOf(c),
       chat: c,
@@ -179,11 +287,30 @@ export function useArtifacts(place: Place) {
       project: c.scope.kind === "project" ? c.scope.slug : c.project,
       updatedAt: c.updatedAt,
       live: c.awaitingApproval ? ("waiting" as const) : c.busy ? ("working" as const) : undefined,
-      when: c.awaitingApproval ? "needs approval" : c.busy ? "working" : undefined,
+      signal: chatSignal(c),
+      when: c.awaitingApproval ? "needs approval" : c.busy ? (c.activity ?? "working") : undefined,
       // The project is on the row already: here only who is talked to.
       sub: c.scope.kind === "project" ? "assistant" : chatOwner({ ...c, project: undefined }, agents, (slug) => slug),
     })),
-    ...(wfs?.workflows ?? []).map((w) => ({ key: `workflows:${w.slug}`, kind: "workflows" as const, title: w.name || w.slug, href: `/workflows/${enc(w.slug)}`, updatedAt: w.updatedAt, broken: !!w.error })),
+    // A workflow one of whose runs is under way says so on its own tile; the run itself is the row that leads the list.
+    // Its runs are folded into it: it says how many there are, and that the newest one failed.
+    ...(wfs?.workflows ?? []).map((w) => {
+      const last = lastRun.get(w.slug);
+      const failed = !w.error && last?.status === "failed";
+      const n = runCount.get(w.slug) ?? 0;
+      return {
+        key: `workflows:${w.slug}`,
+        kind: "workflows" as const,
+        title: w.name || w.slug,
+        href: `/workflows/${enc(w.slug)}`,
+        updatedAt: w.updatedAt,
+        broken: !!w.error || failed,
+        brokenWhy: failed ? "last run failed" : undefined,
+        when: failed ? `failed ${short(last?.updatedAt)}` : undefined,
+        sub: n ? `${n} run${n === 1 ? "" : "s"}` : undefined,
+        signal: runningOf.get(w.slug),
+      };
+    }),
     // Every run of every workflow: named after its workflow, the request on the second line, how it stands on the right.
     ...(runs?.runs ?? []).map((r) => {
       const waiting = !!r.awaitingDecision && r.status !== "ok" && r.status !== "aborted";
@@ -192,11 +319,16 @@ export function useArtifacts(place: Place) {
         key: `runs:${r.id}`,
         kind: "runs" as const,
         title: r.workflow ?? "unknown workflow",
+        parent: r.workflow ? `workflows:${r.workflow}` : undefined,
         href: `/runs/${enc(r.id)}`,
         updatedAt: r.updatedAt,
         live: waiting ? ("waiting" as const) : running ? ("working" as const) : undefined,
+        // A run whose steps are known shows how far it is; one that names none is simply working.
+        signal: waiting ? ("waiting" as const) : running ? (r.phasesTotal ? ("progress" as const) : ("working" as const)) : undefined,
+        progress: r.phasesTotal ? r.phasesDone / r.phasesTotal : undefined,
         since: running && !waiting ? r.startedAt : undefined,
-        when: waiting ? "decision needed" : running ? (r.currentPhase ?? "running") : r.status === "ok" ? `Ran ${fmtAgo(r.updatedAt)}` : `${r.status === "aborted" ? "Stopped" : "Failed"} ${fmtAgo(r.updatedAt)}`,
+        // One that went through says only when; one that did not says how it ended.
+        when: waiting ? "decision needed" : running ? (r.currentPhase ?? "running") : `${r.status === "ok" ? "" : r.status === "aborted" ? "stopped " : "failed "}${short(r.updatedAt)}`,
         broken: r.status === "failed",
         sub: r.request || undefined,
       };
@@ -211,7 +343,10 @@ export function useArtifacts(place: Place) {
       owner: r.owner === WORKSPACE_ROUTINES ? undefined : `agent:${r.owner}`,
       project: r.project,
       updatedAt: r.lastRunAt,
-      when: routineWhen(r),
+      sortAt: !r.lastRunAt && r.enabled && r.nextRunAt ? TODAY_0 : undefined,
+      // How long until it fires; why it does not, where it does not.
+      when: r.enabled && r.nextRunAt ? fmtIn(r.nextRunAt) : routineWhen(r),
+      signal: routineSignal(r),
       broken: !!r.lastError,
       sub: routineWho(r),
     })),
@@ -270,7 +405,17 @@ export function useArtifacts(place: Place) {
         return { key: `${kind}:${e.slug}`, kind, title: e.title || e.slug, href: `/${kind}/${enc(e.slug)}`, updatedAt: e.updatedAt, broken: !!e.configError, lat: at.lat, lng: at.lng, start: at.start, end: at.end };
       }),
     ),
-  ] as Item[]).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  ] as Item[]);
+  // A thing stands for its traces: it is as recent as the newest of them, and what goes on in one goes on in it (waiting for you before working, either before "about to").
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  for (const trace of items) {
+    const thing = trace.parent ? byKey.get(trace.parent) : undefined;
+    if (!thing) continue;
+    if (trace.updatedAt && (!thing.updatedAt || trace.updatedAt > thing.updatedAt)) thing.updatedAt = trace.updatedAt;
+    if (trace.signal === "waiting") thing.signal = "waiting";
+    else if (trace.signal && thing.signal !== "waiting") thing.signal = thing.signal && thing.signal !== "queued" ? thing.signal : "working";
+  }
+  items.sort((a, b) => (atOf(b) ?? "").localeCompare(atOf(a) ?? ""));
   const links = useApi("projects.get", only ? { slug: only } : null, { interval: 30_000 })?.links;
   const self = useApi("agents.get", agent ? { slug: agent } : null, { interval: 30_000 });
   // What the place is linked to, by kind: a project's links, an agent's own lists.
@@ -284,6 +429,8 @@ export function useArtifacts(place: Place) {
     if (place.kind === "channel") return i.owner === `channel:${place.slug}`;
     if (agent ? i.owner === `agent:${agent}` : i.project === only) return true;
     if (agent ? i.owner : i.project) return false;
+    // The workspace's skills are usable in every project: they are there, behind the skills filter.
+    if (only && i.kind === "skills") return true;
     const slug = i.key.slice(i.kind.length + 1);
     if (i.kind === "runs") return workflowsHere.some((w) => i.title === w || slug.endsWith(`-${w}`));
     return linkedTo(i.kind, slug);
@@ -308,7 +455,8 @@ export function ArtifactsList() {
   const features = useFeatures();
   const { kind: filter, open, place, project: only, state, href: artifactsHref } = useArtifactsQuery();
   const scope = kindsOf(place);
-  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)));
+  // The strip's kinds: the triggers are in the rail.
+  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)) && !TRIGGER_KINDS.includes(k.id));
   // In a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
   const at = only ? `/projects/${enc(only)}` : "";
   const newHref = (k: (typeof KINDS)[number]): string => {
@@ -329,12 +477,38 @@ export function ArtifactsList() {
   const { items, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
 
   const needle = q.trim().toLowerCase();
-  const shown = items.filter((i) => (filter === "all" || i.kind === filter) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)));
+  // Unfiltered, the list shows the work. The triggers are in the rail; a trace (`Item.parent`) that is going on keeps
+  // its row; of what a trigger started the newest has the row (items are newest first) and stands for the earlier
+  // ones; a thing's traces (a task's chats) are folded into the thing.
+  const folding = filter === "all" && !needle;
+  const keys = new Set(items.map((i) => i.key));
+  const newest = new Map<string, string>();
+  for (const i of items) if (i.parent && ofTrigger(i.parent) && !newest.has(i.parent)) newest.set(i.parent, i.key);
+  /** The row that stands for a folded trace: the newest of its trigger, or its thing. */
+  const standsFor = (i: Item): string | undefined => (!i.parent ? undefined : ofTrigger(i.parent) ? newest.get(i.parent) : keys.has(i.parent) ? i.parent : undefined);
+  const folded = (i: Item): boolean => folding && (TRIGGER_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
+  const shown = items.filter((i) => (filter === "all" || i.kind === filter) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i));
   const loading = kinds.length > 0 && none;
   // What is going on right now leads the stream: what waits for you first, then what is working.
   const rank = (i: Item) => (i.live === "waiting" ? 0 : i.live === "working" ? 1 : 2);
   const stream = [...shown].sort((a, b) => rank(a) - rank(b));
-  const now = stream.filter((i) => i.live).length;
+  const [older, setOlder] = useState(false);
+  const [hint, setHint] = useState<Kind>();
+  // How many of each kind the place holds: a kind it has none of is still in the strip (the strip is the same in every
+  // place of a sort, and its + is how the first one is made), greyed, and says on hover that there is none and how to add one.
+  const countOf = new Map<Kind, number>();
+  for (const i of items) countOf.set(i.kind, (countOf.get(i.kind) ?? 0) + 1);
+  const where = place.kind === "project" ? "in this project" : place.kind === "agent" ? "with this agent" : place.kind === "channel" ? "in this channel" : "in this workspace";
+  const many = (k: (typeof KINDS)[number]) => (k.id === "knowledge" ? "knowledge bundles" : k.label.toLowerCase());
+  const single = (k: (typeof KINDS)[number]) => (k.id === "presentations" ? "presentation" : k.one.toLowerCase());
+  const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? `new ${single(k)}`;
+  const kindTitle = (k: (typeof KINDS)[number], pressed: boolean): string => {
+    const n = countOf.get(k.id) ?? 0;
+    if (none) return pressed ? "show everything" : `show only ${many(k)}`;
+    if (n === 0) return `No ${many(k)} ${where} yet. Press + (${plusOf(k)}) to add the first.`;
+    const what = `${n} ${n === 1 ? single(k) : many(k)} ${where}`;
+    return pressed ? `Showing only the ${what} — click to show everything` : `${what} — click to show only ${n === 1 ? "it" : "them"}`;
+  };
   // Inside this place the filter stays; a chat that lives in another place opens there.
   const to = (path: string, opens?: string): string => (samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path }) : opens ? `${path}?open=${enc(opens)}` : path);
   // The open chat: a thing opens beside it. A channel is its own conversation and has no id to link to.
@@ -348,8 +522,17 @@ export function ArtifactsList() {
     return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
   };
   // The chat's own app is the context column's apps view, and still this row.
-  const current = (i: Item): boolean =>
+  const open1 = (i: Item): boolean =>
     i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key || (state.open === VIBE_VIEW && !!here && ownApp(here) === i.key);
+  // What is open may be a trace folded into its thing: then the thing's row is the one that is current.
+  const openItem = items.find(open1);
+  const openIn = openItem && folded(openItem) ? standsFor(openItem) : undefined;
+  const current = (i: Item): boolean => open1(i) || i.key === openIn;
+  // Unfiltered, the list ends after yesterday (but not before a dozen rows): most visits are about the last day or two. The rest is one press away, and shown when what is open is in it.
+  const firstOld = folding && !older ? stream.findIndex((i) => dayOf(i) === "This week" || dayOf(i) === "Older") : -1;
+  const cut = firstOld < 0 ? stream.length : Math.max(firstOld, RECENT_MIN);
+  const visible = stream.slice(cut).some(current) ? stream : stream.slice(0, cut);
+  const hidden = stream.length - visible.length;
 
   return (
     <div className="artifacts-list flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-2 pb-6">
@@ -360,53 +543,46 @@ export function ArtifactsList() {
       )}
 
       {kinds.length > 1 && (
-        // The tiles are the filter: one per kind, pressed again to show everything; the + on its corner makes a new one.
-        <section className="group/kinds flex flex-col gap-2 px-0.5" aria-label="kinds">
+        // The filter: one small button per kind, drawn with the glyph its rows carry (the strip is where a glyph is
+        // learnt: hover names it), pressed again to show everything; the + on its corner makes a new one. Fourteen
+        // coloured tiles with labels were as tall as ten rows, in icons the rows do not use (Lukas, 2026-12-08).
+        <section className="grid grid-cols-7 justify-items-center gap-y-0.5 px-0.5" aria-label="kinds" onMouseLeave={() => setHint(undefined)}>
           {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
-            <div key={g.id} role="group" aria-label={g.label} className="grid grid-cols-5 gap-1.5">
+            <div key={g.id} role="group" aria-label={g.label} className="contents">
               {kinds.filter((k) => k.group === g.id).map((k) => {
                 const pressed = filter === k.id;
+                const empty = !none && !countOf.get(k.id);
+                const plus = "absolute -top-1 -right-1 grid size-4 place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 transition-opacity group-hover/kind:opacity-100 hover:text-accent focus-visible:opacity-100";
                 return (
-                  <div key={k.id} className="relative flex min-w-0 flex-col gap-1 text-fg">
+                  <div key={k.id} className="group/kind relative" onMouseEnter={() => setHint(k.id)}>
                     <button
                       type="button"
                       aria-pressed={pressed}
                       aria-label={`show only ${k.label.toLowerCase()}`}
-                      title={pressed ? "show everything" : `show only ${k.label.toLowerCase()}`}
+                      title={kindTitle(k, pressed)}
+                      data-empty={empty ? "" : undefined}
                       className={cn(
-                        "grid h-10 cursor-pointer place-items-center rounded-xl outline-offset-2 transition-[filter,box-shadow] hover:brightness-95",
-                        pressed && "shadow-[0_0_0_2px_currentColor]",
-                        filter !== "all" && !pressed && "opacity-55",
+                        "grid size-8 cursor-pointer place-items-center rounded-lg outline-offset-2 transition-[background-color,opacity] hover:bg-surface-2",
+                        pressed && "bg-accent-soft hover:bg-accent-soft",
+                        // Nothing of this kind here: there, but grey. Another kind is picked: stepped back.
+                        empty && !pressed ? "opacity-35 hover:opacity-80" : filter !== "all" && !pressed && "opacity-55",
                       )}
-                      style={{ background: `color-mix(in srgb, ${k.hue} 20%, var(--color-surface))`, color: k.hue }}
+                      onFocus={() => setHint(k.id)}
+                      onBlur={() => setHint(undefined)}
                       onClick={() => setFilter(pressed ? "all" : k.id)}
                     >
-                      <Icon name={k.icon} className="text-[20px]" />
+                      <Signal glyph={k.id} state="idle" bare tone="ink" size={24} className={pressed ? "text-on-accent-soft" : "text-fg-2"} />
                     </button>
                     {NEW_KINDS.has(k.id) ? (
                       // Made in a window over the columns: nothing to leave for.
-                      <button
-                        type="button"
-                        aria-label={`new ${k.one.toLowerCase()}`}
-                        title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`}
-                        className="absolute -top-1 -right-1 grid size-5 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 opacity-0 transition-opacity group-hover/kinds:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                        style={{ color: k.hue }}
-                        onClick={() => setAdding(k.id as NewKind)}
-                      >
-                        <Icon name="add" className="text-[14px]" />
+                      <button type="button" aria-label={`new ${k.one.toLowerCase()}`} title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`} className={cn(plus, "cursor-pointer")} onClick={() => setAdding(k.id as NewKind)}>
+                        <Icon name="add" className="text-[12px]" />
                       </button>
                     ) : (
-                      <Link
-                        href={newHref(k)}
-                        aria-label={`new ${k.one.toLowerCase()}`}
-                        title={k.newTitle ?? `new ${k.one.toLowerCase()}`}
-                        className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full border border-line bg-surface no-underline opacity-0 transition-opacity group-hover/kinds:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                        style={{ color: k.hue }}
-                      >
-                        <Icon name="add" className="text-[14px]" />
+                      <Link href={newHref(k)} aria-label={`new ${k.one.toLowerCase()}`} title={k.newTitle ?? `new ${k.one.toLowerCase()}`} className={cn(plus, "no-underline")}>
+                        <Icon name="add" className="text-[12px]" />
                       </Link>
                     )}
-                    <span className={cn("-mx-1.5 truncate text-center text-[10px] leading-tight", pressed ? "font-medium text-fg" : "text-fg-2")} title={k.label}>{k.short ?? k.label}</span>
                   </div>
                 );
               })}
@@ -416,7 +592,17 @@ export function ArtifactsList() {
       )}
 
       <div className="-mb-2 flex min-h-8 items-center gap-2 px-1.5">
-        <h2 className="m-0 flex-1 text-xs font-normal text-fg-2">{filter === "all" ? "Everything" : specOf(filter).label}</h2>
+        <h2 className="m-0 text-xs font-normal text-fg-2">{filter === "all" ? "Everything" : specOf(filter).label}</h2>
+        {/* A kind that has no button in the strip (a trigger, reached from the rail or an address): the way back to everything. */}
+        {filter !== "all" && !kinds.some((k) => k.id === filter) && (
+          <button type="button" className="cursor-pointer rounded-full border-0 bg-transparent px-1.5 text-xs text-fg-2 hover:text-fg" onClick={() => setFilter("all")}>
+            show everything
+          </button>
+        )}
+        {/* The kind under the pointer, named: how a glyph is learnt. */}
+        <span className="kind-hint min-w-0 flex-1 truncate text-xs text-fg-2 opacity-70" aria-hidden>
+          {hint && hint !== filter ? `→ ${specOf(hint).label}${none ? "" : countOf.get(hint) ? ` · ${countOf.get(hint)}` : " · none yet"}` : ""}
+        </span>
         {searching ? (
           <input
             autoFocus
@@ -455,15 +641,19 @@ export function ArtifactsList() {
             )}
           </p>
         )}
-        {stream.map((i, n) => {
+        {visible.map((i, n) => {
           const k = specOf(i.kind);
           const project = projectTitle(i.project);
           // "Now" over what is going on, "Earlier" where the rest begins.
-          const head = now === 0 ? undefined : n === 0 ? "Now" : n === now ? "Earlier" : undefined;
-          const when = i.live || i.when ? i.when : i.updatedAt ? fmtAgo(i.updatedAt) : undefined;
+          // A divider where the stream goes on to another time: what is going on now, then today, yesterday, the week, the rest.
+          const head = n === 0 || dayOf(visible[n - 1]) !== dayOf(i) ? dayOf(i) : undefined;
+          const when = i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
+          // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
+          const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
           return (
             <Fragment key={i.key}>
-            {head && <Eyebrow className={cn("block px-1.5 pb-1", n > 0 && "pt-3")}>{head}</Eyebrow>}
+            {/* list-day: the tests read the dividers by it. */}
+            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>{head}</Eyebrow>}
             <div className="group/row relative">
             <Link
               data-live={i.live}
@@ -471,30 +661,39 @@ export function ArtifactsList() {
               data-artifact={i.kind}
               data-key={i.key}
               aria-current={current(i) ? "true" : undefined}
-              title={i.title}
-              className="artifact-row flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
+              title={`${i.title} — ${about}`}
+              className="artifact-row flex items-center gap-2 rounded-lg px-1.5 py-1 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
             >
-              <span className="grid size-7 flex-none place-items-center rounded-md" style={{ background: `color-mix(in srgb, ${k.hue} 16%, var(--color-surface))`, color: k.hue }} title={k.one}>
-                <Icon name={k.icon} className="text-[16px]" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn("truncate text-sm", i.broken && "text-on-bad-soft")}>{i.title}</span>
-                <span className="flex min-w-0 items-center gap-1 text-2xs text-fg-2">
-                  {i.live && <Dot tone={i.live === "waiting" ? "ask" : "working"} />}
-                  <span className="min-w-0 truncate">
-                    {k.one}
-                    {i.sub ? ` · ${i.sub}` : ""}
-                    {project ? ` · 📁 ${project}` : ""}
-                    {i.broken && i.kind !== "runs" ? (i.kind === "routines" ? " · last run failed" : " · unreadable") : ""}
-                  </span>
-                  {when && (
-                    <span className={cn("ml-auto flex-none pl-1 tabular-nums", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
-                      {when}
-                      {i.since && <> <Elapsed since={i.since} /></>}
-                    </span>
-                  )}
+              {/*
+                One line a row: what it is (the glyph), its name, and when — or, while something is going on, what. The
+                glyph is the thing's signal (`signal.tsx`): at rest it stands in the text's ink without a tile, red when
+                the thing is broken; the dark tile is there only while something is going on in it (lit and moving), for
+                the check or cross when that ends, and for the sweep when the thing was just made or changed — a chat
+                and a run change with every step, their signal says what goes on instead. Whose it is and where it is
+                filed are in the tooltip and read to a screen reader, not on the row: with them every row was two lines
+                and the list a wall (Lukas, 2026-12-08).
+              */}
+              <LiveSignal
+                calm
+                glyph={i.kind}
+                state={i.signal}
+                progress={i.progress}
+                failed={i.broken}
+                tone={i.broken ? "bad" : undefined}
+                rest="idle"
+                changed={i.kind === "chats" || i.kind === "runs" ? undefined : i.updatedAt}
+                fresh={justMade.has(i.key)}
+                size={24}
+                className="text-fg-2"
+              />
+              <span className={cn("min-w-0 flex-1 truncate text-sm", i.broken && "text-on-bad-soft")}>{i.title}</span>
+              <span className="sr-only"> {about} </span>
+              {when && (
+                <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
+                  {when}
+                  {i.since && <> <Elapsed since={i.since} /></>}
                 </span>
-              </span>
+              )}
             </Link>
             {chatHere && here && i.kind !== "chats" && !thingsOf(here).includes(i.key) && (
               // row-link: the tests link a thing to the open chat by it.
@@ -515,6 +714,12 @@ export function ArtifactsList() {
             </Fragment>
           );
         })}
+        {hidden > 0 && (
+          // list-older: the tests show the rest of the list by it.
+          <button type="button" className="list-older mt-2 cursor-pointer self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setOlder(true)}>
+            show {hidden} older
+          </button>
+        )}
       </section>
     </div>
   );

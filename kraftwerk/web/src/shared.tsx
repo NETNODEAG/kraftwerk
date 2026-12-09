@@ -35,16 +35,35 @@ export function useHashPath(): string {
 }
 
 /**
- * Browser-tab title: app.tsx owns the base ("<project> — kraftwerk"),
- * screens may prepend a page part ("<session> · <agent>") while mounted.
+ * Browser-tab title, the most specific part first — a tab is cut from the
+ * right, and with several open the workspace's name alone tells none apart:
+ * "<chat> · <place> — <workspace>". app.tsx owns the base (the workspace),
+ * a chat prepends itself while mounted (chat/view.tsx), tab.tsx names the
+ * place where no chat is open and sets the mark: what this tab's own thing
+ * is doing ("●" at work, "!" waits for you, "✓" through while you were away).
  */
-let baseTitle = "kraftwerk inspector";
+let baseTitle = "Kraftwerk AI";
 let pageTitle = "";
+let placeTitle = "";
+let tabMark = "";
 let attention = 0;
 function applyTitle(): void {
-  const t = pageTitle ? `${pageTitle} — ${baseTitle}` : baseTitle;
+  const head = pageTitle || placeTitle;
+  const t = `${tabMark ? `${tabMark} ` : ""}${head && head !== baseTitle ? `${head} — ${baseTitle}` : baseTitle}`;
   // Unread bell items lead the title so a background tab shows "(2) …".
   document.title = attention > 0 ? `(${attention}) ${t}` : t;
+}
+/** The place and the kind its list shows, where no chat names the tab. */
+export function setPlaceTitle(t: string): void {
+  if (t === placeTitle) return;
+  placeTitle = t;
+  applyTitle();
+}
+/** What the tab's own thing is doing, as one character before its name; "" for nothing. */
+export function setTabMark(m: string): void {
+  if (m === tabMark) return;
+  tabMark = m;
+  applyTitle();
 }
 /** Unread attention items (the bell) — shown as a "(n)" prefix in the tab title. */
 export function setAttentionCount(n: number): void {

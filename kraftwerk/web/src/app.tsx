@@ -5,7 +5,7 @@ import { api, useApi, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
 import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, setExpertMode, startWorkspace, useExpertMode, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
+import { COLUMN_PATH_EVENT, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
 import { ArtifactPreview, ArtifactsList } from "./artifacts";
@@ -25,6 +25,9 @@ import { CloudScreen, ModeChip } from "./cloud-mode";
 import { TrashScreen } from "./trash";
 import { FilesScreen } from "./files";
 import { UiGallery } from "./ui-gallery";
+import { SignalLab } from "./signal-lab";
+import { Pulse } from "./pulse";
+import { useTab } from "./tab";
 import { WorkspacesScreen } from "./workspaces";
 import { GitScreen } from "./git";
 import { ReposScreen } from "./repos";
@@ -320,20 +323,12 @@ export function App() {
         setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations });
         setSwitcher(Array.isArray(d.switcher) ? (d.switcher as SwitcherEntry[]) : []);
   }, [meta]);
-  // Browser-tab title + favicon carry the instance identity so multiple
-  // open kraftwerks stay distinguishable (kraftwerk.yml: name, icon).
+  // The browser tab carries the workspace's identity, so several open kraftwerks stay apart (kraftwerk.yml: name, icon);
+  // what is open in it, and what that is doing, is the tab's own (tab.tsx).
   useEffect(() => {
-    setBaseTitle(workspaceName ? `${workspaceName} — kraftwerk` : "kraftwerk inspector");
-    if (!workspaceIcon) return;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="0.9em" font-size="85">${workspaceIcon}</text></svg>`;
-    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "icon";
-      document.head.appendChild(link);
-    }
-    link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  }, [workspaceName, workspaceIcon]);
+    setBaseTitle(workspaceName || "Kraftwerk AI");
+  }, [workspaceName]);
+  useTab(workspaceIcon);
 
   const chatSeg = effPath.split("/").filter(Boolean);
   // The chat column: the screens the conversation routes already answer. The workspace itself (#/) talks to Ralv.
@@ -377,6 +372,8 @@ export function App() {
       : <SettingsScreen />;
   else if (seg[0] === "trash") globalScreen = <TrashScreen />;
   else if (seg[0] === "ui") globalScreen = <UiGallery />;
+  // The signal study (signal.tsx): an experiment, not linked anywhere.
+  else if (seg[0] === "signal") globalScreen = <SignalLab />;
   else if (seg[0] === "files")
     globalScreen = (
       <FilesScreen
@@ -415,10 +412,17 @@ export function App() {
     <>
       {/* topbar: the global nav and the search button still style through it (workspace-tabs.tsx, search.tsx). */}
       <header
-        className="topbar sticky top-0 z-10 flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 max-[800px]:gap-1.5 max-[800px]:px-3"
+        className="topbar sticky top-0 z-10 flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 min-[801px]:grid min-[801px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 max-[800px]:gap-1.5 max-[800px]:px-3"
         style={{ "--ws-c": workspaceColor(configuredColor, workspaceRootAbs || workspaceName) } as CSSProperties}
       >
-        <span className="flex min-w-0 flex-none items-center gap-2.5 max-[800px]:flex-[0_1_auto] max-[800px]:gap-1">
+        {/* The logo as the workspace's pulse (pulse.tsx) on the left, the workspace's name in the middle of the bar:
+            the two sides are columns of equal width wherever the tools on the right fit theirs, so the name is centred
+            there, and stands as near the middle as the tools allow where they do not. A phone keeps one row from the left. */}
+        <span className="flex flex-none items-center">
+          <Pulse />
+        </span>
+        {/* topbar-place: the tests measure where the workspace's name stands by it. */}
+        <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 max-[800px]:flex-[0_1_auto] max-[800px]:gap-1">
           <a
             href="#/"
             className="grid size-8 place-items-center rounded-full text-[15px] leading-none transition-shadow hover:shadow-[0_0_0_4px_color-mix(in_srgb,var(--ws-c,var(--text))_16%,transparent)]"
@@ -442,16 +446,17 @@ export function App() {
             />
           )}
         </span>
-        <span className="flex-[1_1_8px]" />
+        <span className="hidden flex-[1_1_8px] max-[800px]:block" />
+        <span className="flex items-center justify-end gap-3.5 max-[1520px]:gap-2.5 max-[800px]:contents">
         <SearchPalette />
         <TopbarTools path={path} />
         <ModeChip />
         <IconButton icon="settings" label="settings" href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />
-        <ExpertToggle />
         <NextButton />
         <NotificationBell />
         <PersonMenu />
         <RelaunchNote />
+        </span>
       </header>
       {/* The settings section: its navigation under the top bar, and the page below counts both as the bar above it. */}
       {subnav && <SettingsNav path={path} />}
@@ -872,32 +877,6 @@ function PersonMenu() {
         </div>
       )}
     </Popover>
-  );
-}
-
-/**
- * Expert mode switch: on = the full view, off = radically simplified UI
- * (tool activity collapses to "working…", harness/paths hidden).
- */
-function ExpertToggle() {
-  const on = useExpertMode();
-  return (
-    <button
-      type="button"
-      // expert-toggle: the tests flip the mode by it.
-      className={cn(
-        "expert-toggle inline-flex cursor-pointer items-center gap-[7px] rounded-full border-0 bg-transparent px-2 py-1 font-mono text-2xs tracking-[0.5px] transition-colors hover:text-fg",
-        on ? "text-fg" : "text-fg-2"
-      )}
-      title={on ? "Expert mode on — full detail" : "Expert mode off — simplified view"}
-      aria-pressed={on}
-      onClick={() => setExpertMode(!on)}
-    >
-      <span className={cn("relative h-[15px] w-[26px] rounded-full transition-colors", on ? "bg-accent" : "bg-fg/14")}>
-        <span className={cn("absolute top-0.5 size-[11px] rounded-full transition-[left,background-color]", on ? "left-[13px] bg-on-accent" : "left-0.5 bg-surface")} />
-      </span>
-      <span className="max-[640px]:hidden">expert</span>
-    </button>
   );
 }
 

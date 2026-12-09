@@ -153,10 +153,13 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".settings-nav")).toHaveCount(0);
 
     // Expert mode only changes what a chat shows: still no navigation in the top bar.
+    // The switch is in the panel beside the K (web/src/pulse.tsx).
+    await topbar.locator(".pulse-more").click();
     await page.locator(".expert-toggle").click();
     await expect(topbar.locator("a", { hasText: "workflows" })).toHaveCount(0);
     await expect(topbar.getByRole("link", { name: "trash" })).toBeVisible();
     await page.locator(".expert-toggle").click();
+    await page.keyboard.press("Escape");
 
     // Settings carries the second navigation: the base settings, then every overview.
     await topbar.getByRole("link", { name: "settings" }).click();
@@ -353,7 +356,10 @@ test.describe("workflows screen", () => {
     expect((await request.put("/api/agents/ticker", { data: { name: "Ticker", harness: "claude" } })).ok()).toBeTruthy();
     expect((await request.post("/api/agents/ticker/routines", { data: { name: "Morning tick", schedule: "0 9 * * *", prompt: "Run the tick workflow.", enabled: true } })).ok()).toBeTruthy();
     await page.goto("/#/agents/chats");
+    const triggers = page.locator(".rail").getByRole("group", { name: "Triggers" });
+    await triggers.getByRole("link", { name: /Routines/ }).click();
     await expect(page.locator(".artifact-row[data-artifact='routines']", { hasText: "Morning tick" })).toBeVisible();
+    await triggers.getByRole("link", { name: /Workflows/ }).click();
     await page.locator(".artifact-row[data-key='workflows:tick']").click();
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByText("This workflow takes no request.")).toBeVisible();

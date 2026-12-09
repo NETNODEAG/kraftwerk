@@ -44,12 +44,12 @@ test.describe("general chats landing", () => {
 
   test("the workspace's chats: Ralv's composer beside the list; an open chat is named in the title row, without tabs", async ({ page, request }) => {
     await page.goto("/#/agents/chats?kind=chats");
-    // The rail's "Chats" is the workspace's list filtered to its chats.
-    const chatRow = page.locator(".rail").getByRole("link", { name: "Chats", exact: true });
-    await expect(chatRow).toHaveAttribute("href", "#/agents/chats?kind=chats");
-    await expect(chatRow).toHaveAttribute("aria-current", "page");
-    // Second, after Home.
-    await expect(page.locator(".rail a").nth(1)).toHaveAttribute("href", "#/agents/chats?kind=chats");
+    // The workspace's chats are the workspace's list filtered: its one row in the rail is Home, drawn in dots like the list's glyphs, and current here too.
+    const rail = page.locator(".rail");
+    await expect(rail.getByRole("link", { name: "Chats", exact: true })).toHaveCount(0);
+    const home = rail.getByRole("link", { name: "Home", exact: true });
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await expect(home.locator(".kw-signal")).toHaveAttribute("data-glyph", "home");
     await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New chat with Ralv");
     await expect(page.getByRole("button", { name: "session with" })).toContainText("Ralv");
 
@@ -66,7 +66,8 @@ test.describe("general chats landing", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("data-key", `chats:${latest}`);
     await expect(rows.first()).toContainText("Ralv");
-    await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/agents/chats?kind=chats");
+    // The rail keeps the kind the list is filtered to.
+    await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/?kind=chats");
 
     // A row opens the chat in the chat column; the list, filtered as it was, stays.
     await rows.first().click();

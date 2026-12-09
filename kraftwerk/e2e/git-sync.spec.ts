@@ -12,7 +12,8 @@ const git = (root: string, ...args: string[]): string =>
 test.describe("git sync screen", () => {
   test("lists workspace changes and keeps secrets out of reach", async ({ page }) => {
     await page.goto("/#/git");
-    await expect(page.getByRole("link", { name: /git/ })).toBeVisible();
+    // The top bar's link, by its exact name: the page's own hint ("set up kraftwerk sync in settings → git sync") is a link with "git" in it too, there until the hosting is known.
+    await expect(page.getByRole("link", { name: "git", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Git sync" })).toBeVisible();
 
     const notes = page.locator(".git-row", { hasText: "knowledge/notes.md" });

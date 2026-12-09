@@ -21,6 +21,9 @@ export default defineConfig({
       // the SPA): without this the dev server answers /vibeables/<slug>/ with
       // index.html and the preview is blank.
       "/vibeables": { target: api, changeOrigin: false },
+      // A workspace that signs people in (kraftwerk.yml `users: cloud`) answers the API with 401 and the way to
+      // /auth/signin: without this the dev server answers that address with index.html, which asks again — a loop.
+      "/auth": { target: api, changeOrigin: false },
     },
   },
 });

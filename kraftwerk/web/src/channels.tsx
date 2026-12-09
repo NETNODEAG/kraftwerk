@@ -3,7 +3,9 @@ import type { Agent, ChannelView } from "./types";
 import { ChatThread } from "./chat";
 import { api, failure, useApi } from "./api";
 import { navigate, fmtWhen } from "./shared";
-import { Button, Checkbox, cn, Dot, EmptyState, Field, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextField, Loading, Modal } from "./ui";
+import { LiveSignal } from "./signal";
+import { chatSignal, chatSignalTitle } from "./sessions";
+import { Button, Checkbox, cn, EmptyState, Field, ListRow, Notice, Page, Panel, Select, SideHead, SideList, SideNote, TextField, Loading, Modal } from "./ui";
 
 /**
  * Channels: shared transcripts where several agents (and humans) talk, like
@@ -73,10 +75,7 @@ export function ChannelsScreen({ seg }: { seg: string[] }) {
               active={c.slug === slug}
               size="sm"
               leading={
-                <Dot
-                  tone={c.awaitingApproval ? "bad" : c.busy ? "working" : "idle"}
-                  title={c.awaitingApproval ? "waiting for your approval" : c.busy ? "an agent is working" : undefined}
-                />
+                <LiveSignal calm glyph="chats" state={chatSignal(c)} rest="idle" size={20} className="text-fg-2" title={chatSignalTitle(c)} label={chatSignalTitle(c)} />
               }
               title={`#${c.slug}`}
               sub={`${c.name}${c.project ? ` · 📁 ${c.project}` : ""}${c.members.length ? ` · ${c.members.map((m) => `@${m}`).join(" ")}` : ""}`}

@@ -453,7 +453,8 @@ function RunsChip({ hosted }: { hosted: boolean }) {
       title={hosted ? PLACES.hosted.text : "Runs on a machine: its files and agents are there, not in kraftwerk cloud"}
     >
       <Icon name={hosted ? "cloud_done" : "laptop_mac"} className="ms-sm" />
-      <span className="max-[640px]:hidden">{hosted ? "runs in the cloud" : "runs on this machine"}</span>
+      {/* The quiet default (on this machine, local only) is its icon alone until the bar is very wide: the tooltip says it, and the workspace's name has the middle of the bar. Anything else — the cloud, a cloud that does not answer — keeps its words. */}
+      <span className={cn("max-[640px]:hidden", !hosted && "max-[1900px]:hidden")}>{hosted ? "runs in the cloud" : "runs on this machine"}</span>
     </span>
   );
 }
@@ -514,7 +515,7 @@ export function ModeChip() {
               name={isCloud ? (offline ? "cloud_off" : hosted ? "cloud_done" : "cloud_sync") : "cloud_off"}
               className="ms-sm"
             />
-            <span className="max-[640px]:hidden">
+            <span className={cn("max-[640px]:hidden", !isCloud && "max-[1900px]:hidden")}>
               {isCloud
                 ? cloud.deleted
                   ? "cloud · deleted"
@@ -526,7 +527,7 @@ export function ModeChip() {
                 : "local only"}
             </span>
             {!isCloud && (
-              <span className="rounded-full bg-accent/12 px-1.5 text-2xs text-accent max-[900px]:hidden">
+              <span className="rounded-full bg-accent/12 px-1.5 text-2xs text-accent max-[1900px]:hidden">
                 try cloud
               </span>
             )}

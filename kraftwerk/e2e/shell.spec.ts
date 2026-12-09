@@ -222,7 +222,7 @@ test.describe("four columns", () => {
     await expect(context).toBeHidden();
   });
 
-  test("the workspace is a place too: Home is its overview with Ralv's composer at its head, Chats its conversations", async ({ page }) => {
+  test("the workspace is a place too: Home is its overview with Ralv's composer at its head, and its one row in the rail", async ({ page }) => {
     await page.goto("/#/");
     const rail = page.locator(".rail");
     const list = page.getByRole("region", { name: "Contents" });
@@ -243,20 +243,24 @@ test.describe("four columns", () => {
     await expect(current).toHaveAttribute("href", "#/");
     await expect(context.locator(".today-section").first()).toBeVisible();
 
-    // Chats: the same list, filtered, and Ralv's composer alone.
-    await rail.getByRole("link", { name: "Chats", exact: true }).click();
-    await expect(page).toHaveURL(/#\/agents\/chats\?kind=chats$/);
-    await expect(current).toHaveAttribute("href", "#/agents/chats?kind=chats");
+    // The workspace's chats: the same list, filtered, and Ralv's composer alone. Still Home in the rail, which has no row of its own for them.
+    await expect(rail.getByRole("link", { name: "Chats", exact: true })).toHaveCount(0);
+    await page.goto("/#/agents/chats?kind=chats");
+    await expect(current).toHaveAttribute("href", "#/?kind=chats");
     await expect(list.getByRole("button", { name: "show only chats" })).toHaveAttribute("aria-pressed", "true");
     await expect(list.locator(".artifact-row", { hasText: "Shell deck" })).toHaveCount(0);
     await expect(chat.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New chat with Ralv");
     await expect(context).toBeHidden();
 
-    // Home again: the overview, and the list whole.
+    // Home again: the overview — and the list as it was filtered: the rail keeps the kind from place to place.
     await rail.getByRole("link", { name: "Home", exact: true }).click();
-    await expect(page).toHaveURL(/#\/$/);
+    await expect(page).toHaveURL(/#\/\?kind=chats$/);
     await expect(context.getByRole("region", { name: "overview" })).toBeVisible();
     await expect(chat).toHaveCount(0);
+    await expect(list.locator(".artifact-row", { hasText: "Shell deck" })).toHaveCount(0);
+    // The kind pressed again: the list whole.
+    await list.getByRole("button", { name: "show only chats" }).click();
+    await expect(page).toHaveURL(/#\/$/);
     await expect(list.locator(".artifact-row", { hasText: "Shell deck" })).toBeVisible();
 
     // A project's chat picked from the workspace's list opens in its project.

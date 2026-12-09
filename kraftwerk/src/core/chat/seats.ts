@@ -12,7 +12,7 @@ import { writeMeta } from "./store.js";
 import { availableSkills } from "./context.js";
 import { effectiveCwd } from "./sessions.js";
 import { sessionTemp } from "../temp.js";
-import { MAIN, type ChatState, type Seat, emit, isUnattended, ownerLabel, seatAuthor } from "./state.js";
+import { MAIN, type ChatState, type Seat, agentTitled, emit, isUnattended, ownerLabel, seatAuthor } from "./state.js";
 
 /**
  * Starting an agent process for a seat: its harness, tuning (model,
@@ -65,6 +65,8 @@ export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatB
   const me = seatAuthor(seat);
   const hooks = {
     emit: (ev: ChatEvent) => void emit(state, ev, me),
+    // A channel's seats each have a session of their own; only a chat's one agent names it.
+    titled: (title: string) => (seat.key === MAIN ? agentTitled(state, title) : undefined),
     askPermission: (
       title: string,
       options: Array<{ optionId: string; name: string; kind?: string }>

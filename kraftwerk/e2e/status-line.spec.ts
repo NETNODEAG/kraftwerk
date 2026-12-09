@@ -35,10 +35,12 @@ test.describe("agent status line", () => {
     await expect(row(page, "Writer").locator(".rail-status")).toHaveText(/^last active (just now|\dm ago)$/);
     await expect(row(page, "Fresh").locator(".rail-status")).toHaveText("Fresh description");
     await expect(row(page, "Fresh")).toHaveAttribute("title", "Fresh description");
-    await expect(page.locator(".rail [data-ui=dot]")).toHaveCount(0);
+    // Nothing is going on: the only dots in the rail are the glyphs of Home and of the triggers, at rest.
+    await expect(page.locator(".rail .kw-signal")).toHaveCount(4);
+    expect(await page.locator(".rail .kw-signal").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-glyph")}:${e.getAttribute("data-state")}`))).toEqual(["home:idle", "routines:idle", "workflows:idle", "skills:idle"]);
   });
 
-  test("working and waiting: the line, its tone and the light next to the name", async ({ page }) => {
+  test("working and waiting: the line, its tone and the signal next to the name", async ({ page }) => {
     const since = new Date(Date.now() - 4 * 60_000).toISOString();
     await page.route("**/api/agent-status", (route) =>
       route.fulfill({
@@ -56,16 +58,18 @@ test.describe("agent status line", () => {
     const scout = row(page, "Scout");
     await expect(scout.locator(".rail-status")).toHaveText("waiting for you · Deploy check");
     await expect(scout.locator(".rail-status")).toHaveClass(/\bwaiting\b/);
-    // Waiting shows as the red count from /api/attention, not as a light.
-    await expect(scout.locator("[data-ui=dot]")).toHaveCount(0);
+    // Waiting shows as the red count from /api/attention, not as a signal.
+    await expect(scout.locator(".kw-signal")).toHaveCount(0);
 
     const writer = row(page, "Writer");
     await expect(writer.locator(".rail-status")).toHaveText("working · Competitor summary +1 · 4m");
     await expect(writer.locator(".rail-status")).toHaveClass(/\bworking\b/);
-    await expect(writer.locator("[data-ui=dot]")).toHaveAttribute("data-tone", "working");
+    // The signal next to the name: something runs.
+    await expect(writer.locator(".kw-signal")).toHaveAttribute("data-state", "working");
+    await expect(writer.locator(".kw-signal")).toHaveAttribute("aria-label", "working");
 
     const fresh = row(page, "Fresh");
     await expect(fresh.locator(".rail-status")).toHaveText("Fresh description");
-    await expect(fresh.locator("[data-ui=dot]")).toHaveCount(0);
+    await expect(fresh.locator(".kw-signal")).toHaveCount(0);
   });
 });

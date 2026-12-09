@@ -2,10 +2,13 @@ import { Fragment, useState } from "react";
 import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
-import { Icon, Link, useFeatures } from "./shared";
+import { Link, useFeatures } from "./shared";
 import { usePlace } from "./place";
+import { TRIGGER_KINDS, kindsOf, specOf, useArtifacts } from "./artifacts";
+import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, Dot, IconButton, ListRow } from "./ui";
+import { Badge, Button, IconButton, ListRow } from "./ui";
+import { LiveSignal, Signal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 
 /**
@@ -23,11 +26,11 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
   const seg = chatPath.split("/").filter(Boolean);
   const at = (kind: string, slug?: string) =>
     seg[0] === kind && (slug === undefined || (seg[1] ? decodeURIComponent(seg[1]) : undefined) === slug);
-  // The workspace's two rows are one place: Home, and the same list filtered to its chats.
+  // The workspace is one row: Home, whether its overview is open or one of its chats (#/agents/chats…).
   const now = usePlace();
   const workspaceHere = now.place.kind === "workspace";
-  // Chats is the workspace's composer and conversations (#/agents/chats…); Home is its overview, which says what needs you.
-  const chatsHere = workspaceHere && seg[0] === "agents";
+  // A kind picked in the list stays picked from place to place: looking at tasks on Home and then in a project is looking at its tasks.
+  const withKind = (href: string): string => (now.kind && now.kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(now.kind) ? `${href}?kind=${encodeURIComponent(now.kind)}` : href);
   const [fold, setFold] = useFold();
   // What waits for you, counted on every row that leads there.
   const waiting = useAttention() ?? [];
@@ -55,26 +58,33 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
     if (await saveLayout({ ...projects.layout, sections: [...projects.layout.sections, { name, projects: [] }] })) setNewSection(name);
   };
 
-  /** One project's row: no sublinks; its agents are in the session picker, its apps, boards and decks in the project's overview and context. */
+  /**
+   * One project's row: its name on one line, as tall as a row of the list beside it. No sublinks (its agents are in the
+   * session picker, its apps, boards and decks in its overview) and no mark in front: every active project had the same
+   * folder, which said nothing and cost the name its width. Only one that is not active says so, after the name.
+   */
   const renderProject = (p: (typeof projectList)[number]) => {
     const busy = teamOf(p).map((a) => status?.[a.slug]).filter((s): s is AgentStatus => !!s);
     const working = busy.some((s) => s.working.length && !s.waiting.length);
     return (
       <ListRow
         size="sm"
-        href={`/projects/${encodeURIComponent(p.slug)}`}
+        href={withKind(`/projects/${encodeURIComponent(p.slug)}`)}
         active={at("projects", p.slug)}
         innerProps={{ "data-project": p.slug, title: p.goal ? `${p.title}: ${p.goal}` : p.title }}
-        leading={<span aria-hidden>{p.status === "done" ? "✅" : p.status === "paused" ? "⏸️" : p.status === "archived" ? "🗄️" : "📁"}</span>}
         title={p.title}
         titleExtra={
           <>
+            {p.status !== "active" && (
+              <span className="project-state flex-none text-xs" title={p.status} aria-label={p.status}>
+                {p.status === "done" ? "✅" : p.status === "paused" ? "⏸️" : "🗄️"}
+              </span>
+            )}
             <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title="waiting for you" />
-            {working && <Dot tone="working" title="an agent is working" />}
+            {/* An agent of the project is at work: the signal, and a check for a moment when it is through. */}
+            <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title="an agent is working" label={working ? "an agent is working" : undefined} />
           </>
         }
-        // The title only, on up to two lines; the goal is a tooltip here and leads the context column's overview.
-        titleLines={2}
       />
     );
   };
@@ -82,25 +92,18 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
   return (
     <nav className="rail" aria-label="Conversations">
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pt-2 pb-4">
-        {/* The workspace is a place too: its row, then its chats as a view of it. */}
+        {/* The workspace is one place and one row: Home. Its chats are the same list filtered (the chat glyph above it), so
+            a second row for them only doubled the first; what waits in them is counted here. */}
         <ListRow
-          href="/"
-          active={workspaceHere && !chatsHere}
-          leading={<Icon name="home" />}
+          href={withKind("/")}
+          active={workspaceHere}
+          leading={<Signal glyph="home" state="idle" bare tone="ink" size={24} className="text-fg-2" />}
           title="Home"
+          titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you in the workspace's chats" />}
           innerProps={{ title: "The workspace: what needs you, what happened, and everything in it" }}
         />
-        <div className="flex flex-col gap-0.5 pl-3">
-          <ListRow
-            size="sm"
-            href="/agents/chats?kind=chats"
-            active={chatsHere}
-            leading={<Icon name="chat" />}
-            title="Chats"
-            titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you" />}
-            innerProps={{ title: "Every chat of the workspace; start a new one with Ralv, the chief of staff" }}
-          />
-        </div>
+
+        <Triggers />
 
         {features.projects && (
           <Group
@@ -212,13 +215,59 @@ function Group({
   );
 }
 
-/** Beside an agent's name: the red count of what waits for you, or the pulse while it works. */
+/** Beside an agent's name: the red count of what waits for you, or its signal while it works (and a check for a moment when it is through). */
 function AgentMarks({ n, st }: { n: number; st?: AgentStatus }) {
   return (
     <>
       <Badge n={n} title="waiting for you" />
-      {!n && st?.working.length && !st.waiting.length ? <Dot tone="working" title="working" /> : null}
+      <LiveSignal glyph="chats" state={!n && st?.working.length && !st.waiting.length ? "working" : undefined} size={18} title="working" label={!n && st?.working.length && !st.waiting.length ? "working" : undefined} />
     </>
+  );
+}
+
+/**
+ * The triggers — routines, workflows, skills — as rows of the rail (see `TRIGGER_KINDS` in artifacts.tsx). They start something and hold no work, like the places and agents above and below them. A row is a way to
+ * the list, not a list itself (Lukas, 2026-12-09: "I want to see the routines in the second col not in the left
+ * sidebar"): it shows the place's routines (workflows, skills) in the list column, and pressed again gives the list
+ * back to everything. It says how many the place has and plays the signal of one that is going. A place that has
+ * no such kind (a channel has no routines) sends the row to the workspace's.
+ */
+function Triggers() {
+  const now = usePlace();
+  const { items } = useArtifacts(now.place);
+  const scope = kindsOf(now.place);
+  const NEW = `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`;
+  return (
+    <div className="mt-3 flex flex-col gap-0.5" role="group" aria-label="Triggers">
+      <span className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2" title="What starts something: a schedule, a workflow, a skill. The work they start is in the list.">
+        triggers
+      </span>
+      {TRIGGER_KINDS.map((kind) => {
+        const here = !scope || scope.has(kind);
+        const rows = here ? items.filter((i) => i.kind === kind) : [];
+        const active = here && now.kind === kind;
+        const going = rows.find((i) => i.signal === "waiting") ?? rows.find((i) => i.signal && i.signal !== "queued") ?? rows.find((i) => i.signal);
+        const t = specOf(kind);
+        // A new routine is defined beside the list, in the place you are in (a project's is the project's); workflows and skills are asked for in a chat.
+        const add = kind === "routines" && now.place.kind === "project" ? now.href({ kind, open: NEW }) : t.newHref;
+        return (
+          <div key={kind} className="group/sec relative" data-triggers={kind}>
+            <ListRow
+              size="sm"
+              href={here ? now.href({ kind: active ? undefined : kind, open: active || now.open?.startsWith(`${kind}:`) ? now.open : undefined }) : `/?kind=${kind}`}
+              active={active}
+              innerProps={{ title: active ? "show everything again" : `show the ${t.label.toLowerCase()} in the list` }}
+              leading={<LiveSignal calm glyph={kind} state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
+              title={t.label}
+              meta={here && <span className="section-count tabular-nums group-hover/sec:invisible group-focus-within/sec:invisible pointer-coarse:invisible">{rows.length}</span>}
+            />
+            <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/sec:opacity-100 group-focus-within/sec:opacity-100 pointer-coarse:opacity-100">
+              <IconButton size="sm" icon="add" label={t.newTitle ?? `new ${t.one.toLowerCase()}`} href={add} />
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

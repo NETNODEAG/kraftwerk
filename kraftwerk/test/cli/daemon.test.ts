@@ -100,6 +100,12 @@ describe("kraftwerk daemon", () => {
     assert.deepEqual(await slugs(), ["alpha", "beta"]);
     assert.equal((await get("/w/alpha/api/meta?probe=1")).body?.workspaceSlug, "alpha");
     assert.equal((await get("/w/beta/api/meta?probe=1")).body?.workspaceSlug, "beta");
+    // A workspace the daemon serves knows where the daemon's own page is: its logo leads there.
+    assert.equal((await get("/w/alpha/api/meta?probe=1")).body?.hub, `http://kraftwerk.localhost:${port}`);
+    // That page carries the logo: the K in dots, named Kraftwerk AI.
+    const home = await (await fetch(`http://127.0.0.1:${port}/`)).text();
+    assert.match(home, /<a class="brand" href="\/" title="Kraftwerk AI"><svg class="klogo"[^>]*aria-label="Kraftwerk AI">/);
+    assert.match(home, /<span>Kraftwerk AI<\/span>/);
     // Beta's own port answers for it too (an alias of the daemon).
     assert.equal((await get("/api/meta?probe=1", standalonePort)).body?.workspaceSlug, "beta");
     // Handing it over again changes nothing.

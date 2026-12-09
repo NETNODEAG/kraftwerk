@@ -33,7 +33,7 @@ test.describe("artifacts", () => {
   });
 
   test("lists what was made, filters by kind, searches, opens a row", async ({ page }) => {
-    await page.goto("/#/agents/chats?kind=chats");
+    await page.goto("/#/agents/chats");
     await page.locator(".rail a[href='#/']").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(page.locator(".rail a[href='#/']")).toHaveAttribute("aria-current", "page");
@@ -152,8 +152,10 @@ test.describe("artifacts", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Artifacts probe" })).toBeVisible();
     const tiles = page.getByRole("region", { name: "kinds" });
     await expect(tiles.getByRole("button", { name: "show only presentations" })).toBeVisible();
-    // Skills belong to the workspace, not to a project.
+    // Skills belong to the workspace, and every session in a project can use them: the rail's Skills row is there as on Home, the project's own stream has none (nor the strip: triggers are in the rail).
+    await expect(page.locator(".rail").getByRole("group", { name: "Triggers" }).getByRole("link", { name: /Skills/ })).toHaveAttribute("href", `#/projects/${PROJECT}?kind=skills`);
     await expect(tiles.getByRole("button", { name: "show only skills" })).toHaveCount(0);
+    await expect(page.locator(".artifact-row[data-artifact='skills']")).toHaveCount(0);
     const rows = page.locator(".artifact-row");
     await expect(rows.filter({ hasText: "Quarterly review" })).toBeVisible();
     // The contact is the workspace's, and the project does not link to it.
@@ -176,8 +178,8 @@ test.describe("artifacts", () => {
     const wf = { slug: "artifact-probe", name: "artifact-probe" };
     try {
     await page.goto("/#/");
-    const tiles = page.getByRole("region", { name: "kinds" });
-    await tiles.getByRole("button", { name: "show only workflows" }).click();
+    // Workflows are triggers: their row in the rail shows them in the list.
+    await page.locator(".rail").getByRole("group", { name: "Triggers" }).getByRole("link", { name: /Workflows/ }).click();
     await expect(page).toHaveURL(/kind=workflows/);
     const rows = page.locator(".artifact-row");
     await expect(rows.first()).toHaveAttribute("data-artifact", "workflows");
@@ -207,10 +209,12 @@ test.describe("artifacts", () => {
     seed(ids[1], "live batch", [], new Date().toISOString());
     try {
       await page.goto("/#/");
-      // The tiles come in groups: what you work with, what came out (workflow runs among it), what the agents know.
+      // The strip comes in groups: what you work with, what came out, what the agents know. It holds the work: chats and workflow runs lead, and the triggers (routines, workflows, skills) are in the rail.
       const tiles = page.getByRole("region", { name: "kinds" });
-      await expect(tiles.getByRole("group", { name: "Create" }).getByRole("button", { name: "show only workflows" })).toBeVisible();
-      await expect(tiles.getByRole("group", { name: "Results" }).getByRole("button", { name: "show only workflow runs" })).toBeVisible();
+      const order = await tiles.locator("button[aria-pressed]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      expect(order.slice(0, 2)).toEqual(["show only chats", "show only workflow runs"]);
+      for (const kind of ["routines", "workflows", "skills"]) expect(order).not.toContain(`show only ${kind}`);
+      await expect(tiles.getByRole("group", { name: "Create" }).getByRole("button", { name: "show only workflow runs" })).toBeVisible();
       await expect(tiles.getByRole("group", { name: "Results" }).getByRole("button", { name: "show only presentations" })).toBeVisible();
       await expect(tiles.getByRole("group", { name: "Context" }).getByRole("button", { name: "show only knowledge" })).toBeVisible();
 
@@ -218,14 +222,23 @@ test.describe("artifacts", () => {
       const rows = page.locator(".artifact-row");
       const live = rows.filter({ hasText: "live batch" });
       await expect(live).toHaveAttribute("data-live", "working");
+      // Its tile is the run's signal: how far it is where its steps are known, working otherwise.
+      await expect(live.locator(".kw-signal")).toHaveAttribute("data-glyph", "runs");
+      await expect(live.locator(".kw-signal")).toHaveAttribute("data-state", /^(progress|working)$/);
       await expect(page.locator(".artifact-row[data-live]").first()).toBeVisible();
-      await expect(page.getByRole("region", { name: "everything" })).toContainText("Now");
-      await expect(rows.filter({ hasText: "finished batch" })).not.toHaveAttribute("data-live");
+      // The stream is divided by time: what is going on now first, then the day things last changed.
+      await expect(page.locator(".list-day").first()).toHaveText("Now");
+      await expect(page.locator(".list-day").nth(1)).toHaveText(/^(Recent|Today|Yesterday|This week|Older)$/);
+      // Of what a workflow started, the newest run has the row: the earlier one is behind the runs filter.
+      await expect(rows.filter({ hasText: "finished batch" })).toHaveCount(0);
 
       await tiles.getByRole("button", { name: "show only workflow runs" }).click();
       await expect(page).toHaveURL(/kind=runs/);
       await expect(rows.first()).toContainText("live batch");
-      await expect(rows.filter({ hasText: "finished batch" })).toContainText("Ran ");
+      await expect(rows.filter({ hasText: "finished batch" })).not.toHaveAttribute("data-live");
+      // One that went through says only when, and its glyph is at rest.
+      await expect(rows.filter({ hasText: "finished batch" })).toHaveText(/Workflow run.*(just now|\d+[mhd]|\d\d-\d\d)\s*$/);
+      await expect(rows.filter({ hasText: "finished batch" }).locator(".kw-signal")).toHaveAttribute("data-state", "idle");
       await rows.filter({ hasText: "finished batch" }).click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "stream-probe" })).toBeVisible();
@@ -262,7 +275,7 @@ test.describe("artifacts", () => {
     writeFileSync(path.join(dir, "SKILL.md"), "---\nname: artifact-skill\ndescription: writes the weekly digest\n---\n# Digest\n\nCollect the week's runs.\n");
     try {
       await page.goto("/#/");
-      await page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only skills" }).click();
+      await page.locator(".rail").getByRole("group", { name: "Triggers" }).getByRole("link", { name: /Skills/ }).click();
       await expect(page).toHaveURL(/kind=skills/);
       const row = page.locator(".artifact-row", { hasText: "/artifact-skill" });
       await expect(row).toContainText("writes the weekly digest");
@@ -328,15 +341,15 @@ test.describe("artifacts", () => {
     page.on("dialog", (d) => void d.accept());
     try {
       await page.goto("/#/");
-      const tiles = page.getByRole("region", { name: "kinds" });
-      await tiles.getByRole("button", { name: "show only routines" }).click();
+      const triggers = page.locator(".rail").getByRole("group", { name: "Triggers" });
+      await triggers.getByRole("link", { name: /Routines/ }).click();
       await expect(page).toHaveURL(/kind=routines/);
       const preview = page.getByRole("complementary", { name: "Preview" });
 
-      // The agent's own routine: who it asks, when next — and edited right here, without the agent's profile.
+      // The agent's own routine: who it asks, how long until it fires — and edited right here, without the agent's profile.
       const own = page.locator(".artifact-row", { hasText: "Night watch" });
       await expect(own).toContainText("🦉 Routine Owner");
-      await expect(own).toContainText("next");
+      await expect(own).toHaveText(/(in \d+[mhd]|now)\s*$/);
       await own.click();
       await expect(preview.getByRole("heading", { level: 2, name: "Night watch" })).toBeVisible();
       await expect(preview.getByRole("textbox", { name: /prompt/ })).toHaveValue("Look over the logs.");
@@ -368,7 +381,7 @@ test.describe("artifacts", () => {
       await expect.poll(async () => JSON.stringify(await (await request.get("/api/attention")).json())).not.toContain("routine-owner/chat");
 
       // + makes one of the workspace's own: in the artifacts-probe project, for the agent.
-      await tiles.getByRole("link", { name: "new routine" }).click();
+      await triggers.getByRole("link", { name: "new routine" }).click();
       await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
       await preview.getByRole("textbox", { name: "name" }).fill("Weekly digest");
       await preview.getByRole("textbox", { name: /prompt/ }).fill("Summarize the week.");
@@ -421,8 +434,8 @@ test.describe("artifacts", () => {
       await tiles.getByRole("button", { name: "show only chats" }).click();
       await expect(page).toHaveURL(/kind=chats/);
       await expect(page.locator(".artifact-row:not([data-artifact='chats'])")).toHaveCount(0);
-      // Home filtered to its chats is still Home; the rail's Chats row is the same list with Ralv's composer.
-      await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/");
+      // Home filtered to its chats is still Home: the rail has one row for the workspace.
+      await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/?kind=chats");
 
       // A chat row opens the conversation in the chat column; the list and its filter stay.
       const row = page.locator(".artifact-row", { hasText: "Plan the offsite" });

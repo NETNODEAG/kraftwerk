@@ -191,7 +191,8 @@ export function SortableProjects({
               >
                 <Icon name="chevron_right" className={cn("ms-sm flex-none text-[15px] transition-transform", !folded && "rotate-90")} />
                 <span className="min-w-0 truncate">{name}</span>
-                <span className="font-normal tabular-nums opacity-70">{n}</span>
+                {/* How many it holds is only news while they are folded away. */}
+                {folded && <span className="section-count font-normal tabular-nums opacity-70">{n}</span>}
               </button>
               <span className="flex items-center opacity-0 transition-opacity group-hover/sec:opacity-100 group-focus-within/sec:opacity-100 pointer-coarse:opacity-100">
                 <IconButton size="sm" icon="edit" label={`rename section ${name}`} onClick={() => setRenaming(name)} />

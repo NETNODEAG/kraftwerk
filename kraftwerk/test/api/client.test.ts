@@ -43,6 +43,8 @@ describe("client", () => {
   it("calls a route by name and returns its result", async () => {
     const meta = await api.call("meta.get", { query: { probe: true } });
     assert.equal(meta.workspaceRoot, fx.root);
+    // Served on its own, not by a daemon: there is no page of all workspaces to name (test/cli/daemon.test.ts has the other case).
+    assert.equal(meta.hub, undefined);
     const created = await api.call("knowledge.create", { body: { name: "client-made" } });
     assert.ok(created);
     assert.match(JSON.stringify(await api.call("knowledge.list")), /client-made/);

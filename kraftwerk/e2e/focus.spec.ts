@@ -117,6 +117,8 @@ test.describe("focus mode", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`open=workflows%3A${WF}$`));
     await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
+    // The workflow's row (the rail's Workflows shows them in the list) leads to the chat about it.
+    await page.locator(".rail").getByRole("group", { name: "Triggers" }).getByRole("link", { name: /Workflows/ }).click();
     await page.locator(`.artifact-row[data-key='workflows:${WF}']`).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?.*open=workflows%3A${WF}`));
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText("add a review step");

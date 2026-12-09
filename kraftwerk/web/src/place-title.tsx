@@ -61,7 +61,7 @@ export function PlaceTitle({
     place.kind === "workspace"
       ? `${workspace.icon ? `${workspace.icon} ` : ""}${workspace.name || "workspace"}`
       : place.kind === "project"
-        ? `📁 ${project?.title ?? place.slug}`
+        ? (project?.title ?? place.slug)
         : place.kind === "agent"
           ? `${agent?.emoji ? `${agent.emoji} ` : ""}${agent?.name ?? place.slug}`
           : `#${place.slug}`;
@@ -76,7 +76,7 @@ export function PlaceTitle({
           ? [`${home}/edit`, "edit the channel"]
           : ["/settings", "workspace settings"];
   return (
-    <div className="space-title flex min-w-0 items-center gap-2">
+    <div className="space-title group/title flex min-w-0 items-center gap-2">
       {drawer && (
         // nav-drawer: the tests open the drawer by it. Not on a phone, whose bar at the bottom picks the column.
         <IconButton size="sm" icon="menu" label="open the places" title="places and what they hold" aria-expanded={drawer.open} className="nav-drawer flex-none max-[800px]:hidden" onClick={drawer.toggle} />
@@ -101,7 +101,8 @@ export function PlaceTitle({
           </Link>
         </h1>
         {/* ctx-edit: the tests open the editor by it. */}
-        <Link href={editHref} className={cn(HEAD_BUTTON, "ctx-edit text-fg-2")} title={editTitle} aria-label={editTitle}>
+        {/* The name has the row: a project's folder said nothing (as in the rail), and the pencil shows when the row is pointed at or focused. */}
+        <Link href={editHref} className={cn(HEAD_BUTTON, "ctx-edit text-fg-2 opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100")} title={editTitle} aria-label={editTitle}>
           <Icon name="edit" className="ms-sm" />
         </Link>
         {place.kind !== "channel" && (

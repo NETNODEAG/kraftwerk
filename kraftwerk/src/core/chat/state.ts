@@ -4,8 +4,9 @@ import { getAgent } from "../agents.js";
 import { getProject } from "../projects.js";
 import { dismissKey, type DiagnoseRef } from "../notifications.js";
 import type { ChatBackend } from "./backend.js";
-import type { Author, ChatAgentId, ChatEvent, ChatMeta, ChatScope, ElicitationAnswer, StoredChatEvent } from "./types.js";
+import type { Author, ChatActivity, ChatAgentId, ChatEvent, ChatMeta, ChatScope, ElicitationAnswer, StoredChatEvent } from "./types.js";
 import { appendEvent, readEvents, readMeta, writeMeta } from "./store.js";
+import { activityOf } from "./activity.js";
 
 /**
  * A chat's live state: its seats (one agent process each), the events in
@@ -48,6 +49,11 @@ export interface ChatState {
   pendingInfo: Map<string, { kind: "approval" | "question"; title: string; since: string; options?: Array<{ optionId: string; name: string; kind?: string }> }>;
   /** Serializes appendEvent calls so events.jsonl stays ordered. */
   writeChain: Promise<void>;
+  /** What the agent did last in the turn that runs (`noteActivity`); says nothing once no seat is busy. */
+  activity?: ChatActivity;
+  /** When a change of `activity` was last announced, and the announcement that is still due. */
+  activityTold?: number;
+  activityTimer?: ReturnType<typeof setTimeout>;
 }
 
 export const MAIN = "main";
@@ -282,8 +288,59 @@ export function emit(state: ChatState, ev: ChatEvent, from?: Author): StoredChat
     .catch(() => {});
   for (const fn of state.subscribers) fn(stored);
   // What a list shows about a chat (busy, waiting for you) changed: live watches re-evaluate.
-  if (STATUS_EVENTS.has(ev.type)) changed();
+  if (STATUS_EVENTS.has(ev.type)) {
+    // Told with the status itself: no announcement of its own.
+    state.activity = activityOf(ev) ?? state.activity;
+    changed();
+  } else noteActivity(state, ev);
   return stored;
+}
+
+/** The name a chat gets from its first message, until something better is known: the message on one line, cut at 80 characters. */
+export const titleFromMessage = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 80);
+
+/**
+ * The agent named its session: that is the chat's title while nobody chose
+ * one — the chat still carries the start of its first message (or nothing),
+ * or an earlier title of the agent's. A title a person typed, a routine's,
+ * a task's or a channel's stays.
+ */
+export function agentTitled(state: ChatState, title: string): void {
+  const clean = titleFromMessage(title);
+  const { meta } = state;
+  if (!clean || clean === meta.title || meta.scope.kind === "channel") return;
+  const first = state.events.find((e) => e.type === "user_message");
+  const byDefault = !meta.title || (first?.type === "user_message" && meta.title === titleFromMessage(first.text));
+  if (!byDefault && meta.titledBy !== "agent") return;
+  meta.title = clean;
+  meta.titledBy = "agent";
+  void writeMeta(meta).catch(() => {});
+  changed();
+}
+
+/** Activity changes are announced to the lists at most this often per chat: an agent can go from thought to text to tool many times a second. */
+const ACTIVITY_EVERY_MS = 700;
+
+/**
+ * Keep `state.activity` with the events and tell the lists when it changed
+ * — not on every chunk: only when the kind of work changes, and then at
+ * most every ACTIVITY_EVERY_MS (the last change is told when that time is
+ * up, so a list never keeps an activity that has passed).
+ */
+function noteActivity(state: ChatState, ev: ChatEvent): void {
+  const next = activityOf(ev);
+  if (!next || next === state.activity) return;
+  state.activity = next;
+  if (state.activityTimer) return;
+  const wait = (state.activityTold ?? 0) + ACTIVITY_EVERY_MS - Date.now();
+  const tell = (): void => {
+    state.activityTimer = undefined;
+    state.activityTold = Date.now();
+    changed();
+  };
+  if (wait <= 0) return tell();
+  state.activityTimer = setTimeout(tell, wait);
+  state.activityTimer.unref?.();
 }
 
 /** Events that change a chat's state as lists show it — not the streamed text in between. */

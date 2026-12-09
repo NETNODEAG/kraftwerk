@@ -6,7 +6,10 @@
 // "make workflow <slug>", "read workflow <slug>", "refine workflow <slug>" and
 // "make bundle <name> quietly" write (or only name) files in the session's
 // folder, the way an agent's tools would: what a turn links to its chat
-// (core/chat/things.ts).
+// (core/chat/things.ts). "think, run and ask" reasons, starts a tool and then
+// asks for the permission: a turn that stays open mid-work, for what a list
+// says an agent is doing (core/chat/state.ts activityOf). `call this chat
+// "<title>"` names the session, as an agent does on its own.
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -47,6 +50,11 @@ agent({ name: "fake-acp-agent" })
     } else if (/where is temp/i.test(text)) {
       // What the process was handed for scratch, and whether the prompt briefed it (core/temp.ts).
       said = `temp: ${process.env.KRAFTWERK_TEMP ?? ""}|${process.env.TMPDIR ?? ""}|${/## Temporary files/.test(text) ? "briefed" : "unbriefed"}`;
+    } else if (/call this chat "([^"]+)"/.test(text)) {
+      // The agent names its own session, the way claude does a few seconds into a first turn (core/chat/state.ts agentTitled).
+      const title = /call this chat "([^"]+)"/.exec(text)[1];
+      await client.notify(methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "session_info_update", title } });
+      said = `named: ${title}`;
     } else if (/which model/i.test(text)) {
       said = `model: ${model}`;
     } else if (/(make|read|refine) workflow ([a-z0-9-]+)/.test(text)) {
@@ -76,6 +84,11 @@ agent({ name: "fake-acp-agent" })
       });
       said = `answer: ${JSON.stringify(r ?? null)}`;
     } else {
+      if (/think, run and ask/i.test(text)) {
+        const update = (u) => client.notify(methods.client.session.update, { sessionId: params.sessionId, update: u });
+        await update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "what to install" } });
+        await update({ sessionUpdate: "tool_call", toolCallId: `r${Date.now()}`, title: "npm view", kind: "execute", status: "in_progress" });
+      }
       const r = await client.request(methods.client.session.requestPermission, {
         sessionId: params.sessionId,
         toolCall: { toolCallId: `t${Date.now()}`, title: "Run npm install", kind: "execute", status: "pending" },

@@ -18,6 +18,8 @@ import { Button, cn, Dot, EmptyState, Eyebrow, type DotTone } from "../ui";
 import { pendingFrom, useSpeaker } from "./helpers";
 import { sameAuthor, toBlocks, type Block } from "./blocks";
 import { PermissionCard, QuestionCard } from "./asks";
+import { lastActivity } from "../../../src/core/chat/activity";
+import { Signal } from "../signal";
 
 const ACTIVITY_KINDS = new Set(["tool", "thought", "subagent", "task", "files"]);
 
@@ -90,16 +92,19 @@ export function Thread({
       })}
       {busy && waitingFrom !== undefined && (
         // A turn that stopped for an approval or a question is not working: it waits for you.
-        <div className="chat-working waiting flex animate-breathe items-center gap-2 text-xs font-semibold text-bad">
-          <Dot tone="bad" /> {speaker(waitingFrom ?? undefined)} is waiting for you
+        <div className="chat-working waiting flex items-center gap-2 text-xs font-semibold text-bad">
+          <Signal glyph="chats" state="waiting" size={20} /> <span className="animate-breathe">{speaker(waitingFrom ?? undefined)} is waiting for you</span>
         </div>
       )}
       {busy && waitingFrom === undefined && (
-        <div className="chat-working flex animate-breathe items-center gap-2 text-xs text-fg-2">
-          <Dot tone="working" />{" "}
-          {channel && working?.length
-            ? working.map((w) => `${agentMap?.get(w)?.emoji ?? ""} @${w}`).join(", ") + (working.length === 1 ? " is working…" : " are working…")
-            : `${speaker()} is working…`}
+        <div className="chat-working flex items-center gap-2 text-xs text-fg-2">
+          {/* What the agent is doing right now, read off the events as they come in. */}
+          <Signal glyph="chats" state={lastActivity(events)} size={20} />{" "}
+          <span className="animate-breathe">
+            {channel && working?.length
+              ? working.map((w) => `${agentMap?.get(w)?.emoji ?? ""} @${w}`).join(", ") + (working.length === 1 ? " is working…" : " are working…")
+              : `${speaker()} is working…`}
+          </span>
         </div>
       )}
     </div>

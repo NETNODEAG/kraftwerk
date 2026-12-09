@@ -38,10 +38,23 @@ export interface ChatPerson {
 /** Who produced an event. Absent on single-agent chats (the one human, the one agent). */
 export type Author = { kind: "human"; name: string } | { kind: "agent"; slug: string };
 
+/**
+ * What an agent is doing mid-turn, as a list shows it: thinking (the turn
+ * began, or it reasons), working (a tool or a subagent runs) or writing
+ * (its answer streams). Live state only, read from the events as they pass.
+ */
+export type ChatActivity = "thinking" | "working" | "writing";
+
 export interface ChatMeta {
   id: string;
   agent: ChatAgentId;
   title: string;
+  /**
+   * Set while the title is the one the agent gave its own session (a short
+   * line it generates once it has read the first message): a later one
+   * replaces it. Gone once a person renames the chat.
+   */
+  titledBy?: "agent";
   cwd: string;
   scope: ChatScope;
   /** Slug of the vibeable open in this chat's preview pane (cwd is its folder while set). */

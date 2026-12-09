@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { ChatMeta } from "./types";
+import type { ChatActivity, ChatMeta } from "./types";
+import { LiveSignal, type SignalState } from "./signal";
 import { api, useApi } from "./api";
 import { Icon, navigate } from "./shared";
-import { cn, Dot, Popover, MenuItem } from "./ui";
+import { cn, Popover, MenuItem } from "./ui";
 
 /**
  * Pieces of a conversation context's sessions (a project, an agent, Ralv):
@@ -12,7 +13,14 @@ import { cn, Dot, Popover, MenuItem } from "./ui";
  * overview with the composer and the recents is `SessionHome`.
  */
 
-export type Session = ChatMeta & { busy: boolean; awaitingApproval?: boolean };
+export type Session = ChatMeta & { busy: boolean; awaitingApproval?: boolean; activity?: ChatActivity };
+
+/** What a chat's signal shows while something is going on in it: it waits for you, or what its agent is doing. Undefined at rest. */
+export const chatSignal = (c: { busy: boolean; awaitingApproval?: boolean; activity?: ChatActivity }): SignalState | undefined =>
+  c.awaitingApproval ? "waiting" : c.busy ? (c.activity ?? "thinking") : undefined;
+/** The same in words, for a tooltip and a screen reader. */
+export const chatSignalTitle = (c: { busy: boolean; awaitingApproval?: boolean; activity?: ChatActivity }): string | undefined =>
+  c.awaitingApproval ? "waiting for you" : c.busy ? (c.activity ?? "thinking") : undefined;
 
 /** The crumb's right end: the open chat puts its own actions there (`StripEnd`). */
 const STRIP_END_ID = "kw-strip-end";
@@ -93,7 +101,8 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
                 toggle();
               }}
             >
-              {c && (c.busy || c.awaitingApproval) && <Dot tone={c.awaitingApproval ? "bad" : "working"} title={c.awaitingApproval ? "waiting for your approval" : "working"} />}
+              {/* The chat's window: what its agent is doing, a check when it is through, the bubble dimmed at rest. */}
+              {c && <LiveSignal glyph="chats" state={chatSignal(c)} rest="idle" size={24} title={chatSignalTitle(c)} label={chatSignalTitle(c)} />}
               {c?.scope.kind === "channel" && <Icon name="forum" className="ms-sm text-fg-2" />}
               <span className="truncate">{title || "…"}</span>
               <Icon name="expand_more" className="ms-sm flex-none text-fg-2" />

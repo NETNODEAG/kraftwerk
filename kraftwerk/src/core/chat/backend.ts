@@ -33,6 +33,8 @@ export interface BackendHooks {
   ): Promise<string | null>;
   /** The agent asks the user a question (form); resolves with the answer, or a decline/cancel. */
   askElicitation(message: string, fields: ElicitationField[]): Promise<ElicitationAnswer>;
+  /** The agent named its session (ACP `session_info_update`): a short title it generated from the conversation. */
+  titled?(title: string): void;
 }
 
 /**

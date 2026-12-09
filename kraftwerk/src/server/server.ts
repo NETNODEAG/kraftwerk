@@ -1,3 +1,4 @@
+import { logoSvg } from "../core/logo.js";
 import { promises as fs } from "node:fs";
 import { log } from "../core/log.js";
 import http from "node:http";
@@ -406,7 +407,9 @@ const NAV_STYLE =
   `.shell{display:flex;min-height:100dvh}.shell main{flex:1 1 0;min-width:0;max-width:1280px;margin:0 auto;--top:20px;padding:20px 28px 32px}` +
   `.nav{position:sticky;top:0;flex:none;display:flex;flex-direction:column;gap:2px;width:236px;height:100dvh;padding:16px 12px 14px;overflow-y:auto;background:var(--s1);border-right:1px solid var(--line)}` +
   `.nav .brand{display:flex;align-items:center;gap:9px;padding:2px 10px 16px;font-size:17px;font-weight:650;letter-spacing:-.02em;color:var(--text);text-decoration:none}` +
-  `.nav .brand i{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;font-style:normal;font-size:13px;color:var(--on-accent);background:var(--accent)}` +
+  // The logo (core/logo.ts): the K in dots, as in a workspace's top bar. While something works in any workspace, light sweeps across it.
+  `.nav .brand .klogo{flex:none;display:block}.nav .brand.live .klogo .on{animation:ksweep 1.8s ease-in-out infinite;animation-delay:calc(var(--d)*-1.8s)}` +
+  `@keyframes ksweep{0%,100%{opacity:1}50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.nav .brand.live .klogo .on{animation:none}}` +
   `.nav .item{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:13.5px;font-weight:550;color:var(--text2);text-decoration:none;white-space:nowrap}` +
   `.nav .item svg{flex:none;opacity:.85}.nav .item:hover{color:var(--text);background:var(--s2)}.nav .item[aria-current=page]{color:var(--text);background:var(--s2)}.nav .item[aria-current=page] svg{color:var(--accent);opacity:1}.nav .item:focus-visible,.newbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}` +
   `.nav .lab{margin:18px 10px 6px;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--text2)}.nav .grp{display:flex;flex-direction:column;gap:2px}` +
@@ -452,7 +455,7 @@ const NAV_SECTIONS: [tab: string, label: string, icon: string, badge: string][] 
 function hubNav(at: "home" | "doctor", version: string): string {
   const plus = navIcon(`<path d="M12 5v14M5 12h14"/>`);
   return (
-    `<aside class="nav" aria-label="kraftwerk"><a class="brand" href="/"><i>⚡</i><span>kraftwerk</span></a>` +
+    `<aside class="nav" aria-label="Kraftwerk AI"><a class="brand" href="/" title="Kraftwerk AI">${logoSvg(28)}<span>Kraftwerk AI</span></a>` +
     (at === "home"
       ? `<button type="button" class="newbtn" id="newws" aria-expanded="false" aria-controls="create">${plus}New workspace</button>`
       : `<a class="newbtn" href="/#new">${plus}New workspace</a>`) +
@@ -560,6 +563,10 @@ const digest = () => {
   let dropped = false;
   for (const k in mem.hidden) if (A.workspaces[k.split("|")[0]] && !there.has(k)) { delete mem.hidden[k]; dropped = true; }
   if (dropped) keep();
+  // The logo is this kraftwerk's pulse: it moves while something works in any of its workspaces.
+  const atWork = Object.values(per).reduce((n, p) => n + p.working, 0);
+  const brand = document.querySelector(".nav .brand");
+  if (brand) { brand.classList.toggle("live", atWork > 0); brand.title = "Kraftwerk AI · " + (atWork ? atWork + " at work" : "all quiet"); }
 };
 
 // Nothing typed: the workspaces, the busiest first, the stopped ones behind their fold.

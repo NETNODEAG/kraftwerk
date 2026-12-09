@@ -426,6 +426,8 @@ export async function startAcpBackend(
     sessionUpdate(params: SessionNotification): void {
       // Nothing but the session being opened can speak before its id is known.
       const opening = !sessionId && params.update.sessionUpdate === "available_commands_update";
+      // The name the agent gives its own session (claude writes one a few seconds into the first turn): the chat's, until a person names it.
+      if (params.update.sessionUpdate === "session_info_update" && params.sessionId === sessionId && typeof params.update.title === "string") hooks.titled?.(params.update.title);
       const ev = translateUpdate(opening ? params.sessionId : sessionId, params);
       if (!ev) return;
       if (ev.type === "commands") {

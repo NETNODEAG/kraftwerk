@@ -25,8 +25,21 @@ test.describe("rail folding", () => {
     await page.goto("/#/projects/fold-alpha");
     const row = page.locator(".rail a[data-project='fold-alpha']");
     await expect(row).toHaveAttribute("aria-current", "page");
+    // Its name and nothing in front of it (every active project carried the same folder), on one line as tall as a row of the list.
+    await expect(row).toHaveText("fold-alpha");
+    await expect(row).not.toContainText("📁");
+    await expect(row.locator(".project-state")).toHaveCount(0);
+    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(32);
     await expect(page.locator(".rail [data-nested]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(expand|collapse) fold-/ })).toHaveCount(0);
+    // The title above the list is the name too, without the folder; its pencil shows when the row is pointed at.
+    const title = page.locator(".space-title");
+    await expect(title.locator(".project-home-link")).toHaveText("fold-alpha");
+    const pencil = title.locator(".ctx-edit");
+    await page.mouse.move(0, 0);
+    await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(0);
+    await title.hover();
+    await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
     await page.goto("/#/projects/fold-alpha/chat/new");
     await page.getByRole("button", { name: "session with" }).click();
     await expect(page.getByRole("menuitemradio", { name: /Fold Helper/ })).toBeVisible();

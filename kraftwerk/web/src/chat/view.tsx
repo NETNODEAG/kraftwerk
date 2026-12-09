@@ -124,7 +124,7 @@ export function ChatThread({
       : "";
   }, [meta, events]);
 
-  // Browser tab: "<agent> · <agent description> · <session> — <project>".
+  // Browser tab: "<session> · <who> — <workspace>": what tells this tab from the next comes first (shared.tsx applyTitle).
   useEffect(() => {
     if (!meta) return;
     if (channel) {
@@ -132,9 +132,9 @@ export function ChatThread({
       return () => setPageTitle("");
     }
     const who = agentName ?? (meta.scope.kind === "agent" ? meta.scope.slug : meta.agent);
-    setPageTitle([who, agentDescription, title || "new chat"].filter(Boolean).join(" · "));
+    setPageTitle([title || "new chat", who].filter(Boolean).join(" · "));
     return () => setPageTitle("");
-  }, [meta, title, agentName, agentDescription, channel]);
+  }, [meta, title, agentName, channel]);
 
   if (gone) return <EmptyState icon="chat_error">chat not found</EmptyState>;
   if (!meta) return <EmptyState>loading…</EmptyState>;
