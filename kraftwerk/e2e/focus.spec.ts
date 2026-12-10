@@ -161,7 +161,7 @@ test.describe("focus mode", () => {
     await expect(chat.locator(".chat-thread")).toContainText(`/${SKILL} probe it`);
   });
 
-  test("a run and a workspace board are focus pages too; a kind's bare address is a list, never a thing", async ({ page, request }) => {
+  test("a run is a focus page too, a board is a place with the rail beside it; a kind's bare address is a list, never a thing", async ({ page, request }) => {
     await page.goto(`/#/runs/${RUN}`);
     const bar = page.getByRole("navigation", { name: "Focus mode" });
     await expect(bar).toContainText("Workflow run");
@@ -179,11 +179,16 @@ test.describe("focus mode", () => {
     await request.put("/api/settings", { data: { boards: { enabled: true } } });
     try {
       expect((await request.post("/api/boards", { data: { title: "Focus desk", slug: "focus-desk" } })).status()).toBe(201);
+      // A board is no focus page: it is a place of the rail, which stays beside its columns.
       await page.goto("/#/boards/focus-desk");
-      await expect(bar).toContainText("Board");
+      await expect(bar).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Board Focus desk" }).getByRole("heading", { name: "Focus desk" })).toBeVisible();
-      await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
-      await expect(page.getByRole("region", { name: "agent chat" })).toBeVisible();
+      await expect(page.locator(".rail")).toBeVisible();
+      // The chat about the board is asked for: a board is looked at first.
+      await expect(page.getByRole("region", { name: "agent chat" })).toHaveCount(0);
+      await page.getByRole("region", { name: "Board Focus desk" }).getByRole("button", { name: "chat", exact: true }).click();
+      await expect(page.getByRole("region", { name: "agent chat" }).getByRole("textbox", { name: "what to do with it" })).toBeVisible();
+      for (const col of ["Todo", "Review"]) await expect(page.getByRole("region", { name: col, exact: true })).toBeVisible();
     } finally {
       await request.delete("/api/boards/focus-desk");
       await request.put("/api/settings", { data: { boards: { enabled: false } } });

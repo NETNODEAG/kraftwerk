@@ -95,6 +95,35 @@
 .shell.cols[data-pane="thing"] > .ctx { grid-column: chat-start / ctx-end; border-radius: var(--radius); }
 .shell.cols[data-pane="thing"] > .ctx::before { display: none; }
 
+/*
+ * A board is up (data-pane="board", app.tsx): a place of the rail. Its columns take everything beside the rail —
+ * the title row too, a board has its own head — and the task open on it is a panel beside them (boards.tsx).
+ * The list, the chat and what is beside it wait under it as they were.
+ */
+.col-board { display: none; }
+.shell.cols[data-pane="board"] > .col-board { display: flex; gap: 14px; grid-column: title-start / ctx-end; grid-row: 1 / -1; }
+/* !important: the title row's own display is a utility, in a layer above this file's. */
+.shell.cols[data-pane="board"] > .space-title { display: none !important; }
+.shell.cols[data-pane="board"] > .col-list,
+.shell.cols[data-pane="board"] > .col-chat,
+.shell.cols[data-pane="board"] > .ctx { display: none; }
+.board-main { display: flex; flex: 1 1 0; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.board-task {
+  display: flex;
+  flex: 0 0 clamp(400px, 42%, 640px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+@media (max-width: 1099px) {
+  /* Little room for both: the task takes most of it, the board's first column stays at its left. */
+  .board-task { flex-basis: min(560px, 78%); }
+}
+
 /* The conversation and its context are one framed panel, divided by a line. */
 .col-chat {
   position: relative;
@@ -253,6 +282,15 @@ body.kw-resizing iframe { pointer-events: none; }
   .shell.cols[data-focus="list"] > .col-list { display: flex; }
   .shell.cols[data-focus="chat"] > .col-chat { display: flex; }
   .shell.cols[data-focus="context"] > .ctx:not([hidden]) { display: flex; }
+  /* A board on a phone: its columns, or the open task, one at a time (the bar at the bottom picks). */
+  .shell.cols[data-pane="board"] > .col-board { grid-area: main; grid-row: auto; grid-column: auto; }
+  .shell.cols[data-pane="board"] > .col-list,
+  .shell.cols[data-pane="board"] > .col-chat,
+  .shell.cols[data-pane="board"] > .ctx:not([hidden]) { display: none; }
+  .shell.cols[data-pane="board"][data-focus="side"] > .col-board { display: none; }
+  .shell.cols[data-pane="board"][data-focus="context"] .board-main:not(:only-child) { display: none; }
+  .shell.cols[data-pane="board"]:not([data-focus="context"]) .board-task { display: none; }
+  .board-task { flex: 1 1 auto; }
   .session-home { margin-block: 0; padding: 16px 12px 32px; }
   .shell.cols .place-head { flex: 1 1 auto; max-width: none; }
   .col-chat, .ctx { border-right: 1px solid var(--line); border-radius: var(--radius); }

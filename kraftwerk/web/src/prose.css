@@ -45,3 +45,26 @@
 .md-body th { background: color-mix(in srgb, var(--text) 5%, transparent); }
 .md-body hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--line); }
 .md-body img { max-width: 100%; }
+
+/*
+ * A task as read (boards.tsx). Its description's checklist is ticked in
+ * place, so the boxes stand where the bullets were; the block that says
+ * where the task stands is a shade off the page it is on, whichever that is;
+ * the history's marks hang on one line.
+ */
+.task-read > :last-child { margin-bottom: 0; }
+.task-read li:has(> input[type="checkbox"]),
+.task-read li:has(> p:first-child > input[type="checkbox"]) { margin-left: -1.5em; list-style: none; }
+.task-read input[type="checkbox"] { margin: 0 0.55em 0 0; vertical-align: -1.5px; cursor: pointer; }
+.task-step code { padding: 1px 4px; border-radius: 4px; background: var(--surface-2); font-size: 0.92em; }
+.task-standing { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1)); }
+.task-entry { position: relative; }
+.task-entry:has(+ .task-entry)::before {
+  position: absolute;
+  top: 38px;
+  bottom: -6px;
+  left: 13.5px;
+  width: 1px;
+  background: var(--line);
+  content: "";
+}

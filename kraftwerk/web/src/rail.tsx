@@ -2,9 +2,9 @@ import { Fragment, useState } from "react";
 import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
-import { Link, useFeatures } from "./shared";
+import { Link, useFeatures, type BoardUp } from "./shared";
 import { usePlace } from "./place";
-import { TRIGGER_KINDS, kindsOf, specOf, useArtifacts } from "./artifacts";
+import { RAIL_KINDS, TRIGGER_KINDS, kindsOf, specOf, useArtifacts } from "./artifacts";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
 import { SortableProjects, freshSectionName } from "./rail-sort";
 import { Badge, Button, IconButton, ListRow } from "./ui";
@@ -17,7 +17,7 @@ import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
  * agent, each a link into the routes the screens already answer. It
  * replaces the roster sidebars those screens carry (shell.css hides them).
  */
-export function ConversationsRail({ chatPath }: { chatPath: string }) {
+export function ConversationsRail({ chatPath, board }: { chatPath: string; /** The board that is up: it is where you are, not the place the columns wait in. */ board?: BoardUp }) {
   const features = useFeatures();
   const agents = useApi("agents.list", {}, { interval: 15_000 });
   // A pin, an unpin or a new order arrives pushed, like any other change.
@@ -25,12 +25,12 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
   const status = useApi("agents.status", {}, { interval: 5000 });
   const seg = chatPath.split("/").filter(Boolean);
   const at = (kind: string, slug?: string) =>
-    seg[0] === kind && (slug === undefined || (seg[1] ? decodeURIComponent(seg[1]) : undefined) === slug);
+    !board && seg[0] === kind && (slug === undefined || (seg[1] ? decodeURIComponent(seg[1]) : undefined) === slug);
   // The workspace is one row: Home, whether its overview is open or one of its chats (#/agents/chats…).
   const now = usePlace();
-  const workspaceHere = now.place.kind === "workspace";
+  const workspaceHere = !board && now.place.kind === "workspace";
   // A kind picked in the list stays picked from place to place: looking at tasks on Home and then in a project is looking at its tasks.
-  const withKind = (href: string): string => (now.kind && now.kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(now.kind) ? `${href}?kind=${encodeURIComponent(now.kind)}` : href);
+  const withKind = (href: string): string => (now.kind && now.kind !== "all" && !(RAIL_KINDS as readonly string[]).includes(now.kind) ? `${href}?kind=${encodeURIComponent(now.kind)}` : href);
   const [fold, setFold] = useFold();
   // What waits for you, counted on every row that leads there.
   const waiting = useAttention() ?? [];
@@ -104,6 +104,8 @@ export function ConversationsRail({ chatPath }: { chatPath: string }) {
         />
 
         <Triggers />
+
+        {features.boards && <Boards up={board} />}
 
         {features.projects && (
           <Group
@@ -268,6 +270,67 @@ function Triggers() {
         );
       })}
     </div>
+  );
+}
+
+/** How many boards the rail lists before the rest waits behind "all boards". */
+const BOARDS_SHOWN = 5;
+
+/**
+ * The boards, as places of the rail (Lukas, 2026-12-10): a board is where tasks are worked through, gone to like a
+ * project — one click to its columns (`BoardPlace` in boards.tsx), not a row of the list to open and then enlarge.
+ * A row says what waits for you on the board (the tasks in a review column), else how many tasks are open, and
+ * plays the signal of a task an agent is working on. Only boards with open tasks are listed, those that need
+ * you first, five at most: the rest — the finished, the empty — are the list filtered to boards, one row away.
+ */
+function Boards({ up }: { up?: BoardUp }) {
+  const now = usePlace();
+  const boards = useApi("boards.list", { query: { all: "1" } }, { interval: 30_000 });
+  const { all } = useArtifacts(now.place);
+  const list = boards?.boards ?? [];
+  const isUp = (b: (typeof list)[number]) => !!up && b.board === up.board && (b.project ?? "") === (up.project ?? "");
+  const openOf = (b: (typeof list)[number]) => b.tasks - b.columns.filter((c) => c.done).reduce((n, c) => n + (b.counts[c.slug] ?? 0), 0);
+  const ranked = list
+    .filter((b) => openOf(b) > 0 || isUp(b))
+    .sort((a, b) => b.review - a.review || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  // The board you are on is listed whatever its rank.
+  const top = ranked.slice(0, BOARDS_SHOWN);
+  const here = ranked.find(isUp);
+  const shown = here && !top.includes(here) ? [...top.slice(0, BOARDS_SHOWN - 1), here] : top;
+  const more = list.length - shown.length;
+  // A new board is the project's you are in (on its board, or in its columns), else the workspace's.
+  const project = up ? up.project : now.place.kind === "project" ? now.place.slug : undefined;
+  const add = project ? `/projects/${encodeURIComponent(project)}/boards/new` : "/boards/new";
+  return (
+    <Group label="boards" href="/?kind=boards" add={{ href: add, label: "new board" }}>
+      {shown.map((b) => {
+        const key = `${b.project ?? ""}:${b.board}`;
+        const tasks = all.filter((i) => i.kind === "tasks" && i.key.startsWith(`tasks:${key}:`));
+        const going = tasks.find((i) => i.signal === "waiting") ?? tasks.find((i) => i.signal && i.signal !== "queued") ?? tasks.find((i) => i.signal);
+        const open = openOf(b);
+        return (
+          <ListRow
+            key={key}
+            size="sm"
+            href={b.project ? `/projects/${encodeURIComponent(b.project)}/boards/${encodeURIComponent(b.board)}` : `/boards/${encodeURIComponent(b.board)}`}
+            active={isUp(b)}
+            innerProps={{ "data-board": key, title: `${b.title}${b.project ? ` · 📁 ${b.project}` : ""}: ${b.review ? `${b.review} waiting for your review, ` : ""}${open} open ${open === 1 ? "task" : "tasks"}` }}
+            leading={<LiveSignal calm glyph="boards" state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
+            title={b.title}
+            titleExtra={<Badge n={b.review} title="waiting for your review" />}
+            meta={!b.review && <span className="section-count tabular-nums">{open}</span>}
+          />
+        );
+      })}
+      {boards && list.length === 0 && (
+        <Button variant="quiet" size="sm" icon="add" className="justify-start" href={add}>
+          new board
+        </Button>
+      )}
+      {more > 0 && (
+        <ListRow size="sm" href="/?kind=boards" active={!up && now.kind === "boards"} innerProps={{ title: "every board, also the finished and the empty ones, in the list" }} title={shown.length ? `${more} more` : "all boards"} />
+      )}
+    </Group>
   );
 }
 

@@ -44,11 +44,12 @@ export function useHashPath(): string {
  */
 let baseTitle = "Kraftwerk AI";
 let pageTitle = "";
+let ownTitle = "";
 let placeTitle = "";
 let tabMark = "";
 let attention = 0;
 function applyTitle(): void {
-  const head = pageTitle || placeTitle;
+  const head = ownTitle || pageTitle || placeTitle;
   const t = `${tabMark ? `${tabMark} ` : ""}${head && head !== baseTitle ? `${head} — ${baseTitle}` : baseTitle}`;
   // Unread bell items lead the title so a background tab shows "(2) …".
   document.title = attention > 0 ? `(${attention}) ${t}` : t;
@@ -75,6 +76,12 @@ export function setBaseTitle(t: string): void {
   baseTitle = t;
   applyTitle();
 }
+/** A place that names the tab itself, whatever chat shows inside it (a board: the chat of its open task is in the drawer). */
+export function setOwnTitle(t: string): void {
+  if (t === ownTitle) return;
+  ownTitle = t;
+  applyTitle();
+}
 export function setPageTitle(t: string): void {
   pageTitle = t;
   applyTitle();
@@ -87,6 +94,32 @@ export const isBoardPath = (path: string): boolean => {
   const seg = path.split("?")[0].split("/").filter(Boolean);
   return seg[0] === "projects" && seg[2] === "boards";
 };
+/** A board that is up, and the task open on it. */
+export interface BoardUp {
+  project?: string;
+  board: string;
+  task?: string;
+}
+/**
+ * The board at `path`, if it shows one: the workspace's (#/boards/<board>) or a project's
+ * (#/projects/<slug>/boards/<board>), with the task open on it (…/<task>). A board is a place of the rail,
+ * shown in the columns' shell with the rail beside it (app.tsx, boards.tsx); its settings, the form for a new
+ * one and a project's bare boards address are pages.
+ */
+export function boardOfPath(path: string): BoardUp | undefined {
+  const seg = path.split("?")[0].split("/").filter(Boolean).map((s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  });
+  const inProject = seg[0] === "projects" && seg[2] === "boards";
+  if (!inProject && seg[0] !== "boards") return undefined;
+  const [board, task, more] = inProject ? seg.slice(3) : seg.slice(1);
+  if (!board || board === "new" || task === "settings" || more) return undefined;
+  return { ...(inProject ? { project: seg[1] } : {}), board, ...(task ? { task } : {}) };
+}
 /** A project's presentations page (#/projects/<slug>/presentations/…): a page of its own, like its boards. */
 export const isPresentationPath = (path: string): boolean => {
   const seg = path.split("?")[0].split("/").filter(Boolean);
@@ -98,7 +131,7 @@ export const isAppFocusPath = (path: string): boolean => {
   return seg[0] === "vibeables" && !!seg[1] && seg[1] !== "new";
 };
 /**
- * Focus mode: one thing — a project's board, task or deck, an app — with the window to itself and everything
+ * Focus mode: one thing — a deck, an app, a workflow — with the window to itself and everything
  * it takes to work on it (the full editor, its chat, what runs it), the lists away. It is the one way to more
  * room: nothing else enlarges a thing (`focus-bar.tsx` names the mode above it and leads back to the workpane).
  */
@@ -118,9 +151,10 @@ const FOCUS_KINDS: Record<string, string> = { workflows: "Workflow", runs: "Work
 
 /**
  * The focus page at `path`, if it is one. Every thing's own address is its focus page: a workflow, a run, a
- * knowledge bundle, a skill, a repository, a contact, place or event, an app, a board, a task, a deck — the
- * workspace's (#/boards/<board>) and a project's (#/projects/<slug>/boards/<board>). A kind's bare address
- * (#/repos, #/contacts) and its "new" form are not: they are lists and forms, not a thing.
+ * knowledge bundle, a skill, a repository, a contact, place or event, an app, a deck — the workspace's
+ * (#/presentations/<name>) and a project's. A kind's bare address (#/repos, #/contacts) and its "new" form are
+ * not: they are lists and forms, not a thing. Nor is a board or a task on it: a board is a place (`boardOfPath`),
+ * its settings a page with its own way back.
  */
 export function focusOf(path: string): FocusThing | undefined {
   const seg = path.split("?")[0].split("/").filter(Boolean).map((s) => {
@@ -133,12 +167,8 @@ export function focusOf(path: string): FocusThing | undefined {
   const inProject = seg[0] === "projects" && (seg[2] === "boards" || seg[2] === "presentations");
   const project = inProject ? seg[1] : undefined;
   const kind = inProject ? seg[2] : seg[0];
-  const [a, b] = inProject ? seg.slice(3) : seg.slice(1);
-  if (kind === "boards") {
-    if (!a || a === "new") return project ? { kind, what: "Boards", name: "", project } : undefined;
-    if (b && b !== "settings") return { key: `tasks:${project ?? ""}:${a}:${b}`, kind: "tasks", what: "Task", name: b, project };
-    return { key: `boards:${project ?? ""}:${a}`, kind, what: "Board", name: a, project };
-  }
+  const [a] = inProject ? seg.slice(3) : seg.slice(1);
+  if (kind === "boards") return undefined;
   if (kind === "presentations") {
     if (!a || a === "new") return project ? { kind, what: "Presentations", name: "", project } : undefined;
     return { key: `presentations:${project ?? ""}:${a}`, kind, what: "Slides", name: a, project };
@@ -148,8 +178,8 @@ export function focusOf(path: string): FocusThing | undefined {
 }
 /**
  * Whether `path` shows the columns (places | contents | chat | context): the workspace itself (#/, and the
- * older #/today and #/artifacts, which lead there) and every conversation route; a project's board and deck
- * pages are pages of their own (focus mode).
+ * older #/today and #/artifacts, which lead there) and every conversation route; a project's deck is a page of
+ * its own (focus mode), and a board is a place of its own in the same shell (`boardOfPath`).
  */
 export const isColumnsPath = (path: string): boolean => {
   const first = path.split("?")[0].split("/").filter(Boolean)[0];

@@ -1,6 +1,6 @@
 # Kraftwerk
 
-<img src="assets/home-light.png" alt="The kraftwerk inspector: the workspace home with projects, agents and channels in the rail, today's activity in the middle, and the workflows beside it" width="100%"/>
+<img src="assets/home-light.png" alt="The kraftwerk workspace home: triggers, boards, projects and agents in the rail, the list of everything that happened with a run that needs a decision on top, and beside it a new chat, the tasks that wait for your review, what is running and what was done today" width="100%"/>
 
 **Agentic workspace.** Kraftwerk is an open-source agentic workspace where
 humans and persistent AI coworkers work on real tasks together. Agents,
@@ -116,6 +116,8 @@ context, on this machine only (events live in the output folder, never in
 git). Review tasks count as waiting for you; only a human moves a task to
 Done. Switched on by `boards:` in `kraftwerk.yml`.
 
+<img src="assets/board-task-light.png" alt="A board with a task open beside it: the columns with their cards, and the task saying where it stands — the stages it went through, that it waits for your review with the note it was handed over with, the next open step, and how many steps are done" width="100%"/>
+
 ```markdown
 <!-- kraftwerk-data/projects/relaunch/boards/tasks/tasks/50-write-a-press-release/task.md -->
 ---
@@ -167,7 +169,7 @@ records:
 Prefers email. Met at event:2026-11-03-kickoff.
 ```
 
-<img src="assets/project-chat-light.png" alt="A project chat: the session reads the brief and the brand knowledge, writes the draft, and the project's workflows, knowledge and records sit in the context column beside it" width="100%"/>
+<img src="assets/project-chat-light.png" alt="A project chat: the session reads the brief and the brand knowledge and writes the draft, with the project's chats, runs and tasks in the list beside it" width="100%"/>
 
 **Agents.** Persistent AI coworkers, each with its own identity and memory,
 running on Claude Code, Codex, Pi, and others. An agent has a name, an emoji,
@@ -198,7 +200,7 @@ and write these pages in chats and mid-workflow. People browse them like a
 wiki, edit in a document editor with autosave, verify with one click, and
 export a bundle or a single page as PDF.
 
-<img src="assets/knowledge-light.png" alt="A knowledge page in the editor: who generated it and when, its trust tier, when it goes stale, and a one-click human verification" width="100%"/>
+<img src="assets/knowledge-light.png" alt="A knowledge page in the editor: who generated it and when, who verified it, when it goes stale, a one-click human verification, and the chat that wrote the page beside it" width="100%"/>
 
 **Skills.** Instruction packages a team writes once and every agent can use.
 Type `/` in any chat to invoke one. The same skill works on claude, codex and
@@ -242,7 +244,7 @@ standard library, so there is nothing to install at startup.
 npx @netnodeag/kraftwerk ui        # http://localhost:1981
 ```
 
-<img src="assets/run-light.png" alt="A finished run: the runs sidebar, the run's files, and the PDF it produced open in the viewer" width="100%"/>
+<img src="assets/run-light.png" alt="A finished run in focus mode: the run's files, and the PDF it produced open in the viewer" width="100%"/>
 
 ## How it works under the hood
 
@@ -428,7 +430,7 @@ one line (`KRAFTWERK_YES=1 npx @netnodeag/kraftwerk run <name> "..." --json`),
 and a shared workflow library in its own repo runs anywhere via
 `--from github:org/repo`.
 
-<img src="assets/workflows-dark.png" alt="The workflows screen in the dark theme: every workflow with its run count and last outcome, and the release-approval board with a run waiting for a human decision in the review column" width="100%"/>
+<img src="assets/workflows-dark.png" alt="The workflows screen in the dark theme: every workflow with its steps, its run count and its last outcome" width="100%"/>
 
 ### Explore the playground
 

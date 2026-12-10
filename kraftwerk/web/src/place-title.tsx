@@ -8,6 +8,30 @@ import { cn, IconButton } from "./ui";
 /** A small round target in the place's head. */
 const HEAD_BUTTON = "inline-grid size-7 flex-none place-items-center rounded-full no-underline transition-colors hover:bg-surface-2 hover:text-accent active:scale-96 [&_.ms]:text-[18px]";
 
+/** What folds the lists away and opens them as a drawer: at the start of the title row, and of a board's head (a board has no title row). */
+export function NavButtons({ fold, drawer }: { fold?: { open: boolean; toggle: () => void }; drawer?: { open: boolean; toggle: () => void } }) {
+  return (
+    <>
+      {drawer && (
+        // nav-drawer: the tests open the drawer by it. Not on a phone, whose bar at the bottom picks the column.
+        <IconButton size="sm" icon="menu" label="open the places" title="places and what they hold" aria-expanded={drawer.open} className="nav-drawer flex-none max-[800px]:hidden" onClick={drawer.toggle} />
+      )}
+      {fold && (
+        <IconButton
+          size="sm"
+          icon={fold.open ? "left_panel_close" : "left_panel_open"}
+          label={fold.open ? "hide the lists" : "show the lists"}
+          title={fold.open ? "hide the lists: the chat and what is beside it take the window" : "show the lists beside the chat"}
+          aria-expanded={fold.open}
+          // nav-toggle: the tests fold the lists by it.
+          className="nav-toggle flex-none"
+          onClick={fold.toggle}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * The row above the columns: the place you are in — its name (back to its
  * start: the composer, the overview, nothing picked), its files, its pencil
@@ -77,22 +101,7 @@ export function PlaceTitle({
           : ["/settings", "workspace settings"];
   return (
     <div className="space-title group/title flex min-w-0 items-center gap-2">
-      {drawer && (
-        // nav-drawer: the tests open the drawer by it. Not on a phone, whose bar at the bottom picks the column.
-        <IconButton size="sm" icon="menu" label="open the places" title="places and what they hold" aria-expanded={drawer.open} className="nav-drawer flex-none max-[800px]:hidden" onClick={drawer.toggle} />
-      )}
-      {fold && (
-        <IconButton
-          size="sm"
-          icon={fold.open ? "left_panel_close" : "left_panel_open"}
-          label={fold.open ? "hide the lists" : "show the lists"}
-          title={fold.open ? "hide the lists: the chat and what is beside it take the window" : "show the lists beside the chat"}
-          aria-expanded={fold.open}
-          // nav-toggle: the tests fold the lists by it.
-          className="nav-toggle flex-none"
-          onClick={fold.toggle}
-        />
-      )}
+      <NavButtons fold={fold} drawer={drawer} />
       <div className="place-head flex min-w-0 items-center gap-1">
         {/* Keyed by the name: a new place fades its title in. */}
         <h1 key={title} className="m-0 flex min-w-0 flex-1 animate-fade text-lg leading-[1.15] font-[750] tracking-[-0.015em]">

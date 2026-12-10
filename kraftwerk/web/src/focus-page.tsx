@@ -12,7 +12,7 @@ import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 /**
  * Focus mode's one layout: the thing with the window to itself and the chat
  * about it beside it. Every focus page (`focusOf` in shared.tsx) is this
- * frame around the thing's own view — an app, a deck, a board, a task, a
+ * frame around the thing's own view — an app, a deck, a
  * workflow, a run, a knowledge bundle, a skill, a repository, a contact —
  * under `FocusBar`, which leads back to the workpane and carries the frame's
  * "chat" switch (`FOCUS_TOOLS`).
@@ -165,21 +165,41 @@ export function FocusPage(props: Omit<FocusFrameProps, "chat">) {
   return <FocusFrame {...props} chat={chat} />;
 }
 
-/** The frame itself, for a page that needs the chat in hand (a deck sends to it from under the slide). */
-export function FocusFrame({ thing, label, children, className, chat, project, about, start, controls, own, linked, hint, empty, placeholder, inputLabel, wrap }: FocusFrameProps & { chat: FocusChat }) {
+/**
+ * The chat about a thing, as a panel: the thread of the chat that works on it, or — with none yet — what the
+ * panel says and a composer that starts one and links it to the thing. Beside a thing in focus mode
+ * (`FocusFrame`), and beside a board's columns (boards.tsx), which is a place and has no focus mode.
+ */
+export function AgentChat({
+  thing,
+  chat,
+  project,
+  about,
+  start,
+  controls,
+  own,
+  linked,
+  hint,
+  empty,
+  placeholder,
+  inputLabel,
+  wrap,
+  onSlot,
+  onClose,
+  bare,
+}: Omit<FocusFrameProps, "label" | "children" | "className"> & {
+  chat: FocusChat;
+  /** Where a page's own composer lands (`own`). */
+  onSlot?: (el: HTMLElement | null) => void;
+  onClose: () => void;
+  /** Inside a frame that is already a panel: no border of its own. */
+  bare?: boolean;
+}) {
   const agents = useApi("agents.list", start || own ? null : {}, { interval: 30_000 });
   const [who, setWho] = useState("");
   const [ask, setAsk] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // The focus bar is a sibling above the page: its slot is there once both are up.
-  const [tools, setTools] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const el = document.getElementById(FOCUS_TOOLS);
-    if (el !== tools) setTools(el);
-  });
-
   const begin = async (files: File[]) => {
     setBusy(true);
     setError("");
@@ -203,6 +223,67 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
       setBusy(false);
     }
   };
+  const roster = (agents?.agents ?? []).filter((a) => !a.archived);
+  const thread = chat.id ? <ChatThread key={chat.id} id={chat.id} /> : null;
+  return (
+    <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !bare && "rounded-xl border border-line bg-surface")}>
+      <div className="flex flex-none items-center gap-2 border-b border-line px-3 py-2 text-sm">
+        <Icon name="forum" className="ms-sm text-fg-2" />
+        <span className="font-semibold">Agent</span>
+        {hint && <span className="min-w-0 truncate text-xs text-fg-2">{hint}</span>}
+        <span className="flex-1" />
+        {chat.id && <IconButton icon="add_comment" label="new chat" size="sm" onClick={() => chat.pick(null)} />}
+        <IconButton icon="close" label="hide the chat" size="sm" onClick={onClose} />
+      </div>
+      {chat.loading ? (
+        <Loading />
+      ) : thread ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3">{wrap ? wrap(thread) : thread}</div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto p-3">
+          <EmptyState icon="auto_awesome" className="my-auto">
+            {empty ?? "Say what to do with it: the agent works on it and you watch it change beside the chat."}
+          </EmptyState>
+          {own ? (
+            // focus-composer: where the page's own chat window lands (FocusComposer).
+            <div ref={onSlot} className="focus-composer flex flex-none flex-col" />
+          ) : (
+            <ChatCard
+              label="chat about this"
+              className="flex-none"
+              value={ask}
+              onChange={setAsk}
+              minRows={2}
+              inputLabel={inputLabel ?? "what to do with it"}
+              placeholder={placeholder ?? "Say what to do or change (optional)"}
+              onSend={begin}
+              sendLabel="start chat"
+              busy={busy}
+              disabled={busy}
+              error={error}
+              skills
+              attach
+              who={start ? undefined : who}
+              onWho={start ? undefined : (slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
+              controls={start ? controls : <WhoSelect value={who} onChange={setWho} agents={roster} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The frame itself, for a page that needs the chat in hand (a deck sends to it from under the slide). */
+export function FocusFrame({ thing, label, children, className, chat, project, about, start, controls, own, linked, hint, empty, placeholder, inputLabel, wrap }: FocusFrameProps & { chat: FocusChat }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // The focus bar is a sibling above the page: its slot is there once both are up.
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = document.getElementById(FOCUS_TOOLS);
+    if (el !== tools) setTools(el);
+  });
+
   // A chat started on the page (a skill's "use this skill", a task's "work on this") opens in the panel, not at its route.
   const take = (href: string): boolean => {
     const id = chatIdOf(href);
@@ -216,8 +297,6 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
     show({ thing, chat: chat.open ? chat.id : undefined });
     return () => show(null);
   }, [thing, chat.id, chat.open]);
-  const roster = (agents?.agents ?? []).filter((a) => !a.archived);
-  const thread = chat.id ? <ChatThread key={chat.id} id={chat.id} /> : null;
 
   return (
     <Composer.Provider value={{ slot }}>
@@ -229,51 +308,23 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
           </div>
           {chat.open && (
             <aside className="focus-chat" role="region" aria-label="agent chat" data-chat={chat.id}>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
-                <div className="flex flex-none items-center gap-2 border-b border-line px-3 py-2 text-sm">
-                  <Icon name="forum" className="ms-sm text-fg-2" />
-                  <span className="font-semibold">Agent</span>
-                  {hint && <span className="min-w-0 truncate text-xs text-fg-2">{hint}</span>}
-                  <span className="flex-1" />
-                  {chat.id && <IconButton icon="add_comment" label="new chat" size="sm" onClick={() => chat.pick(null)} />}
-                  <IconButton icon="close" label="hide the chat" size="sm" onClick={() => chat.setOpen(false)} />
-                </div>
-                {chat.loading ? (
-                  <Loading />
-                ) : thread ? (
-                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3">{wrap ? wrap(thread) : thread}</div>
-                ) : (
-                  <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto p-3">
-                    <EmptyState icon="auto_awesome" className="my-auto">
-                      {empty ?? "Say what to do with it: the agent works on it and you watch it change beside the chat."}
-                    </EmptyState>
-                    {own ? (
-                      // focus-composer: where the page's own chat window lands (FocusComposer).
-                      <div ref={setSlot} className="focus-composer flex flex-none flex-col" />
-                    ) : (
-                      <ChatCard
-                        label="chat about this"
-                        className="flex-none"
-                        value={ask}
-                        onChange={setAsk}
-                        minRows={2}
-                        inputLabel={inputLabel ?? "what to do with it"}
-                        placeholder={placeholder ?? "Say what to do or change (optional)"}
-                        onSend={begin}
-                        sendLabel="start chat"
-                        busy={busy}
-                        disabled={busy}
-                        error={error}
-                        skills
-                        attach
-                        who={start ? undefined : who}
-                        onWho={start ? undefined : (slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
-                        controls={start ? controls : <WhoSelect value={who} onChange={setWho} agents={roster} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
+              <AgentChat
+                thing={thing}
+                chat={chat}
+                project={project}
+                about={about}
+                start={start}
+                controls={controls}
+                own={own}
+                linked={linked}
+                hint={hint}
+                empty={empty}
+                placeholder={placeholder}
+                inputLabel={inputLabel}
+                wrap={wrap}
+                onSlot={setSlot}
+                onClose={() => chat.setOpen(false)}
+              />
             </aside>
           )}
         </div>

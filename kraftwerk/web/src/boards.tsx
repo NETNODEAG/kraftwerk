@@ -1,12 +1,14 @@
 import DOMPurify from "dompurify";
 import { marked } from "marked";
-import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, failure, useApi } from "./api";
 import { FileBrowser } from "./files";
 import { linkRefs } from "./refs";
-import { ChatCard, WhoSelect, startChat, useOpen } from "./chat-card";
-import { FocusComposer, FocusPage, useFocused } from "./focus-page";
-import { fmtAgo, Icon, Link, navigate, useFeatures } from "./shared";
+import { link } from "./about";
+import { ChatThread } from "./chat";
+import { ChatCard, OpenHere, WhoSelect, chatIdOf, startChat, useOpen } from "./chat-card";
+import { AgentChat, FocusComposer, useFocusChat, useFocused } from "./focus-page";
+import { fmtAgo, Icon, Link, LocalNav, navigate, setOwnTitle, useFeatures, type BoardUp } from "./shared";
 import {
   Badge,
   Button,
@@ -25,8 +27,6 @@ import {
   Page,
   Panel,
   Select,
-  SideHead,
-  SideList,
   SideNote,
   Tag,
   TextArea,
@@ -34,6 +34,7 @@ import {
   Title,
   Loading,
 } from "./ui";
+import { readLog, span, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent } from "./task-state";
 import type { BoardSummary, Column, TaskSession, TaskSummary } from "./types";
 
 /**
@@ -41,8 +42,11 @@ import type { BoardSummary, Column, TaskSession, TaskSummary } from "./types";
  * columns of cards, each task a folder with task.md, log.md and its files
  * (src/core/boards.ts). A board is columns side by side with the tasks
  * dragged between them; a task is its page: fields, the markdown in the
- * editor, its files and its log. Workspace boards live at #/boards, a
- * project's under #/projects/<slug>/boards (projects.tsx mounts them).
+ * editor, its files and its log. A board is a place of the rail (rail.tsx):
+ * a workspace board at #/boards/<board>, a project's under
+ * #/projects/<slug>/boards/<board>, shown in the shell with the rail beside
+ * it (`BoardPlace`); a task's address (…/<task>) is the board with that task
+ * open beside its columns, never a page instead of the board.
  */
 
 const DocEditor = lazy(() => import("./editor").then((m) => ({ default: m.DocEditor })));
@@ -62,7 +66,13 @@ export const taskHref = (at: BoardAt, task: string): string => `${boardHref(at)}
 
 const byOrder = (a: TaskSummary, b: TaskSummary) => a.order - b.order || a.number - b.number;
 const render = (md: string): string => (md.trim() ? linkRefs(DOMPurify.sanitize(marked.parse(md, { async: false }) as string)) : "");
+/** One line of a description (a step of its checklist) as it reads. */
+const renderInline = (md: string): string => linkRefs(DOMPurify.sanitize(marked.parseInline(md, { async: false }) as string));
 const today = (): string => new Date().toISOString().slice(0, 10);
+/** When something was, said the short way: "3h ago" within the week, the day after that. */
+const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : `on ${dayOf(at)}`);
+/** A day as a stage of the task's way names it: "6 Dec". */
+const dayOf = (at: number): string => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 /** The column agents pick from (todo, else the second), and the first finished column — the same rule as the server's. */
 const pickColumn = (columns: Column[]): Column | undefined => columns.find((c) => c.slug === "todo") ?? columns[1];
 const doneColumn = (columns: Column[]): Column | undefined => columns.find((c) => c.done);
@@ -72,7 +82,14 @@ const doneColumn = (columns: Column[]): Column | undefined => columns.find((c) =
 /** What a drop would do: into `status`, above `before` (null: at the end). */
 type Over = { status: string; before: string | null };
 
-export function BoardPage({ project, board }: BoardAt) {
+/**
+ * A board as a place: its columns where the list and the chat are, and the task that is open on it (`task`,
+ * the last part of the address) in a panel beside them — the board stays, a task never replaces it. With a task
+ * open J and K (and the arrows, while the panel is not what is used) go down and up its column, so a column is
+ * read through without going back to the board; Escape closes the task. `lead` is what folds the lists away
+ * (the shell's buttons): a board has no title row above it, its head is the row.
+ */
+export function BoardPlace({ project, board, task, lead }: BoardUp & { lead?: ReactNode }) {
   const at: BoardAt = { project, board };
   const query = queryOf(project);
   const data = useApi("boards.get", { board, query }, { interval: 5000 });
@@ -92,6 +109,8 @@ export function BoardPage({ project, board }: BoardAt) {
   const [tag, setTag] = useState("");
   /** null = the default: finished cards hidden when a done column holds more than 10. */
   const [showDone, setShowDone] = useState<boolean | null>(null);
+  /** The chat about the board, in the panel beside the columns: asked for, a board is looked at first. An open task has the panel. */
+  const [talking, setTalking] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<Over | null>(null);
 
@@ -111,6 +130,60 @@ export function BoardPage({ project, board }: BoardAt) {
     (!needle || `${t.title} ${t.slug} ${t.assignee ?? ""} ${t.tags.join(" ")}`.toLowerCase().includes(needle)) && (!assignee || t.assignee === assignee) && (!tag || t.tags.includes(tag));
   const filtering = !!needle || !!assignee || !!tag;
   const notes = useMemo(() => render(data?.notes ?? ""), [data?.notes]);
+  /** What a column shows: its cards as filtered, none while the finished are hidden. */
+  const shownIn = (l: { col: Column; tasks: TaskSummary[] }): TaskSummary[] => (l.col.done && !doneShown ? [] : l.tasks.filter(visible));
+
+  // The task that is open (its folder name, or its bare number as the CLI and a cloud event name it), and its neighbours in the column.
+  const openTask = task ? items.find((t) => t.slug === task || String(t.number) === task) : undefined;
+  const openLane = openTask ? lanes.find((l) => l.tasks.includes(openTask)) : undefined;
+  const around = openLane ? (shownIn(openLane).includes(openTask!) ? shownIn(openLane) : openLane.tasks) : [];
+  const openIdx = openTask ? around.indexOf(openTask) : -1;
+  const prev = openIdx > 0 ? around[openIdx - 1] : undefined;
+  const next = openIdx >= 0 ? around[openIdx + 1] : undefined;
+  // Up and down a column replace one another in the history: Back leaves the board, not the last sixteen tasks.
+  const go = (t?: TaskSummary) => t && navigate(taskHref(at, t.slug), { replace: true });
+  useEffect(() => {
+    if (!task) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      // The keys belong to whatever is being typed in or is open over the board first.
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+      const over = document.querySelectorAll<HTMLElement>("[role=dialog], [role=menu], [aria-haspopup][aria-expanded=true]");
+      if ([...over].some((x) => x.getClientRects().length > 0)) return;
+      // Inside the task's panel the arrows scroll what is read there.
+      const reading = !!el?.closest?.(".board-task");
+      if (e.key === "Escape") navigate(boardHref(at));
+      else if (e.key === "j" || (e.key === "ArrowDown" && !reading)) go(next);
+      else if (e.key === "k" || (e.key === "ArrowUp" && !reading)) go(prev);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task, prev?.slug, next?.slug]);
+  // The open task's card is in sight; a board opened with nothing picked starts where something waits for you.
+  const lanesRef = useRef<HTMLDivElement>(null);
+  const loaded = !!data;
+  useEffect(() => {
+    if (!loaded) return;
+    const root = lanesRef.current;
+    const el = openTask ? root?.querySelector<HTMLElement>(`[data-task="${CSS.escape(openTask.slug)}"]`) : !task ? root?.querySelector<HTMLElement>("[data-waiting]") : null;
+    // The whole column first (sideways), then the card in it.
+    el?.closest("section")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Gone to by key from a card: the keyboard's place goes along.
+    if (openTask && root?.contains(document.activeElement)) el?.querySelector("a")?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, openTask?.slug]);
+  // The tab names the board, and the task open on it first — not the chat in the task's panel.
+  const projectTitle = useApi("projects.list", project ? {} : null, { interval: 60_000 })?.projects.find((x) => x.slug === project)?.title;
+  const tabTitle = data ? [openTask ? `#${openTask.number} ${openTask.title}` : "", data.title, openTask ? "" : (projectTitle ?? "")].filter(Boolean).join(" · ") : "";
+  useEffect(() => {
+    setOwnTitle(tabTitle);
+    return () => setOwnTitle("");
+  }, [tabTitle]);
 
   const move = async (slug: string, status: string, before: string | null) => {
     const t = items.find((x) => x.slug === slug);
@@ -189,14 +262,24 @@ export function BoardPage({ project, board }: BoardAt) {
   const remove = async () => {
     const r = await api.request("boards.delete", { board, query });
     if (!r.ok) return setError(failure(r));
-    navigate(project ? `/projects/${enc(project)}` : "/boards", { replace: true });
+    navigate(project ? `/projects/${enc(project)}` : "/", { replace: true });
   };
 
-  if (!data) return <Loading />;
+  if (!data)
+    return (
+      <section className="col-board" aria-label="Board">
+        <div className="board-main">
+          <div className="flex flex-none items-center gap-2">{lead}</div>
+          <Loading />
+        </div>
+      </section>
+    );
 
   return (
-    <div className="chat-main flex min-h-0 flex-col gap-3">
+    <section className="col-board" aria-label={`Board ${data.title}`} data-board={board}>
+    <div className="board-main">
       <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2">
+        {lead}
         <Icon name="view_kanban" className="text-[26px] text-fg-2" />
         <Title>{data.title}</Title>
         <Tag title="tasks on the board">{data.tasks} {data.tasks === 1 ? "task" : "tasks"}</Tag>
@@ -208,6 +291,10 @@ export function BoardPage({ project, board }: BoardAt) {
             rules
           </Button>
         )}
+        {/* Not on a phone, where the panel is the open task's. */}
+        <Button size="sm" variant={talking && !task ? "secondary" : "quiet"} icon="forum" aria-pressed={talking && !task} className="max-[800px]:hidden" title={talking && !task ? "hide the chat: the columns take the width" : "a chat about this board, beside its columns"} onClick={() => (task ? (setTalking(true), navigate(boardHref(at))) : setTalking((v) => !v))}>
+          chat
+        </Button>
         <IconButton size="sm" icon="settings" label="board settings: columns, default agent, rules" href={`${boardHref(at)}/settings`} />
         {!project &&
           (confirmRemove ? (
@@ -257,12 +344,12 @@ export function BoardPage({ project, board }: BoardAt) {
       </div>
 
       {/* The columns side by side; a narrow window scrolls them sideways. */}
-      <div className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden pb-2">
+      <div ref={lanesRef} className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden pb-2">
         {lanes.map(({ col, tasks }) => {
-          const shown = col.done && !doneShown ? [] : tasks.filter(visible);
+          const shown = shownIn({ col, tasks });
           const exceeded = col.limit !== undefined && tasks.length > col.limit;
           return (
-            <section key={col.slug || "~"} className="flex max-h-full min-w-[208px] max-w-[360px] flex-1 basis-0 flex-col rounded-card border border-line bg-surface-2" aria-label={col.label} data-column={col.slug || undefined}>
+            <section key={col.slug || "~"} className="flex max-h-full min-w-[208px] max-w-[360px] flex-1 basis-0 flex-col rounded-card border border-line bg-surface-2" aria-label={col.label} data-column={col.slug || undefined} data-waiting={col.review && tasks.length > 0 ? "" : undefined}>
               <div className="flex flex-none items-center gap-2 px-3 pt-2.5 pb-1.5">
                 <Eyebrow className="truncate text-fg">{col.label}</Eyebrow>
                 <span className={cn("text-2xs font-semibold tabular-nums", exceeded ? "rounded-full bg-ask-soft px-1.5 text-on-ask-soft" : "text-fg-2")} title={col.limit !== undefined ? `${tasks.length} of a limit of ${col.limit}` : `${tasks.length} tasks`}>
@@ -276,7 +363,7 @@ export function BoardPage({ project, board }: BoardAt) {
                 {shown.map((t) => (
                   <Fragment key={t.slug}>
                     {line(col.slug, t.slug)}
-                    <TaskCard at={at} task={t} agent={t.assignee ? who(t.assignee) : undefined} dragging={drag === t.slug} {...cardProps(t, tasks)} />
+                    <TaskCard at={at} task={t} agent={t.assignee ? who(t.assignee) : undefined} dragging={drag === t.slug} current={t === openTask} {...cardProps(t, tasks)} />
                   </Fragment>
                 ))}
                 {line(col.slug, null)}
@@ -290,6 +377,106 @@ export function BoardPage({ project, board }: BoardAt) {
         })}
       </div>
     </div>
+    {!task && talking && <BoardChat at={at} title={data.title} onClose={() => setTalking(false)} />}
+    {task && (
+      <TaskDrawer
+        at={at}
+        task={openTask?.slug ?? task}
+        where={openTask && openLane ? `${openIdx + 1} of ${around.length} · ${openLane.col.label}` : undefined}
+        onPrev={prev ? () => go(prev) : undefined}
+        onNext={next ? () => go(next) : undefined}
+      />
+    )}
+    </section>
+  );
+}
+
+/** The chat about the board as a whole ("add the tasks from these notes", "what is stuck in review?"), in the panel beside its columns. */
+function BoardChat({ at, title, onClose }: { at: BoardAt; title: string; onClose: () => void }) {
+  const thing = `boards:${at.project ?? ""}:${at.board}`;
+  const chat = useFocusChat(thing);
+  return (
+    <aside className="board-task" role="region" aria-label="agent chat" data-chat={chat.id}>
+      <AgentChat
+        bare
+        thing={thing}
+        chat={chat}
+        project={at.project}
+        about={`This chat is about the board "${title}" (board ${at.board}${at.project ? ` of the project ${at.project}` : ", a workspace board"}).`}
+        empty="Say what to do on this board: “add the tasks from these notes”, “what is stuck in review?”."
+        onClose={onClose}
+      />
+    </aside>
+  );
+}
+
+/**
+ * The task that is open on a board, in the panel beside its columns: the task itself, and the chat that works on
+ * it as the panel's second view — a chat started here ("work on this") or picked from the task's chats shows
+ * there, the board still beside it. The head goes up and down the task's column and closes the panel.
+ */
+function TaskDrawer({ at, task, where, onPrev, onNext }: { at: BoardAt; task: string; where?: string; onPrev?: () => void; onNext?: () => void }) {
+  // Which view is up stays from task to task: going through a column's chats, or its tasks.
+  const [view, setView] = useState<"task" | "chat">("task");
+  return (
+    <aside className="board-task" aria-label="Task" data-open-task={task}>
+      <TaskPanel key={task} at={at} task={task} where={where} onPrev={onPrev} onNext={onNext} view={view} setView={setView} />
+    </aside>
+  );
+}
+
+function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: BoardAt; task: string; where?: string; onPrev?: () => void; onNext?: () => void; view: "task" | "chat"; setView: (v: "task" | "chat") => void }) {
+  const thing = `tasks:${at.project ?? ""}:${at.board}:${task}`;
+  const chat = useFocusChat(thing);
+  // A chat started on the task or picked from its chats shows here, not at its own address.
+  const take = (href: string): boolean => {
+    const id = chatIdOf(href);
+    if (!id) return false;
+    void link(id, thing);
+    chat.pick(id);
+    setView("chat");
+    return true;
+  };
+  const talking = view === "chat" && !!chat.id;
+  return (
+    <>
+      <div className="flex flex-none items-center gap-1 border-b border-line px-2 py-1.5 text-sm">
+        <IconButton size="sm" icon="keyboard_arrow_up" label="previous task in the column" title="previous task in the column (K)" disabled={!onPrev} onClick={() => onPrev?.()} />
+        <IconButton size="sm" icon="keyboard_arrow_down" label="next task in the column" title="next task in the column (J)" disabled={!onNext} onClick={() => onNext?.()} />
+        {/* task-where: the tests read where the task is in its column by it. */}
+        {where && <span className="task-where min-w-0 truncate px-1 text-xs tabular-nums text-fg-2">{where}</span>}
+        <span className="flex-1" />
+        {chat.id && (
+          <span className="flex flex-none items-center gap-0.5 rounded-control bg-surface-2 p-0.5" role="group" aria-label="task or its chat">
+            {(["task", "chat"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={(v === "chat") === talking}
+                className={cn("flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-2 py-1 text-xs", (v === "chat") === talking ? "bg-surface font-medium text-fg shadow-sm" : "bg-transparent text-fg-2 hover:text-fg")}
+                onClick={() => setView(v)}
+              >
+                <Icon name={v === "task" ? "task_alt" : "forum"} className="ms-sm" /> {v}
+              </button>
+            ))}
+          </span>
+        )}
+        <IconButton size="sm" icon="close" label="close the task" title="close the task: the board alone (Esc)" href={boardHref(at)} />
+      </div>
+      {talking ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3">
+          <ChatThread key={chat.id} id={chat.id!} />
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <OpenHere.Provider value={take}>
+            <LocalNav.Provider value={take}>
+              <TaskPage {...at} task={task} onBoard />
+            </LocalNav.Provider>
+          </OpenHere.Provider>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -297,13 +484,14 @@ export function BoardPage({ project, board }: BoardAt) {
 const assigneeLabel = (a: string): string => (a.startsWith("human:") ? a.slice("human:".length) : a);
 
 /** One card of the board: the title (a link to the task), its number, who (always: an unassigned task says so), when, files, tags and the last line of its log. */
-function TaskCard({ at, task: t, agent, dragging, ...drag }: { at: BoardAt; task: TaskSummary; agent?: { name: string; emoji: string }; dragging: boolean } & Record<string, unknown>) {
+function TaskCard({ at, task: t, agent, dragging, current, ...drag }: { at: BoardAt; task: TaskSummary; agent?: { name: string; emoji: string }; dragging: boolean; /** Open in the panel beside the board. */ current?: boolean } & Record<string, unknown>) {
   const overdue = !!t.due && t.due.slice(0, 10) < today();
   return (
     <article
       {...drag}
-      className={cn("flex cursor-grab flex-col gap-1 rounded-card border border-line bg-surface px-2.5 py-2 active:cursor-grabbing", dragging && "opacity-40")}
+      className={cn("flex cursor-grab flex-col gap-1 rounded-card border px-2.5 py-2 active:cursor-grabbing", current ? "border-accent bg-accent-soft" : "border-line bg-surface", dragging && "opacity-40")}
       data-task={t.slug}
+      aria-current={current ? "true" : undefined}
     >
       <div className="flex items-start gap-2">
         <Link href={taskHref(at, t.slug)} className="min-w-0 flex-1 text-sm font-medium leading-snug text-fg no-underline [overflow-wrap:anywhere] hover:underline">
@@ -476,14 +664,6 @@ function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; columns: 
 
 /* ---------- a task ---------- */
 
-interface LogLine {
-  day: string;
-  time: string;
-  text: string;
-  actor?: string;
-}
-
-/** log.md (`## YYYY-MM-DD` days, `* HH:MM text (actor)` lines, newest first) as a list. */
 const REF_ICONS: Record<string, string> = { presentations: "slideshow", contacts: "person", places: "location_on", events: "event", projects: "folder", knowledge: "menu_book", workflows: "account_tree", agents: "smart_toy", repos: "source", vibeables: "web", boards: "view_kanban", tasks: "task_alt" };
 
 /**
@@ -507,7 +687,7 @@ function TaskLinks({ refs, busy, onChange }: { refs: string[]; busy: boolean; on
   const unlinked = (decks?.presentations ?? []).filter((d) => !refs.includes(`presentation:${d.name}`));
   if (!refs.length && !features.presentations) return null;
   return (
-    <Field label="Links" hint="what this task is about: its agent gets them with the task" className="px-2">
+    <Field label="Links" hint="what this task is about: its agent gets them with the task">
       <div className="flex flex-wrap items-center gap-1.5" role="list" aria-label="links">
         {refs.map((token) => {
           const r = resolved.find((x) => x.token === token);
@@ -540,29 +720,6 @@ function TaskLinks({ refs, busy, onChange }: { refs: string[]; busy: boolean; on
   );
 }
 
-export function parseLog(md: string): LogLine[] {
-  const out: LogLine[] = [];
-  let day = "";
-  for (const line of md.split("\n")) {
-    const h = /^##\s+(\S+)/.exec(line);
-    if (h) {
-      day = h[1];
-      continue;
-    }
-    const m = /^[*-]\s+(\d{1,2}:\d{2})\s+(.*)$/.exec(line);
-    if (!m) continue;
-    let text = m[2].trim();
-    let actor: string | undefined;
-    const a = /\s\(([^()]+)\)$/.exec(text);
-    if (a) {
-      actor = a[1];
-      text = text.slice(0, a.index).trim();
-    }
-    out.push({ day, time: m[1], text, ...(actor ? { actor } : {}) });
-  }
-  return out;
-}
-
 /** A task ref (<project>/<board>/<task> or <board>/<task>) as where it is; null for anything else. */
 export function taskAt(ref: string): (BoardAt & { task: string }) | null {
   const seg = ref.split("/").filter(Boolean);
@@ -575,7 +732,7 @@ export function taskAt(ref: string): (BoardAt & { task: string }) | null {
  * The task's page; `embedded` is the same task beside a chat that works on
  * it (the context column): no "work on this" window there — the chat is it.
  */
-export function TaskPage({ project, board, task, embedded = false }: BoardAt & { task: string; embedded?: boolean }) {
+export function TaskPage({ project, board, task, embedded = false, onBoard = false }: BoardAt & { task: string; embedded?: boolean; /** In the panel beside its board (`TaskDrawer`): the board is there, no way back to it is needed. */ onBoard?: boolean }) {
   const at: BoardAt = { project, board };
   const query = queryOf(project);
   const detail = useApi("tasks.get", { board, task, query }, { interval: 5000 });
@@ -663,6 +820,8 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
   const touchedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savingRef = useRef<Promise<void> | null>(null);
+  /** Hands what was just saved to the read view (set below, where the server's copy is known). */
+  const localRef = useRef<(saved: string) => void>(() => undefined);
   const notes = detail?.notes;
   useEffect(() => {
     if (notes === undefined || notes === lastNotesRef.current || latestRef.current !== null || savingRef.current || markdown !== null) return;
@@ -687,6 +846,7 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
       const r = await api.request("tasks.save", { board, task, query, body: { notes: body }, keepalive: true });
       if (r.ok) {
         lastNotesRef.current = r.data.notes;
+        localRef.current(r.data.notes);
         setError("");
         setState(latestRef.current === null ? "saved" : "unsaved");
       } else {
@@ -728,10 +888,12 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
     setBusy(false);
     if (!r.ok) return setError(failure(r));
     lastNotesRef.current = null; // the editor restarts from the saved text
+    localRef.current(r.data.notes);
     setMarkdown(null);
+    setEditing(false);
   };
 
-  const lines = useMemo(() => parseLog(detail?.log ?? ""), [detail?.log]);
+  const events = useMemo(() => readLog(detail?.log ?? ""), [detail?.log]);
   const sessions: TaskSession[] = detail?.sessions ?? [];
   // A log actor is "<agent>/<harness>" for an agent's session, "kraftwerk-chat/<harness>" for a project chat; the newest session of that agent is where it worked.
   const sessionOf = (actor: string): TaskSession | undefined => {
@@ -742,6 +904,18 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
   const me = useApi("me.get", {});
   // A cloud board names the people on the workspace (server/cloud-boards.ts).
   const people = (boardData as { people?: { id: string; handle: string }[] } | null)?.people ?? [];
+
+  /** The description is read first and edited when asked: a task is read far more often than written, and mostly by its agent. */
+  const [editing, setEditing] = useState(false);
+  /** What was just saved here, shown until the server's copy has moved on from the one it was laid over. */
+  const [local, setLocal] = useState<{ notes: string; over: string } | null>(null);
+  localRef.current = (saved: string) => setLocal({ notes: saved, over: detail?.notes ?? "" });
+  const notesNow = local && local.over === detail?.notes ? local.notes : detail?.notes ?? "";
+  const steps = useMemo(() => stepsOf(notesNow), [notesNow]);
+  // The description as read, its checklist live: marked writes the boxes disabled.
+  const read = useMemo(() => render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag), [notesNow]);
+  const [milestones, setMilestones] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   if (!detail) return <Loading />;
   const done = doneColumn(columns);
@@ -780,27 +954,84 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
     const a = (agents?.agents ?? []).find((x) => x.slug === slug);
     return a ? { emoji: a.emoji || "🤖", name: a.name } : { emoji: "🤖", name: slug };
   };
-  // A field of the side column: quiet until hovered, so the column reads as facts, not as a form.
+  // A field that reads as a fact until it is pointed at.
   const QUIET = "h-8 border-transparent bg-transparent px-2 text-sm shadow-none hover:bg-surface-2 focus:bg-surface";
 
+  /* Where it stands: the way through the board, whose move it is, what was done. All read from the task's own text (task-state.ts). */
+  const now = Date.now();
+  const stages = stagesOf(columns, detail.status, events);
+  const here = stages.findIndex((s) => s.state === "current");
+  const since = stages[here]?.since;
+  const following = here >= 0 && !column?.done && !column?.review ? columns[here + 1] : undefined;
+  const working = sessions.find((s) => s.busy);
+  const holder = !detail.assignee
+    ? undefined
+    : detail.assignee === me?.actor || detail.assignee === "human"
+      ? { name: "You", me: true }
+      : detail.assignee.startsWith("human:")
+        ? { name: assigneeLabel(detail.assignee) }
+        : { name: team.find((a) => a.slug === detail.assignee)?.name ?? detail.assignee, agent: true };
+  const standing = standingOf({ column, assignee: holder, working: working ? working.name ?? working.agent : undefined, stale: detail.stale, lastAt: events[0]?.at, now });
+  const stepsDone = steps.filter((s) => s.done).length;
+  const nextStep = column?.done ? -1 : steps.findIndex((s) => !s.done);
+  const overdue = !!detail.due && !column?.done && detail.due < today();
+  const last = events[0];
+  // What was said when it was handed over for review is what there is to decide.
+  const handover = column?.review ? events.find((e) => e.kind === "moved" && e.to?.toLowerCase() === column.label.toLowerCase() && !!e.note) : undefined;
+  const toneIcon = { live: "bolt", ask: "front_hand", ok: "check_circle", neutral: "arrow_forward" }[standing.tone];
+  const toneColor = { live: "text-accent", ask: "text-ask", ok: "text-ok", neutral: "text-fg-2" }[standing.tone];
+  /** The "work on this" window is where an agent is told what to do: the buttons of "next" lead into it. */
+  const toAsk = () => {
+    const field = rootRef.current?.querySelector<HTMLTextAreaElement>('[aria-label="what to do on the task"]');
+    field?.scrollIntoView({ block: "center", behavior: "smooth" });
+    field?.focus({ preventScroll: true });
+  };
+  const toHistory = () => rootRef.current?.querySelector('[aria-label="activity"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const tick = async (n: number) => {
+    const next = toggleStep(notesNow, n);
+    if (next === notesNow) return;
+    setLocal({ notes: next, over: detail.notes });
+    const r = await api.request("tasks.save", { board, task, query, body: { notes: next } });
+    if (!r.ok) {
+      setLocal(null);
+      setError(failure(r));
+    }
+  };
+  const closeEditor = async () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    await flush();
+    setMarkdown(null);
+    setEditing(false);
+  };
+  /** A milestone's mark: where it went decides the colour (into review: it waits for you; into a finished column: done). */
+  const markOf = (e: LogEvent): { icon: string; cls: string } => {
+    if (e.kind === "created") return { icon: "add", cls: "bg-surface-3 text-fg-2" };
+    if (e.kind === "assigned") return { icon: e.who ? "person" : "person_off", cls: "bg-surface-3 text-fg-2" };
+    const to = columns.find((c) => c.label.toLowerCase() === e.to?.toLowerCase());
+    if (to?.done) return { icon: "check", cls: "bg-ok-soft text-ok" };
+    if (to?.review) return { icon: "rate_review", cls: "bg-ask-soft text-ask" };
+    return { icon: "arrow_forward", cls: "bg-accent-soft text-accent" };
+  };
+  const shown = milestones ? events.filter((e) => e.kind !== "note") : events;
+  const mixed = events.some((e) => e.kind === "note") && events.some((e) => e.kind !== "note");
+  const H3 = "m-0 text-sm font-semibold text-fg";
+  const LABEL = "m-0 pt-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2";
+
   return (
-    // @container: the page folds to one column by its own width — it is also shown in Home's side column.
-    <div className={cn("task-page @container min-h-0 overflow-y-auto", !embedded && "chat-main")} data-embedded={embedded || undefined}>
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5">
+    // One column at every width: the order is the hierarchy — what it is, where it stands and what to do, then what it says, what happened, and its facts.
+    <div ref={rootRef} className={cn("task-page min-h-0", !onBoard && "overflow-y-auto", !embedded && !onBoard && "chat-main")} data-embedded={embedded || undefined}>
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
         <header className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-sm text-fg-2">
-            <Link href={boardHref(at)} className="inline-flex items-center gap-1 text-fg-2 no-underline hover:text-fg" title="back to the board">
-              <Icon name="arrow_back" className="ms-sm" /> {boardData?.title ?? board}
-            </Link>
+          <div className="flex min-h-7 items-center gap-2 text-sm text-fg-2">
+            {!onBoard && (
+              <Link href={taskHref(at, detail.slug)} className="inline-flex items-center gap-1 text-fg-2 no-underline hover:text-fg" title="the board, with this task open on it">
+                <Icon name="view_kanban" className="ms-sm" /> {boardData?.title ?? board}
+              </Link>
+            )}
             <span className="font-mono">#{detail.number}</span>
             {detail.stale && <Tag tone="ask">stale</Tag>}
             {detail.configError && <Tag tone="bad" title={detail.configError}>unreadable frontmatter</Tag>}
             <span className="flex-1" />
-            {done && detail.status !== done.slug && (
-              <Button size="sm" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={`move to ${done.label}`}>
-                mark {done.label.toLowerCase()}
-              </Button>
-            )}
             {confirmRemove ? (
               <>
                 <Button size="sm" variant="danger" onClick={() => void remove()}>move to trash</Button>
@@ -815,7 +1046,7 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
             rows={1}
             value={title ?? detail.title}
             aria-label="task title"
-            className="block w-full resize-none border-0 bg-transparent p-0 font-[inherit] text-2xl leading-tight font-semibold text-fg shadow-none outline-none focus:shadow-none focus:outline-none focus-visible:outline-none [field-sizing:content]"
+            className="block w-full resize-none border-0 bg-transparent p-0 font-[inherit] text-[22px] leading-tight font-semibold text-fg shadow-none outline-none focus:shadow-none focus:outline-none focus-visible:outline-none [field-sizing:content]"
             onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
             onBlur={() => commit("title", title)}
             onKeyDown={(e) => {
@@ -828,193 +1059,343 @@ export function TaskPage({ project, board, task, embedded = false }: BoardAt & {
         </header>
         {error && <Notice tone="bad">{error}</Notice>}
 
-        <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 @[880px]:grid-cols-[minmax(0,1fr)_280px] @[880px]:grid-rows-[auto_1fr]">
-          <div className="flex min-w-0 flex-col gap-6 @[880px]:row-span-2">
-            {/* Work on it: the chat window — the task where the message starts, what to add, who, send. */}
-            {!embedded && <FocusComposer><ChatCard
-              label="work on this task"
-              chip={
-                <>
-                  <Icon name="task_alt" className="ms-sm" /> #{detail.number}
-                </>
-              }
-              chipTitle="the chat starts with this task"
-              value={ask}
-              onChange={setAsk}
-              minRows={1}
-              inputLabel="what to do on the task"
-              placeholder="Work on this — add what to do or look at (optional)"
-              onSend={workOn}
-              sendLabel="work on this"
-              busy={busy}
-              skills
-              who={who}
-              onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
-              attach
-              controls={<WhoSelect label="work with" value={who} onChange={setWho} agents={team} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
-              hint={focused ? undefined : "starts a chat about this task"}
-            /></FocusComposer>}
-
-            <section className="flex flex-col gap-2" aria-label="description">
-              <div className="flex items-center gap-2">
-                <h3 className="m-0 text-sm font-semibold text-fg">Description</h3>
-                {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? "saving…" : state === "unsaved" ? "unsaved" : "not saved"}</span>}
-                <span className="flex-1" />
-                {markdown === null && (
-                  <Button size="sm" variant="quiet" icon="code" title="edit the text as markdown" onClick={() => setMarkdown(detail.notes)}>
-                    markdown
-                  </Button>
-                )}
-              </div>
-              <div className="overflow-hidden rounded-card border border-line bg-surface">
-                {markdown !== null ? (
-                  <>
-                    <TextArea value={markdown} aria-label="task markdown" rows={14} className="rounded-none border-0 font-mono text-[13px]" onChange={(e) => setMarkdown(e.target.value)} />
-                    <div className="flex items-center gap-2 border-t border-line px-[18px] py-2">
-                      <Button size="sm" variant="primary" busy={busy} onClick={() => void saveMarkdown()}>save</Button>
-                      <Button size="sm" variant="quiet" onClick={() => { setMarkdown(null); lastNotesRef.current = null; }}>cancel</Button>
-                    </div>
-                  </>
-                ) : (
-                  <div
-                    className="task-doc"
-                    onPointerDownCapture={() => (touchedRef.current = true)}
-                    onKeyDownCapture={() => (touchedRef.current = true)}
-                    onPasteCapture={() => (touchedRef.current = true)}
-                    onDropCapture={() => (touchedRef.current = true)}
+        <section className="task-standing flex flex-col gap-4 rounded-card border border-line p-3.5" aria-label="where it stands" data-tone={standing.tone}>
+          {/* The way through the board: a column is a step, pressed to move the task there. */}
+          {columns.length > 0 && (
+            <div className="flex gap-1" role="radiogroup" aria-label="status">
+              {stages.map((s) => {
+                const current = s.state === "current";
+                return (
+                  <button
+                    key={s.column.slug}
+                    type="button"
+                    role="radio"
+                    aria-checked={current}
+                    disabled={busy}
+                    title={current ? `in ${s.column.label}${s.since ? ` since ${dayOf(s.since)}` : ""}` : `move to ${s.column.label}`}
+                    className="group flex min-w-0 flex-1 cursor-pointer flex-col gap-1 border-0 bg-transparent p-0 text-left font-[inherit] disabled:cursor-default"
+                    onClick={() => !current && void save({ status: s.column.slug })}
                   >
-                    {doc ? (
-                      <Suspense fallback={<Hint className="px-[18px] py-2">loading the editor…</Hint>}>
-                        <DocEditor key={doc.key} markdown={doc.body} autoFocus={false} onChange={schedule} onError={() => setMarkdown(detail.notes)} />
-                      </Suspense>
-                    ) : (
-                      <Hint className="px-[18px] py-2">loading…</Hint>
-                    )}
-                  </div>
+                    <span className={cn("h-1.5 rounded-full transition-colors", current ? (s.column.done ? "bg-ok" : s.column.review ? "bg-ask" : "bg-accent") : s.state === "passed" ? "bg-accent/35" : "bg-surface-3 group-hover:bg-line-strong")} />
+                    <span className={cn("truncate text-xs", current ? "font-semibold text-fg" : "text-fg-2 group-hover:text-fg")}>{s.column.label}</span>
+                    <span className="-mt-1 truncate text-2xs text-fg-2 tabular-nums">{s.since && s.state !== "ahead" ? dayOf(s.since) : "\u00a0"}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!column && <Tag tone="ask" title="the task's status names no column of this board">{detail.status || "no column"}</Tag>}
+
+          <dl className="m-0 grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3.5 text-sm">
+            <dt className={LABEL}>Now</dt>
+            <dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-semibold">{column?.label ?? (detail.status || "no column")}</span>
+              {since !== undefined && <span className="text-fg-2" title={`since ${new Date(since).toLocaleString()}`}>for {span(Math.max(0, now - since))}</span>}
+              {detail.due && <Tag tone={overdue ? "bad" : "neutral"}>{overdue ? "overdue" : "due"} {detail.due}</Tag>}
+              <span className="flex-1" />
+              <Select value={detail.assignee ?? ""} aria-label="assignee" title="who has it" className="h-7 w-auto max-w-[190px] border-transparent bg-surface-2 px-2 text-sm shadow-none hover:bg-surface-3" disabled={busy} onChange={(e) => void save({ assignee: e.target.value || null })}>
+                <option value="">unassigned</option>
+                {me && <option value={me.actor}>👤 {me.handle} (me)</option>}
+                {/* A cloud board: everyone on the workspace can take it. */}
+                {people.filter((p) => `human:${p.handle}` !== me?.actor).map((p) => (
+                  <option key={p.id} value={`human:${p.handle}`}>👤 {p.handle}</option>
+                ))}
+                {detail.assignee && detail.assignee !== me?.actor && !people.some((p) => `human:${p.handle}` === detail.assignee) && !team.some((a) => a.slug === detail.assignee) && <option value={detail.assignee}>{assigneeLabel(detail.assignee)}</option>}
+                {team.map((a) => (
+                  <option key={a.slug} value={a.slug}>{a.emoji ? `${a.emoji} ` : ""}{a.name}</option>
+                ))}
+              </Select>
+            </dd>
+
+            <dt className={LABEL}>Next</dt>
+            <dd className="m-0 flex min-w-0 flex-col gap-2" aria-label="next">
+              <p className="m-0 flex items-start gap-1.5 text-[15px] leading-snug font-semibold text-fg">
+                <Icon name={toneIcon} className={cn("ms-sm mt-0.5 flex-none", toneColor)} />
+                <span className="min-w-0">{standing.text}</span>
+              </p>
+              {handover && (
+                <div className="flex min-w-0 flex-col gap-0.5 rounded-control border border-line bg-surface px-2.5 py-2" aria-label="handed over with">
+                  <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">
+                    {actorOf(handover.actor).name || "Handed over"}{Number.isNaN(handover.at) ? "" : ` · ${whenOf(handover.at, now)}`}
+                  </span>
+                  <LogText text={handover.note} lines={5} />
+                </div>
+              )}
+              {nextStep >= 0 && (
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-line bg-surface px-2.5 py-2">
+                  <input type="checkbox" className="mt-[3px] flex-none" checked={false} aria-label="tick off the next step" onChange={() => void tick(nextStep)} />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">Next open step</span>
+                    <span className="task-step line-clamp-3 [overflow-wrap:anywhere]" dangerouslySetInnerHTML={{ __html: renderInline(steps[nextStep].text) }} />
+                  </span>
+                </label>
+              )}
+              <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                {standing.act === "watch" && working && (
+                  <Button size="sm" variant="primary" icon="forum" onClick={() => open(working.href)}>watch it work</Button>
+                )}
+                {standing.act === "review" && done && (
+                  <Button size="sm" variant="primary" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={`move to ${done.label}`}>approve · mark {done.label.toLowerCase()}</Button>
+                )}
+                {standing.act === "review" && !embedded && <Button size="sm" icon="edit_note" onClick={toAsk}>ask for changes</Button>}
+                {standing.act === "start" && !embedded && <Button size="sm" variant="primary" icon="play_arrow" onClick={toAsk}>{holder?.me ? "get an agent's help" : "hand it to an agent"}</Button>}
+                {standing.act === "continue" && sessions[0] && <Button size="sm" variant="primary" icon="forum" onClick={() => open(sessions[0].href)}>open its chat</Button>}
+                {standing.act === "continue" && !embedded && <Button size="sm" icon="play_arrow" onClick={toAsk}>say what to do next</Button>}
+                {following && standing.act !== "watch" && (
+                  <Button size="sm" variant="quiet" icon="arrow_forward" disabled={busy} onClick={() => void move(following.slug)} title={`move to ${following.label}`}>{following.label}</Button>
                 )}
               </div>
-            </section>
+            </dd>
 
-            {!detail.cloud && <section className="flex flex-col gap-2" aria-label="files">
-              <h3 className="m-0 text-sm font-semibold text-fg">Files</h3>
-              <div className="rounded-card border border-line bg-surface px-2 py-1" title="the task's folder: drop files on the list">
-                <FileBrowser key={detail.ref} compact scope={`task:${detail.ref}`} dir={filesAt.dir} file={filesAt.file} onOpen={(dir, file) => setFilesAt({ dir, file })} />
-              </div>
-            </section>}
-
-            <section className="flex flex-col gap-2" aria-label="activity">
-              <h3 className="m-0 text-sm font-semibold text-fg">Activity</h3>
-              <div className="flex items-center gap-2">
-                <TextField value={comment} placeholder="Add a comment…" aria-label="log entry" disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
-                <Button icon="send" busy={busy} disabled={!comment.trim()} onClick={() => void log()}>
-                  comment
-                </Button>
-              </div>
-              {lines.length === 0 ? (
-                <Hint className="py-2">nothing happened yet</Hint>
-              ) : (
-                <ol className="m-0 flex list-none flex-col p-0">
-                  {lines.map((l, i) => {
-                    const s = l.actor ? sessionOf(l.actor) : undefined;
-                    const by = actorOf(l.actor);
-                    return (
-                      <Fragment key={i}>
-                        {(i === 0 || lines[i - 1].day !== l.day) && <Eyebrow className="pt-3 pb-1">{l.day}</Eyebrow>}
-                        <li className="flex gap-3 border-t border-line py-2.5 first:border-t-0">
-                          <span className="grid size-7 flex-none place-items-center rounded-full bg-surface-2 text-[14px] leading-none" aria-hidden>{by.emoji}</span>
-                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <div className="flex items-baseline gap-2 text-xs text-fg-2">
-                              {by.name && <span className="font-semibold text-fg" title={l.actor}>{by.name}</span>}
-                              <span className="tabular-nums">{l.time}</span>
-                              {s && (
-                                <Link href={s.href} className="text-fg-2 underline decoration-dotted hover:text-fg" title={`open the session ${s.name ?? s.agent} worked in`}>
-                                  open session
-                                </Link>
-                              )}
-                            </div>
-                            <LogText text={l.text} />
-                          </div>
-                        </li>
-                      </Fragment>
-                    );
-                  })}
-                </ol>
+            <dt className={LABEL}>So far</dt>
+            <dd className="m-0 flex min-w-0 flex-col gap-1.5" aria-label="so far">
+              {steps.length > 0 && (
+                <div className="flex items-center gap-2.5">
+                  <span className="h-1.5 w-28 flex-none overflow-hidden rounded-full bg-surface-3" aria-hidden>
+                    <span className="block h-full rounded-full bg-ok" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
+                  </span>
+                  <span><b className="font-semibold">{stepsDone} of {steps.length}</b> steps done</span>
+                </div>
               )}
-            </section>
-          </div>
+              {last && last !== handover ? (
+                <div className="flex min-w-0 flex-col gap-0.5 text-fg-2">
+                  <span>
+                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-fg underline decoration-dotted hover:text-accent" onClick={toHistory}>
+                      {events.length} {events.length === 1 ? "entry" : "entries"}
+                    </button>{" "}
+                    since {detail.created}
+                    {sessions.length > 0 && ` · ${sessions.length} ${sessions.length === 1 ? "chat" : "chats"}`}
+                    {!detail.cloud && detail.files > 0 && ` · ${detail.files} ${detail.files === 1 ? "file" : "files"}`}
+                  </span>
+                  <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                    <span className="text-fg">Last{Number.isNaN(last.at) ? "" : ` ${whenOf(last.at, now)}`}{actorOf(last.actor).name ? `, ${actorOf(last.actor).name}` : ""}:</span> {last.text}
+                  </span>
+                </div>
+              ) : last ? (
+                <span className="text-fg-2">
+                  <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-fg underline decoration-dotted hover:text-accent" onClick={toHistory}>
+                    {events.length} {events.length === 1 ? "entry" : "entries"}
+                  </button>{" "}
+                  since {detail.created}
+                  {sessions.length > 0 && ` · ${sessions.length} ${sessions.length === 1 ? "chat" : "chats"}`}
+                  {!detail.cloud && detail.files > 0 && ` · ${detail.files} ${detail.files === 1 ? "file" : "files"}`}
+                </span>
+              ) : (
+                <span className="text-fg-2">Nothing happened yet. Created {detail.created}.</span>
+              )}
+            </dd>
+          </dl>
+        </section>
 
-          {/* The facts: beside the task on a wide page, right under the title on a narrow one. */}
-          <aside className="order-first flex min-w-0 flex-col gap-4 @[880px]:order-none" aria-label="details">
-            <dl className="m-0 grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-sm @min-[520px]:@max-[879px]:grid-cols-[76px_minmax(0,1fr)_76px_minmax(0,1fr)]">
-              <dt className="text-fg-2">Status</dt>
-              <dd className="m-0">
-                <Select value={column ? detail.status : ""} aria-label="status" className={QUIET} disabled={busy || !columns.length} onChange={(e) => e.target.value && void save({ status: e.target.value })}>
-                  {!column && <option value="">{detail.status || "no column"}</option>}
-                  {columns.map((c) => (
-                    <option key={c.slug} value={c.slug}>{c.label}</option>
-                  ))}
-                </Select>
-              </dd>
-              <dt className="text-fg-2">Assignee</dt>
-              <dd className="m-0">
-                <Select value={detail.assignee ?? ""} aria-label="assignee" className={QUIET} disabled={busy} onChange={(e) => void save({ assignee: e.target.value || null })}>
-                  <option value="">unassigned</option>
-                  {me && <option value={me.actor}>👤 {me.handle} (me)</option>}
-                  {/* A cloud board: everyone on the workspace can take it. */}
-                  {people.filter((p) => `human:${p.handle}` !== me?.actor).map((p) => (
-                    <option key={p.id} value={`human:${p.handle}`}>👤 {p.handle}</option>
-                  ))}
-                  {detail.assignee && detail.assignee !== me?.actor && !people.some((p) => `human:${p.handle}` === detail.assignee) && !team.some((a) => a.slug === detail.assignee) && <option value={detail.assignee}>{assigneeLabel(detail.assignee)}</option>}
-                  {team.map((a) => (
-                    <option key={a.slug} value={a.slug}>{a.emoji ? `${a.emoji} ` : ""}{a.name}</option>
-                  ))}
-                </Select>
-              </dd>
-              <dt className="text-fg-2">Due</dt>
-              <dd className="m-0">
-                <TextField type="date" value={due ?? detail.due ?? ""} aria-label="due date" className={cn(QUIET, "w-full")} onChange={(e) => setDue(e.target.value)} onBlur={() => commit("due", due)} onKeyDown={onEnter(() => commit("due", due))} />
-              </dd>
-              <dt className="text-fg-2">Tags</dt>
-              <dd className="m-0">
-                <TextField value={tags ?? detail.tags.join(", ")} placeholder="none" aria-label="tags" title="comma-separated" className={QUIET} onChange={(e) => setTags(e.target.value)} onBlur={() => commit("tags", tags)} onKeyDown={onEnter(() => commit("tags", tags))} />
-              </dd>
-            </dl>
+        {/* Work on it: the chat window — the task where the message starts, what to add, who, send. */}
+        {!embedded && <FocusComposer><ChatCard
+          label="work on this task"
+          chip={
+            <>
+              <Icon name="task_alt" className="ms-sm" /> #{detail.number}
+            </>
+          }
+          chipTitle="the chat starts with this task"
+          value={ask}
+          onChange={setAsk}
+          minRows={1}
+          inputLabel="what to do on the task"
+          placeholder="Work on this — add what to do or look at (optional)"
+          onSend={workOn}
+          sendLabel="work on this"
+          busy={busy}
+          skills
+          who={who}
+          onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
+          attach
+          controls={<WhoSelect label="work with" value={who} onChange={setWho} agents={team} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
+          hint={focused || onBoard ? undefined : "starts a chat about this task"}
+        /></FocusComposer>}
 
-            <TaskLinks refs={detail.refs} busy={busy} onChange={(refs) => void save({ refs })} />
-          </aside>
-
-          <aside className="flex min-w-0 flex-col gap-5" aria-label="chats and facts">
-            {sessions.length > 0 && (
-              <div className="flex flex-col gap-1" aria-label="sessions">
-                <h3 className="m-0 px-2 text-sm font-semibold text-fg">Chats</h3>
-                {sessions.map((s) => (
-                  <Link key={s.id} href={s.href} className="flex items-center gap-2 rounded-control px-2 py-1 text-sm text-fg no-underline hover:bg-surface-2" title={s.title || s.id}>
-                    <span className="flex-none">{s.emoji || "💬"}</span>
-                    <span className="min-w-0 flex-1 truncate">{s.name ?? s.agent}</span>
-                    <span className="flex-none text-xs text-fg-2">{s.busy ? "working" : fmtAgo(s.updatedAt)}</span>
-                  </Link>
-                ))}
-              </div>
+        <section className="flex flex-col gap-2" aria-label="description">
+          <div className="flex min-h-7 items-center gap-2">
+            <h3 className={H3}>Description</h3>
+            {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? "saving…" : state === "unsaved" ? "unsaved" : "not saved"}</span>}
+            <span className="flex-1" />
+            {editing && markdown === null && (
+              <Button size="sm" variant="quiet" icon="code" title="edit the text as markdown" onClick={() => setMarkdown(notesNow)}>
+                markdown
+              </Button>
             )}
-
-            <div className="flex flex-col gap-0.5 px-2 text-xs text-fg-2">
-              <span>created {detail.created}{detail.updatedAt ? ` · changed ${fmtAgo(detail.updatedAt)}` : ""}</span>
-              <code className="font-mono text-2xs [overflow-wrap:anywhere]" title="how agents and the CLI refer to this task">task:{detail.slug}</code>
+            {editing ? (
+              markdown === null && <Button size="sm" icon="check" onClick={() => void closeEditor()}>done</Button>
+            ) : (
+              notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" onClick={() => setEditing(true)}>edit</Button>
+            )}
+          </div>
+          {!editing ? (
+            notesNow.trim() ? (
+              <div
+                className="md-body task-read h-auto overflow-visible p-0 text-sm"
+                // onClick, not onChange: the boxes are not React's own (the HTML is set as text), and React hands a change only to an element it made.
+                onClick={(e) => {
+                  const box = e.target;
+                  if (!(box instanceof HTMLInputElement) || box.type !== "checkbox") return;
+                  void tick([...e.currentTarget.querySelectorAll('input[type="checkbox"]')].indexOf(box));
+                }}
+                dangerouslySetInnerHTML={{ __html: read }}
+              />
+            ) : (
+              <button type="button" className="cursor-pointer rounded-card border border-dashed border-line bg-transparent px-3 py-3 text-left font-[inherit] text-sm text-fg-2 hover:border-line-strong hover:text-fg" onClick={() => setEditing(true)}>
+                Add a description: what it is about, its steps as a checklist, when it is done.
+              </button>
+            )
+          ) : (
+            <div className="overflow-hidden rounded-card border border-line bg-surface">
+              {markdown !== null ? (
+                <>
+                  <TextArea value={markdown} aria-label="task markdown" rows={14} className="rounded-none border-0 font-mono text-[13px]" onChange={(e) => setMarkdown(e.target.value)} />
+                  <div className="flex items-center gap-2 border-t border-line px-[18px] py-2">
+                    <Button size="sm" variant="primary" busy={busy} onClick={() => void saveMarkdown()}>save</Button>
+                    <Button size="sm" variant="quiet" onClick={() => { setMarkdown(null); lastNotesRef.current = null; }}>cancel</Button>
+                  </div>
+                </>
+              ) : (
+                <div
+                  className="task-doc"
+                  onPointerDownCapture={() => (touchedRef.current = true)}
+                  onKeyDownCapture={() => (touchedRef.current = true)}
+                  onPasteCapture={() => (touchedRef.current = true)}
+                  onDropCapture={() => (touchedRef.current = true)}
+                >
+                  {doc ? (
+                    <Suspense fallback={<Hint className="px-[18px] py-2">loading the editor…</Hint>}>
+                      <DocEditor key={doc.key} markdown={doc.body} autoFocus onChange={schedule} onError={() => setMarkdown(detail.notes)} />
+                    </Suspense>
+                  ) : (
+                    <Hint className="px-[18px] py-2">loading…</Hint>
+                  )}
+                </div>
+              )}
             </div>
-          </aside>
-        </div>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-2" aria-label="activity">
+          <div className="flex min-h-7 items-center gap-2">
+            <h3 className={H3}>History</h3>
+            {events.length > 0 && <span className="text-xs text-fg-2 tabular-nums">{events.length}</span>}
+            <span className="flex-1" />
+            {mixed && (
+              <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? "show every entry" : "only where it was made, moved and handed over"} onClick={() => setMilestones((v) => !v)}>
+                milestones
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <TextField value={comment} placeholder="Add a comment…" aria-label="log entry" disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
+            <Button icon="send" busy={busy} disabled={!comment.trim()} onClick={() => void log()}>
+              comment
+            </Button>
+          </div>
+          {events.length === 0 ? (
+            <Hint className="py-2">nothing happened yet</Hint>
+          ) : (
+            <ol className="task-history m-0 flex list-none flex-col p-0">
+              {shown.map((e, i) => {
+                const s = e.actor ? sessionOf(e.actor) : undefined;
+                const by = actorOf(e.actor);
+                const mark = e.kind === "note" ? null : markOf(e);
+                const who = e.who ? team.find((a) => a.slug === e.who)?.name ?? assigneeLabel(e.who) : "";
+                return (
+                  <Fragment key={i}>
+                    {(i === 0 || shown[i - 1].day !== e.day) && (
+                      <li className="pt-3 pb-1">
+                        <Eyebrow>{e.day}</Eyebrow>
+                      </li>
+                    )}
+                    <li className="task-entry flex gap-3 py-2" data-kind={e.kind}>
+                      {mark ? (
+                        <span className={cn("grid size-7 flex-none place-items-center rounded-full", mark.cls)} aria-hidden><Icon name={mark.icon} className="ms-sm" /></span>
+                      ) : (
+                        <span className="grid size-7 flex-none place-items-center rounded-full bg-surface-2 text-[14px] leading-none" aria-hidden>{by.emoji}</span>
+                      )}
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="flex min-h-7 flex-wrap items-baseline gap-x-2 text-xs text-fg-2">
+                          {mark ? (
+                            <span className="text-sm font-semibold text-fg">
+                              {e.kind === "created" ? `Created in ${e.to}` : e.kind === "moved" ? `${e.from} → ${e.to}` : who ? `Assigned to ${who}` : "Unassigned"}
+                              {e.kind === "created" && who ? `, assigned to ${who}` : ""}
+                            </span>
+                          ) : (
+                            by.name && <span className="font-semibold text-fg" title={e.actor}>{by.name}</span>
+                          )}
+                          {mark && by.name && <span title={e.actor}>{by.name}</span>}
+                          <span className="tabular-nums">{e.time}</span>
+                          {s && (
+                            <Link href={s.href} className="text-fg-2 underline decoration-dotted hover:text-fg" title={`open the session ${s.name ?? s.agent} worked in`}>
+                              open session
+                            </Link>
+                          )}
+                        </div>
+                        {e.note && <LogText text={e.note} quiet={!!mark} />}
+                      </div>
+                    </li>
+                  </Fragment>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+
+        {sessions.length > 0 && (
+          <section className="flex flex-col gap-1" aria-label="sessions">
+            <h3 className={H3}>Chats</h3>
+            <div className="-mx-2 flex flex-col">
+              {sessions.map((s) => (
+                <Link key={s.id} href={s.href} className="flex items-center gap-2 rounded-control px-2 py-1 text-sm text-fg no-underline hover:bg-surface-2" title={s.title || s.id}>
+                  <span className="flex-none">{s.emoji || "💬"}</span>
+                  <span className="min-w-0 flex-1 truncate">{s.name ?? s.agent}</span>
+                  <span className={cn("flex-none text-xs", s.busy ? "font-semibold text-accent" : "text-fg-2")}>{s.busy ? "working" : fmtAgo(s.updatedAt)}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!detail.cloud && <section className="flex flex-col gap-2" aria-label="files">
+          <h3 className={H3}>Files</h3>
+          <div className="rounded-card border border-line bg-surface px-2 py-1" title="the task's folder: drop files on the list">
+            <FileBrowser key={detail.ref} compact scope={`task:${detail.ref}`} dir={filesAt.dir} file={filesAt.file} onOpen={(dir, file) => setFilesAt({ dir, file })} />
+          </div>
+        </section>}
+
+        {/* The facts, last: looked up, not read. */}
+        <section className="flex flex-col gap-2" aria-label="details">
+          <h3 className={H3}>Details</h3>
+          <dl className="m-0 -mx-2 grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-2 text-sm">
+            <dt className="text-fg-2">Due</dt>
+            <dd className="m-0">
+              <TextField type="date" value={due ?? detail.due ?? ""} aria-label="due date" className={cn(QUIET, "w-full max-w-[220px]")} onChange={(e) => setDue(e.target.value)} onBlur={() => commit("due", due)} onKeyDown={onEnter(() => commit("due", due))} />
+            </dd>
+            <dt className="text-fg-2">Tags</dt>
+            <dd className="m-0">
+              <TextField value={tags ?? detail.tags.join(", ")} placeholder="none" aria-label="tags" title="comma-separated" className={QUIET} onChange={(e) => setTags(e.target.value)} onBlur={() => commit("tags", tags)} onKeyDown={onEnter(() => commit("tags", tags))} />
+            </dd>
+          </dl>
+          <TaskLinks refs={detail.refs} busy={busy} onChange={(refs) => void save({ refs })} />
+          <div className="flex flex-col gap-0.5 text-xs text-fg-2">
+            <span>created {detail.created}{detail.updatedAt ? ` · changed ${fmtAgo(detail.updatedAt)}` : ""}</span>
+            <code className="font-mono text-2xs [overflow-wrap:anywhere]" title="how agents and the CLI refer to this task">task:{detail.slug}</code>
+          </div>
+        </section>
       </div>
     </div>
   );
 }
 
-/** A log line's text: long ones (an agent's report) fold to a few lines until asked for. */
-function LogText({ text }: { text: string }) {
+/** A log line's text: long ones (an agent's report) fold to a few lines until asked for. `quiet`: what was said with a milestone. */
+function LogText({ text, quiet, lines = 3 }: { text: string; quiet?: boolean; lines?: 3 | 5 }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > 280;
+  const long = text.length > (lines === 5 ? 460 : 280);
   return (
-    <div className="text-sm [overflow-wrap:anywhere]">
-      <span className={cn(long && !open && "line-clamp-3")}>{text}</span>
+    <div className={cn("text-sm [overflow-wrap:anywhere]", quiet && "text-fg-2")}>
+      <span className={cn(long && !open && (lines === 5 ? "line-clamp-5" : "line-clamp-3"))}>{text}</span>
       {long && (
         <button type="button" className="mt-0.5 block cursor-pointer border-0 bg-transparent p-0 text-xs text-accent hover:underline" onClick={() => setOpen(!open)}>
           {open ? "show less" : "show more"}
@@ -1221,30 +1602,24 @@ export function BoardSettings({ project, board }: BoardAt) {
 
 /** #/boards, #/boards/new, #/boards/<board>, #/boards/<board>/settings, #/boards/<board>/<task>. */
 /**
- * The boards page: the workspace's boards (#/boards/…) or a project's
- * (#/projects/<slug>/boards/…) — a full-width page either way, since a
- * board needs the room its columns take. Left: the boards of this place;
- * right: the board, a task or the board's settings.
+ * What lives under a board's address besides the board itself (`BoardPlace`, in the shell): the form for a new
+ * one (…/new), a board's settings (…/<board>/settings), and a project's bare boards address, which opens its
+ * tasks board (made on first use). All the boards are the rail's group, and the list filtered to them.
  */
 export function BoardsScreen({ seg, project }: { seg: string[]; project?: string }) {
   const board = seg[0] && seg[0] !== "new" ? decodeURIComponent(seg[0]) : undefined;
   const creating = seg[0] === "new";
-  const sub = seg[1] ? decodeURIComponent(seg[1]) : undefined;
   const data = useApi("boards.list", project ? { query: { project } } : {}, { interval: 10_000 });
   const boards = data?.boards ?? [];
-  const base = project ? `/projects/${enc(project)}/boards` : "/boards";
-  const at = (b: string): BoardAt => ({ ...(project ? { project } : {}), board: b });
   /** A listed board where it lives: a project's own, or a workspace board linked to this project. */
   const where = (b: BoardSummary): BoardAt => ({ ...(b.project ? { project: b.project } : {}), board: b.board });
   const own = boards.filter((b) => b.project === project);
   const linkedHere = project ? boards.filter((b) => !b.project) : [];
-  const shown = boards.find((b) => b.board === board && b.project === project);
 
   let main: React.ReactNode;
-  if (board?.startsWith("@") && !project) {
-    // A cloud board: served like a local one, whether local boards are on or not.
-    main = sub === "settings" ? <BoardSettings key={`${board}/settings`} board={board} /> : sub ? <TaskPage key={`${board}/${sub}`} board={board} task={sub} /> : <BoardPage key={board} board={board} />;
-  } else if (creating) main = <NewBoard root={data?.root} project={project} cloudState={data && "cloud" in data ? data.cloud : undefined} />;
+  // A cloud board: served like a local one, whether local boards are on or not.
+  if (board?.startsWith("@") && !project) main = <BoardSettings key={`${board}/settings`} board={board} />;
+  else if (creating) main = <NewBoard root={data?.root} project={project} cloudState={data && "cloud" in data ? data.cloud : undefined} />;
   else if (data && !data.enabled)
     main = (
       <EmptyState icon="view_kanban">
@@ -1253,86 +1628,23 @@ export function BoardsScreen({ seg, project }: { seg: string[]; project?: string
     );
   else if (!data) main = <Loading />;
   else if (data.error) main = <EmptyState icon="view_kanban"><span className="text-bad">{data.error}</span></EmptyState>;
-  else if (creating) main = <NewBoard root={data.root} project={project} />;
-  else if (!board && project) main = own.length === 0 && linkedHere.length === 0 ? <ProjectBoardsLanding slug={project} /> : <Redirect to={boardHref(where(own[0] ?? linkedHere[0]))} />;
-  else if (!board && boards.length === 0) main = <NewBoard root={data.root} />;
-  else if (board && sub === "settings") main = <BoardSettings key={`${project ?? ""}/${board}/settings`} {...at(board)} />;
-  else if (board && sub) main = <TaskPage key={`${project ?? ""}/${board}/${sub}`} {...at(board)} task={sub} />;
-  else if (board) main = <BoardPage key={`${project ?? ""}/${board}`} {...at(board)} />;
-  else
-    main = (
-      <EmptyState icon="view_kanban" action={<Button variant="primary" icon="add" href={`${base}/new`}>new board</Button>}>
-        Workspace boards: the work that belongs to no project, as columns of tasks. A project's boards live with the project.
-      </EmptyState>
-    );
+  else if (board) main = <BoardSettings key={`${project ?? ""}/${board}/settings`} {...(project ? { project } : {})} board={board} />;
+  else if (project) main = own.length === 0 && linkedHere.length === 0 ? <ProjectBoardsLanding slug={project} /> : <Redirect to={boardHref(where(own[0] ?? linkedHere[0]))} />;
+  else main = <NewBoard root={data.root} />;
 
-  // A board, its settings or one of its tasks is in focus mode: the thing with its chat beside it, the other boards one step back.
-  if (board && (board.startsWith("@") || !data || (data.enabled && !data.error))) {
-    const isTask = !!sub && sub !== "settings";
-    const thing = isTask ? `tasks:${project ?? ""}:${board}:${sub}` : `boards:${project ?? ""}:${board}`;
-    return (
-      <FocusPage
-        key={thing}
-        thing={thing}
-        label={isTask ? `Task ${sub}` : `Board ${shown?.title ?? board}`}
-        project={project}
-        // A task starts its chat from its own "work on this" window, which names the task to the agent.
-        own={isTask}
-        about={`This chat is about the board "${shown?.title ?? board}" (board ${board}${project ? ` of the project ${project}` : ", a workspace board"}).`}
-        empty={isTask ? "Work on this task with an agent: say what to do or look at, and who should do it." : "Say what to do on this board: “add the tasks from these notes”, “what is stuck in review?”."}
-      >
-        {main}
-      </FocusPage>
-    );
-  }
-
+  // focus-page: one column at the window's width (shell.css).
   return (
-    <div className="runs-screen">
-      <aside className="runs-side">
-        <SideHead title={project ? `${project} · boards` : "boards"} count={data?.enabled ? boards.length : undefined} action={data?.enabled && <Button size="sm" variant="quiet" icon="add" href={`${base}/new`}>new</Button>} />
-        <SideList label="boards">
-          {boards.map((b) => (
-            <ListRow
-              key={`${b.project ?? ""}/${b.board}`}
-              href={boardHref(where(b))}
-              active={!!shown && shown === b}
-              size="sm"
-              leading={<Icon name={b.cloud ? "cloud" : project && !b.project ? "link" : "view_kanban"} className="ms-sm" />}
-              title={b.title}
-              titleExtra={<Badge n={b.review} title="waiting for review" />}
-              sub={b.configError ? "unreadable board.md" : `${b.cloud ? "cloud · " : project && !b.project ? "workspace board · " : ""}${b.tasks} ${b.tasks === 1 ? "task" : "tasks"}`}
-              subTone={b.configError ? "bad" : "plain"}
-              meta={b.updatedAt && <span title={b.updatedAt}>{fmtAgo(b.updatedAt)}</span>}
-            />
-          ))}
-          {data && !data.enabled && <SideNote>{data.error}</SideNote>}
-          {data?.enabled && boards.length === 0 && <SideNote>no {project ? "" : "workspace "}boards yet</SideNote>}
-          {!project && data && "cloud" in data && data.cloud?.local && (
-            <SideNote>
-              <a href="#/settings/cloud" className="inline-flex items-center gap-1 text-accent" title="Cloud boards are shared with everyone on the workspace — they need cloud mode">
-                <Icon name="cloud" className="ms-sm" /> shared boards: try cloud mode
-              </a>
-            </SideNote>
-          )}
-          {!project && data && "cloud" in data && data.cloud?.offline && (
-            <SideNote>
-              <span className="inline-flex items-center gap-1" title={data.cloud.error}>
-                <Icon name="cloud_off" className="ms-sm" /> cloud boards offline
-              </span>
-            </SideNote>
-          )}
-          {project && data?.enabled && <LinkBoard project={project} />}
-        </SideList>
-      </aside>
-      <div className="runs-main">{main}</div>
+    <div className="runs-screen focus-page" data-chat="closed">
+      <div className="runs-main focus-main">{main}</div>
     </div>
   );
 }
 
 /**
- * Link a workspace board to this project from the project's boards list:
- * the workspace boards not linked yet, one pick adds the project to the
- * board's `projects:`. Unlinking is in the board's settings.
+ * Link a workspace board to this project, under the form for a new board of
+ * the project's own: the workspace boards not linked yet, one pick adds the
+ * project to the board's `projects:` and opens the board. Unlinking is in
+ * the board's settings.
  */
 function LinkBoard({ project }: { project: string }) {
   const workspace = useApi("boards.list", {}, { interval: 30_000 });
@@ -1340,7 +1652,7 @@ function LinkBoard({ project }: { project: string }) {
   const [busy, setBusy] = useState(false);
   const free = (workspace?.boards ?? []).filter((b) => !b.projects?.includes(project));
   if (!workspace?.enabled || free.length === 0) return null;
-  const link = async (slug: string) => {
+  const linkTo = async (slug: string) => {
     const b = free.find((x) => x.board === slug);
     if (!b) return;
     setBusy(true);
@@ -1351,15 +1663,19 @@ function LinkBoard({ project }: { project: string }) {
     navigate(boardHref({ board: b.board }));
   };
   return (
-    <SideNote>
-      <Select value="" disabled={busy} aria-label="link a workspace board" className="h-8 text-sm" onChange={(e) => void link(e.target.value)}>
-        <option value="">link a workspace board…</option>
-        {free.map((b) => (
-          <option key={b.board} value={b.board}>{b.title}</option>
-        ))}
-      </Select>
-      {error && <span className="text-sm text-bad">{error}</span>}
-    </SideNote>
+    <Panel title="or use a workspace board">
+      <FormStack className="max-w-[680px]">
+        <Field label="workspace board" hint="a board that belongs to no project can be linked to several: it shows with this project's boards">
+          <Select value="" disabled={busy} aria-label="link a workspace board" onChange={(e) => void linkTo(e.target.value)}>
+            <option value="">link a workspace board…</option>
+            {free.map((b) => (
+              <option key={b.board} value={b.board}>{b.title}</option>
+            ))}
+          </Select>
+        </Field>
+        {error && <span className="text-sm text-bad">{error}</span>}
+      </FormStack>
+    </Panel>
   );
 }
 
@@ -1431,6 +1747,7 @@ function NewBoard({ root, project, cloudState }: { root?: string; project?: stri
           </FormStack>
         </form>
       </Panel>
+      {project && <LinkBoard project={project} />}
     </Page>
   );
 }

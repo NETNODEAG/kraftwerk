@@ -5,7 +5,7 @@ import { api, useApi, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
 import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
+import { COLUMN_PATH_EVENT, boardOfPath, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
 import { ArtifactPreview, ArtifactsList } from "./artifacts";
@@ -14,7 +14,7 @@ import { aboutOf, link, migratePairs, openOf } from "./about";
 import { refKey } from "./refs";
 import { ChatThings } from "./chat-things";
 import { OpenHere } from "./chat-card";
-import { PlaceTitle } from "./place-title";
+import { NavButtons, PlaceTitle } from "./place-title";
 import { FocusBar } from "./focus-bar";
 import { KnowledgeScreen } from "./knowledge";
 import { SkillsScreen } from "./skills";
@@ -35,7 +35,7 @@ import { VibeablesScreen } from "./vibeables";
 import { AppFocus } from "./app-focus";
 import { ProjectsScreen } from "./projects";
 import { EntitiesScreen } from "./entities";
-import { BoardsScreen } from "./boards";
+import { BoardPlace, BoardsScreen } from "./boards";
 import { PresentationsScreen } from "./presentations";
 import { SearchPalette } from "./search";
 import { ConversationsRail } from "./rail";
@@ -168,8 +168,12 @@ export function App() {
   const [switcher, setSwitcher] = useState<SwitcherEntry[]>([]);
   // A column route shows the four columns; every other route is a page of the workspace (workflows, knowledge,
   // settings, …) under the top bar. The columns keep their last location meanwhile and come back with the next link into them.
-  // A project's boards and decks (#/projects/<slug>/boards/…) are pages: they need the width. That is focus mode,
+  // A project's decks (#/projects/<slug>/presentations/…) are pages: they need the width. That is focus mode,
   // and the bar above them says so and leads back (focus-bar.tsx); a deck being presented has the screen to itself.
+  // A board is a place of the rail (Lukas, 2026-12-10): it shows in this shell with the rail beside it — its columns
+  // where the list and the chat are, the task open on it beside them (boards.tsx). What else lives under a board's
+  // address (its settings, the form for a new one) is a page.
+  const boardUp = boardOfPath(path);
   const isBoardPage = isBoardPath(path);
   const isDeckPage = isPresentationPath(path);
   // An app's page is its focus mode too (#/vibeables/<slug>): the app, its chat and what runs it.
@@ -190,7 +194,7 @@ export function App() {
   const phone = useMedia(PHONE);
   const beside = besideOf(at);
   const chatIn = phone || chatShows(at);
-  const pane = phone ? undefined : !chatIn ? "thing" : beside === "none" ? "chat" : "both";
+  const pane = boardUp ? "board" : phone ? undefined : !chatIn ? "thing" : beside === "none" ? "chat" : "both";
   // Things put beside a chat were remembered per browser before the server kept them: handed over once.
   useEffect(() => void migratePairs(), []);
   // A chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it worked on last, once.
@@ -272,7 +276,9 @@ export function App() {
     const prev = was.current;
     was.current = at;
     setDrawer(false);
-    if (prev.chatId !== at.chatId && at.chatId) setFocus("chat");
+    // A board on a phone: its columns, or the task that is open on it.
+    if (boardUp) setFocus(boardUp.task ? "context" : "chat");
+    else if (prev.chatId !== at.chatId && at.chatId) setFocus("chat");
     else if (prev.view !== at.view) setFocus(at.view ? "context" : at.talking || at.composing ? "chat" : "context");
     else if (prev.open !== at.open && at.open) setFocus("context");
     else setFocus((f) => (f === "side" ? "list" : f));
@@ -291,7 +297,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
   // A run's page is #/runs/<id>; the list of runs is the workspace's list filtered to them, where a bare #/runs leads.
+  // The boards are in the rail; all of them are the list filtered to them, where a bare #/boards leads.
   useEffect(() => {
+    if (seg[0] === "boards" && !seg[1]) window.location.replace("#/?kind=boards");
     if (seg[0] === "runs" && !seg[1]) window.location.replace("#/?kind=runs");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
@@ -340,7 +348,8 @@ export function App() {
   else chatScreen = <AgentsScreen seg={chatSeg.slice(1)} />;
 
   let globalScreen: React.ReactNode = null;
-  if (isBoardPage) globalScreen = <BoardsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
+  if (boardUp) globalScreen = null;
+  else if (isBoardPage) globalScreen = <BoardsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
   else if (isDeckPage) globalScreen = <PresentationsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
   else if (seg[0] === "runs" && seg[1]) globalScreen = <RunsScreen id={decodeURIComponent(seg[1])} />;
   else if (seg[0] === "runs") globalScreen = <Loading />;
@@ -386,11 +395,11 @@ export function App() {
   else if (seg[0] === "git") globalScreen = <GitScreen />;
   else if (seg[0] === "repos") globalScreen = <ReposScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
   else if (seg[0] === "contacts" || seg[0] === "places" || seg[0] === "events") globalScreen = <EntitiesScreen kind={seg[0]} slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
-  else if (seg[0] === "boards") globalScreen = <BoardsScreen seg={seg.slice(1)} />;
+  else if (seg[0] === "boards") globalScreen = seg[1] ? <BoardsScreen seg={seg.slice(1)} /> : <Loading />;
   else if (seg[0] === "presentations") globalScreen = <PresentationsScreen seg={seg.slice(1)} />;
 
   // Board and deck pages of a project are not overviews: no settings navigation above them.
-  const subnav = !!globalScreen && !isFocusPath(path) && inSettingsSection(path);
+  const subnav = !!globalScreen && !isFocusPath(path) && inSettingsSection(path) && !(seg[0] === "boards" && seg[2] === "settings");
 
   // The workspace colour is the accent: derive the primary roles from it and
   // hand them to the stylesheet ([data-ws-accent] in tokens.css). Set only
@@ -477,8 +486,16 @@ export function App() {
         style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as React.CSSProperties) : undefined}
       >
         <PlaceLocation.Provider value={effLoc}>
-          <ConversationsRail chatPath={effPath} />
+          <ConversationsRail chatPath={effPath} board={boardUp} />
           <PlaceTitle workspace={{ name: workspaceName, icon: workspaceIcon }} fold={canFold ? { open: navOpen, toggle: toggleNav } : undefined} drawer={railIn ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />
+          {/* A board is up: its columns take the list's and the chat's room, the open task is beside them. The columns wait under it as they were. */}
+          {boardUp && (
+            <BoardPlace
+              key={`${boardUp.project ?? ""}/${boardUp.board}`}
+              {...boardUp}
+              lead={<NavButtons fold={canFold ? { open: navOpen, toggle: toggleNav } : undefined} drawer={railIn ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />}
+            />
+          )}
           <section className="col-list" aria-label="Contents">
             <ArtifactsList />
           </section>
@@ -502,9 +519,18 @@ export function App() {
       {!globalScreen && (
         <nav className="places" aria-label="Sections">
           <button className={focus === "side" ? "active" : ""} onClick={() => setFocus("side")}><Icon name="menu" /> places</button>
-          <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
-          <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="forum" /> chat</button>
-          <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> beside</button>
+          {boardUp ? (
+            <>
+              <button className={focus !== "side" && focus !== "context" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="view_kanban" /> board</button>
+              {boardUp.task && <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="task_alt" /> task</button>}
+            </>
+          ) : (
+            <>
+              <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
+              <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="forum" /> chat</button>
+              <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> beside</button>
+            </>
+          )}
         </nav>
       )}
     </>

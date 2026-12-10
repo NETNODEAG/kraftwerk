@@ -941,7 +941,7 @@ the workspace's one row: its chats are the same list filtered, so they have
 no row of their own, and what waits in them is counted on Home. A project's
 row is its name on one line, as tall as a row of the list, with no mark in
 front of it (only a paused, done or archived one says so, after the name);
-a section counts its projects only while it is folded. Boards and presentations are on the Artifacts page (and in a
+a section counts its projects only while it is folded. The boards are a group of the rail (below); presentations are in the list (and in a
 project's context column); channels open from a project's recents or
 `#/channels`. A project is one row, with nothing under it. Its agents
 are in the overview's session picker, and every recent session names who it
@@ -971,8 +971,9 @@ filtered to its kind (the strip of glyphs above it: one per kind, pressed
 again for everything) or searched. Unfiltered, the list ends after
 yesterday; "show older" brings the rest. The strip shows every kind the
 place can hold, also one it has none of: that one is grey, and hovering it
-says so and how to add the first ("No boards in this project yet. Press +
-(new board) to add the first."); the others say how many there are.
+says so and how to add the first ("No presentations in this project yet.
+Press + (new presentation) to add the first."); the others say how many
+there are.
 
 **Triggers are in the rail.** Routines, workflows and skills start
 something and hold no work themselves, so they are not in the list's strip
@@ -989,6 +990,51 @@ workspace's, usable by every session in it. A kind you picked stays
 picked when you go from Home to a project and back: the rail's rows carry
 it. The title above the list is the place's name alone; its pencil shows
 when you point at the row.
+
+**Boards are in the rail.** A board is a place you go to, like a project,
+not a row of the list: the rail's "Boards" group lists the boards that have
+open tasks — those with something waiting for your review first, with that
+number in red; the others with how many tasks are open — five at most, the
+rest behind "more" (the list filtered to boards, where every board is,
+also the finished and the empty ones). A row opens the board itself: its
+columns where the list and the chat are, the rail still beside them, and
+the column where something waits for you in view. A card opens its task
+in a panel beside the columns — never a page instead of the board — with
+the task's chat as the panel's second view ("task | chat"); "work on this"
+and a pick from the task's chats show there. With a task open, J and K
+(and the arrow keys, while you are not reading in the panel) go down and
+up its column, the panel's head says where you are ("3 of 16 · Review"),
+and Esc closes it; going through a column leaves one step in the browser's
+history, not sixteen. "chat" in the board's head opens a chat about the
+board as a whole in the same panel. A task's address
+(`#/projects/<p>/boards/<board>/<task>`) is the board with that task open,
+so a link from the bell, "Needs you" or the search lands on the board. The
+list keeps the tasks, as work: filtered to tasks it shows them board by
+board under the board's name, which leads to its columns, and a task
+opened there has "board" in its head. The browser tab names the task and
+its board. The + on the group's heading makes a new board (in the project
+you are in); a board's settings and the form for a new one are pages with
+their own way back.
+
+**A task says where it stands.** Under its title a task shows its way
+through the board — the columns as steps, the one it is in marked (amber in
+a review column, green when finished), each with the day it came there;
+pressing a step moves the task. Below that, three lines. **Now**: the
+column, for how long, the due date (red when overdue) and who has it.
+**Next**: whose move it is, in one sentence, with the one thing to do about
+it — an agent is working on it right now ("watch it work"); it waits for
+your review, with what the agent wrote when it handed it over and "approve"
+or "ask for changes"; nobody has it ("hand it to an agent"); its agent went
+quiet or the task is stale ("open its chat", "say what to do next") — and
+the next open step of the description's checklist, to tick off there.
+**So far**: how many steps are done, how many entries, chats and files it
+has, and the last entry. All of it is read from the task's own text
+(`task.md`, `log.md`): nothing is stored for it. Then come the window to
+work on it, the description — read first, its checklist ticked where it is
+read, "edit" for the editor —, the history (a move, a hand-over and the
+creation are milestones with their own mark; "milestones" hides everything
+else), the chats, the files and, last, the facts looked up rather than read
+(due, tags, links).
 
 **A chat's name** is the start of its first message until its agent names
 the session — claude generates a short title a few seconds into the first
@@ -1053,19 +1099,18 @@ is at work there.
 
 **Focus mode.** Every thing has one page of its own, and that page is its
 focus mode: the thing with the window to itself and the chat about it beside
-it. That goes for an app, a deck, a board, a task, a workflow
+it. That goes for an app, a deck, a workflow
 (`#/workflows/<slug>`), a run (`#/runs/<id>`), a knowledge bundle, a skill,
-a repository and a contact, place or event. "focus" on a thing in the
+a repository and a contact, place or event — not for a board, which is a
+place of the rail, nor for a task, which opens on its board. "focus" on a thing in the
 workpane leads there; "Exit focus" (or Esc) in the bar above leads back to
 the chat in the panel with the thing beside it. The chat panel shows the
 chat that works on the thing — the one open in the columns, else the one
 used last —, or a composer that starts one; "chat" in the bar
 hides and shows it, remembered per kind. The lists are elsewhere: a place's
 list, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
-`…/skills`, `…/apps`). The project's boards and presentations
-are tabs of the context column — the boards tab shows each board as its
-columns side by side, the presentations tab lists the decks with a "new
-presentation".
+`…/skills`, `…/apps`). Beside a chat that works on a board, the board
+shows as its columns at a glance.
 
 **Coworkers.** "Add coworker" on a project chat works as on an agent
 session: the chat becomes a channel whose members are the agents you pick,

@@ -79,6 +79,12 @@ const atOf = (i: Item): string | undefined => i.sortAt ?? i.updatedAt;
  */
 export const TRIGGER_KINDS: readonly Kind[] = ["routines", "workflows", "skills"];
 const ofTrigger = (key: string): boolean => TRIGGER_KINDS.some((k) => key.startsWith(`${k}:`));
+/**
+ * What the rail holds, and the list's strip and stream therefore do not: the triggers, and the boards — a board is
+ * a place (Lukas, 2026-12-10: rail.tsx `Boards`, boards.tsx `BoardPlace`), gone to like a project; its tasks are
+ * the work, and stay in the list. Filtered to (`?kind=boards`, the rail's "more"), the list shows every board.
+ */
+export const RAIL_KINDS: readonly Kind[] = [...TRIGGER_KINDS, "boards"];
 /** The unfiltered list shows at least this many rows before it ends after yesterday. */
 const RECENT_MIN = 12;
 /** A bare "3h": that it is ago goes without saying in a list of what was. */
@@ -157,6 +163,8 @@ export interface Item {
   chat?: ChatLike;
   /** More about it on the row's second line ("12 concepts"). */
   sub?: string;
+  /** A task: the board it is on. The list filtered to tasks is grouped by it, under a heading that leads to the board. */
+  board?: { key: string; title: string; href: string };
   /** A place's coordinates, for the map. */
   lat?: number;
   lng?: number;
@@ -392,6 +400,7 @@ export function useArtifacts(place: Place) {
       updatedAt: t.updatedAt,
       broken: !!t.configError,
       sub: [`#${t.number}`, t.boardTitle, t.column].filter(Boolean).join(" · "),
+      board: { key: `${t.project ?? ""}:${t.board}`, title: t.boardTitle || t.board, href: boardHref({ project: t.project, board: t.board }) },
     })),
     ...(
       [
@@ -455,8 +464,8 @@ export function ArtifactsList() {
   const features = useFeatures();
   const { kind: filter, open, place, project: only, state, href: artifactsHref } = useArtifactsQuery();
   const scope = kindsOf(place);
-  // The strip's kinds: the triggers are in the rail.
-  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)) && !TRIGGER_KINDS.includes(k.id));
+  // The strip's kinds: the triggers and the boards are in the rail.
+  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)) && !RAIL_KINDS.includes(k.id));
   // In a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
   const at = only ? `/projects/${enc(only)}` : "";
   const newHref = (k: (typeof KINDS)[number]): string => {
@@ -486,12 +495,16 @@ export function ArtifactsList() {
   for (const i of items) if (i.parent && ofTrigger(i.parent) && !newest.has(i.parent)) newest.set(i.parent, i.key);
   /** The row that stands for a folded trace: the newest of its trigger, or its thing. */
   const standsFor = (i: Item): string | undefined => (!i.parent ? undefined : ofTrigger(i.parent) ? newest.get(i.parent) : keys.has(i.parent) ? i.parent : undefined);
-  const folded = (i: Item): boolean => folding && (TRIGGER_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
+  const folded = (i: Item): boolean => folding && (RAIL_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
   const shown = items.filter((i) => (filter === "all" || i.kind === filter) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i));
   const loading = kinds.length > 0 && none;
   // What is going on right now leads the stream: what waits for you first, then what is working.
   const rank = (i: Item) => (i.live === "waiting" ? 0 : i.live === "working" ? 1 : 2);
-  const stream = [...shown].sort((a, b) => rank(a) - rank(b));
+  const ranked = [...shown].sort((a, b) => rank(a) - rank(b));
+  // Filtered to tasks, the list is the boards one after another (the one that changed last first), each under its name, which leads to its columns.
+  const byBoard = filter === "tasks" && !needle;
+  const boardOrder = [...new Set(ranked.map((i) => i.board?.key ?? ""))];
+  const stream = byBoard ? [...ranked].sort((a, b) => boardOrder.indexOf(a.board?.key ?? "") - boardOrder.indexOf(b.board?.key ?? "")) : ranked;
   const [older, setOlder] = useState(false);
   const [hint, setHint] = useState<Kind>();
   // How many of each kind the place holds: a kind it has none of is still in the strip (the strip is the same in every
@@ -517,6 +530,8 @@ export function ArtifactsList() {
   // A chat opens with what it worked on last, or alone; a thing beside the open chat, else with the chat that worked on it last, or alone.
   const rowHref = (i: Item): string => {
     if (i.kind === "chats" && i.href) return to(i.href, i.about);
+    // A board is a place: its row goes there.
+    if (i.kind === "boards" && i.href) return i.href;
     if (chatHere) return artifactsHref({ kind: filter, open: here ? openOf(here, i.key) : i.key });
     const chat = chatOf.get(i.key);
     return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
@@ -631,10 +646,18 @@ export function ArtifactsList() {
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
             {needle ? (
               `Nothing matches “${q.trim()}”.`
-            ) : filter === "boards" && only ? (
+            ) : (filter === "boards" || filter === "tasks") && only && !items.some((i) => i.kind === "boards") ? (
               // A project's first board is its tasks board, made by opening it.
               <>
                 No board yet. <Link href={`${at}/boards`} className="text-accent">Open the tasks board</Link> — it is created on first use.
+              </>
+            ) : filter === "tasks" && items.some((i) => i.kind === "boards") ? (
+              <>
+                No tasks yet. Add the first on{" "}
+                <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-accent">
+                  {items.find((i) => i.kind === "boards")!.title}
+                </Link>
+                .
               </>
             ) : (
               "Nothing here yet."
@@ -646,7 +669,8 @@ export function ArtifactsList() {
           const project = projectTitle(i.project);
           // "Now" over what is going on, "Earlier" where the rest begins.
           // A divider where the stream goes on to another time: what is going on now, then today, yesterday, the week, the rest.
-          const head = n === 0 || dayOf(visible[n - 1]) !== dayOf(i) ? dayOf(i) : undefined;
+          const head = byBoard ? undefined : n === 0 || dayOf(visible[n - 1]) !== dayOf(i) ? dayOf(i) : undefined;
+          const board = byBoard && i.board && (n === 0 || visible[n - 1].board?.key !== i.board.key) ? i.board : undefined;
           const when = i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
           // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
           const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
@@ -654,6 +678,14 @@ export function ArtifactsList() {
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
             {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>{head}</Eyebrow>}
+            {board && (
+              // list-board: the tests go from a board's tasks to the board by it.
+              <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>
+                <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={`${board.title}: open the board, its columns${projectTitle(i.project) ? ` (📁 ${projectTitle(i.project)})` : ""}`}>
+                  {board.title} <Icon name="arrow_forward" className="text-[13px]" />
+                </Link>
+              </Eyebrow>
+            )}
             <div className="group/row relative">
             <Link
               data-live={i.live}
@@ -810,6 +842,8 @@ export function ArtifactPreview() {
   const cal: CalEvent[] = items.flatMap((i) => (i.kind === "events" && i.start ? [{ slug: i.key.slice("events:".length), title: i.title, start: String(i.start), end: i.end ? String(i.end) : undefined }] : []));
   // Where the thing has the window and everything it takes to work on it.
   const focusHref = item?.href && isFocusPath(item.href) ? item.href : undefined;
+  // A board is a place and a task is on it: their way to more room is the board (with the task open on it).
+  const boardTo = item?.href && (item.kind === "boards" || item.kind === "tasks") ? item.href : undefined;
   const head = item && k && (
     <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2.5">
       <span className="grid size-8 flex-none place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${k.hue} 16%, var(--color-surface))`, color: k.hue }} title={k.one}>
@@ -819,7 +853,11 @@ export function ArtifactPreview() {
         {item.title}
       </h2>
       {item.href &&
-        (focusHref ? (
+        (boardTo ? (
+          <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? "the board, with this task open on it" : "the board: its columns"}>
+            board
+          </Button>
+        ) : focusHref ? (
           // Every thing's own page is its focus mode: the window to itself, its full tools and its chat beside it.
           <Button variant="quiet" size="sm" icon="open_in_full" href={focusHref} title={`focus mode: the ${k.one.toLowerCase()} with the window to itself, its chat beside it`}>
             focus

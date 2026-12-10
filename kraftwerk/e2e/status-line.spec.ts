@@ -37,7 +37,8 @@ test.describe("agent status line", () => {
     await expect(row(page, "Fresh")).toHaveAttribute("title", "Fresh description");
     // Nothing is going on: the only dots in the rail are the glyphs of Home and of the triggers, at rest.
     await expect(page.locator(".rail .kw-signal")).toHaveCount(4);
-    expect(await page.locator(".rail .kw-signal").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-glyph")}:${e.getAttribute("data-state")}`))).toEqual(["home:idle", "routines:idle", "workflows:idle", "skills:idle"]);
+    // The hourly routine is "queued" in the minutes before the full hour (ROUTINE_SOON_MS): still nothing going on.
+    expect((await page.locator(".rail .kw-signal").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-glyph")}:${e.getAttribute("data-state")}`))).map((x) => x.replace("routines:queued", "routines:idle"))).toEqual(["home:idle", "routines:idle", "workflows:idle", "skills:idle"]);
   });
 
   test("working and waiting: the line, its tone and the signal next to the name", async ({ page }) => {
