@@ -2,7 +2,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
-import { ApiRequestError, createClient, createLive, type Client } from "../../src/client/index.js";
+import { ApiRequestError, createClient, createLive, PROTOCOL, type Client, type ServerHello } from "../../src/client/index.js";
 import { clientRoutesSource } from "../../scripts/gen-client-routes.js";
 
 async function waitFor(ok: () => boolean, ms = 5000): Promise<void> {
@@ -153,6 +153,32 @@ describe("client", () => {
       await waitFor(() => open("meta.get") === 2, 2000);
       stopE();
       stopFirst();
+    } finally {
+      live.close();
+    }
+  });
+
+  it("live: the server says hello on every connection — the protocol this client was generated for, and its version", async () => {
+    const hellos: ServerHello[] = [];
+    const sockets: WebSocket[] = [];
+    class Kept extends WebSocket {
+      constructor(url: string) {
+        super(url);
+        sockets.push(this);
+      }
+    }
+    const live = createLive({ client: api, WebSocket: Kept as never, onHello: (h) => hellos.push(h) });
+    try {
+      const stop = live.watch("meta.get", {}, { interval: 60_000 }, () => {});
+      await waitFor(() => hellos.length === 1);
+      const { version } = await api.call("meta.get");
+      assert.deepEqual(hellos[0], { protocol: PROTOCOL, version });
+      assert.equal((await api.call("protocol.get")).version, PROTOCOL, "the generated client is this server's");
+      // The connection is lost (a restart): the next one says hello again, which is how a page learns the server changed.
+      sockets[0].close();
+      await waitFor(() => hellos.length === 2, 5000);
+      assert.deepEqual(hellos[1], hellos[0]);
+      stop();
     } finally {
       live.close();
     }

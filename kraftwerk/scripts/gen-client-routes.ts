@@ -1,12 +1,13 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { routes } from "../src/server/api/index.js";
+import { PROTOCOL_VERSION, routes } from "../src/server/api/index.js";
 
 /**
  * Writes src/client/routes.ts: every route's method and path by name, the
- * one runtime table the client needs (types come from the server). Run
- * after adding or changing a route: `npm run gen:client`. The protocol
- * test fails while the file is stale.
+ * one runtime table the client needs (types come from the server), and the
+ * protocol version that table belongs to. Run after adding or changing a
+ * route, or bumping the protocol: `npm run gen:client`. The client test
+ * fails while the file is stale.
  */
 export function clientRoutesSource(): string {
   const lines = [...routes]
@@ -17,6 +18,9 @@ export function clientRoutesSource(): string {
 export const ROUTES = {
 ${lines.join("\n")}
 } as const;
+
+/** The protocol these routes belong to (the server's PROTOCOL_VERSION when this was generated). A server says its own on the socket and in \`protocol.get\`. */
+export const PROTOCOL = ${PROTOCOL_VERSION};
 `;
 }
 

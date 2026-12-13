@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ApiRequestError, createClient, createLive, type ApiName, type ApiResponse, type ApiResult, type CallInput } from "../../src/client";
+import { ApiRequestError, createClient, createLive, PROTOCOL, type ApiName, type ApiResponse, type ApiResult, type CallInput } from "../../src/client";
 
 /**
  * The web UI's way to the server: the kraftwerk client (src/client) for
@@ -44,8 +44,41 @@ let signingIn = false;
 /** A server-relative URL from a route's result (an app preview's `/vibeables/<app>/`), under this page's workspace prefix. */
 export const withBase = (url: string): string => (url.startsWith("/") ? api.baseUrl + url : url);
 
+/* ---------- a page older than its server ---------- */
+
+/** The server version this page first heard of, and the one it runs now when that is another. */
+let loadedWith: string | undefined;
+let replacedBy: string | null = null;
+const outdatedListeners = new Set<() => void>();
+
+/**
+ * The server says hello on every connection (src/client/live.ts). When it
+ * speaks another protocol than this page was built for, or is another
+ * version than the one the page first met — it was updated and restarted
+ * under an open tab — the page runs the old UI against the new server:
+ * `usePageOutdated` gives the server's version then, for a note that
+ * reloads. A restart of the same version changes nothing.
+ */
+function heard(hello: { protocol: number; version: string }): void {
+  loadedWith ??= hello.version;
+  if (replacedBy !== null || (hello.protocol === PROTOCOL && hello.version === loadedWith)) return;
+  replacedBy = hello.version;
+  for (const fn of outdatedListeners) fn();
+}
+
+/** The version of the server that replaced the one this page was loaded from, or null while the page is current. */
+export function usePageOutdated(): string | null {
+  return useSyncExternalStore(
+    (fn) => {
+      outdatedListeners.add(fn);
+      return () => outdatedListeners.delete(fn);
+    },
+    () => replacedBy,
+  );
+}
+
 /** The page's one socket: watched results and event streams (see src/client/live.ts). */
-export const live = createLive({ client: api });
+export const live = createLive({ client: api, onHello: heard });
 export { ApiRequestError };
 export type { ApiName, ApiResponse, ApiResult, CallInput };
 

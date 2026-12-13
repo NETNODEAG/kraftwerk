@@ -269,6 +269,9 @@ when the global folder is not writable by the inspector's user (a system
 Node that needs sudo) — then the command is shown to run by hand. A running
 inspector serves the version it started with and offers a relaunch once a
 newer version is on disk, right after "update now" or after a manual install.
+A tab that was open while kraftwerk was relaunched from elsewhere (another
+tab, `kraftwerk daemon restart`) still runs the old UI: it shows "updated —
+reload" in the top bar as soon as its connection is back.
 
 ```bash
 npm install -g @netnodeag/kraftwerk@latest

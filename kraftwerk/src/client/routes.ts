@@ -224,3 +224,6 @@ export const ROUTES = {
   "workspaces.start": ["POST", "/api/workspaces/start"],
   "workspaces.stop": ["POST", "/api/workspaces/stop"],
 } as const;
+
+/** The protocol these routes belong to (the server's PROTOCOL_VERSION when this was generated). A server says its own on the socket and in `protocol.get`. */
+export const PROTOCOL = 2;

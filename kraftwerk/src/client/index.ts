@@ -18,7 +18,8 @@ import { ROUTES } from "./routes.js";
  */
 
 export type { ApiBody, ApiName, ApiPath, ApiResult };
-export { createLive, type Live, type LiveOptions, type WatchOptions } from "./live.js";
+export { createLive, type Live, type LiveOptions, type ServerHello, type WatchOptions } from "./live.js";
+export { PROTOCOL } from "./routes.js";
 
 type ParamNames<P extends string> = P extends `${string}:${infer Name}/${infer Rest}` ? Name | ParamNames<`/${Rest}`> : P extends `${string}:${infer Name}` ? Name : never;
 type PathParams<N extends ApiName> = { [K in ParamNames<ApiPath<N>>]: string };

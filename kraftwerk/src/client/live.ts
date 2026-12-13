@@ -24,6 +24,10 @@ import type { ApiName, ApiResult, CallInput, Client } from "./index.js";
  * watch polls over HTTP at its interval and a stream uses the server-sent
  * events route where the runtime has EventSource, so callers never notice
  * which one they got. One-off calls stay on the HTTP client.
+ *
+ * The server says hello first on every connection: its protocol and its
+ * version (`onHello`). That is how a client learns the server was replaced
+ * under it.
  */
 
 export interface WatchOptions {
@@ -40,9 +44,21 @@ export interface Live {
   close(): void;
 }
 
+/** What the server says first on every connection: the protocol it speaks and its version. */
+export interface ServerHello {
+  protocol: number;
+  version: string;
+}
+
 export interface LiveOptions {
   /** The HTTP client: its baseUrl (workspace prefix included) is where the socket connects too. */
   client: Client;
+  /**
+   * The server's hello, on every connection — also the one after a restart.
+   * A client built for another protocol (`PROTOCOL`) or that saw another
+   * version before is running code older than the server: a page reloads.
+   */
+  onHello?: (hello: ServerHello) => void;
   WebSocket?: typeof WebSocket;
   EventSource?: typeof EventSource;
 }
@@ -213,13 +229,14 @@ export function createLive(opts: LiveOptions): Live {
       resume();
     };
     ws.onmessage = (m) => {
-      let msg: { watch?: string; event?: string; data?: unknown };
+      let msg: { watch?: string; event?: string; data?: unknown; hello?: Partial<ServerHello> };
       try {
         msg = JSON.parse(String(m.data));
       } catch {
         return;
       }
-      if (msg.watch && "data" in msg) {
+      if (msg.hello) opts.onHello?.({ protocol: Number(msg.hello.protocol) || 0, version: String(msg.hello.version ?? "") });
+      else if (msg.watch && "data" in msg) {
         const w = watches.get(msg.watch);
         if (w) arrived(w, msg.data);
       } else if (msg.event) deliver(msg.event, msg.data);

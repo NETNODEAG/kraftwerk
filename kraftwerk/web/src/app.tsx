@@ -1,7 +1,7 @@
 import { ChatAsideHost } from "./chat-aside";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { AttentionItem, Notification, NotificationKind, NotificationsView, RunListItem } from "./types";
-import { api, useApi, type ApiResponse, type ApiResult } from "./api";
+import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
 import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
@@ -832,10 +832,14 @@ async function relaunchTo(target: string): Promise<void> {
   location.reload();
 }
 
+const NOTE_PILL =
+  "mr-2.5 inline-flex flex-none cursor-pointer items-center gap-1 rounded-full border border-accent bg-accent/10 px-3 py-1 font-[inherit] text-xs text-accent hover:bg-accent/18 disabled:cursor-default disabled:opacity-70";
+
 function RelaunchNote() {
   // A finished self-update changes diskVersion; the server pushes it at once.
   const meta = useApi("meta.get", {}, { interval: 30_000 });
   const [restarting, setRestarting] = useState(false);
+  const outdated = usePageOutdated();
 
   const target =
     meta?.restartable && meta.diskVersion && meta.diskVersion !== meta.version
@@ -848,11 +852,25 @@ function RelaunchNote() {
     await relaunchTo(target);
   }
 
+  // The server was replaced under this page (updated from another tab, the CLI): the page is the old UI. Reloading gets the new one.
+  if (outdated !== null && !restarting) {
+    return (
+      <button
+        type="button"
+        data-page-outdated
+        className={NOTE_PILL}
+        title={`kraftwerk was updated${outdated ? ` to v${outdated}` : ""} while this page was open. Click to reload it.`}
+        onClick={() => location.reload()}
+      >
+        <Icon name="refresh" className="ms-sm" /> updated — reload
+      </button>
+    );
+  }
   if (!target && !restarting) return null;
   return (
     <button
       type="button"
-      className="mr-2.5 inline-flex flex-none cursor-pointer items-center gap-1 rounded-full border border-accent bg-accent/10 px-3 py-1 font-[inherit] text-xs text-accent hover:bg-accent/18 disabled:cursor-default disabled:opacity-70"
+      className={NOTE_PILL}
       disabled={restarting}
       title={`v${target} is installed on disk, the server still runs v${meta?.version}. Click to relaunch with the new version.`}
       onClick={() => void relaunch()}
