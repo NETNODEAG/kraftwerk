@@ -80,6 +80,36 @@ export function deckMayLoad(url: string): boolean {
  * else it asks for goes through `deckMayLoad`.
  */
 export async function withDeckPage<T>(html: string, size: { width: number; height: number }, fn: (page: Page) => Promise<T>): Promise<T | null> {
+  const done = await turn();
+  try {
+    return await drawn(html, size, fn);
+  } finally {
+    done();
+  }
+}
+
+/**
+ * A browser is the costliest thing an export starts (a process tree and a few hundred megabytes), and an export
+ * is a GET: whatever asks for many at once — a script, a page full of addresses — gets them one after the other,
+ * never a browser each. Two at a time, so one long deck does not hold up a second person's export.
+ */
+const MAX_BROWSERS = 2;
+let drawing = 0;
+const waiting: (() => void)[] = [];
+/** How many exports are drawing and how many wait (for the test, and a look from outside). */
+export const deckBrowsers = (): { drawing: number; waiting: number } => ({ drawing, waiting: waiting.length });
+async function turn(): Promise<() => void> {
+  if (drawing >= MAX_BROWSERS) await new Promise<void>((go) => waiting.push(go));
+  else drawing++;
+  // A turn handed over keeps the count: the one leaving gives its place to the next.
+  return () => {
+    const next = waiting.shift();
+    if (next) next();
+    else drawing--;
+  };
+}
+
+async function drawn<T>(html: string, size: { width: number; height: number }, fn: (page: Page) => Promise<T>): Promise<T | null> {
   const browser = await launch();
   if (!browser) return null;
   try {

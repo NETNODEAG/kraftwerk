@@ -6,7 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { deckMayLoad, withDeckPage } from "../../src/core/presentations/browser.js";
+import { deckBrowsers, deckMayLoad, withDeckPage } from "../../src/core/presentations/browser.js";
 
 /**
  * The browser that draws a deck for its exports (PDF, PNG, the pictures in a
@@ -40,6 +40,25 @@ describe("the browser that draws a deck", () => {
     ]) {
       assert.equal(deckMayLoad(url), false, url);
     }
+  });
+
+  it("exports take turns: never more than two browsers, however many are asked for at once", async (t) => {
+    let most = 0;
+    let waited = 0;
+    const one = () =>
+      withDeckPage("<!doctype html><p>x</p>", { width: 320, height: 180 }, async () => {
+        const now = deckBrowsers();
+        most = Math.max(most, now.drawing);
+        waited = Math.max(waited, now.waiting);
+        await new Promise((r) => setTimeout(r, 150));
+        return true;
+      });
+    const all = await Promise.all(Array.from({ length: 6 }, one));
+    if (all.every((x) => x === null)) return t.skip("no browser to render with");
+    assert.deepEqual(all, [true, true, true, true, true, true], "each gets its drawing");
+    assert.equal(most, 2);
+    assert.ok(waited >= 1, "the others waited for a turn");
+    assert.deepEqual(deckBrowsers(), { drawing: 0, waiting: 0 }, "and every turn was given back");
   });
 
   it("a slide that frames a file of the machine, or asks the machine itself, gets neither", async (t) => {

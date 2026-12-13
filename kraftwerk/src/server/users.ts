@@ -99,6 +99,8 @@ const hash = (token: string): string => createHash("sha256").update(token).diges
 let sessions: Map<string, Session> | null = null;
 let loadedFrom = "";
 const pending = new Map<string, Pending>();
+/** Sign-ins under way at once. A person has one or two; past this the oldest is forgotten and has to start again. */
+const MAX_PENDING = 1000;
 const rechecks = new Map<string, Promise<void>>();
 
 async function load(): Promise<Map<string, Session>> {
@@ -255,6 +257,8 @@ export async function handleAuth(req: http.IncomingMessage, res: http.ServerResp
     // A sandbox (server/sandbox.ts) is reached on its public origin, through the cloud.
     const back = viaPublicOrigin(req) ? `${sandboxOrigin()!.origin}${t.prefix}/auth/callback` : `http://${host}${t.prefix}/auth/callback`;
     for (const [k, p] of pending) if (Date.now() - p.at > STATE_TTL_MS) pending.delete(k);
+    // Starting costs the caller one GET (a picture's address will do), so what is kept for it has a ceiling: the oldest go.
+    while (pending.size >= MAX_PENDING) pending.delete(pending.keys().next().value!);
     pending.set(state, { workspaceId: t.workspaceId, redirect: back, next: safeNext(url.searchParams.get("next"), t.prefix), at: Date.now() });
     redirect(res, signinUrl(browserCloudUrl(link.url), { workspace: t.workspaceId, machine: link.creds.id, redirect: back, state }), [cookie(STATE_COOKIE, state, STATE_TTL_MS / 1000)]);
     return true;

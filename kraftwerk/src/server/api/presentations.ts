@@ -214,6 +214,9 @@ export const presentationRoutes = [
 
   route({ name: "presentations.export", method: "GET", path: "/api/presentations/:name/export", summary: "the deck as a file: ?format=pptx|pdf|html (?project=)", errors: presentationErrors, raw: true }, async (c) => {
     await requireOn();
+    // An export is a download someone asked for — and may start a browser. Text that names it as a picture gets none.
+    const dest = c.req.headers["sec-fetch-dest"];
+    if (typeof dest === "string" && dest !== "empty" && dest !== "document") fail(403, `an export is downloaded, not loaded as ${dest}`);
     const f = c.query.get("format");
     const format = f === "pdf" || f === "html" ? f : "pptx";
     const out = await exportBytes(refOf(c), format);

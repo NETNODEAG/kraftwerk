@@ -160,16 +160,24 @@ async function readIgnore(root: string): Promise<string[]> {
   return raw.split("\n").filter((l) => l.startsWith("/"));
 }
 
-/** Keep `rel` out of git (on) or let it back in (off), in the root's own .gitignore. */
+/**
+ * Keep `rel` out of git (on) or let it back in (off), in the root's .gitignore. Only kraftwerk's own lines change
+ * (the heading and the `/path` lines under it). The file is not offered for writing, but a person or an agent can
+ * put lines of their own there by hand — it used to be rewritten down to the `/` lines, and removed with the last
+ * of them, which took a `.env` or `node_modules/` line with it and let the next sync commit what it had kept out.
+ */
 async function markLocal(root: string, rel: string, on: boolean): Promise<void> {
   const line = `/${rel}`;
-  const lines = await readIgnore(root);
-  const has = lines.includes(line);
-  if (on === has) return;
-  const next = on ? [...lines, line] : lines.filter((l) => l !== line);
   const file = path.join(root, ".gitignore");
-  if (next.length === 0) await fs.rm(file, { force: true });
-  else await fs.writeFile(file, `${IGNORE_HEAD}\n${next.sort().join("\n")}\n`);
+  const all = (await fs.readFile(file, "utf8").catch(() => "")).split("\n");
+  const lines = all.filter((l) => l.startsWith("/"));
+  if (on === lines.includes(line)) return;
+  const next = on ? [...lines, line] : lines.filter((l) => l !== line);
+  const others = all.filter((l) => !l.startsWith("/") && l !== IGNORE_HEAD);
+  while (others.length && !others[others.length - 1].trim()) others.pop();
+  if (next.length === 0 && others.length === 0) return void (await fs.rm(file, { force: true }));
+  const own = next.length ? [IGNORE_HEAD, ...next.sort()] : [];
+  await fs.writeFile(file, `${[...others, ...(others.length && own.length ? [""] : []), ...own].join("\n")}\n`);
 }
 
 /* ---------- reading ---------- */

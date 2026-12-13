@@ -215,6 +215,19 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     session = cookieFrom(await signIn("mia@example.com"), "kw_user");
   });
 
+  it("the sign-ins under way have a ceiling: a flood of starts forgets the oldest, a current one still gets through", async () => {
+    const first = await browser("/w/team/auth/signin");
+    const q = Object.fromEntries(new URL(first.headers.get("location")!).searchParams) as { workspace: string; machine: string; redirect: string; state: string };
+    // Whatever opens the address a thousand times (a page full of pictures would do).
+    for (let i = 0; i < 20; i++) await Promise.all(Array.from({ length: 50 }, () => browser("/w/team/auth/signin").then((r) => r.body?.cancel())));
+    const back = new URL(cloud.authorize("mia@example.com", q));
+    const late = await browser(back.pathname + back.search, { cookie: cookieFrom(first, "kw_signin") });
+    assert.equal(late.status, 400, "the one started before the flood is forgotten");
+    assert.match(await late.text(), /did not start here/);
+    assert.equal((await signIn("mia@example.com")).status, 302, "one started now works");
+    session = cookieFrom(await signIn("mia@example.com"), "kw_user");
+  });
+
   it("a callback that did not start in this browser, or comes twice, is refused", async () => {
     const start = await browser("/w/team/auth/signin");
     const q = Object.fromEntries(new URL(start.headers.get("location")!).searchParams) as { workspace: string; machine: string; redirect: string; state: string };

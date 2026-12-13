@@ -340,14 +340,17 @@ const synced = new Map<string, string>();
  * that never started the inspector) are left alone.
  */
 async function syncWorkspaceList<K extends "agents" | "channels" | "projects">(root: string, key: K, list: NonNullable<WorkspaceRecord[K]>): Promise<void> {
-  const stamp = `${root}\n${JSON.stringify(list)}`;
-  if (synced.get(key) === stamp) return;
+  // By workspace and list: one process serves several workspaces (the daemon), and kept by list alone each
+  // workspace's read undid the other's memo — the record was rewritten on every read that took turns.
+  const memo = `${key}\n${root}`;
+  const stamp = JSON.stringify(list);
+  if (synced.get(memo) === stamp) return;
   try {
     const file = recordFile(root);
     const rec = await readRecord(file);
     if (!rec) return;
     await replaceFile(file, JSON.stringify({ ...rec, [key]: list }, null, 2));
-    synced.set(key, stamp);
+    synced.set(memo, stamp);
   } catch {}
 }
 

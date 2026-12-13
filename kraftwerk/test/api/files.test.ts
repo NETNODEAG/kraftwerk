@@ -147,6 +147,28 @@ describe("files API", () => {
     assert.ok(((await (await fetch(srv.url + "/api/trash")).json()) as { entries: TrashEntry[] }).entries.some((x) => x.id === "files/projects/relaunch/archive"));
   });
 
+  it("marking a big file leaves the folder's own .gitignore lines alone — also when the last big file goes", async () => {
+    // Someone (a person, an agent) keeps a secret and a build folder out of git in the project's files folder.
+    const dir = path.join(fx.root, "kraftwerk-data/projects/relaunch/files");
+    const own = "# ours\n.env\nnode_modules/\n";
+    await writeFile(path.join(dir, ".gitignore"), own);
+    await writeFile(path.join(dir, ".env"), "TOKEN=secret\n");
+    await mkdir(path.join(dir, "raw"), { recursive: true });
+    // Dropped in by hand, seen by a listing (a GET): marked, and nothing else in the file touched.
+    await writeFile(path.join(dir, "raw/take.mov"), new Uint8Array(26 * 1024 * 1024));
+    assert.equal((await list("project:relaunch", "raw")).entries[0].local, true);
+    const marked = await readFile(path.join(dir, ".gitignore"), "utf8");
+    assert.ok(marked.startsWith(own), `the folder's lines stand as they were:\n${marked}`);
+    assert.match(marked, /^\/raw\/take\.mov$/m);
+    assert.equal(fx.git("check-ignore", "kraftwerk-data/projects/relaunch/files/.env"), "kraftwerk-data/projects/relaunch/files/.env");
+    // The big file goes: its line goes, the file and the folder's lines stay.
+    assert.equal((await send("/api/files?scope=project:relaunch&path=raw/take.mov", "DELETE")).status, 200);
+    assert.equal(await readFile(path.join(dir, ".gitignore"), "utf8"), own);
+    assert.equal(fx.git("check-ignore", "kraftwerk-data/projects/relaunch/files/.env"), "kraftwerk-data/projects/relaunch/files/.env", "the secret is still kept out of git");
+    await rm(path.join(dir, ".gitignore"));
+    await rm(path.join(dir, ".env"));
+  });
+
   it("a file over 25 MB stays out of git and says so", async () => {
     const big = new Uint8Array(26 * 1024 * 1024);
     const r = await upload("workspace", "video", "demo.mp4", big);

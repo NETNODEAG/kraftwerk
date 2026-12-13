@@ -141,6 +141,13 @@ describe("presentations api", () => {
     assert.equal(getSlides(await loadPresentation(new Uint8Array(await pptx.arrayBuffer()))).length, 1);
 
     const pdf = await fetch(`${srv.url}/api/presentations/why-nodehive/export?format=pdf&project=netnode`);
+    // An export is a download: text that names it as a picture (same origin, no click) gets none, and no browser starts for it.
+    const asPicture = await fetch(`${srv.url}/api/presentations/why-nodehive/export?format=pdf&project=netnode`, { headers: { "sec-fetch-site": "same-origin", "sec-fetch-dest": "image" } });
+    assert.equal(asPicture.status, 403);
+    assert.match(((await asPicture.json()) as { error: string }).error, /downloaded, not loaded as image/);
+    const asLink = await fetch(`${srv.url}/api/presentations/why-nodehive/export?format=html&project=netnode`, { headers: { "sec-fetch-site": "same-origin", "sec-fetch-dest": "document" } });
+    assert.equal(asLink.status, 200, "the download link in the editor");
+    await asLink.arrayBuffer();
     assert.equal(pdf.headers.get("content-type"), "application/pdf");
     assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), "%PDF-");
   });

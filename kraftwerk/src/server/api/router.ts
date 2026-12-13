@@ -185,6 +185,28 @@ function refusal(route: Route, trust: Trust): ApiError | undefined {
   return undefined;
 }
 
+/**
+ * Why a GET is refused for where the browser sends it from, or undefined when it is not. A POST from another
+ * site is refused in server.ts (`sameOrigin`); a GET used to pass whoever caused it, on the thought that a GET
+ * changes nothing. It need not change anything to be worth causing — a route that starts a browser or asks an
+ * agent costs the machine each time — and "changes nothing" is a promise every future route would have to keep.
+ * So the browser's own word on the request (Fetch Metadata, which a page cannot set or drop) decides:
+ *
+ * - From another site — a page on the web, another program's page on this machine, an app preview or a run's
+ *   HTML file in their sandbox: not answered. The API is for the inspector's page and for programs (the CLI, a
+ *   paired app), which send no such header.
+ * - Loaded as a picture, a script, a frame: only what is a file or a stream (`raw` routes — a run's picture in
+ *   a chat is one). A route that answers JSON is asked by a program, or opened as a page by a person; text
+ *   that names one as a picture (`![](/api/…)`, same origin, no click) gets nothing and starts nothing.
+ */
+export function strayGet(route: { raw?: boolean }, req: http.IncomingMessage): string | undefined {
+  const site = req.headers["sec-fetch-site"];
+  if (site === "cross-site" || site === "same-site") return "a request from another site is refused";
+  const dest = req.headers["sec-fetch-dest"];
+  if (!route.raw && typeof dest === "string" && dest !== "empty" && dest !== "document") return `not loaded as ${dest}: this route answers a program`;
+  return undefined;
+}
+
 /** What a thrown error becomes: an ApiError's status and body, else the route's mapping. */
 function failure(route: Route, err: unknown): { status: number; data: unknown } {
   if (err instanceof ApiError) return { status: err.status, data: err.body };
@@ -343,6 +365,8 @@ export function createRouter(routes: readonly Route[]): Router {
       const { route } = found;
       const refused = refusal(route, trust);
       if (refused) return json(res, refused.body, refused.status);
+      const stray = route.method === "GET" ? strayGet(route, req) : undefined;
+      if (stray) return json(res, { error: stray }, 403);
       let bodyRead: Promise<unknown> | undefined;
       try {
         const params = Object.fromEntries(Object.entries(found.params).map(([k, v]) => [k, decode(v)]));
