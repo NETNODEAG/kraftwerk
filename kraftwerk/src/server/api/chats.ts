@@ -31,7 +31,7 @@ import { hiddenChat } from "../private.js";
 import { personOf } from "../person.js";
 import { findTask } from "../../core/boards.js";
 import { getProject } from "../../core/projects.js";
-import { inert, MIME } from "./mime.js";
+import { inert, storedMime } from "./mime.js";
 import { projectErrors } from "./projects.js";
 import { ApiError, fail, readRawBody, reply, route, type Ctx } from "./router.js";
 
@@ -274,7 +274,7 @@ export const chatRoutes = [
     } catch {
       return fail(404, "not found");
     }
-    const mime = MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
+    const mime = storedMime(path.extname(file).toLowerCase()) ?? "application/octet-stream";
     res.writeHead(200, {
       "content-type": mime,
       "content-length": data.length,

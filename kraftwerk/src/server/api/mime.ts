@@ -18,6 +18,14 @@ export const MIME: Record<string, string> = {
 };
 
 /**
+ * The content type of a stored file served as itself — a run's file, a chat's attachment: what agents and
+ * people put there. Never a script's: the page may run what its own address serves as one (page-policy.ts),
+ * so a `.js` file is text here, and `nosniff` keeps the browser from guessing otherwise. (The app's own
+ * scripts come from static.ts, with MIME as it is.)
+ */
+export const storedMime = (ext: string): string | undefined => (/^text\/javascript/.test(MIME[ext] ?? "") ? "text/plain; charset=utf-8" : MIME[ext]);
+
+/**
  * Headers for a file from outside that is served as itself: a page, an SVG or XML renders without scripts,
  * in an origin of its own, so nothing in it can call the API as the person looking at it.
  * (Not on PDFs and media: a sandboxed document cannot show the browser's PDF viewer.)

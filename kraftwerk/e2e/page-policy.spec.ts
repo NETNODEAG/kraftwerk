@@ -69,6 +69,75 @@ test.describe("the inspector's page under its policy", () => {
     await expect(page).toHaveURL(/#\/$/);
   });
 
+  test("a file an agent wrote is no script of the page: 'self' in the policy means the app's own files", async ({ page, request, baseURL }) => {
+    // The policy lets the page run scripts from its own address — and the API serves stored files from that address.
+    const chat = (await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "general" } } })).json()) as { id: string };
+    try {
+      const up = await request.post(`/api/chats/${chat.id}/attachments`, {
+        headers: { "content-type": "text/javascript", "x-file-name": "tool.js", origin: baseURL! },
+        data: "window.__ran = 'attachment'; document.title = 'ran';",
+      });
+      expect(up.ok()).toBeTruthy();
+      const { name } = (await up.json()) as { name: string };
+      await page.goto("/");
+      await expect(page.locator("#root")).not.toBeEmpty();
+      // Markup that got past a sanitizer would name it like this; here the test adds the element itself.
+      const outcome = await page.evaluate(
+        (src) =>
+          new Promise<string>((resolve) => {
+            const el = document.createElement("script");
+            el.src = src;
+            el.onload = () => resolve("loaded");
+            el.onerror = () => resolve("refused");
+            document.head.append(el);
+          }),
+        `/api/chats/${chat.id}/attachments/${name}`,
+      );
+      expect(outcome).toBe("refused");
+      expect(await page.evaluate(() => (window as unknown as { __ran?: string }).__ran)).toBeUndefined();
+      // The same file is still there for a person: opened or downloaded, it is text.
+      const got = await request.get(`/api/chats/${chat.id}/attachments/${name}`);
+      expect(got.status()).toBe(200);
+      expect(got.headers()["content-type"]).not.toMatch(/javascript|ecmascript/);
+    } finally {
+      await request.delete(`/api/chats/${chat.id}`);
+    }
+  });
+
+  test("an app's script runs in the app's preview, never in the inspector's page", async ({ page, request }) => {
+    const APP = "policy-app";
+    expect((await request.put("/api/settings", { data: { vibeables: { enabled: true } } })).ok()).toBeTruthy();
+    await request.delete(`/api/vibeables/${APP}`);
+    expect((await request.post("/api/vibeables", { data: { name: APP } })).status()).toBe(201);
+    try {
+      await page.goto("/");
+      await expect(page.locator("#root")).not.toBeEmpty();
+      // The app's files are an agent's, served from the inspector's address (behind a redirect to the pass address).
+      const load = (type: string) =>
+        page.evaluate(
+          ([src, t]) =>
+            new Promise<string>((resolve) => {
+              const el = document.createElement("script");
+              if (t) el.type = t;
+              el.src = src;
+              el.onload = () => resolve("loaded");
+              el.onerror = () => resolve("refused");
+              document.head.append(el);
+            }),
+          [`/vibeables/${APP}/app.js`, type],
+        );
+      expect(await load("")).toBe("refused");
+      expect(await load("module")).toBe("refused");
+      // In its own preview — a sandboxed page with an origin of its own — the same file runs.
+      const ready = page.waitForEvent("console", (m) => m.text().includes("ready"));
+      await page.goto(`/vibeables/${APP}/`);
+      await ready;
+    } finally {
+      await request.delete(`/api/vibeables/${APP}`);
+      await request.put("/api/settings", { data: { vibeables: { enabled: false } } });
+    }
+  });
+
   test("another site cannot put the inspector in a frame", async ({ page, baseURL }) => {
     // Another site on this machine (some other program's page): a current Chrome keeps a site from the web out of
     // a local address by itself, other browsers and local pages it does not.

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type http from "node:http";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import * as z from "zod";
+import { forwardedHost } from "../bind.js";
 import { touch } from "../live.js";
 import { runAs } from "../../core/person.js";
 import { personOf } from "../person.js";
@@ -195,16 +196,47 @@ function refusal(route: Route, trust: Trust): ApiError | undefined {
  * - From another site — a page on the web, another program's page on this machine, an app preview or a run's
  *   HTML file in their sandbox: not answered. The API is for the inspector's page and for programs (the CLI, a
  *   paired app), which send no such header.
- * - Loaded as a picture, a script, a frame: only what is a file or a stream (`raw` routes — a run's picture in
- *   a chat is one). A route that answers JSON is asked by a program, or opened as a page by a person; text
- *   that names one as a picture (`![](/api/…)`, same origin, no click) gets nothing and starts nothing.
+ * - Loaded as a picture or a frame: only what is a file or a stream (`raw` routes — a run's picture in a chat
+ *   is one). A route that answers JSON is asked by a program, or opened as a page by a person; text that names
+ *   one as a picture (`![](/api/…)`, same origin, no click) gets nothing and starts nothing.
+ * - Loaded as a script or a worker: nothing, a file neither. The page's policy lets it run what its own address
+ *   serves (page-policy.ts `script-src 'self'`), and the API serves from that address what agents wrote — a
+ *   run's file, a chat's attachment. The app's own scripts are not the API's (static.ts).
+ *
+ * A browser sends Fetch Metadata only where the address is one it trusts (https, localhost). At a plain-http
+ * name on the network — a container behind its port, KRAFTWERK_UI_TRUST_NETWORK — it says nothing, like a
+ * program. There what it does send decides: an Origin or a Referer that names another site. A page can ask its
+ * browser to leave the Referer out, so this is the common case closed and not the whole of it; https closes it.
  */
 export function strayGet(route: { raw?: boolean }, req: http.IncomingMessage): string | undefined {
   const site = req.headers["sec-fetch-site"];
   if (site === "cross-site" || site === "same-site") return "a request from another site is refused";
+  if (site === undefined && fromElsewhere(req)) return "a request from another site is refused";
   const dest = req.headers["sec-fetch-dest"];
+  if (loadedAsCode(req)) return `not loaded as ${String(dest)}: nothing the API serves is the page's code`;
   if (!route.raw && typeof dest === "string" && dest !== "empty" && dest !== "document") return `not loaded as ${dest}: this route answers a program`;
   return undefined;
+}
+
+/** Fetch destinations whose answer the page would run. */
+const RUNS_AS_CODE = new Set(["script", "worker", "sharedworker", "serviceworker", "audioworklet", "paintworklet"]);
+/** Whether the browser asks for this to run it: as a script or one of the workers. */
+export const loadedAsCode = (req: http.IncomingMessage): boolean => RUNS_AS_CODE.has(String(req.headers["sec-fetch-dest"] ?? ""));
+
+/** Without Fetch Metadata: whether the Origin or the Referer the browser sent names another host than the one it addressed. */
+function fromElsewhere(req: http.IncomingMessage): boolean {
+  const from = req.headers.origin ?? req.headers.referer;
+  if (typeof from !== "string" || !from) return false;
+  // As `sameOrigin` in server.ts: behind a proxy the browser addressed X-Forwarded-Host.
+  const host = forwardedHost(req) || req.headers.host;
+  if (!host) return false;
+  try {
+    const o = new URL(from);
+    return o.host !== new URL(`${o.protocol}//${host}`).host;
+  } catch {
+    // "null" (a sandboxed frame), or nothing a browser writes.
+    return true;
+  }
 }
 
 /** What a thrown error becomes: an ApiError's status and body, else the route's mapping. */

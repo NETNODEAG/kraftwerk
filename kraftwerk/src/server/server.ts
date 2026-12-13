@@ -18,7 +18,7 @@ import { MACHINE_PATHS, runInHub } from "./hub-context.js";
 import { apiRouter } from "./api/index.js";
 import { serveSocket } from "./api/socket.js";
 import { acceptWebSocket } from "./ws.js";
-import { json } from "./api/router.js";
+import { json, loadedAsCode } from "./api/router.js";
 import { serveStatic } from "./static.js";
 import { getPkgVersion, RESTART_EXIT_CODE } from "./version.js";
 import { trustOf, type Trust, type TrustOptions } from "./trust.js";
@@ -367,6 +367,10 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         // files load; for this machine's browser it is what keeps other sites out: a preview answers any origin
         // (preview.ts PREVIEW_HEADERS), and without the pass every site open in that browser could fetch
         // http://localhost:<port>/vibeables/<app>/… and read it. The redirect itself answers no other origin.
+        // An app's script is the app's: it runs in the preview, a sandboxed page with an origin of its own, whose
+        // requests are another site's to the browser. Asked for by a page of this origin — the inspector's — it
+        // would run as the inspector: the page's policy lets it run what its own address serves (page-policy.ts).
+        if (req.headers["sec-fetch-site"] === "same-origin" && loadedAsCode(req)) return json(res, { error: "an app's script runs in its preview, not in this page" }, 403);
         const app = url.pathname.split("/")[2];
         if (app && (req.method === "GET" || req.method === "HEAD")) {
           let slug: string | undefined;

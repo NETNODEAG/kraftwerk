@@ -6,7 +6,7 @@ import { adoptRoutine, adoptUnassigned, allRoutines, deleteRoutine, listRoutines
 import { dockerStatus, stopRun, triggerRun } from "../../core/runner.js";
 import { deleteRun, getRun, listRuns, readRunFile, safeRunDir } from "../../core/runs.js";
 import { deleteWorkflow, getWorkflow, listWorkflows } from "../../core/workflows.js";
-import { MIME } from "./mime.js";
+import { storedMime } from "./mime.js";
 import { ApiError, fail, route } from "./router.js";
 import { withoutRuns } from "../private.js";
 
@@ -148,7 +148,7 @@ export const runRoutes = [
       // exempt — Chrome's viewer refuses sandboxed documents, and PDF
       // scripting has no DOM or origin access.
       res.writeHead(200, {
-        "content-type": MIME[ext] ?? "text/plain; charset=utf-8",
+        "content-type": storedMime(ext) ?? "text/plain; charset=utf-8",
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
         ...(ext === ".pdf" ? {} : { "content-security-policy": RUN_FILE_CSP }),
