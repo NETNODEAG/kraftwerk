@@ -24,6 +24,22 @@ export const round = (n: number): number => Math.round(n * 100) / 100;
 
 /* ---------- the theme on the page ---------- */
 
+/**
+ * CSS as the browser read it, written out again rule by rule: whatever the text was — a brace too many, a
+ * string left open, an escape — what comes out is whole rules, so nothing in it closes the block stageCss puts
+ * it in. An `@import` is not read at all (a constructed sheet takes none). CSS the browser cannot read is no CSS.
+ */
+export function wellFormed(css: string): string {
+  if (!css.trim()) return "";
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    return Array.from(sheet.cssRules, (r) => r.cssText).join("\n");
+  } catch {
+    return "";
+  }
+}
+
 /** The themes' CSS (and the deck's own, on the first) in the document while a deck shows; the fonts they name load once. */
 export function useDeckCss(themes: StageTemplate[], deckCss: string | undefined): void {
   const key = themes.map((t) => `${t.slug}:${t.css.length}`).join("|") + `|${deckCss ?? ""}`;
@@ -31,7 +47,7 @@ export function useDeckCss(themes: StageTemplate[], deckCss: string | undefined)
     const els = themes.map((t, i) => {
       const el = document.createElement("style");
       el.dataset.deckTheme = t.slug;
-      el.textContent = stageCss({ ...t, css: t.css.replaceAll("{{base}}", api.baseUrl) }, i === 0 ? (deckCss ?? "") : "");
+      el.textContent = stageCss({ ...t, css: wellFormed(t.css.replaceAll("{{base}}", api.baseUrl)) }, i === 0 ? wellFormed(deckCss ?? "") : "", { inPage: true });
       document.head.appendChild(el);
       return el;
     });

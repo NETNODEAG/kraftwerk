@@ -82,10 +82,27 @@ function elsewhere(value: string | null): string {
 }
 
 const REMOTE = "remote-image";
+const SVG_NS = "http://www.w3.org/2000/svg";
 const FETCHED_BY_SHOWING = ["src", "poster", "background", "srcset", "data", "href", "xlink:href"];
 
+/**
+ * An SVG shape's paint may name a picture or another document — `mask="url(https://elsewhere/m.png)"`, `fill`,
+ * `stroke`, `clip-path`, `filter`, the markers — and the browser fetches it like a picture. In text a shape
+ * paints from its own drawing: a colour, a transform, `url(#gradient)`. Whatever else calls a function goes,
+ * read the way CSS reads it: an escape can spell `url` (`\75rl(`), and `image-set(` needs no `url` at all.
+ */
+const OWN_PAINT = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|translate[xy]?|rotate|scale[xy]?|matrix|skew[xy]?)$/i;
+const SAYS_WORDS = /^(aria-.*|title|alt|lang|role|href|xlink:href|xlink:title)$/;
+function paintsFromElsewhere(value: string): boolean {
+  if (!value.includes("(")) return false;
+  if (value.includes("\\")) return true;
+  const rest = value.replace(/url\(\s*(["']?)#[\w-]+\1\s*\)/gi, "");
+  for (const m of rest.matchAll(/([\w-]*)\s*\(/g)) if (!OWN_PAINT.test(m[1])) return true;
+  return false;
+}
+
 function holdBack(html: string): string {
-  if (!/<(img|video|audio|source|track|image|use|feimage|picture)\b|\sbackground\s*=/i.test(html)) return html;
+  if (!/<(img|video|audio|source|track|image|use|feimage|picture|svg)\b|\sbackground\s*=/i.test(html)) return html;
   const box = document.createElement("template");
   box.innerHTML = html;
   for (const el of Array.from(box.content.querySelectorAll("*"))) {
@@ -106,6 +123,7 @@ function holdBack(html: string): string {
       continue;
     }
     for (const name of FETCHED_BY_SHOWING) if (elsewhere(el.getAttribute(name))) el.removeAttribute(name);
+    if (el.namespaceURI === SVG_NS) for (const a of Array.from(el.attributes)) if (!SAYS_WORDS.test(a.name) && paintsFromElsewhere(a.value)) el.removeAttribute(a.name);
   }
   return box.innerHTML;
 }

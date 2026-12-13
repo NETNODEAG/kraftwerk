@@ -278,6 +278,130 @@ test.describe("markup from a file never runs in the inspector", () => {
     }
   });
 
+  /**
+   * What an SVG's presentation attributes name is fetched like a picture: `mask="url(https://elsewhere/m.png?…)"`
+   * asks the other site as soon as the text is shown. Text keeps a shape's own paint (`fill="red"`, `url(#local)`).
+   */
+  test("an SVG in text paints from this page only: no mask, fill or marker from another site", async ({ page }) => {
+    const hits: string[] = [];
+    const elsewhere = http.createServer((req, res) => {
+      hits.push(req.url ?? "");
+      res.writeHead(200, { "content-type": "image/svg+xml", "access-control-allow-origin": "*" });
+      res.end(`<svg xmlns="http://www.w3.org/2000/svg"><filter id="f"/><mask id="m"/><clipPath id="c"/><linearGradient id="g"/><marker id="k"/></svg>`);
+    });
+    await new Promise<void>((r) => elsewhere.listen(0, "127.0.0.1", r));
+    const there = `http://localhost:${(elsewhere.address() as AddressInfo).port}`;
+    const attrs = ["mask", "filter", "fill", "stroke", "clip-path", "marker-start", "marker-mid", "marker-end"];
+    const text = [
+      "# Shapes",
+      "",
+      "A drawing in the text.",
+      "",
+      ...attrs.map((a) => `<svg width="20" height="20"><path d="M0 0L10 10L20 0" ${a}="url(${there}/${a}.svg#x)"/></svg>\n`),
+      `<svg width="20" height="20"><rect width="20" height="20" mask="url( '${there}/quoted.png' )"/></svg>\n`,
+      `<svg width="20" height="20"><rect width="20" height="20" fill="URL(${there}/upper.svg#g) red"/></svg>\n`,
+      // Its own paint stays: a colour, and a gradient defined in the same drawing.
+      `<svg width="20" height="20" data-own><defs><linearGradient id="own"><stop offset="0" stop-color="red"/></linearGradient></defs><rect width="20" height="20" fill="url(#own)" stroke="blue"/></svg>`,
+      "",
+    ].join("\n");
+    const files = path.join(fixture(), "kraftwerk-data/files");
+    mkdirSync(files, { recursive: true });
+    writeFileSync(path.join(files, "shape-probe.md"), text);
+    try {
+      await page.goto("/#/files/workspace?file=shape-probe.md");
+      const shown = page.locator(".files-md").first();
+      await expect(shown).toBeVisible();
+      await expect(shown.locator("svg")).toHaveCount(attrs.length + 3);
+      await settled(page);
+      await page.waitForTimeout(500);
+      expect(hits, "nothing was asked of the other site").toEqual([]);
+      const own = shown.locator("svg").last().locator("rect");
+      await expect(own).toHaveAttribute("fill", "url(#own)");
+      await expect(own).toHaveAttribute("stroke", "blue");
+    } finally {
+      rmSync(path.join(files, "shape-probe.md"), { force: true });
+      elsewhere.closeAllConnections();
+      await new Promise((r) => elsewhere.close(r));
+    }
+  });
+
+  /**
+   * A slide keeps its styles — that is what a slide is — and they stay on the slide: a deck is written by an
+   * agent like any other text, and CSS that reaches the inspector's own buttons can hide or relabel them.
+   */
+  test("a deck's styles stay on its slides: no style block, selector or brace reaches the inspector around them", async ({ page, request }) => {
+    const NAME = "style-probe";
+    const mark = (n: number) => `outline: ${n}px solid rgb(1, 2, 3) !important;`;
+    const APP = "nav, aside, header, button";
+    const css = [
+      // What a deck's own CSS is for.
+      `[data-slot="title"] { outline: 3px dashed rgb(9, 8, 7); }`,
+      // Selectors that name the slide and style something else.
+      `html:has(&) button, html:has(&) nav { ${mark(11)} }`,
+      `:is(${APP}):not(& *) { ${mark(12)} }`,
+      // A sheet of its own, loaded beside the scope.
+      `@import url("/api/presentations/${NAME}/file?path=assets/extra.css");`,
+      // Braces too many close the scope, and what follows would be the page's. Here only the browser sees them:
+      // for it the address ends at ")", and a quote inside opens no string.
+      `.y { background: url(a'b) } } } ${APP} { ${mark(18)} } .x { .z { .w { content: ' } } }`,
+      // And in plain sight (last: the block it leaves open takes the rest of the sheet with it).
+      `} ${APP} { ${mark(13)} } .x {`,
+    ].join("\n");
+    const slides = [
+      `# One\n\n<div><style>${APP} { ${mark(14)} }</style><p>styled inside</p></div>\n`,
+      `# Two\n\ntext <style>${APP} { ${mark(15)} }</style> more\n`,
+      `# Three\n\n<svg width="10" height="10"><style>${APP} { ${mark(16)} }</style><rect width="5" height="5"/></svg>\n`,
+    ];
+    const source = `---\ntitle: Style probe\ncss: |\n${css.split("\n").map((l) => `  ${l}`).join("\n")}\n---\n${slides.join("\n---\n")}`;
+    expect((await request.put("/api/settings", { data: { presentations: { enabled: true } } })).ok()).toBeTruthy();
+    await request.delete(`/api/presentations/${NAME}`);
+    expect((await request.post("/api/presentations", { data: { title: "Style probe", slug: NAME } })).ok()).toBeTruthy();
+    const saved = await request.put(`/api/presentations/${NAME}`, { data: { source } });
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    // The sheet the deck's CSS imports: a file of the deck, served from the inspector's address as CSS.
+    const assets = path.join(fixture(), "kraftwerk-data/presentations", NAME, "assets");
+    mkdirSync(assets, { recursive: true });
+    writeFileSync(path.join(assets, "extra.css"), `${APP} { ${mark(17)} }`);
+    const extra = await request.get(`/api/presentations/${NAME}/file?path=assets/extra.css`);
+    expect(extra.status()).toBe(200);
+    expect(extra.headers()["content-type"]).toContain("text/css");
+    const deck = (await (await request.get(`/api/presentations/${NAME}`)).json()) as { deck: { css?: string; slides: unknown[] } };
+    expect(deck.deck.slides).toHaveLength(3);
+    expect(deck.deck.css).toContain("html:has(&)");
+    /** The outlines the planted rules gave to anything of the inspector's outside the slides. */
+    const reached = () =>
+      page.evaluate(() => [
+        ...new Set(
+          Array.from(document.querySelectorAll("nav, aside, header, button"))
+            .filter((e) => !e.closest(".deck-slide"))
+            .map((e) => getComputedStyle(e))
+            .filter((st) => st.outlineColor === "rgb(1, 2, 3)")
+            .map((st) => st.outlineWidth),
+        ),
+      ]);
+    try {
+      await page.goto(`/#/presentations/${NAME}`);
+      const title = page.locator(".deck-slide [data-slot='title']").first();
+      await expect(title).toBeVisible();
+      await expect(title).toHaveCSS("outline-color", "rgb(9, 8, 7)");
+      await expect(page.locator("button").first()).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await reached(), "in the editor").toEqual([]);
+      await expect(page.locator(".deck-slide style")).toHaveCount(0);
+
+      await page.goto(`/#/presentations/${NAME}/present`);
+      await expect(page.locator(".deck-slide").first()).toBeVisible();
+      for (let i = 0; i < 3; i++) {
+        await page.waitForTimeout(200);
+        expect(await reached(), `presenting, slide ${i + 1}`).toEqual([]);
+        await page.keyboard.press("ArrowRight");
+      }
+    } finally {
+      await request.delete(`/api/presentations/${NAME}`);
+      await request.put("/api/settings", { data: { presentations: { enabled: false } } });
+    }
+  });
+
   test("a place's title is text on the map", async ({ page, request }) => {
     const title = `<img src="/api/no-such-c.png" onerror="window.__probe = 'map'">`;
     expect((await request.put("/api/settings", { data: { places: { enabled: true } } })).ok()).toBeTruthy();

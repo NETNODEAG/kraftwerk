@@ -280,7 +280,12 @@ const fontStack = (f: string): string => `${/^[\w -]+$/.test(f) && !/^(system-ui
 /** Rules that must not sit inside a nested rule: fonts, imports, keyframes, properties. */
 const HOIST = /^@(font-face|import|charset|keyframes|-webkit-keyframes|property|namespace|layer\s*[\w.,\s]*;)/i;
 
-/** Split CSS into its top-level statements (a rule with its block, or an at-rule ending in `;`). */
+/**
+ * Split CSS into its top-level statements (a rule with its block, or an at-rule ending in `;`). Only what is
+ * whole comes out: a `}` that closes nothing is dropped with what stood before it, and so is a block or a
+ * string left open at the end — the statements are put inside a block of ours (stageCss), and a brace too
+ * many would close that.
+ */
 function topLevel(css: string): string[] {
   const out: string[] = [];
   let depth = 0;
@@ -289,16 +294,24 @@ function topLevel(css: string): string[] {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
   for (let i = 0; i < clean.length; i++) {
     const ch = clean[i];
+    // An escaped character is itself, never a brace or a quote — inside a string and outside.
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
     if (quote) {
-      if (ch === "\\") i++;
-      else if (ch === quote) quote = null;
+      // A string ends at its quote, or (unfinished) at the end of the line.
+      if (ch === quote || ch === "\n") quote = null;
       continue;
     }
     if (ch === '"' || ch === "'") quote = ch;
     else if (ch === "{") depth++;
     else if (ch === "}") {
       depth--;
-      if (depth === 0) {
+      if (depth < 0) {
+        depth = 0;
+        start = i + 1;
+      } else if (depth === 0) {
         out.push(clean.slice(start, i + 1).trim());
         start = i + 1;
       }
@@ -308,7 +321,7 @@ function topLevel(css: string): string[] {
     }
   }
   const rest = clean.slice(start).trim();
-  if (rest) out.push(rest);
+  if (rest && depth === 0 && !quote) out.push(rest);
   return out.filter(Boolean);
 }
 
@@ -319,8 +332,17 @@ const rescope = (rule: string): string => rule.replace(/(^|[{};])([^{};@]*)(?=\{
  * The CSS of a deck's slides: the base (boxes, type, lists, tables), the
  * template's colors and fonts as variables, the theme scoped to
  * `.deck-theme-<slug>`, then the deck's own CSS scoped to its slides.
+ *
+ * `inPage`: the sheet goes into a page that is not the deck's own — the inspector's (web/src/deck-stage.tsx).
+ * A theme and a deck's CSS come with the workspace, an agent writes them, and there they must style the
+ * slides and nothing around them: the buttons a person answers an agent with are in that page. Nesting alone
+ * does not hold that — a nested selector may name the slide and style something else (`html:has(&) button`,
+ * `:is(button):not(& *)`) — so the rules stand in an `@scope`, which matches inside the slide only, and no
+ * sheet is imported beside it (`@import` would be the whole page's). The caller hands in CSS the browser has
+ * parsed and written out again (deck-stage.tsx `wellFormed`), so no brace of the text closes the scope.
+ * A deck's own document (the HTML export, the page a PDF is drawn from) has nothing around the slides.
  */
-export function stageCss(t: StageTemplate, deckCss = ""): string {
+export function stageCss(t: StageTemplate, deckCss = "", opts: { inPage?: boolean } = {}): string {
   const scope = `.deck-theme-${t.slug}`;
   const vars = Object.entries(t.colors)
     .map(([k, v]) => `--c-${k}: ${v};`)
@@ -329,6 +351,7 @@ export function stageCss(t: StageTemplate, deckCss = ""): string {
   const nest = (css: string): string =>
     topLevel(css)
       .filter((st) => {
+        if (opts.inPage && /^@import\b/i.test(st)) return false;
         if (HOIST.test(st)) {
           hoisted.push(st);
           return false;
@@ -343,8 +366,9 @@ export function stageCss(t: StageTemplate, deckCss = ""): string {
     ...hoisted,
     BASE_CSS,
     `${scope} { ${vars} --font-heading: ${fontStack(t.fonts.heading)}; --font-body: ${fontStack(t.fonts.body)}; }`,
-    theme.trim() ? `${scope} {\n${theme}\n}` : "",
-    deck.trim() ? `${scope}.deck-slide {\n${deck}\n}` : "",
+    // `:scope` weighs what the class did, so a theme written for the nested form cascades as before.
+    theme.trim() ? (opts.inPage ? `@scope (${scope}) {\n:scope {\n${theme}\n}\n}` : `${scope} {\n${theme}\n}`) : "",
+    deck.trim() ? (opts.inPage ? `@scope (${scope}.deck-slide) {\n:scope.deck-slide {\n${deck}\n}\n}` : `${scope}.deck-slide {\n${deck}\n}`) : "",
   ]
     .filter(Boolean)
     .join("\n");

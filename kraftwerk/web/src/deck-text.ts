@@ -6,9 +6,13 @@ import DOMPurify from "dompurify";
  * sanitizing every slot's HTML goes through before it is shown.
  */
 
-/** Slot HTML as the editor may show it: markup, inline styles, SVG; no scripts, no frames, no handlers. */
+/**
+ * Slot HTML as the editor may show it: markup, inline styles, SVG; no scripts, no frames, no handlers — and no
+ * `<style>`: a sheet in a slide is the whole page's, the inspector's buttons included (an element's own `style`
+ * stays on the slide, whose stage contains it). A deck's CSS is its `css:` head, which stageCss scopes.
+ */
 export function clean(html: string): string {
-  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ADD_ATTR: ["target", "data-src"], FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "base", "meta", "link"] });
+  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ADD_ATTR: ["target", "data-src"], FORBID_TAGS: ["script", "style", "iframe", "object", "embed", "form", "base", "meta", "link"] });
 }
 
 /** Can this markdown be typed on the slide and written back without loss? Raw HTML, fences and pictures go to the source editor instead. */

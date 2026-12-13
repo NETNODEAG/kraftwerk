@@ -345,6 +345,30 @@ describe("presentations: the HTML slides", () => {
     assert.match(css, /\.deck-theme-brand\.deck-slide \{\n\.slot-title \{ letter-spacing: -1px; \}\n\}$/);
   });
 
+  it("in the inspector's page the theme and the deck's CSS stand in a scope: no sheet beside it, no brace that closes it", () => {
+    const theme = '@import url("/api/presentations/x/file?path=assets/all.css");\n@import "https://fonts.example/css";\n@font-face { font-family: "X"; src: url("a.woff"); }\nbody { color: red; }';
+    const css = stageCss({ ...stage(), slug: "brand", css: theme }, "h1 { color: blue; }\n} button { display: none; } .x {", { inPage: true });
+    assert.doesNotMatch(css, /@import/, "an imported sheet would be the whole page's");
+    assert.match(css, /^@font-face \{ font-family: "X"; src: url\("a.woff"\); \}/, "a font still stands at the top");
+    assert.match(css, /@scope \(\.deck-theme-brand\) \{\n:scope \{\n& \{ color: red; \}\n\}\n\}/);
+    assert.match(css, /@scope \(\.deck-theme-brand\.deck-slide\) \{\n:scope\.deck-slide \{\nh1 \{ color: blue; \}\nbutton \{ display: none; \}\n\}\n\}$/, "what followed the stray brace is a rule of the scope; the block left open is gone");
+    // Whatever the text, the braces of what comes out pair up: ours are the outermost.
+    for (const bad of ["} } a { b: c }", "a { b: c } }", "a { b: 'x } }", "a\\{ } } b { c: d }", "a { b: c", '@media x { a { b: "}" } } } }']) {
+      const out = stageCss({ ...stage(), slug: "brand", css: "" }, bad, { inPage: true });
+      // Nothing whole in it: no scope at all.
+      const block = out.includes("@scope") ? out.slice(out.indexOf("@scope")) : "";
+      let depth = 0;
+      let min = 0;
+      for (const ch of block.replace(/\\./g, "").replace(/"[^"\n]*"|'[^'\n]*'/g, "")) {
+        if (ch === "{") depth++;
+        if (ch === "}") min = Math.min(min, --depth);
+      }
+      assert.deepEqual([depth, min], [0, 0], `${bad} → ${block}`);
+    }
+    // A deck's own document keeps its imports (a font service) and the nested form.
+    assert.match(stageCss({ ...stage(), slug: "brand", css: theme }), /^@import url\("\/api[^\n]+\n@import "https:\/\/fonts\.example\/css";/);
+  });
+
   it("one slide as an HTML string and the deck as a file that stands alone", () => {
     const deck = parseDeck(DECK);
     const html = slideHtml(slideView(deck.slides[0], stage(), { asset }), stage());
