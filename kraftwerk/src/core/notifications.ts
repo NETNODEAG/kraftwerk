@@ -57,22 +57,34 @@ export interface NotificationsView {
 const MAX_ITEMS = 200;
 const BODY_MAX = 280;
 
-/** The in-memory copy and the write queue, one per workspace. */
-const store = perWorkspace(() => ({ cache: null as Notification[] | null, writeChain: Promise.resolve() }));
+/** The in-memory copy, the one read that fills it, and the write queue — one per workspace. */
+const store = perWorkspace(() => ({ cache: null as Notification[] | null, reading: null as Promise<void> | null, writeChain: Promise.resolve() }));
 
 const file = (): string => path.join(getOutputDir(), "notifications.json");
 
+/**
+ * The list as it is now. It is read from disk once, by whoever asks first, and everyone who asks meanwhile
+ * waits for that same read: each used to read a list of its own, and of several notifications arriving in
+ * the same moment after a start only the last to write was kept. What changes the list takes it from here and
+ * writes it back (`persist`) without an `await` between — the list a caller got before waiting may be old.
+ */
 async function load(): Promise<Notification[]> {
   const st = store();
-  if (st.cache) return st.cache;
-  try {
-    const parsed = JSON.parse(await fs.readFile(file(), "utf8")) as unknown;
-    st.cache = Array.isArray(parsed) ? (parsed as Notification[]) : [];
-  } catch {
-    st.cache = [];
+  if (!st.cache) {
+    st.reading ??= fs
+      .readFile(file(), "utf8")
+      .then((raw): unknown => JSON.parse(raw))
+      .catch(() => [])
+      .then((parsed) => {
+        st.cache ??= Array.isArray(parsed) ? (parsed as Notification[]) : [];
+      });
+    await st.reading;
   }
-  return st.cache;
+  return st.cache!;
 }
+
+/** The list this instant, for a change to it: only after `await load()`, and with no `await` before `persist`. */
+const current = (): Notification[] => store().cache!;
 
 function persist(items: Notification[]): void {
   const st = store();
@@ -108,7 +120,8 @@ export async function pushNotification(input: {
   key?: string;
   diagnose?: DiagnoseRef;
 }): Promise<Notification> {
-  const items = await load();
+  await load();
+  const items = current();
   const item: Notification = {
     id: randomUUID(),
     kind: input.kind,
@@ -127,7 +140,8 @@ export async function pushNotification(input: {
 
 /** Drop the item(s) for a live state that no longer exists (a permission got answered). */
 export async function dismissKey(key: string): Promise<void> {
-  const items = await load();
+  await load();
+  const items = current();
   const next = items.filter((n) => n.key !== key);
   if (next.length !== items.length) persist(next);
 }
@@ -143,7 +157,8 @@ export async function listNotifications(): Promise<NotificationsView> {
 
 /** Mark the given ids (or everything) read. */
 export async function markNotificationsRead(ids: string[] | "all"): Promise<NotificationsView> {
-  const items = await load();
+  await load();
+  const items = current();
   const now = new Date().toISOString();
   const pick = ids === "all" ? null : new Set(ids);
   persist(items.map((n) => (!n.readAt && (!pick || pick.has(n.id)) ? { ...n, readAt: now } : n)));
