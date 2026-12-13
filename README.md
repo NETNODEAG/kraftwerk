@@ -190,6 +190,8 @@ knowledge: [customer-support]   # bundles it consults & maintains
 vibeables: [support-dashboard]  # apps it builds & maintains (optional)
 ```
 
+<img src="assets/agent-chat-light.png" alt="A chat with the support agent in the customer-support project: she reads the shipping-delays playbook and the ticket's carrier case, suggests two changes to the reply, and updates the playbook, which then waits for a person to verify it" width="100%"/>
+
 **Knowledge.** Shared organisational and project context, kept as
 [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
 bundles. Every page is plain markdown, and its frontmatter records who wrote
