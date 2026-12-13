@@ -23,10 +23,11 @@ import {
   stopChatTask,
   subscribeChat,
 } from "../../core/chat/sessions.js";
-import { attachmentPath, readMeta, saveAttachment } from "../../core/chat/store.js";
+import { attachmentPath, saveAttachment } from "../../core/chat/store.js";
 import { linkThing, unlinkThing } from "../../core/chat/things.js";
 import type { ChatAgentId, ChatPerson, ChatScope } from "../../core/chat/types.js";
 import { remoteCaller, type Trust } from "../trust.js";
+import { hiddenChat } from "../private.js";
 import { personOf } from "../person.js";
 import { findTask } from "../../core/boards.js";
 import { getProject } from "../../core/projects.js";
@@ -125,12 +126,10 @@ const chatPersonOf = async (trust: Trust): Promise<ChatPerson> => {
 /**
  * A private routine's run (meta.private) is not there for a remote caller
  * (trust.ts remoteCaller): a 404, as if it did not exist. This machine and
- * the LAN see it.
+ * the LAN see it. What else says something of a chat asks ../private.ts too.
  */
 async function hiddenFrom(trust: Trust, id: string): Promise<void> {
-  if (!remoteCaller(trust)) return;
-  const meta = await readMeta(id).catch(() => null);
-  if (meta?.private) fail(404, "not found");
+  if (await hiddenChat(trust, id)) fail(404, "not found");
 }
 
 /** Every route on one chat (`:id`) checks hiddenFrom first. */

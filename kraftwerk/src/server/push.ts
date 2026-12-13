@@ -1,6 +1,7 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import { listAttention, type AttentionItem } from "../core/attention.js";
 import { pushTargets } from "../core/devices.js";
+import { chatInHref, notOf, privateChats } from "./private.js";
 import type { Hub } from "./server.js";
 
 /**
@@ -14,6 +15,9 @@ import type { Hub } from "./server.js";
  *
  *   → relay  {t:"push", pushes:[{token, environment, sealed, badge, thread}]}
  *   ← relay  {t:"push_invalid", token}     Apple says the token is gone
+ *
+ * What waits or failed in a private routine's run is left out: a push
+ * leaves this machine, and such a run is not a remote caller's to know of.
  *
  * Items present when the daemon starts are not pushed (a restart must not
  * ring every phone); a resolved item that comes back is new again.
@@ -90,8 +94,12 @@ export function startPushWatcher(hub: Hub, send: (pushes: PushMessage[]) => bool
       }
       const now = new Map<string, { item: AttentionItem; ws: { slug: string; name: string } }>();
       for (const open of hub.list()) {
-        const view = await open.ws.run(() => listAttention()).catch(() => null);
-        for (const item of view?.items ?? []) now.set(`${open.slug}\n${item.id}`, { item, ws: { slug: open.slug, name: open.name } });
+        // A push leaves this machine through the relay, to a phone that may be anywhere: a private routine's run is
+        // not rung about (private.ts), and the badge counts what the phone is shown when it asks from afar.
+        const items = await open.ws
+          .run(async () => notOf(await privateChats(), (await listAttention()).items, (i) => i.chatId ?? chatInHref(i.href)))
+          .catch(() => []);
+        for (const item of items) now.set(`${open.slug}\n${item.id}`, { item, ws: { slug: open.slug, name: open.name } });
       }
       const first = seen === null;
       const fresh = first ? [] : [...now.entries()].filter(([k]) => !seen!.has(k)).map(([, v]) => v);

@@ -18,7 +18,9 @@ export interface AgentStatus {
   lastActiveAt?: string;
 }
 
-export async function agentStatuses(): Promise<Record<string, AgentStatus>> {
+/** `hidden`: chats the caller is not told about (a private routine's runs, for a caller from afar) — as if they were not there. */
+export async function agentStatuses(hidden: ReadonlySet<string> = new Set()): Promise<Record<string, AgentStatus>> {
+  const shown = <T extends { chatId: string }>(xs: T[] | undefined): T[] => (xs ?? []).filter((x) => !hidden.has(x.chatId));
   const [agents, chats, shared] = await Promise.all([listAgents(), listChats(), routineStatuses(WORKSPACE_ROUTINES).catch(() => [])]);
   const live = agentActivity();
   const out: Record<string, AgentStatus> = {};
@@ -31,11 +33,11 @@ export async function agentStatuses(): Promise<Record<string, AgentStatus>> {
         .filter((r) => r.nextRunAt)
         .sort((x, y) => x.nextRunAt!.localeCompare(y.nextRunAt!))[0];
       // A channel chat counts once the agent has a session there (sessions are keyed by agent slug).
-      const mine = chats.filter((c) => (c.scope.kind === "agent" && c.scope.slug === a.slug) || (c.scope.kind === "channel" && c.sessions?.[a.slug]));
+      const mine = chats.filter((c) => !hidden.has(c.id) && ((c.scope.kind === "agent" && c.scope.slug === a.slug) || (c.scope.kind === "channel" && c.sessions?.[a.slug])));
       const last = mine.reduce<string | undefined>((m, c) => (!m || c.updatedAt > m ? c.updatedAt : m), undefined);
       out[a.slug] = {
-        waiting: act?.waiting ?? [],
-        working: act?.working ?? [],
+        waiting: shown(act?.waiting),
+        working: shown(act?.working),
         ...(next ? { nextRoutine: { id: next.id, name: next.name, at: next.nextRunAt! } } : {}),
         ...(last ? { lastActiveAt: last } : {}),
       };

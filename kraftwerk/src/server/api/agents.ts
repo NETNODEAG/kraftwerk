@@ -5,6 +5,7 @@ import { actorFor } from "../../core/person.js";
 import { adoptRoutine, deleteRoutine, listRoutines, routineStatuses, runRoutineNow, saveRoutine, type SaveRoutineInput } from "../../core/routines.js";
 import { deleteAgentSkill, listAgentSkills, readSkill, saveAgentSkill } from "../../core/skills.js";
 import { fail, route } from "./router.js";
+import { withoutRuns } from "../private.js";
 
 /** A member's editable fields. Loose: saveAgent checks values (name, harness, effort) and keeps what it knows. */
 const AgentFields = z.looseObject({
@@ -111,8 +112,8 @@ export const agentRoutes = [
     },
   ),
 
-  route({ name: "agents.routines", method: "GET", path: "/api/agents/:slug/routines", summary: "the agent's routines with run state", errors: 400 }, async (c) => ({
-    routines: await routineStatuses(own(c.params.slug)),
+  route({ name: "agents.routines", method: "GET", path: "/api/agents/:slug/routines", summary: "the agent's routines with run state; a remote caller's rows do not name a private routine's run", errors: 400 }, async (c) => ({
+    routines: withoutRuns(c.trust, await routineStatuses(own(c.params.slug))),
   })),
   route({ name: "agents.saveRoutine", method: "POST", path: "/api/agents/:slug/routines", summary: "create or update a routine", errors: 400, body: RoutineFields }, async (c) =>
     saveRoutine(own(c.params.slug), (await c.body()) as SaveRoutineInput),

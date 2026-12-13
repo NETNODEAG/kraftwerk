@@ -6,6 +6,7 @@ import { listProjects } from "../core/projects.js";
 import { listRuns } from "../core/runs.js";
 import { perWorkspace } from "../core/workspace.js";
 import type { OpenWorkspace } from "./server.js";
+import { chatInHref, notOf } from "./private.js";
 import type { Trust } from "./trust.js";
 
 /**
@@ -21,7 +22,7 @@ import type { Trust } from "./trust.js";
  *
  * Only open workspaces are read (each in its own context, `ws.run`); a
  * stopped one has nothing going on. A caller that is not this machine does
- * not see private routines' chats, as in chats.list.
+ * not see private routines' chats, as in chats.list, nor what waits in them.
  *
  * The page acts on what waits without leaving: an approval carries its
  * choices (answered with chats.permission of its workspace), a failure the
@@ -183,7 +184,7 @@ async function workspaceActivity(o: OpenWorkspace, all: boolean): Promise<HubAct
       .slice(0, HUB_RECENT_RUNS),
     projects: projects.projects.flatMap((p): HubProject[] => (p.updatedAt ? [{ ws: o.slug, slug: p.slug, title: p.title || p.slug, path: `/projects/${encodeURIComponent(p.slug)}`, at: p.updatedAt }] : [])),
     workspaces: { [o.slug]: lastActive ? { lastActive } : {} },
-    waiting: attention.items.map((i) => {
+    waiting: (all ? attention.items : notOf(new Set(chats.filter((c) => c.private).map((c) => c.id)), attention.items, (i) => i.chatId ?? chatInHref(i.href))).map((i) => {
       const owner = i.owner.agent ? `${i.owner.agent.emoji || "🤖"} ${i.owner.agent.name}` : i.owner.project ? `📁 ${i.owner.project.title}` : i.owner.channel ? `#${i.owner.channel}` : i.owner.workflow ? `⚙️ ${i.owner.workflow}` : undefined;
       return {
         ws: o.slug,

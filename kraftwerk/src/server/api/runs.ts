@@ -8,6 +8,7 @@ import { deleteRun, getRun, listRuns, readRunFile, safeRunDir } from "../../core
 import { deleteWorkflow, getWorkflow, listWorkflows } from "../../core/workflows.js";
 import { MIME } from "./mime.js";
 import { ApiError, fail, route } from "./router.js";
+import { withoutRuns } from "../private.js";
 
 /** CSP for raw run files: same shape as the vibeable preview — scripts allowed, origin opaque. */
 const RUN_FILE_CSP = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
@@ -77,8 +78,8 @@ export const runRoutes = [
     }
   }),
 
-  route({ name: "routines.list", method: "GET", path: "/api/routines", summary: "every routine — the agents' and the workspace's (owner \"_\") — with run state and the workflows each one names" }, async () => ({
-    routines: await allRoutines((await listWorkflows()).workflows),
+  route({ name: "routines.list", method: "GET", path: "/api/routines", summary: "every routine — the agents' and the workspace's (owner \"_\") — with run state and the workflows each one names; a remote caller's rows do not name a private routine's run" }, async (c) => ({
+    routines: withoutRuns(c.trust, await allRoutines((await listWorkflows()).workflows)),
   })),
   route(
     {

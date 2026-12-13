@@ -2,23 +2,17 @@ import * as z from "zod";
 import { agentStatuses } from "../../core/agent-status.js";
 import { listAttention } from "../../core/attention.js";
 import { startDiagnosis } from "../../core/diagnose.js";
-import { clearNotifications, listNotifications, markNotificationsRead } from "../../core/notifications.js";
-import { listChats } from "../../core/chat/sessions.js";
-import { remoteCaller, type Trust } from "../trust.js";
-import { ApiError, route } from "./router.js";
+import { clearNotifications, getNotification, listNotifications, markNotificationsRead } from "../../core/notifications.js";
+import { chatInHref, hiddenChat, hiddenChats, notOf } from "../private.js";
+import type { Trust } from "../trust.js";
+import { ApiError, fail, route } from "./router.js";
 
 /**
- * A private routine's run is not there for a remote caller (chats.ts), and neither is what the bell and the
- * attention list say about it: an item's title and body carry the run's output. `chatOf` names the chat an
+ * A private routine's run is not there for a remote caller (../private.ts), and neither is what the bell and
+ * the attention list say about it: an item's title and body carry the run's output. `chatOf` names the chat an
  * item belongs to; items of no chat, or of one that is not private, stay.
  */
-async function withoutPrivate<T>(trust: Trust, items: T[], chatOf: (item: T) => string | undefined): Promise<T[]> {
-  if (!remoteCaller(trust)) return items;
-  const hidden = new Set((await listChats()).filter((c) => c.private).map((c) => c.id));
-  return hidden.size ? items.filter((item) => !hidden.has(chatOf(item) ?? "")) : items;
-}
-/** The chat a notification leads to: its link ends in `/chat/<id>` (plus a focus). */
-const chatInHref = (href: string): string | undefined => /\/chat\/([^/?#]+)/.exec(href)?.[1];
+const withoutPrivate = async <T>(trust: Trust, items: T[], chatOf: (item: T) => string | undefined): Promise<T[]> => notOf(await hiddenChats(trust), items, chatOf);
 
 /** What needs a person: the bell, the attention list, the rail's per-agent status. */
 export const attentionRoutes = [
@@ -34,7 +28,11 @@ export const attentionRoutes = [
   route({ name: "notifications.read", method: "POST", path: "/api/notifications/read", summary: "mark some {ids?} or all read", body: z.object({ ids: z.array(z.string()).optional() }) }, async (c) =>
     markNotificationsRead((await c.body()).ids ?? "all"),
   ),
-  route({ name: "notifications.diagnose", method: "POST", path: "/api/notifications/:id/diagnose", summary: "open a chat that investigates the failure behind an item" }, async (c) => {
+  route({ name: "notifications.diagnose", method: "POST", path: "/api/notifications/:id/diagnose", summary: "open a chat that investigates the failure behind an item; a private routine's is not a remote caller's to open" }, async (c) => {
+    // The diagnosis reads the failed run and says what it found in a chat that is not private.
+    const item = await getNotification(c.params.id);
+    const chat = item && ((item.diagnose?.kind === "routine" ? item.diagnose.chatId : undefined) ?? chatInHref(item.href));
+    if (chat && (await hiddenChat(c.trust, chat))) fail(404, "notification not found");
     const result = await startDiagnosis(c.params.id);
     if ("error" in result) throw new ApiError(result.status, result.error, result);
     return result;
@@ -44,7 +42,7 @@ export const attentionRoutes = [
     const view = await listAttention();
     return { ...view, items: await withoutPrivate(c.trust, view.items, (i) => i.chatId ?? chatInHref(i.href)) };
   }),
-  route({ name: "agents.status", method: "GET", path: "/api/agent-status", summary: "per agent: waiting, working, next routine, last active" }, async () =>
-    agentStatuses(),
+  route({ name: "agents.status", method: "GET", path: "/api/agent-status", summary: "per agent: waiting, working, next routine, last active; a remote caller's leaves private routines' runs out" }, async (c) =>
+    agentStatuses(await hiddenChats(c.trust)),
   ),
 ];

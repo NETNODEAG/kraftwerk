@@ -9,6 +9,7 @@ import type { Workspace } from "../../core/workspace.js";
 import { MACHINE_ROUTES, runInHub } from "../hub-context.js";
 import type { Hub } from "../server.js";
 import type { Trust } from "../trust.js";
+import { hiddenChat } from "../private.js";
 import type { Socket } from "../ws.js";
 import { apiRouter, PROTOCOL_VERSION, routes } from "./index.js";
 import { MAX_BODY } from "./router.js";
@@ -127,7 +128,8 @@ export function serveSocket(
       const current = stops.get(key);
       if (current === placeholder || (current && current === unsubscribe)) send({ event: key, data });
     };
-    if (kind === "chat" && name) unsubscribe = await subscribeChat(name, after, push).catch(() => null);
+    // A private routine's run is not there for a caller from afar, as on the chat's routes (../private.ts).
+    if (kind === "chat" && name) unsubscribe = (await hiddenChat(trust, name)) ? null : await subscribeChat(name, after, push).catch(() => null);
     else if (kind === "vibeable" && name) {
       const dir = await resolveVibeable(name).then((v) => v.dir, () => null);
       if (dir) unsubscribe = subscribeVibeable(name, dir, push);
