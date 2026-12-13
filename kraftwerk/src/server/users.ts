@@ -207,7 +207,22 @@ function problem(res: http.ServerResponse, status: number, title: string, text: 
 }
 
 /** A path on this origin to come back to: absolute, no scheme-relative trick. */
-const safeNext = (raw: string | null, prefix: string): string => (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") ? raw : `${prefix}/`);
+/**
+ * Where the browser goes after signing in: a path on this origin, or the workspace's start. Judged the way a
+ * browser reads it, not by its first characters — a browser drops tabs and line breaks from an address, so
+ * "/<tab>/evil.example" is "//evil.example" to it: another site, reached from our sign-in.
+ */
+export function safeNext(raw: string | null, prefix: string): string {
+  const home = `${prefix}/`;
+  if (!raw || !raw.startsWith("/") || raw.includes("\\")) return home;
+  try {
+    const here = "http://kraftwerk.invalid";
+    const to = new URL(raw, here);
+    return to.origin === here ? to.pathname + to.search + to.hash : home;
+  } catch {
+    return home;
+  }
+}
 
 export interface SigninTarget {
   /** The workspace's ws_ id (kraftwerk.yml `id`). */

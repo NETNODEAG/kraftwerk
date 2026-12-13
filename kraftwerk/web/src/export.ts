@@ -1,5 +1,5 @@
 import { marked } from "marked";
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import { api } from "./api";
 import type { ConceptDetail } from "./types";
 
@@ -53,13 +53,13 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
       // body opens with a level-one heading, that is the actual title.
       const titleIsFallback = !c.title || c.title === c.id || c.title === c.id.split("/").pop();
       const { html: body, title } = tidyForPrint(
-        DOMPurify.sanitize(marked.parse(md, { async: false })),
+        safeHtml(marked.parse(md, { async: false })),
         { title: c.title || c.id, meta, titleIsFallback }
       );
       titles.push(title);
       const sources = notes.length
         ? `<ol class="notes">${notes
-            .map((n) => `<li id="fn-${escapeHtml(n.id)}">${DOMPurify.sanitize(marked.parseInline(n.text, { async: false }))}</li>`)
+            .map((n) => `<li id="fn-${escapeHtml(n.id)}">${safeHtml(marked.parseInline(n.text, { async: false }))}</li>`)
             .join("")}</ol>`
         : "";
       return `<article>

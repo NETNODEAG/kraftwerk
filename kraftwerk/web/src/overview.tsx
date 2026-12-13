@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { marked } from "marked";
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import { api, failure, useApi } from "./api";
 import { Icon, fmtAgo } from "./shared";
 import { Button, ListRow, Notice, Section, TextField } from "./ui";
@@ -37,7 +37,7 @@ const OV = "flex flex-col gap-1.5 px-1.5 pb-6 pt-3";
 const GOAL = "m-0 px-2.5 pb-0.5 text-md leading-[1.45] text-fg";
 const DIM = "m-0 px-2.5 py-0.5 text-sm text-fg-2";
 const MD = "md-body px-2.5 text-sm leading-normal";
-const md = (text: string): string => DOMPurify.sanitize(marked.parse(plain(text), { async: false }) as string);
+const md = (text: string): string => safeHtml(marked.parse(plain(text), { async: false }) as string);
 
 /** "## 2026-10-05\n* line" -> the newest `n` entries with their day. */
 function recentEntries(log: string, n: number): { day: string; text: string }[] {
@@ -135,7 +135,7 @@ export function Overview({ of }: { of: OverviewOf }) {
             {log.map((e, i) => (
               <div key={i} className="grid grid-cols-[74px_minmax(0,1fr)] gap-2 px-2.5 py-1 text-sm">
                 <span className="pt-px text-xs tabular-nums text-fg-2">{e.day}</span>
-                <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parseInline(plain(e.text), { async: false }) as string) }} />
+                <span dangerouslySetInnerHTML={{ __html: safeHtml(marked.parseInline(plain(e.text), { async: false }) as string) }} />
               </div>
             ))}
           </Section>

@@ -201,6 +201,20 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     assert.equal(n.href, "/boards/@launch/3");
   });
 
+  it("signing in leads back into this workspace's UI, never to another site", async () => {
+    // A browser drops tabs and line breaks from an address: "/<tab>/evil.example" is "//evil.example" to it.
+    for (const next of ["/\t/evil.example", "/\n/evil.example", "//evil.example", "/\\evil.example", "https://evil.example/", "/\r\t/evil.example/path"]) {
+      const done = await signIn("mia@example.com", next);
+      assert.equal(done.status, 302, JSON.stringify(next));
+      assert.equal(done.headers.get("location"), "/w/team/", `${JSON.stringify(next)} must lead home`);
+    }
+    for (const [next, to] of [["/w/team/#/boards", "/w/team/#/boards"], ["/w/team/?q=a%20b", "/w/team/?q=a%20b"]]) {
+      assert.equal((await signIn("mia@example.com", next)).headers.get("location"), to);
+    }
+    assert.equal(users.safeNext("/w/team/x\ty", "/w/team"), "/w/team/xy", "what is kept is what the browser would open");
+    session = cookieFrom(await signIn("mia@example.com"), "kw_user");
+  });
+
   it("a callback that did not start in this browser, or comes twice, is refused", async () => {
     const start = await browser("/w/team/auth/signin");
     const q = Object.fromEntries(new URL(start.headers.get("location")!).searchParams) as { workspace: string; machine: string; redirect: string; state: string };

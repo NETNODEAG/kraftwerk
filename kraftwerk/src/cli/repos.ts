@@ -82,7 +82,7 @@ export function registerRepoCommands(program: Command): void {
       await prepare();
       try {
         const depth = opts.depth === undefined ? undefined : Number(opts.depth);
-        const repo = await addRepo({ url, name: opts.name, branch: opts.branch, depth });
+        const repo = await addRepo({ url, name: opts.name, branch: opts.branch, depth, local: true });
         if (opts.json) console.log(JSON.stringify(repo, null, 2));
         else console.log(`${chalk.green("✔")} ${chalk.cyan(repo.slug)} → ${repo.path}${repo.branch ? chalk.dim(` (${repo.branch})`) : ""}`);
       } catch (err) {

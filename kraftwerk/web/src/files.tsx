@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { marked } from "marked";
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import { api, failure } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
 import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
@@ -661,7 +661,7 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
   if (mime.startsWith("video/")) return <video className="m-auto max-h-full w-full p-4" src={src} controls />;
   if (mime.startsWith("audio/")) return <audio className="m-auto w-full p-4" src={src} controls />;
   if (isText && text !== null) {
-    if (/markdown/.test(mime)) return <div className={cn("md-body files-md px-5 py-4", big && "mx-auto max-w-[820px]")} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }} />;
+    if (/markdown/.test(mime)) return <div className={cn("md-body files-md px-5 py-4", big && "mx-auto max-w-[820px]")} dangerouslySetInnerHTML={{ __html: safeHtml(marked.parse(text, { async: false }) as string) }} />;
     if (/csv|tab-separated/.test(mime)) return <CsvTable text={text} tab={/tab-separated/.test(mime)} />;
     return <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
   }

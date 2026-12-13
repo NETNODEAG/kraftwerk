@@ -6,6 +6,7 @@ import { startGitResolve } from "../../core/git-resolve.js";
 import { hostingFor } from "../cloud.js";
 import { setupSync } from "../sync-setup.js";
 import { addRepo, commitRepo, discardRepoFile, listRepos, openRepos, removeRepo, repoCommitDiff, repoDetail, repoDiff, repoFile, repoTree, saveRepoFile, updateRepo } from "../../core/repos.js";
+import { actsAsMember } from "../trust.js";
 import { ApiError, fail, reply, route, statusByMessage } from "./router.js";
 
 const repoErrors = statusByMessage(/^no repository/);
@@ -64,7 +65,8 @@ export const gitRoutes = [
   route({ name: "repos.list", method: "GET", path: "/api/repos", summary: "every clone under the repos root, read live from git" }, async () => listRepos()),
   route({ name: "repos.add", method: "POST", path: "/api/repos", summary: "clone {url, name?, branch?, depth?} into the root", errors: 400, body: AddRepo }, async (c) => {
     if ((await openRepos()).off) fail(409, "repositories are off");
-    return reply(201, await addRepo(await c.body()));
+    // A folder on this machine or its own address: only the machine itself names those (core/repos.ts cloneUrl).
+    return reply(201, await addRepo({ ...(await c.body()), local: c.trust.kind === "local" && !actsAsMember(c.trust) }));
   }),
   route({ name: "repos.get", method: "GET", path: "/api/repos/:slug", summary: "changed files, line counts, recent commits (unpushed marked)", errors: repoErrors }, async (c) => {
     const detail = await repoDetail(c.params.slug);

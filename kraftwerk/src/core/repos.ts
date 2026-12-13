@@ -94,6 +94,8 @@ export interface AddRepoInput {
   branch?: string;
   /** Shallow clone with this many commits of history (`git clone --depth`). */
   depth?: number;
+  /** The machine itself asks (its CLI, its own browser): a path on this machine or its own address may be cloned too. */
+  local?: boolean;
 }
 
 /**
@@ -118,17 +120,40 @@ export function slugFromUrl(url: string): string {
   return safeRepoSlug(slug);
 }
 
+/** Where a network address points: `https://host/…`, `ssh://host/…`, `git://host/…`, or the scp form `user@host:path` (a host of two characters or more: `C:\x` is a path). */
+function networkHost(url: string): string | null {
+  if (/^(https?|ssh|git):\/\//i.test(url)) {
+    try {
+      return new URL(url).hostname.toLowerCase() || null;
+    } catch {
+      return null;
+    }
+  }
+  return /^(?:[\w.-]+@)?([\w.-]{2,}):(?!\/\/)[^:\s]/.exec(url)?.[1]?.toLowerCase() ?? null;
+}
+const LOOPBACK_HOST = /^(localhost|.+\.localhost|127(\.\d+){3}|0\.0\.0\.0|\[?::1\]?|\[?::\]?)$/;
+
 /**
  * The url git gets. `github:org/repo` is the same shorthand `--from`
  * accepts. Anything starting with a dash would be read as an option, and
  * empty is empty.
+ *
+ * Anyone who may add a repository names a network address. Only the machine
+ * itself (`local`) names what is the machine's: a folder on it, a `file://`
+ * url, a transport of git's own (`ext::…`), its own address — a member or a
+ * paired device could otherwise clone any repository on the host into the
+ * workspace and read it there, or have the host ask its own services.
  */
-export function cloneUrl(input: string): string {
+export function cloneUrl(input: string, opts: { local?: boolean } = {}): string {
   const url = input.trim();
   if (!url) throw new Error("url is required");
   if (url.startsWith("-")) throw new Error(`invalid url "${url}"`);
   const gh = /^github:([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url);
   if (gh) return `https://github.com/${gh[1]}.git`;
+  if (opts.local) return url;
+  const host = networkHost(url);
+  if (!host) throw new Error(`invalid url "${url}": a repository is added by its network address (https://…, ssh://…, git@host:…, github:org/repo) — a folder on the machine only from the machine itself`);
+  if (LOOPBACK_HOST.test(host)) throw new Error(`invalid url "${url}": the machine's own address is the machine's to clone from`);
   return url;
 }
 
@@ -506,7 +531,7 @@ const cloneError = (r: { stderr: string; stdout: string }): string =>
 export async function addRepo(input: AddRepoInput): Promise<RepoInfo> {
   const opened = await openRepos();
   if (!opened.root || !opened.project) throw new Error(opened.error ?? "repositories are off");
-  const url = cloneUrl(input.url);
+  const url = cloneUrl(input.url, { local: input.local === true });
   const slug = input.name?.trim() ? safeRepoSlug(input.name.trim()) : slugFromUrl(url);
   const branch = input.branch?.trim();
   if (branch && (branch.startsWith("-") || /\s/.test(branch))) throw new Error(`invalid branch "${branch}"`);

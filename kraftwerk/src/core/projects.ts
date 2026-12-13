@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { readTextInside, writeInside } from "./inside.js";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import { projectsRootFor, resolveWorkspace, type ResolvedWorkspace } from "../config.js";
@@ -274,16 +275,13 @@ function defToYaml(def: ProjectDef): string {
   return stringify(doc);
 }
 
-const readText = (file: string): Promise<string> => fs.readFile(file, "utf8").catch(() => "");
+/** A project's file, read inside the projects root only (inside.ts readTextInside): "" when it is not there, or is a link that leads out. */
+const readText = async (root: string, file: string): Promise<string> => (await readTextInside(root, file)) ?? "";
 
 async function readSummary(root: string, slug: string): Promise<ProjectSummary | null> {
   const dir = path.join(root, slug);
-  let raw: string;
-  try {
-    raw = await fs.readFile(path.join(dir, PROJECT_FILE), "utf8");
-  } catch {
-    return null;
-  }
+  const raw = await readTextInside(root, path.join(dir, PROJECT_FILE));
+  if (raw === null) return null;
   const newest = await newestMtime(dir).catch(() => 0);
   const updatedAt = newest ? new Date(newest).toISOString() : undefined;
   try {
@@ -318,7 +316,7 @@ const ORDER_FILE = "order.yml";
 const SECTION_NAME_MAX = 60;
 
 async function readLayout(root: string): Promise<unknown> {
-  const raw = await fs.readFile(path.join(root, ORDER_FILE), "utf8").catch(() => "");
+  const raw = await readText(root, path.join(root, ORDER_FILE));
   try {
     return parse(raw) ?? {};
   } catch {
@@ -358,7 +356,7 @@ export async function saveLayout(input: unknown): Promise<ProjectLayout> {
   const view = await listProjects();
   const layout = normaliseLayout({ projects: l.top, sections: l.sections }, view.projects.map((p) => p.slug));
   const doc = { projects: layout.top, sections: layout.sections.map((s) => ({ name: s.name, projects: s.projects })) };
-  await fs.writeFile(path.join(root, ORDER_FILE), `# The order of the projects in the sidebar, with its sections. Drag them there.\n${stringify(doc)}`);
+  await writeInside(root, path.join(root, ORDER_FILE), `# The order of the projects in the sidebar, with its sections. Drag them there.\n${stringify(doc)}`);
   return layout;
 }
 
@@ -371,9 +369,9 @@ export async function getProject(slug: string): Promise<ProjectDetail | null> {
   const summary = await readSummary(root, safeProjectSlug(slug));
   if (!summary) return null;
   const [brief, state, log, links] = await Promise.all([
-    readText(path.join(summary.path, "brief.md")),
-    readText(path.join(summary.path, "state.md")),
-    readText(path.join(summary.path, "log.md")),
+    readText(root, path.join(summary.path, "brief.md")),
+    readText(root, path.join(summary.path, "state.md")),
+    readText(root, path.join(summary.path, "log.md")),
     resolveLinks(summary),
   ]);
   return { ...summary, brief, state, log, links };
@@ -433,9 +431,10 @@ export async function saveProject(slug: string, input: SaveProjectInput): Promis
   const effort = input.effort !== undefined ? cleanEffort(input.effort) : current.effort;
   if (model) next.model = model;
   if (effort) next.effort = effort;
-  await fs.writeFile(path.join(current.path, PROJECT_FILE), defToYaml(next));
-  if (typeof input.brief === "string") await fs.writeFile(path.join(current.path, "brief.md"), input.brief);
-  if (typeof input.state === "string") await fs.writeFile(path.join(current.path, "state.md"), input.state);
+  const root = path.dirname(current.path);
+  await writeInside(root, path.join(current.path, PROJECT_FILE), defToYaml(next));
+  if (typeof input.brief === "string") await writeInside(root, path.join(current.path, "brief.md"), input.brief);
+  if (typeof input.state === "string") await writeInside(root, path.join(current.path, "state.md"), input.state);
   return (await getProject(slug))!;
 }
 
@@ -465,7 +464,7 @@ export async function appendProjectLog(slug: string, entry: string, actor?: stri
   const who = await actorFor(actor);
   const file = path.join(dir, "log.md");
   const today = new Date().toISOString().slice(0, 10);
-  let raw = await fs.readFile(file, "utf8").catch(() => null);
+  let raw = await readTextInside(root, file);
   if (raw === null) raw = `# ${slug} Log\n`;
   const lines = raw.split("\n");
   const line = `* ${text} (${who})`;
@@ -477,7 +476,7 @@ export async function appendProjectLog(slug: string, entry: string, actor?: stri
     lines.splice(titleIdx + 1, 0, "", `## ${today}`, line);
   }
   const out = lines.join("\n").replace(/\n{3,}/g, "\n\n");
-  await fs.writeFile(file, out);
+  await writeInside(root, file, out);
   return out;
 }
 

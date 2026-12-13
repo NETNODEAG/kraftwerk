@@ -1,7 +1,3 @@
-import { promises as fs } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 
 /**
  * A headless browser for the exports that need the HTML drawn: slide PNGs
@@ -12,9 +8,11 @@ import { pathToFileURL } from "node:url";
  * model's raster (core/presentations/export.ts) and say so.
  */
 
+type Route = { request(): { url(): string }; abort(): Promise<void>; continue(): Promise<void> };
 type Page = {
   setViewportSize(s: { width: number; height: number }): Promise<void>;
-  goto(url: string, o?: { waitUntil?: "load" | "networkidle" }): Promise<unknown>;
+  setContent(html: string, o?: { waitUntil?: "load" | "networkidle" }): Promise<unknown>;
+  route(url: string, handler: (route: Route) => unknown): Promise<void>;
   emulateMedia(o: { media: "print" | "screen" }): Promise<void>;
   locator(sel: string): { nth(i: number): { screenshot(o?: { type?: "png"; omitBackground?: boolean }): Promise<Buffer> }; count(): Promise<number> };
   pdf(o: Record<string, unknown>): Promise<Buffer>;
@@ -47,26 +45,52 @@ async function launch(): Promise<Browser | null> {
   return null;
 }
 
+/** Hosts that are this machine or its own network, by name or number: localhost, loopback, private and link-local ranges, mDNS names. */
+const OWN_NETWORK =
+  /^(localhost|.+\.localhost|.+\.local|.+\.internal|0\.0\.0\.0|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|169\.254(\.\d+){2}|\[::1?\]|\[f[cd][0-9a-f]{2}:.*\]|\[fe80:.*\])$/i;
+
+/**
+ * Whether the browser that draws a deck may load `url`. A deck is written by agents and by whoever may edit
+ * the workspace, and its slides carry HTML of their own; the drawing ends up in a file a member or a device
+ * downloads. So the browser loads pictures and embeds from the web and nothing else: no file of this machine
+ * (`<iframe src="file:///…/.ssh/id_ed25519">` was drawn into the PDF), and nothing at this machine's own
+ * address or on its network — a request from here to http://localhost:<port>/api/… is "this machine" to the
+ * daemon, and its answer would be drawn the same way.
+ */
+export function deckMayLoad(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol === "data:" || u.protocol === "blob:" || u.protocol === "about:") return true;
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  return !OWN_NETWORK.test(u.hostname);
+}
+
 /**
  * Open a standalone deck HTML (from html.ts) in print layout — every slide
  * stacked at its stage size, no scaling — and hand the page over. Null
  * when no browser can be started.
+ *
+ * The page is set as content, not opened from a file: a page with a file's
+ * address may frame other files; one without (about:blank) may not, and
+ * the deck needs none — html.ts inlined its pictures and fonts. Whatever
+ * else it asks for goes through `deckMayLoad`.
  */
 export async function withDeckPage<T>(html: string, size: { width: number; height: number }, fn: (page: Page) => Promise<T>): Promise<T | null> {
   const browser = await launch();
   if (!browser) return null;
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "kraftwerk-deck-"));
-  const file = path.join(dir, "deck.html");
   try {
-    await fs.writeFile(file, html);
     const page = await browser.newPage();
+    await page.route("**/*", (route) => (deckMayLoad(route.request().url()) ? route.continue() : route.abort()));
     await page.setViewportSize(size);
     await page.emulateMedia({ media: "print" });
-    await page.goto(pathToFileURL(file).href, { waitUntil: "load" });
+    await page.setContent(html, { waitUntil: "load" });
     await page.evaluate(() => (document as Document & { fonts: { ready: Promise<unknown> } }).fonts.ready.then(() => true));
     return await fn(page);
   } finally {
     await browser.close().catch(() => {});
-    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }

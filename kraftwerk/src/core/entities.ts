@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { readTextInside, writeInside } from "./inside.js";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import { entitiesRootFor, resolveWorkspace, type EntityKind, type ResolvedWorkspace } from "../config.js";
@@ -368,13 +369,9 @@ function toFile<D extends EntityBase>(def: EntityKindDef<D>, d: D, notes: string
 
 async function readFile<D extends EntityBase>(def: EntityKindDef<D>, root: string, slug: string): Promise<{ summary: EntitySummary<D>; notes: string } | null> {
   const file = path.join(root, `${slug}.md`);
-  let raw: string;
-  let st: { mtimeMs: number };
-  try {
-    [raw, st] = await Promise.all([fs.readFile(file, "utf8"), fs.stat(file)]);
-  } catch {
-    return null;
-  }
+  // Inside the root only (inside.ts): a record that is a link out of it is as good as not there.
+  const [raw, st] = await Promise.all([readTextInside(root, file), fs.stat(file).catch(() => null)]);
+  if (raw === null || !st) return null;
   const updatedAt = new Date(st.mtimeMs).toISOString();
   const { fm, body } = splitFrontmatter(raw, { separator: true });
   try {
@@ -482,7 +479,7 @@ export async function saveEntity<D extends EntityBase>(def: EntityKindDef<D>, sl
   for (const [k, v] of Object.entries(given)) if (v !== undefined) base[k] = v;
   if (given.title !== undefined && !(typeof given.title === "string" && given.title.trim())) throw new Error("title is required");
   const next = buildDef(def, current.slug, base);
-  await fs.writeFile(current.path, toFile(def, next, typeof notes === "string" ? notes : current.notes));
+  await writeInside(path.dirname(current.path), current.path, toFile(def, next, typeof notes === "string" ? notes : current.notes));
   return (await getEntity(def, slug))!;
 }
 

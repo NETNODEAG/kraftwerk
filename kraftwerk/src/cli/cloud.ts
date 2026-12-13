@@ -62,10 +62,32 @@ const fail = (message: string, code = 1): never => {
   process.exit(code);
 };
 
-export function openBrowser(url: string): void {
-  const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+/**
+ * What opens `url` in the person's browser on `platform`, or null when it is not a web address. The address
+ * comes from the cloud's answer, so it is taken for nothing but what it must be: http or https, as the URL
+ * parser writes it — the system's opener starts whatever an address names (a file, an app's own scheme).
+ * And no shell reads it: on Windows `cmd /c start "" <url>` did, and an `&` in the address began a second
+ * command.
+ */
+export function browserCommand(url: string, platform: NodeJS.Platform = process.platform): [string, string[]] | null {
+  let href: string;
   try {
-    spawn(cmd, args as string[], { stdio: "ignore", detached: true }).unref();
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    href = u.href;
+  } catch {
+    return null;
+  }
+  if (platform === "darwin") return ["open", [href]];
+  if (platform === "win32") return ["rundll32", ["url.dll,FileProtocolHandler", href]];
+  return ["xdg-open", [href]];
+}
+
+export function openBrowser(url: string): void {
+  const command = browserCommand(url);
+  if (!command) return;
+  try {
+    spawn(command[0], command[1], { stdio: "ignore", detached: true }).unref();
   } catch {}
 }
 

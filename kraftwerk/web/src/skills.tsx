@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import type { SkillDetail, SkillInfo } from "./types";
 import { api, useApi } from "./api";
 import { navigate } from "./shared";
@@ -59,7 +59,7 @@ export function SkillView({ name }: { name: string }) {
     [skill?.content]
   );
   const html = useMemo(
-    () => (skill ? DOMPurify.sanitize(marked.parse(body, { async: false })) : ""),
+    () => (skill ? safeHtml(marked.parse(body, { async: false })) : ""),
     [body]
   );
 

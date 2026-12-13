@@ -1,4 +1,4 @@
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import { marked } from "marked";
 import { useEffect, useMemo, useState } from "react";
 import { api, failure, useApi } from "./api";
@@ -285,7 +285,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
     navigate(`/${kind}`, { replace: true });
   };
 
-  const html = useMemo(() => (notes.trim() ? linkRefs(DOMPurify.sanitize(marked.parse(notes, { async: false }) as string)) : ""), [notes]);
+  const html = useMemo(() => (notes.trim() ? linkRefs(safeHtml(marked.parse(notes, { async: false }) as string)) : ""), [notes]);
 
   if (loadError && !entity) {
     return (

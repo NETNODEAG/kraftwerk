@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
-import type { RepoDetail, RepoInfo, ReposView } from "../../src/core/repos.js";
+import { cloneUrl, type RepoDetail, type RepoInfo, type ReposView } from "../../src/core/repos.js";
 
 /**
  * Repositories over the HTTP API: the feature flag, cloning into the root,
@@ -254,6 +254,46 @@ describe("repositories API", () => {
     assert.equal((await remove("broken")).status, 409);
     assert.equal((await remove("broken", true)).status, 200);
     assert.ok(!existsSync(path.join(root, "broken")));
+  });
+
+  /**
+   * A paired device (and a member) may add repositories — by their network address. What is the machine's
+   * is the machine's to name: a folder on it (any repository on the host would be cloned into the workspace
+   * and read there), git's own transports, the machine's own address.
+   */
+  it("a device adds a repository by its network address only: no folder of the host, no transport of git's, not the host itself", async () => {
+    const remote = await startServer(fx, { trustLoopback: false });
+    try {
+      const { createPairCode } = await import("../../src/core/devices.js");
+      const paired = await fetch(remote.url + "/api/pair", { method: "POST", headers, body: JSON.stringify({ code: (await createPairCode()).code, name: "phone" }) });
+      const { token } = (await paired.json()) as { token: string };
+      const addAs = (url: string) => fetch(remote.url + "/api/repos", { method: "POST", headers: { ...headers, authorization: `Bearer ${token}` }, body: JSON.stringify({ url, name: "sneaked" }) });
+      const before = (await list()).repos.map((r) => r.slug);
+      for (const url of [upstream, `file://${upstream}`, "../../..", "~/private", `ext::sh -c "touch ${path.join(upstreamBase, "pwned")}"`, "fd::3", "C:\\repos\\x"]) {
+        const r = await addAs(url);
+        assert.equal(r.status, 400, url);
+        assert.match(((await r.json()) as { error: string }).error, /network address/, url);
+      }
+      for (const url of ["http://127.0.0.1:1/x.git", "https://localhost/x.git", "git@localhost:org/x.git", "ssh://git@[::1]/x.git", "https://app.localhost:1980/x.git"]) {
+        const r = await addAs(url);
+        assert.equal(r.status, 400, url);
+        assert.match(((await r.json()) as { error: string }).error, /machine's own address/, url);
+      }
+      assert.deepEqual((await list()).repos.map((r) => r.slug), before, "nothing was cloned");
+      assert.ok(!existsSync(path.join(fx.root, "kraftwerk-data/repos/sneaked")));
+      assert.ok(!existsSync(path.join(upstreamBase, "pwned")));
+    } finally {
+      await remote.close();
+    }
+  });
+
+  it("a network address passes the check as before, whoever asks", () => {
+    for (const url of ["https://github.com/org/repo.git", "http://git.internal/org/repo", "ssh://git@host.example/org/repo.git", "git@github.com:org/repo.git", "git://host.example/repo.git", "host.example:org/repo"]) {
+      assert.equal(cloneUrl(url), url);
+    }
+    assert.equal(cloneUrl("github:org/repo"), "https://github.com/org/repo.git");
+    assert.equal(cloneUrl(upstream, { local: true }), upstream, "the machine itself names a folder");
+    assert.throws(() => cloneUrl("--upload-pack=x", { local: true }), /invalid url/);
   });
 
   it("refuses to remove a clone with uncommitted work unless forced", async () => {

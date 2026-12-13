@@ -362,9 +362,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       if (isVibeable) {
         if (trust.kind === "none") return json(res, { error: "pair this device first", pair: true }, 401);
         if (!open) return json(res, { error: "name a workspace: <slug>.localhost or /w/<slug>/" }, 404);
-        // Let in by a cookie (a signed-in user, a device, a member): on to the address with a pass, so the page's own files load too.
+        // Whoever is let in goes on to the address with a pass, and only that address answers with the app's files.
+        // For a caller let in by a cookie (a signed-in user, a device, a member) it is what lets the page's own
+        // files load; for this machine's browser it is what keeps other sites out: a preview answers any origin
+        // (preview.ts PREVIEW_HEADERS), and without the pass every site open in that browser could fetch
+        // http://localhost:<port>/vibeables/<app>/… and read it. The redirect itself answers no other origin.
         const app = url.pathname.split("/")[2];
-        if (app && (trust.kind !== "local" || trust.user) && (req.method === "GET" || req.method === "HEAD")) {
+        if (app && (req.method === "GET" || req.method === "HEAD")) {
           let slug: string | undefined;
           try {
             slug = safeVibeableSlug(decodeURIComponent(app));
@@ -418,6 +422,8 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       if (trust.kind === "member") return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
       if (url.pathname !== "/api/ws") {
         if (!open) return void socket.destroy();
+        // Without a pass only our own pages get a dev server's socket: another site's page must not listen to it.
+        if (!sameOrigin(req)) return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
         // The dev server's HMR socket: what it sees is the path without the workspace prefix.
         req.url = url.pathname + url.search;
         return runInHub(hub, () => open.ws.run(() => proxyUpgrade(req, socket, head)));

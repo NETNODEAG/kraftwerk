@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml, parseDocument } from "yaml";
 import { splitFrontmatter } from "./core/frontmatter.js";
+import { readTextInside, writeInside } from "./core/inside.js";
 
 /**
  * OKF (Open Knowledge Format) core — kraftwerk's "Knowledge"
@@ -253,7 +254,7 @@ export async function listBundles(root: string): Promise<BundleInfo[]> {
 }
 
 async function bundleOkfVersion(bundleDir: string): Promise<string | undefined> {
-  const raw = await fs.readFile(path.join(bundleDir, "index.md"), "utf8").catch(() => null);
+  const raw = await readTextInside(path.dirname(bundleDir), path.join(bundleDir, "index.md"));
   if (!raw) return undefined;
   const { fm: fmText } = splitFrontmatter(raw);
   if (!fmText) return undefined;
@@ -272,7 +273,7 @@ export async function listConcepts(root: string, bundle: string): Promise<Concep
   const concepts = await Promise.all(
     files.map(async (rel): Promise<ConceptInfo> => {
       const id = rel.replace(/\.md$/i, "");
-      const raw = await fs.readFile(path.join(dir, rel), "utf8").catch(() => "");
+      const raw = (await readTextInside(root, path.join(dir, rel))) ?? "";
       const { frontmatter, body, raw: _r, sources, ...info } = parseConceptContent(bundle, id, raw);
       return info;
     })
@@ -286,7 +287,7 @@ export async function getConcept(
   id: string
 ): Promise<ConceptDetail | null> {
   const file = conceptFile(root, bundle, id);
-  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  const raw = await readTextInside(root, file);
   if (raw === null) return null;
   return parseConceptContent(bundle, safeConceptId(id), raw);
 }
@@ -349,11 +350,11 @@ export async function writeConcept(
 ): Promise<WriteResult> {
   const cleanId = safeConceptId(id);
   const file = conceptFile(root, bundle, cleanId);
-  const existing = await fs.readFile(file, "utf8").catch(() => null);
+  const existing = await readTextInside(root, file);
   const stamped = stampGenerated(ensureFrontmatter(content, existing), actor);
   const created = existing === null;
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, stamped);
+  await writeInside(root, file, stamped);
   const concept = parseConceptContent(bundle, cleanId, stamped);
   const label = concept.title === path.basename(cleanId) ? cleanId : concept.title;
   await appendLog(
@@ -374,7 +375,7 @@ export async function verifyConcept(
 ): Promise<ConceptDetail> {
   const cleanId = safeConceptId(id);
   const file = conceptFile(root, bundle, cleanId);
-  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  const raw = await readTextInside(root, file);
   if (raw === null) throw new Error(`concept ${bundle}/${cleanId} not found`);
   const { fm: fmText, body } = splitFrontmatter(raw);
   if (fmText === null) throw new Error("concept has no frontmatter to verify");
@@ -388,7 +389,7 @@ export async function verifyConcept(
   doc.set("verified", node);
 
   const next = `---\n${doc.toString().trimEnd()}\n---\n${body.startsWith("\n") ? "" : "\n"}${body}`;
-  await fs.writeFile(file, next);
+  await writeInside(root, file, next);
   await appendLog(root, bundle, `**Verification**: Verified [${cleanId}](/${cleanId}.md) (${actor}).`);
   return parseConceptContent(bundle, cleanId, next);
 }
@@ -422,14 +423,14 @@ export async function regenerateIndex(root: string, bundle: string): Promise<voi
     `---\nokf_version: "${OKF_VERSION}"\n---\n\n` +
     (sections.length > 0 ? sections.join("\n\n") + "\n" : `# ${bundle}\n\n(no concepts yet)\n`);
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, "index.md"), content);
+  await writeInside(root, path.join(dir, "index.md"), content);
 }
 
 /** Prepend an entry under today's date heading in the bundle's log.md (§9). */
 export async function appendLog(root: string, bundle: string, entry: string): Promise<void> {
   const file = path.join(root, safeBundleName(bundle), "log.md");
   const today = nowIso().slice(0, 10);
-  let raw = await fs.readFile(file, "utf8").catch(() => null);
+  let raw = await readTextInside(root, file);
   if (raw === null) raw = `# ${bundle} Update Log\n`;
   const lines = raw.split("\n");
   const todayIdx = lines.findIndex((l) => l.trim() === `## ${today}`);
@@ -444,7 +445,7 @@ export async function appendLog(root: string, bundle: string, entry: string): Pr
     lines.splice(titleIdx + 1, 0, "", `## ${today}`, `* ${entry}`);
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, lines.join("\n").replace(/\n{3,}/g, "\n\n"));
+  await writeInside(root, file, lines.join("\n").replace(/\n{3,}/g, "\n\n"));
 }
 
 /* ---------- init / validate / search ---------- */
@@ -464,7 +465,7 @@ export async function validateBundle(root: string, bundle: string): Promise<Vali
   const dir = path.join(root, safeBundleName(bundle));
   for (const rel of await walkMd(dir)) {
     const id = rel.replace(/\.md$/i, "");
-    const raw = await fs.readFile(path.join(dir, rel), "utf8").catch(() => "");
+    const raw = (await readTextInside(root, path.join(dir, rel))) ?? "";
     const c = parseConceptContent(bundle, id, raw);
     if (c.error) issues.push({ bundle, file: rel, level: "error", message: c.error });
     else {
@@ -498,7 +499,7 @@ export async function searchKnowledge(
   for (const b of bundles) {
     const dir = path.join(root, safeBundleName(b));
     for (const rel of await walkMd(dir)) {
-      const raw = await fs.readFile(path.join(dir, rel), "utf8").catch(() => "");
+      const raw = (await readTextInside(root, path.join(dir, rel))) ?? "";
       const idx = raw.toLowerCase().indexOf(q);
       if (idx < 0) continue;
       const c = parseConceptContent(b, rel.replace(/\.md$/i, ""), raw);

@@ -1,4 +1,4 @@
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import { marked } from "marked";
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { api, failure, useApi } from "./api";
@@ -65,9 +65,9 @@ export const boardHref = (at: BoardAt): string => (at.project ? `/projects/${enc
 export const taskHref = (at: BoardAt, task: string): string => `${boardHref(at)}/${enc(task)}`;
 
 const byOrder = (a: TaskSummary, b: TaskSummary) => a.order - b.order || a.number - b.number;
-const render = (md: string): string => (md.trim() ? linkRefs(DOMPurify.sanitize(marked.parse(md, { async: false }) as string)) : "");
+const render = (md: string): string => (md.trim() ? linkRefs(safeHtml(marked.parse(md, { async: false }) as string)) : "");
 /** One line of a description (a step of its checklist) as it reads. */
-const renderInline = (md: string): string => linkRefs(DOMPurify.sanitize(marked.parseInline(md, { async: false }) as string));
+const renderInline = (md: string): string => linkRefs(safeHtml(marked.parseInline(md, { async: false }) as string));
 const today = (): string => new Date().toISOString().slice(0, 10);
 /** When something was, said the short way: "3h ago" within the week, the day after that. */
 const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : `on ${dayOf(at)}`);

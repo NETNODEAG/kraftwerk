@@ -1,7 +1,7 @@
 /** The thread: the blocks in order with channel bylines, the waiting line, and how each block renders (messages, activity, plans, files, failures). */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
-import DOMPurify from "dompurify";
+import { safeHtml } from "../safe-html";
 import { onBrowseClick, withBrowseIcons } from "../context-browser";
 import { linkRefs } from "../refs";
 import type {
@@ -137,7 +137,7 @@ function Byline({ from, agentMap }: { from: Author; agentMap?: Map<string, Agent
 function AgentMessage({ text, small }: { text: string; small?: boolean }) {
   // Every external link gets a small icon that opens it in the context column's browser.
   // References (contact:anna-meier, place:…, project:…) link to their pages.
-  const html = useMemo(() => withBrowseIcons(linkRefs(DOMPurify.sanitize(marked.parse(text, { async: false })))), [text]);
+  const html = useMemo(() => withBrowseIcons(linkRefs(safeHtml(marked.parse(text, { async: false })))), [text]);
   return (
     <div
       className={cn(

@@ -56,3 +56,20 @@ export async function resolveInside(root: string, rel: string, opts: { hidden?: 
   const abs = below(root, rel, opts);
   return abs && (await reallyInside(root, abs)) ? abs : null;
 }
+
+/**
+ * The text of `file`, which must lie inside `root` on disk. Null when it is not there or cannot be read — and
+ * when it is, or lies behind, a link that leads out of `root`. The workspace's own records (a project's brief,
+ * a contact, a concept) are read by name; the folder they are in comes with the workspace, and a link someone
+ * committed there (brief.md → ~/.ssh/id_ed25519) would hand that file to whoever may read the record.
+ */
+export async function readTextInside(root: string, file: string): Promise<string | null> {
+  if (!(await reallyInside(root, file))) return null;
+  return fs.readFile(file, "utf8").catch(() => null);
+}
+
+/** Write `file`, which must lie inside `root` on disk: through a link that leads out of `root` nothing is written. */
+export async function writeInside(root: string, file: string, data: string): Promise<void> {
+  if (!(await reallyInside(root, file))) throw new Error(`not written: ${path.basename(file)} is a link that leads out of ${path.basename(root)}/`);
+  await fs.writeFile(file, data);
+}

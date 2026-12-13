@@ -1,7 +1,7 @@
 import { DecisionPanel } from "./decision";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
-import DOMPurify from "dompurify";
+import { safeHtml } from "./safe-html";
 import type { RunDetail, PhaseView, FileView } from "./types";
 import { createChatAndOpen } from "./chat";
 import { startChat } from "./chat-card";
@@ -437,7 +437,7 @@ function MarkdownViewer({ id, name, live }: { id: string; name: string; live: bo
   const data = useApi("runs.fileText", { id, query: { name } }, { fast: live });
   // Artifacts are model-generated — sanitize before injecting into the page.
   const html = useMemo(
-    () => (data ? DOMPurify.sanitize(marked.parse(data.content, { async: false })) : ""),
+    () => (data ? safeHtml(marked.parse(data.content, { async: false })) : ""),
     [data?.content]
   );
   return (

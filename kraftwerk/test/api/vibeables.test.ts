@@ -98,6 +98,34 @@ describe("vibeables API", () => {
     assert.deepEqual(ignore?.rules, ["node_modules/", ".env"], JSON.stringify(st.ignores));
   });
 
+  /**
+   * A preview answers any origin: its sandboxed page has none of its own, and its scripts are fetched as
+   * another site's would be. So the files are only at an address with a pass in it. Without the pass, every
+   * site open in this machine's browser could fetch http://localhost:<port>/vibeables/<app>/… — the browser
+   * sends it from loopback — and read what came back.
+   */
+  it("an app's files answer at its pass address only: another site in this machine's browser cannot read them", async () => {
+    const evil = { origin: "https://evil.example", "sec-fetch-site": "cross-site", "sec-fetch-mode": "cors" };
+    for (const p of ["/vibeables/hello/", "/vibeables/hello/style.css", "/vibeables/hello/index.html"]) {
+      const r = await fetch(srv.url + p, { redirect: "manual", headers: evil });
+      assert.equal(r.status, 302, p);
+      assert.equal(r.headers.get("access-control-allow-origin"), null, `${p}: the redirect answers no other origin, so a page cannot follow it`);
+      assert.match(r.headers.get("location") ?? "", /^\/vibeables\/hello\/~\d+\.[\w-]{43}\//);
+      assert.equal(await r.text(), "", "and carries nothing of the app");
+    }
+    // A pass someone made up is no pass: on to a real one, again without an answer for other origins.
+    const forged = await fetch(`${srv.url}/vibeables/hello/~9999999999999.${"a".repeat(43)}/style.css`, { redirect: "manual", headers: evil });
+    assert.equal(forged.status, 302);
+    assert.equal(forged.headers.get("access-control-allow-origin"), null);
+    // With the pass, the page and its files load — from the sandboxed page, which has no origin of its own.
+    const page = await fetch(`${srv.url}/vibeables/hello/`, { redirect: "manual" });
+    const at = page.headers.get("location")!;
+    const css = await fetch(new URL("style.css", srv.url + at), { headers: { origin: "null" } });
+    assert.equal(css.status, 200);
+    assert.equal(css.headers.get("access-control-allow-origin"), "*");
+    assert.equal(css.headers.get("referrer-policy"), "same-origin", "the pass stays out of what the app tells other sites");
+  });
+
   it("GET /vibeables/<slug>/ serves the folder sandboxed; dot paths and escapes never", async () => {
     const r = await fetch(`${srv.url}/vibeables/hello/`);
     assert.equal(r.status, 200);
@@ -113,8 +141,8 @@ describe("vibeables API", () => {
 
     const noSlash = await fetch(`${srv.url}/vibeables/hello`, { redirect: "manual" });
     assert.equal(noSlash.status, 302);
-    // Relative, so it also holds under a /w/<slug> prefix: from /vibeables/hello it resolves to /vibeables/hello/.
-    assert.equal(new URL(noSlash.headers.get("location") ?? "", `${srv.url}/vibeables/hello`).pathname, "/vibeables/hello/");
+    // On to the app's folder at its pass address (below), where the page's relative links resolve.
+    assert.match(new URL(noSlash.headers.get("location") ?? "", `${srv.url}/vibeables/hello`).pathname, /^\/vibeables\/hello\/~[\w.-]+\/$/);
 
     assert.equal((await fetch(`${srv.url}/vibeables/hello/missing.js`)).status, 404);
     // A link in the app's folder that leads out of it is not served.
