@@ -227,6 +227,85 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     assert.match(String(meta.author?.id), /^[0-9a-f-]{36}$/);
   });
 
+  /**
+   * The socket of a signed-in person. Three things hold there as they do over HTTP: what is watched is worked
+   * out for the person who watches (two people watching `me.get` are not handed one answer), the sign-in is
+   * for the workspace it was made in, and it ends when the person signs out — pushes included.
+   */
+  it("a signed-in person's socket is theirs, for their workspace, for as long as they are signed in", async () => {
+    type Msg = Record<string, unknown>;
+    const socket = async (p: string, headers: Record<string, string>) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${hub.port}${p}`, { headers: { origin: `http://127.0.0.1:${hub.port}`, ...headers } } as unknown as string[]);
+      const inbox: Msg[] = [];
+      let closed: number | undefined;
+      ws.onmessage = (m) => inbox.push(JSON.parse(String(m.data)) as Msg);
+      ws.onclose = (e) => (closed = e.code);
+      await new Promise<void>((resolve, reject) => {
+        ws.onopen = () => resolve();
+        ws.onerror = () => reject(new Error(`socket refused: ${p}`));
+      });
+      const next = async (pred: (m: Msg) => boolean, ms = 5000): Promise<Msg> => {
+        for (const until = Date.now() + ms; Date.now() < until; await new Promise((r) => setTimeout(r, 20))) {
+          const i = inbox.findIndex(pred);
+          if (i >= 0) return inbox.splice(i, 1)[0];
+        }
+        throw new Error("timed out waiting for a message");
+      };
+      return { send: (msg: unknown) => ws.send(JSON.stringify(msg)), next, close: () => ws.close(), closedWith: () => closed };
+    };
+    const asBrowser = { "sec-fetch-mode": "websocket", "sec-fetch-site": "same-origin" };
+    const lukas = cookieFrom(await signIn("lukas@example.com"), "kw_user");
+    const hers = await socket("/w/team/api/ws", { ...asBrowser, cookie: session });
+    const his = await socket("/w/team/api/ws", { ...asBrowser, cookie: lukas });
+    const onSolo = await socket("/w/solo/api/ws", asBrowser);
+    const shell = await socket("/w/solo/api/ws", {});
+    try {
+      // Without a cookie there is no socket at all.
+      await assert.rejects(socket("/w/team/api/ws", asBrowser), /refused/);
+
+      hers.send({ watch: "me", name: "me.get", interval: 60_000 });
+      assert.equal(((await hers.next((m) => m.watch === "me")).data as { email: string }).email, "mia@example.com");
+      his.send({ watch: "me", name: "me.get", interval: 60_000 });
+      assert.equal(((await his.next((m) => m.watch === "me")).data as { email: string }).email, "lukas@example.com", "each their own answer");
+
+      // Her sign-in is one for team: her socket reaches no other workspace.
+      hers.send({ id: 1, ws: "solo", call: "meta.get" });
+      assert.equal((await hers.next((m) => m.id === 1)).status, 404);
+      // A browser's socket opened where nobody signs in does not get into team that way either; the machine's shell does.
+      onSolo.send({ id: 2, ws: "team", call: "meta.get" });
+      const refused = await onSolo.next((m) => m.id === 2);
+      assert.equal(refused.status, 401);
+      assert.match(String(refused.error), /sign in/);
+      onSolo.send({ id: 3, call: "meta.get" });
+      assert.equal((await onSolo.next((m) => m.id === 3)).status, 200, "the refusal left the connection as it was");
+      shell.send({ id: 4, ws: "team", call: "meta.get" });
+      assert.equal((await shell.next((m) => m.id === 4)).status, 200);
+
+      // She signs out: the socket goes, without her sending anything on it.
+      assert.equal((await browser("/w/team/auth/signout", { cookie: session, method: "POST", origin: true })).status, 200);
+      for (const until = Date.now() + 9000; hers.closedWith() === undefined && Date.now() < until; ) await new Promise((r) => setTimeout(r, 50));
+      assert.equal(hers.closedWith(), 4401, "closed as signed out");
+      assert.equal(his.closedWith(), undefined, "his stays");
+      his.send({ id: 5, call: "me.get" });
+      assert.equal((await his.next((m) => m.id === 5)).status, 200);
+    } finally {
+      for (const c of [hers, his, onSolo, shell]) c.close();
+      await browser("/w/team/auth/signout", { cookie: lukas, method: "POST", origin: true });
+      session = cookieFrom(await signIn("mia@example.com"), "kw_user");
+    }
+  });
+
+  it("an invite is made with the machine's credentials: a member does not make an owner with them", async () => {
+    const invites = cloud.calls("invite").length;
+    const up = await browser("/w/team/api/cloud/invite", { cookie: session, origin: true, body: { slug: "team", role: "owner" } });
+    assert.equal(up.status, 403);
+    assert.match(((await up.json()) as { error: string }).error, /only an owner/);
+    assert.equal(cloud.calls("invite").length, invites, "the cloud was not asked");
+    // Another member is hers to invite, as far as this machine is concerned (the cloud has the last word).
+    const peer = await browser("/w/team/api/cloud/invite", { cookie: session, origin: true, body: { slug: "team", role: "member" } });
+    assert.equal(peer.status, 200, await peer.clone().text());
+  });
+
   it("a person removed in the cloud is out with the next check", async () => {
     users.setUserRecheck(0);
     cloud.people.delete(`${WS} mia@example.com`);

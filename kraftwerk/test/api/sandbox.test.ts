@@ -25,14 +25,21 @@ describe("sandbox — a daemon the cloud runs, reached through it", { timeout: 6
   const WS = "ws_sbx0000001";
 
   /** Through the cloud: the public Host, as the browser sent it (fetch would not let a Host through). */
-  const outside = (p: string, init: { browser?: boolean; cookie?: string } = {}) =>
+  const outside = (p: string, init: { browser?: boolean; cookie?: string; method?: string; body?: unknown } = {}) =>
     new Promise<Response>((resolve, reject) => {
       const req = http.request(
         {
           host: "127.0.0.1",
           port: hub.port,
           path: p,
-          headers: { host: new URL(ORIGIN).host, ...(init.browser ? { "sec-fetch-mode": "navigate", "sec-fetch-site": "none" } : {}), ...(init.cookie ? { cookie: init.cookie } : {}) },
+          method: init.method ?? (init.body ? "POST" : "GET"),
+          headers: {
+            host: new URL(ORIGIN).host,
+            ...(init.browser ? { "sec-fetch-mode": "navigate", "sec-fetch-site": "none" } : {}),
+            ...(init.cookie ? { cookie: init.cookie } : {}),
+            // A change comes from the page itself: the same origin, as a browser says it.
+            ...(init.method || init.body ? { origin: ORIGIN, "content-type": "application/json" } : {}),
+          },
         },
         (res) => {
           const chunks: Buffer[] = [];
@@ -45,8 +52,18 @@ describe("sandbox — a daemon the cloud runs, reached through it", { timeout: 6
         },
       );
       req.on("error", reject);
-      req.end();
+      req.end(init.body ? JSON.stringify(init.body) : undefined);
     });
+  /** The whole round for `email`, on the public origin: the session's cookie. */
+  const signIn = async (email: string): Promise<string> => {
+    const start = await outside("/auth/signin", { browser: true });
+    const state = start.headers.getSetCookie().find((c) => c.startsWith("kw_signin="))!.split(";")[0];
+    const q = Object.fromEntries(new URL(start.headers.get("location")!).searchParams) as { workspace: string; machine: string; redirect: string; state: string };
+    const back = new URL(cloud.authorize(email, q));
+    const done = await outside(back.pathname + back.search, { browser: true, cookie: state });
+    assert.equal(done.status, 302, await done.clone().text());
+    return done.headers.getSetCookie().find((c) => c.startsWith("kw_user="))!.split(";")[0];
+  };
 
   before(async () => {
     cloud = await startStubCloud({ interval: 60 });
@@ -113,8 +130,67 @@ describe("sandbox — a daemon the cloud runs, reached through it", { timeout: 6
     assert.equal(who.runsIn, "cloud");
   });
 
+  /**
+   * The sandbox trusts its network, so everyone who signed in arrives as "this machine". What they may do
+   * is their role's: a member has the workspace's content, an owner the sandbox as well — its settings,
+   * devices, invites, its restart.
+   */
+  it("a member signed in from outside has the workspace, not the machine; an owner has both", async () => {
+    cloud.people.set(`${WS} mia@example.com`, "member");
+    const mia = await signIn("mia@example.com");
+    const lukas = await signIn("lukas@example.com");
+    const me = (await (await outside("/api/me", { cookie: mia })).json()) as { email?: string; role?: string };
+    assert.deepEqual([me.email, me.role], ["mia@example.com", "member"]);
+    for (const p of ["/api/meta", "/api/chats", "/api/agents", "/api/devices/self"]) assert.equal((await outside(p, { cookie: mia })).status, 200, `${p} is hers`);
+
+    const machine: Array<[string, string, unknown?]> = [
+      ["GET", "/api/settings"],
+      ["PUT", "/api/settings", { vibeables: { enabled: true } }],
+      ["GET", "/api/devices"],
+      ["POST", "/api/devices/code", {}],
+      ["GET", "/api/hub"],
+      ["POST", "/api/hub/create", { name: "another", dir: "/tmp/kraftwerk-not-made" }],
+      ["GET", "/api/cloud"],
+      ["POST", "/api/cloud", { enabled: false }],
+      ["POST", "/api/cloud/unlink", {}],
+      ["POST", "/api/cloud/invite", { slug: "sandbox", role: "owner" }],
+      ["POST", "/api/cloud/invite", { slug: "sandbox", role: "member" }],
+      ["POST", "/api/restart", {}],
+      ["POST", "/api/update", { version: "0.0.1" }],
+      ["GET", "/api/trash"],
+      ["GET", "/api/harnesses"],
+    ];
+    for (const [method, p, body] of machine) {
+      const r = await outside(p, { cookie: mia, method, body });
+      assert.equal(r.status, 403, `${method} ${p} must be refused to a member, got ${r.status}`);
+      assert.match(((await r.json()) as { error: string }).error, /member/, `${method} ${p}`);
+    }
+    assert.equal(cloud.calls("invite").length, 0, "no invite reached the cloud");
+
+    // The owner: the same routes answer (the ones that would change the sandbox under the test are left out).
+    for (const p of ["/api/settings", "/api/devices", "/api/hub", "/api/cloud", "/api/trash", "/api/harnesses"]) {
+      assert.equal((await outside(p, { cookie: lukas })).status, 200, `${p} is the owner's`);
+    }
+    const invite = await outside("/api/cloud/invite", { cookie: lukas, body: { slug: "sandbox", role: "owner" } });
+    assert.equal(invite.status, 200, await invite.clone().text());
+  });
+
   it("inside the sandbox, loopback is its own shell (its agents' CLI)", async () => {
     const r = await fetch(`http://127.0.0.1:${hub.port}/w/sandbox/api/meta`);
     assert.equal(r.status, 200);
+  });
+
+  it("with no workspace to sign in to, a caller from outside is nobody — not the machine", async () => {
+    await hub.close(a.root);
+    try {
+      const hubList = await outside("/api/hub");
+      assert.equal(hubList.status, 401, "the sandbox's own routes are not an outsider's while nothing is open");
+      const made = await outside("/api/hub/create", { body: { name: "mine", dir: "/tmp/kraftwerk-not-made" } });
+      assert.equal(made.status, 401);
+      assert.equal((await outside("/api/protocol")).status, 200, "what is public stays public");
+      assert.equal((await fetch(`http://127.0.0.1:${hub.port}/api/hub`)).status, 200, "inside, the shell is the machine as before");
+    } finally {
+      await hub.open(a.root);
+    }
   });
 });

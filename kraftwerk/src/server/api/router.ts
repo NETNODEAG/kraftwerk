@@ -5,7 +5,7 @@ import * as z from "zod";
 import { touch } from "../live.js";
 import { runAs } from "../../core/person.js";
 import { personOf } from "../person.js";
-import type { Trust } from "../trust.js";
+import { actsAsMember, type Trust } from "../trust.js";
 
 /**
  * The API's routing: every endpoint is one named route — an RPC-style name
@@ -132,7 +132,8 @@ export interface Router {
 }
 
 /**
- * What a member session (one workspace, over the relay; see members.ts) may
+ * What a member (trust.ts `actsAsMember`: a member session over the relay,
+ * see members.ts; a member signed in to a sandbox from outside) may
  * call: the workspace's content, family by family (a route's family is its
  * name up to the first dot). Every other family is the machine's own
  * business — its workspaces, devices, cloud record, settings, harnesses,
@@ -177,7 +178,7 @@ const openToMembers = (route: Route): boolean => route.access !== "local" && (ME
 function refusal(route: Route, trust: Trust): ApiError | undefined {
   if (route.access === "public") return undefined;
   if (trust.kind === "none") return new ApiError(401, "pair this device first", { error: "pair this device first", pair: true });
-  if (trust.kind === "member" && !openToMembers(route)) {
+  if (actsAsMember(trust) && !openToMembers(route)) {
     return new ApiError(403, `${route.name} is not open to a workspace member — only to the machine kraftwerk runs on`);
   }
   if (route.access === "local" && trust.kind !== "local") return new ApiError(403, "only on the machine kraftwerk runs on");

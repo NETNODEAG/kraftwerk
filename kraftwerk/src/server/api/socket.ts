@@ -65,13 +65,33 @@ type Message = {
   unsub?: unknown;
 };
 
-/** A device's standing is re-checked this often while its socket is open (and before each of its messages). */
+/** A caller's standing is re-checked this often while its socket is open (and before each of its messages). */
 const RECHECK_MS = 5_000;
 
 /**
- * `recheck` re-derives the connection's trust (a device's token may have
- * been revoked since it connected): a device whose answer is no longer
- * `device` is disconnected at once (close code 4401).
+ * Who a trust is, as far as a result may depend on it: the device (and whether it came through the relay,
+ * which hides private routines' chats), the signed-in person with their role, or just the kind. Two
+ * connections share a watch only when this is the same — `me.get` and `devices.self` answer who asks —
+ * and a connection whose standing is no longer the one it opened with is closed.
+ */
+export const standingOf = (t: Trust): string =>
+  t.kind === "device"
+    ? `device:${t.device.id}${t.relay ? ":relay" : ""}`
+    : t.kind === "local" && t.user
+      ? `user:${t.user.user.id}:${t.user.role}${t.outside ? ":outside" : ""}`
+      : t.kind === "member"
+        ? `member:${t.workspaceId}:${t.member.email}:${t.member.role}`
+        : t.kind;
+
+/**
+ * `recheck` re-derives the connection's trust, for the workspace a message
+ * names (its own without one): a device's token may have been revoked since
+ * it connected, a person may have signed out, been removed from the
+ * workspace or changed role. A connection whose standing is no longer the
+ * one it opened with is closed at once (close code 4401); the client
+ * connects again and gets what it now has. A message for another workspace
+ * that wants a sign-in the caller has not is refused (401), and the
+ * connection stays.
  */
 /**
  * `workspaceOf` finds the workspace a message is for: its `ws` (a slug), or
@@ -85,10 +105,10 @@ export function serveSocket(
   workspaceOf: (slug?: string) => Workspace | undefined,
   version: string,
   trust: Trust,
-  recheck: () => Promise<Trust>,
+  recheck: (slug?: string) => Promise<Trust>,
   hub: Hub,
 ): void {
-  const trustKey = trust.kind === "device" ? `device:${trust.device.id}` : trust.kind;
+  const trustKey = standingOf(trust);
   const stops = new Map<string, () => void>();
   const send = (msg: unknown) => conn.send(JSON.stringify(msg));
   const stop = (key: string) => {
@@ -191,15 +211,25 @@ export function serveSocket(
     send({ id: msg.id, error: "unknown message" });
   }
 
-  /** Still the device that connected? Otherwise unpaired: drop the connection. */
-  const stillPaired = async (): Promise<boolean> => {
-    if (trust.kind !== "device") return true;
+  /** Still who connected — the device, the signed-in person in their role? Otherwise drop the connection. */
+  const stillStanding = async (): Promise<boolean> => {
     const now = await recheck().catch((): Trust => ({ kind: "none" }));
-    if (now.kind === "device" && now.device.id === trust.device.id) return true;
-    conn.close(4401, "unpaired");
+    if (standingOf(now) === trustKey) return true;
+    conn.close(4401, trust.kind === "device" ? "unpaired" : "signed out");
     return false;
   };
-  const watchdog = trust.kind === "device" ? setInterval(() => void stillPaired(), RECHECK_MS) : undefined;
+  /** May this message run? In the connection's own workspace when the caller is still who connected; in another one when they are that there too. */
+  const mayRun = async (msg: Message, slug: string | undefined): Promise<boolean> => {
+    if (slug === undefined) return stillStanding();
+    const there = await recheck(slug).catch((): Trust => ({ kind: "none" }));
+    if (standingOf(there) === trustKey) return true;
+    // The connection's own standing may be gone as well: then it closes; otherwise only this message is refused.
+    if (await stillStanding()) refuse(msg, 401, `sign in to "${slug}" first`);
+    return false;
+  };
+  // Whose standing can end while the socket is open: a device's, a signed-in person's. What is watched keeps being pushed without a message.
+  const personal = trust.kind === "device" || (trust.kind === "local" && !!trust.user);
+  const watchdog = personal ? setInterval(() => void stillStanding(), RECHECK_MS) : undefined;
   watchdog?.unref?.();
 
   conn.onMessage((text) => {
@@ -209,14 +239,14 @@ export function serveSocket(
     } catch {
       return send({ error: "invalid JSON" });
     }
-    // Every message runs in the connection's workspace, whatever started the read; a revoked device's message runs nowhere.
+    // Every message runs in the connection's workspace, whatever started the read; a message of someone who is no longer who connected runs nowhere.
     const slug = typeof msg.ws === "string" ? msg.ws : undefined;
     const ws = workspaceOf(slug);
     if (msg.ws !== undefined && !ws) return refuse(msg, 404, `no workspace "${String(msg.ws)}" here`);
     if (!ws && !(typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call))) return refuse(msg, 404, "name a workspace: `ws` on the message");
     const run = (fn: () => Promise<void>) => runInHub(hub, () => (ws ? ws.run(fn) : fn()));
     void run(async () => {
-      if (await stillPaired()) await handle(msg, Buffer.byteLength(text));
+      if (await mayRun(msg, slug)) await handle(msg, Buffer.byteLength(text));
     }).catch((err: Error) => send({ id: msg.id, error: err.message }));
   });
   conn.onClose(() => {

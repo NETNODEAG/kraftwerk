@@ -32,11 +32,24 @@ import type { SignedIn } from "./users.js";
  *   screen), the protocol description and the pairing route — nothing else.
  */
 export type Trust =
-  /** `user`: the person signed in with their cloud account (kraftwerk.yml `users: cloud`, server/users.ts). */
-  | { kind: "local"; user?: SignedIn }
+  /**
+   * `user`: the person signed in with their cloud account (kraftwerk.yml `users: cloud`, server/users.ts).
+   * `outside`: they came in from outside a sandbox (server/sandbox.ts). `local` is the sandbox trusting its
+   * network there, not a person at the machine: what they may do is what their role on the workspace allows
+   * (`actsAsMember`).
+   */
+  | { kind: "local"; user?: SignedIn; outside?: true }
   | { kind: "device"; device: Device; relay?: true }
   | { kind: "member"; member: Member; workspaceId: string; slug: string }
   | { kind: "none" };
+
+/**
+ * A caller with a member's rights — the workspace's content and nothing of the machine (router.ts): a member
+ * session over the relay, and a person signed in to a sandbox from outside who is not an owner of its workspace.
+ * (A browser on the machine itself is the machine's person whatever their role: the shell beside it needs no
+ * sign-in at all. Only what a role decides about the workspace is asked of them, route by route.)
+ */
+export const actsAsMember = (t: Trust): boolean => t.kind === "member" || (t.kind === "local" && t.outside === true && t.user?.role !== "owner");
 
 /** A caller from afar: a member session, or a paired device over the relay. Private routines' chats are not theirs to see. */
 export const remoteCaller = (t: Trust): boolean => t.kind === "member" || (t.kind === "device" && t.relay === true);

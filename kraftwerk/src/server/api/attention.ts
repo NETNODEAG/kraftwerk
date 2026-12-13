@@ -3,13 +3,30 @@ import { agentStatuses } from "../../core/agent-status.js";
 import { listAttention } from "../../core/attention.js";
 import { startDiagnosis } from "../../core/diagnose.js";
 import { clearNotifications, listNotifications, markNotificationsRead } from "../../core/notifications.js";
+import { listChats } from "../../core/chat/sessions.js";
+import { remoteCaller, type Trust } from "../trust.js";
 import { ApiError, route } from "./router.js";
+
+/**
+ * A private routine's run is not there for a remote caller (chats.ts), and neither is what the bell and the
+ * attention list say about it: an item's title and body carry the run's output. `chatOf` names the chat an
+ * item belongs to; items of no chat, or of one that is not private, stay.
+ */
+async function withoutPrivate<T>(trust: Trust, items: T[], chatOf: (item: T) => string | undefined): Promise<T[]> {
+  if (!remoteCaller(trust)) return items;
+  const hidden = new Set((await listChats()).filter((c) => c.private).map((c) => c.id));
+  return hidden.size ? items.filter((item) => !hidden.has(chatOf(item) ?? "")) : items;
+}
+/** The chat a notification leads to: its link ends in `/chat/<id>` (plus a focus). */
+const chatInHref = (href: string): string | undefined => /\/chat\/([^/?#]+)/.exec(href)?.[1];
 
 /** What needs a person: the bell, the attention list, the rail's per-agent status. */
 export const attentionRoutes = [
-  route({ name: "notifications.list", method: "GET", path: "/api/notifications", summary: "the bell: attention items, newest first, plus the unread count" }, async () =>
-    listNotifications(),
-  ),
+  route({ name: "notifications.list", method: "GET", path: "/api/notifications", summary: "the bell: attention items, newest first, plus the unread count; a remote caller's leaves private routines' runs out" }, async (c) => {
+    const view = await listNotifications();
+    const items = await withoutPrivate(c.trust, view.items, (n) => chatInHref(n.href));
+    return items === view.items ? view : { items, unread: items.filter((n) => !n.readAt).length };
+  }),
   route({ name: "notifications.clear", method: "DELETE", path: "/api/notifications", summary: "clear the list" }, async () => {
     await clearNotifications();
     return { ok: true };
@@ -23,9 +40,10 @@ export const attentionRoutes = [
     return result;
   }),
 
-  route({ name: "attention.list", method: "GET", path: "/api/attention", summary: "waiting approvals and questions, unread failures, with their owner" }, async () =>
-    listAttention(),
-  ),
+  route({ name: "attention.list", method: "GET", path: "/api/attention", summary: "waiting approvals and questions, unread failures, with their owner; a remote caller's leaves private routines' runs out" }, async (c) => {
+    const view = await listAttention();
+    return { ...view, items: await withoutPrivate(c.trust, view.items, (i) => i.chatId ?? chatInHref(i.href)) };
+  }),
   route({ name: "agents.status", method: "GET", path: "/api/agent-status", summary: "per agent: waiting, working, next routine, last active" }, async () =>
     agentStatuses(),
   ),

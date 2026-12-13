@@ -205,6 +205,26 @@ describe("members: a remote member reaches one workspace through the relay", { t
     assert.equal((await mia.fetch(`/w/alpha/api/chats/${privateChat}`)).status, 404);
     assert.equal((await mia.fetch(`/w/alpha/api/chats/${privateChat}/events`)).status, 404);
 
+    // What the bell and the attention list say about the private run is not a remote caller's either: it carries the run's output.
+    const { pushNotification } = await import("../../src/core/notifications.js");
+    const alpha = hub.list().find((w) => w.slug === "alpha")!;
+    await alpha.ws.run(async () => {
+      await pushNotification({ kind: "routine_failed", title: "Secret digest failed", body: "the secret figures: 42", href: `/agents/lisa/chat/${privateChat}` });
+      await pushNotification({ kind: "routine_failed", title: "Daily digest failed", body: "nothing secret", href: `/agents/lisa/chat/${publicChat}` });
+    });
+    type Bell = { items: Array<{ title: string; body?: string }>; unread: number };
+    const bellHere = (await (await local("/w/alpha/api/notifications")).json()) as Bell;
+    assert.ok(bellHere.items.some((n) => n.title === "Secret digest failed"), "this machine's bell has it");
+    const bellMia = (await (await mia.fetch("/w/alpha/api/notifications")).json()) as Bell;
+    assert.ok(bellMia.items.some((n) => n.title === "Daily digest failed"));
+    assert.doesNotMatch(JSON.stringify(bellMia), /Secret digest|secret figures/, "a member's bell leaves the private run out");
+    assert.equal(bellMia.unread, bellHere.unread - 1, "and does not count it");
+    const waitingHere = JSON.stringify(await (await local("/w/alpha/api/attention")).json());
+    assert.match(waitingHere, /Secret digest failed/);
+    const waitingMia = JSON.stringify(await (await mia.fetch("/w/alpha/api/attention")).json());
+    assert.match(waitingMia, /Daily digest failed/);
+    assert.doesNotMatch(waitingMia, /Secret digest/, "nor does the attention list");
+
     // A paired device over the relay is a remote caller too.
     const dev = await open();
     const { createPairCode } = await import("../../src/core/devices.js");

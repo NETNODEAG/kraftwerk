@@ -261,12 +261,18 @@ async function cloudUsers(open: OpenWorkspace | undefined, prefix: string): Prom
  * its trust names the person (`user`), or it has none yet (`signin`).
  * Scripts and tools on this machine (not a browser, users.ts fromBrowser: the CLI,
  * curl) are the machine's own shell and pass as before; paired devices
- * and remote members have their own credentials.
+ * and remote members have their own credentials. A person who signed in
+ * from outside a sandbox is marked so (`outside`): the role they have on
+ * the workspace bounds them (trust.ts `actsAsMember`).
  */
 async function withUser(req: http.IncomingMessage, trust: Trust, cu: SigninTarget | undefined): Promise<{ trust: Trust; signin?: true }> {
-  if (!cu || trust.kind !== "local" || !(fromBrowser(req) || fromOutside(req))) return { trust };
+  const outside = fromOutside(req);
+  // From outside a sandbox there is no machine's person: without a workspace to sign in to (none open yet, or
+  // more than one and the address names none) the caller is nobody — not `local` because the network is trusted.
+  if (!cu && outside && trust.kind === "local") return { trust: { kind: "none" } };
+  if (!cu || trust.kind !== "local" || !(fromBrowser(req) || outside)) return { trust };
   const user = cu.workspaceId ? await signedIn(req, cu.workspaceId) : null;
-  return user ? { trust: { kind: "local", user } } : { trust, signin: true };
+  return user ? { trust: { kind: "local", user, ...(outside ? { outside: true as const } : {}) } } : { trust, signin: true };
 }
 
 /** The `/w/<slug>` a path-form request came in under, else "". */
@@ -423,13 +429,19 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       // The connection's workspace is the one it was opened for; a message may name another (`ws`).
       // Looked up per message: a workspace closed meanwhile is not served, a reopened one is the new one.
       const own = open?.slug;
-      const resolve = (slug?: string): Workspace | undefined => bySlug.get(slug ?? own ?? "")?.ws;
+      const resolve = (slug?: string): Workspace | undefined => {
+        // A person signed in to a workspace has a socket for that workspace: their sign-in is not one for the others.
+        if (trust.kind === "local" && trust.user && slug !== undefined && slug !== own) return undefined;
+        return bySlug.get(slug ?? own ?? "")?.ws;
+      };
       const entry = { slug: own, close: () => conn.close(4404, "workspace closed") };
       sockets.add(entry);
       conn.onClose(() => sockets.delete(entry));
-      // Re-checked per message: a person signed out (or removed in the cloud) loses the socket's rights with the next one.
-      const recheck = async (): Promise<Trust> => {
-        const g = await withUser(req, await trustOf(req, url, trustOpts, true), cu);
+      // Re-checked per message and every few seconds (socket.ts): a person signed out (or removed in the cloud) loses the socket.
+      // For the workspace a message names: one that wants a sign-in asks for it of a browser on any socket.
+      const recheck = async (slug?: string): Promise<Trust> => {
+        const at = slug === undefined || slug === own ? prefixOf(req, target) : "";
+        const g = await withUser(req, await trustOf(req, url, trustOpts, true), await cloudUsers(bySlug.get(slug ?? own ?? ""), at));
         return g.signin ? { kind: "none" } : g.trust;
       };
       runInHub(hub, () => serveSocket(conn, resolve, version, trust, recheck, hub));

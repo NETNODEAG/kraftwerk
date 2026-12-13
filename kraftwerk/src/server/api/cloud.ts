@@ -50,6 +50,8 @@ export const cloudRoutes = [
     },
     async (c) => {
       const { slug, root, role } = await c.body();
+      // The invite is made with the machine's credentials, whoever asks: where people sign in, nobody makes an owner who is not one.
+      if (role === "owner" && c.trust.kind === "local" && c.trust.user && c.trust.user.role !== "owner") fail(403, "only an owner of the workspace invites another owner");
       return createWorkspaceInvite({ slug, root }, role);
     },
   ),
