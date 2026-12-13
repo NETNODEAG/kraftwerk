@@ -74,7 +74,8 @@ describe("git autosync: push", () => {
     await fx.write("knowledge/notes.md", "# notes\nfrom the screen\n");
     const commit = await post("commit", { paths: ["knowledge/notes.md"], message: "from the screen" });
     assert.equal(commit.status, 200, JSON.stringify(commit.body));
-    await until("the commit to reach the remote", () => remoteHead() === "from the screen");
+    // The remote has the commit a moment before this side has noted it (the push's last step): wait for both.
+    await until("the commit to reach the remote, and the status to say so", async () => remoteHead() === "from the screen" && (await status()).ahead === 0);
     const st = await status();
     assert.equal(st.ahead, 0);
     assert.ok(st.lastPush, "a background push is stamped");

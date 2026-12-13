@@ -63,7 +63,8 @@ describe("git autosync: sync", () => {
   });
 
   it("commits what changed and publishes the branch by itself", async () => {
-    await until("the first automatic commit to reach the remote", () => remoteLog().some((s) => s.startsWith("kraftwerk sync: ")));
+    // The remote has the commit a moment before this side has set its upstream (the push's last step): wait for both.
+    await until("the first automatic commit to reach the remote, and the branch to track it", async () => remoteLog().some((s) => s.startsWith("kraftwerk sync: ")) && (await status()).upstream === "origin/main");
     const st = await status();
     assert.equal(st.upstream, "origin/main");
     assert.ok(st.lastAutoCommit);
