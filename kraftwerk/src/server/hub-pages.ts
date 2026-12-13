@@ -11,6 +11,7 @@ import type { ProjectHit } from "../core/projects.js";
 import { forwardedHost, hostnameOf, LOOPBACK_NAMES } from "./bind.js";
 import { hubActivity } from "./hub-activity.js";
 import { hubDoctor } from "./hub-doctor.js";
+import { pageHeaders } from "./page-policy.js";
 import type { Hub, OpenWorkspace } from "./server.js";
 import type { Trust } from "./trust.js";
 import { getPkgVersion } from "./version.js";
@@ -965,9 +966,27 @@ go(tab);
  * from where and how it is, every workspace it knows, and what is wrong
  * (hub-doctor.ts). This machine's own browser only — it names folders.
  */
+/*
+ * The small pages' scripts. Each inline script of a page is a constant, named in the page's policy by its hash
+ * (page-policy.ts): what a page says about a workspace or a request stands in a data block or an attribute,
+ * never in a script's text.
+ */
+
+/** "Not running": start the workspace whose folder the form names, then load the address again. */
+const START_SCRIPT =
+  `document.getElementById("start").onsubmit=async(e)=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;b.textContent="starting…";` +
+  `const r=await fetch("/api/hub/open",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({root:e.target.dataset.root})}).catch(()=>null);` +
+  `if(r&&r.ok)location.reload();else{b.disabled=false;b.textContent="start it";document.getElementById("err").textContent=(r&&(await r.json().catch(()=>({}))).error)||"could not start it"}}`;
+
+/** Pairing: hand the code in, then load the address again. */
+const PAIR_SCRIPT =
+  `document.getElementById("pair").onsubmit=async(e)=>{e.preventDefault();const f=new FormData(e.target);` +
+  `const r=await fetch("/api/pair",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:String(f.get("code")).trim(),name:String(f.get("name")||navigator.platform||"device")})});` +
+  `if(r.ok)location.reload();else document.getElementById("err").textContent=(await r.json().catch(()=>({}))).error||"pairing failed"}`;
+
 export async function hubDoctorPage(res: Res, hub: Hub): Promise<void> {
   const report = await hubDoctor(hub);
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...pageHeaders([DOCTOR_SCRIPT]) });
   res.end(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>doctor — kraftwerk</title>` +
       `<style>${HUB_STYLE}${NAV_STYLE}${DOCTOR_STYLE}</style><div class="shell">${hubNav("doctor", report.daemon.version)}<main class="doc">` +
@@ -1013,12 +1032,10 @@ export async function notRunningPage(req: http.IncomingMessage, res: Res, slug: 
   }
   const body = known
     ? `<h1>${esc(known.name)}</h1><p class="sub">This workspace is not running: nothing is served at this address, and its routines do not fire. <code>${esc(tildify(known.root))}</code></p>` +
-      `<form id="start"><button>start it</button><p id="err"></p></form><p class="sub"><a href="${home}">all workspaces</a></p>` +
-      `<script>document.getElementById("start").onsubmit=async(e)=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;b.textContent="starting…";` +
-      `const r=await fetch("/api/hub/open",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({root:${JSON.stringify(known.root).replace(/</g, "\\u003c")}})}).catch(()=>null);` +
-      `if(r&&r.ok)location.reload();else{b.disabled=false;b.textContent="start it";document.getElementById("err").textContent=(r&&(await r.json().catch(()=>({}))).error)||"could not start it"}}</script>`
+      `<form id="start" data-root="${esc(known.root)}"><button>start it</button><p id="err"></p></form><p class="sub"><a href="${home}">all workspaces</a></p>` +
+      `<script>${START_SCRIPT}</script>`
     : `<h1>kraftwerk</h1><p class="sub">No workspace is running at this address.</p><p class="sub"><a href="${home}">all workspaces</a></p>`;
-  res.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.writeHead(404, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...pageHeaders(known ? [START_SCRIPT] : []) });
   res.end(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${known ? esc(known.name) : "kraftwerk"} — not running</title>` +
       `<style>${HUB_STYLE}.sub a{color:var(--text2)}</style><main class="narrow">${body}</main>`,
@@ -1063,8 +1080,8 @@ export async function hubPage(req: http.IncomingMessage, res: Res, open: OpenWor
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kraftwerk</title>` +
     `<style>${HUB_STYLE}${NAV_STYLE}${EVERY_STYLE}</style>`;
   // With the sidebar (this machine's own browser) the brand is there; without it the page is a centred column under its name.
-  const send = (body: string, nav = "") => {
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  const send = (body: string, script: string, nav = "") => {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...pageHeaders([script]) });
     res.end(nav ? `${head}<div class="shell">${nav}<main>${body}</main></div>` : `${head}<main${trust.kind === "none" ? ' class="narrow"' : ""}><h1>kraftwerk</h1>${body}</main>`);
   };
   if (trust.kind === "none") {
@@ -1072,9 +1089,8 @@ export async function hubPage(req: http.IncomingMessage, res: Res, open: OpenWor
       `<p class="sub">Pair this device to use kraftwerk on this computer. On the computer, run <code>kraftwerk devices pair</code> (or settings → devices → pair a device) and enter the code here.</p>` +
         `<form id="pair"><input name="code" placeholder="code" autocomplete="one-time-code" autocapitalize="characters" autofocus required>` +
         `<input name="name" placeholder="this device's name, e.g. Lukas' iPhone"><button>pair</button><p id="err"></p></form>` +
-        `<script>document.getElementById("pair").onsubmit=async(e)=>{e.preventDefault();const f=new FormData(e.target);` +
-        `const r=await fetch("/api/pair",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:String(f.get("code")).trim(),name:String(f.get("name")||navigator.platform||"device")})});` +
-        `if(r.ok)location.reload();else document.getElementById("err").textContent=(await r.json().catch(()=>({}))).error||"pairing failed"}</script>`,
+        `<script>${PAIR_SCRIPT}</script>`,
+      PAIR_SCRIPT,
     );
   }
   // This machine's own browser: the folders, and what is not running.
@@ -1142,6 +1158,7 @@ export async function hubPage(req: http.IncomingMessage, res: Res, open: OpenWor
       `<script type="application/json" id="data">${JSON.stringify(entries).replace(/</g, "\\u003c")}</script>` +
       `<script type="application/json" id="activity">${JSON.stringify(activity).replace(/</g, "\\u003c")}</script>` +
       `<script>${HUB_SCRIPT}</script>`,
+    HUB_SCRIPT,
     // The sidebar leads to the doctor, which names folders and the daemon's insides: this machine's own browser only.
     mine ? hubNav("home", await getPkgVersion()) : "",
   );

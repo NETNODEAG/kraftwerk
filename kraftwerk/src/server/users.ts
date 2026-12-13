@@ -6,6 +6,7 @@ import path from "node:path";
 import { CloudError, signinExchange, signinUrl, signinVerify, type CloudUser } from "../core/cloud.js";
 import { log } from "../core/log.js";
 import { machineLink } from "./cloud.js";
+import { pageHeaders } from "./page-policy.js";
 import { browserCloudUrl, sandboxOrigin, viaPublicOrigin } from "./sandbox.js";
 import { replaceFile } from "../core/replace-file.js";
 
@@ -198,7 +199,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 /** A small page for what went wrong, with the way back in. */
 function problem(res: http.ServerResponse, status: number, title: string, text: string, retry?: string): void {
-  res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...pageHeaders() });
   res.end(
     `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>kraftwerk — sign in</title>` +
       `<style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:560px;margin:60px auto;padding:0 16px}code{font-size:14px}a{color:#5b4bd5}</style>` +

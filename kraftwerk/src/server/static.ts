@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { MIME } from "./api/mime.js";
 import { encodingFor, json } from "./api/router.js";
+import { assetHeaders, EMBED_PAGE, EMBED_PATH, embedHeaders, shellHeaders } from "./page-policy.js";
 
 /**
  * The inspector's own files (the built web UI). Text is sent compressed where the browser takes it: the
@@ -42,7 +43,20 @@ async function packed(abs: string, key: string, encoding: Encoding): Promise<Buf
   return body;
 }
 
+/** The shell's policy headers by the file they were read from (`key`: size and time of change): the page's inline scripts are named in them. */
+const shellKept = new Map<string, { key: string; html: Promise<string> }>();
+async function shellPolicy(abs: string, key: string, host: string | undefined): Promise<Record<string, string>> {
+  let hit = shellKept.get(abs);
+  if (hit?.key !== key) shellKept.set(abs, (hit = { key, html: fs.readFile(abs, "utf8") }));
+  return shellHeaders(await hit.html, host);
+}
+
 export async function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, staticDir: string, pathname: string): Promise<void> {
+  // The frame an HTML embed is shown in (page-policy.ts): a page of the server's own, not a file of the build.
+  if (pathname === EMBED_PATH) {
+    res.writeHead(200, { ...embedHeaders(), "content-length": Buffer.byteLength(EMBED_PAGE) });
+    return void res.end(req.method === "HEAD" ? undefined : EMBED_PAGE);
+  }
   // SPA: unknown paths fall back to index.html (routing is client-side).
   const rel = pathname === "/" ? "index.html" : pathname.slice(1);
   let abs = path.resolve(staticDir, rel);
@@ -61,6 +75,10 @@ export async function serveStatic(req: http.IncomingMessage, res: http.ServerRes
     // Vite emits content-hashed asset names; index.html must stay fresh.
     "cache-control": abs.endsWith("index.html") ? "no-store" : "public, max-age=31536000, immutable",
   };
+  // What the page may load and who may frame it (page-policy.ts); every other file is read as what it says it is.
+  // The address the browser used: behind a proxy (a tunnel, a sandbox's public origin) that is the forwarded one.
+  const forwarded = [req.headers["x-forwarded-host"]].flat()[0]?.split(",")[0]?.trim();
+  Object.assign(headers, ext === ".html" ? await shellPolicy(abs, `${st.size}:${st.mtimeMs}`, forwarded || req.headers.host) : assetHeaders());
   const packable = PACKABLE.has(ext) && st.size >= MIN_BYTES;
   // The answer depends on what the browser said it takes, for anything between that keeps a copy.
   if (packable) headers.vary = "accept-encoding";

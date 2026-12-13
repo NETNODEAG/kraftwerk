@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { api } from "./api";
+import { api, withBase } from "./api";
 import { Icon } from "./shared";
 import { cn, MenuItem, MenuSep } from "./ui";
 import type { SlideDef } from "./types";
@@ -103,7 +103,11 @@ export function SlideCanvas({ view, theme, width, thumb, number, editor, childre
                   </div>
                 ) : (
                   <div className="deck-content">
-                    <iframe title={s.name} {...(s.embed.src ? { src: s.embed.src } : { srcDoc: s.embed.srcdoc })} sandbox="allow-scripts allow-popups allow-forms" style={editor ? { pointerEvents: "none" } : undefined} />
+                    {s.embed.src ? (
+                      <iframe title={s.name} src={s.embed.src} sandbox="allow-scripts allow-popups allow-forms" style={editor ? { pointerEvents: "none" } : undefined} />
+                    ) : (
+                      <HtmlEmbed key={s.embed.srcdoc} title={s.name} html={s.embed.srcdoc ?? ""} style={editor ? { pointerEvents: "none" } : undefined} />
+                    )}
                   </div>
                 )
               ) : (
@@ -119,6 +123,27 @@ export function SlideCanvas({ view, theme, width, thumb, number, editor, childre
 }
 
 /** A slide drawn from the deck: the view computed once per content. */
+/**
+ * An embed written as HTML (a chart with its script), in a frame of its own. Not the iframe's `srcdoc`: that
+ * takes over the policy of the page around it, and under the inspector's no inline script runs. The frame is
+ * a page the server sends sandboxed (server/page-policy.ts EMBED_PAGE); it says when it is there and is handed
+ * its HTML. Keyed by the HTML where it is used, so an edit starts a fresh frame.
+ */
+function HtmlEmbed({ html, title, style }: { html: string; title: string; style?: CSSProperties }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const hand = (e: MessageEvent) => {
+      const to = frame.current?.contentWindow;
+      // The frame has no origin of ours (sandboxed), so it is told apart by its window; "*" for the same reason.
+      if (!to || e.source !== to || (e.data as { kraftwerkEmbed?: string } | null)?.kraftwerkEmbed !== "ready") return;
+      to.postMessage({ html }, "*");
+    };
+    window.addEventListener("message", hand);
+    return () => window.removeEventListener("message", hand);
+  }, [html]);
+  return <iframe ref={frame} title={title} src={withBase("/~embed.html")} sandbox="allow-scripts allow-popups allow-forms" style={style} />;
+}
+
 export function useView(slide: SlideDef | undefined, theme: StageTemplate | undefined, asset: (src: string) => string): SlideView | null {
   return useMemo(() => (slide && theme ? slideView(slide, theme, { asset }) : null), [slide, theme, asset]);
 }

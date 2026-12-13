@@ -187,7 +187,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
 <body>
   <div class="no-print">
     <span>Use “Save as PDF” in the print dialog.</span>
-    <button onclick="window.print()">print / save as PDF</button>
+    <button id="print">print / save as PDF</button>
   </div>
   <table class="sheet">
     <thead><tr><td>
@@ -199,10 +199,20 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
     </td></tr></tbody>
     <tfoot><tr><td></td></tr></tfoot>
   </table>
-  <script>setTimeout(() => window.print(), 400);</script>
 </body>
 </html>`;
 
+  // The sheet carries no script of its own: it is a page of this origin (a blob), under the inspector's policy,
+  // where only the inspector's own scripts run (server/page-policy.ts). So this page prints it and wires its button.
+  const ready = setInterval(() => {
+    if (win.closed) return clearInterval(ready);
+    // Until the sheet has replaced the "preparing…" page there is no button.
+    const button = win.document.getElementById("print");
+    if (!button || win.document.readyState !== "complete") return;
+    clearInterval(ready);
+    button.addEventListener("click", () => win.print());
+    setTimeout(() => win.print(), 400);
+  }, 50);
   win.location.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
 }
 
