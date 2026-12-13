@@ -30,7 +30,7 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
   const missing = b.fields.some((f) => f.required && (values[f.key] === undefined || values[f.key] === ""));
 
   return (
-    <Ask className={cn("question-card", pending && "pending")} requestId={b.requestId} who={`${speaker(b.from)} asks`} what={b.message}>
+    <Ask className={cn("question-card", pending && "pending")} requestId={b.requestId} who={`${speaker()} asks`} what={b.message}>
       {pending ? (
         <div className="mt-2.5 flex flex-col gap-2.5">
           {b.fields.map((f) => (
@@ -160,7 +160,7 @@ export function PermissionCard({
   }
 
   return (
-    <Ask className={cn(pending && "pending")} requestId={b.requestId} who={`${speaker(b.from)} asks for your OK`} what={b.title}>
+    <Ask className={cn(pending && "pending")} requestId={b.requestId} who={`${speaker()} asks for your OK`} what={b.title}>
       {pending ? (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {b.options.map((o) => (

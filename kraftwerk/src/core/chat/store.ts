@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getOutputDir } from "../context.js";
 import { readParsed } from "../file-cache.js";
-import type { ChatMeta, StoredChatEvent } from "./types.js";
+import type { ChatMeta, ChatScope, StoredChatEvent } from "./types.js";
 import { replaceFile } from "../replace-file.js";
 
 /**
@@ -48,9 +48,18 @@ export function writeMeta(meta: ChatMeta): Promise<void> {
   return next;
 }
 
+/** The chat scopes this version knows (`ChatScope`). */
+const SCOPE_KINDS = new Set<string>(["general", "kraftwerk", "run", "knowledge", "agent", "project"] satisfies ChatScope["kind"][]);
+
+/**
+ * A chat's meta.json, or null when there is none — or when its scope is one this version does not know: a chat
+ * of a removed feature (a channel's, `{kind: "channel"}`, removed 2026-12-13) stays on disk untouched, but is not
+ * listed and cannot be opened, like a chat that is not there.
+ */
 export async function readMeta(id: string): Promise<ChatMeta | null> {
   try {
-    return await readMetaAt(safeChatDir(id));
+    const meta = await readMetaAt(safeChatDir(id));
+    return SCOPE_KINDS.has(meta.scope?.kind) ? meta : null;
   } catch {
     return null;
   }

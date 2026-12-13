@@ -195,7 +195,7 @@ export const workspaceRoutes = [
     return { ok: await forgetWorkspace(root) };
   }),
 
-  route({ name: "search.agents", method: "GET", path: "/api/search/agents", summary: "active agents and channels of every reachable workspace (⌘K)" }, async () =>
+  route({ name: "search.agents", method: "GET", path: "/api/search/agents", summary: "active agents and projects of every reachable workspace (⌘K)" }, async () =>
     searchAgents().then((r) => ({ workspaces: placeInHub(r.workspaces) })),
   ),
 

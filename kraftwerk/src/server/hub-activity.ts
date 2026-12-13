@@ -35,7 +35,7 @@ export interface HubWaiting {
   id: string;
   kind: string;
   title: string;
-  /** Whose it is: the agent, project or channel. */
+  /** Whose it is: the agent or the project. */
   owner?: string;
   /** The workspace route it opens at. */
   path: string;
@@ -105,7 +105,6 @@ type Chat = Awaited<ReturnType<typeof listChats>>[number];
 /** As web/src/dashboard.tsx chatHref. */
 function chatPath(c: Chat): string {
   const scope = c.scope as { kind: string; slug?: string };
-  if (scope.kind === "channel") return `/channels/${scope.slug}`;
   if (scope.kind === "project") return `/projects/${scope.slug}/chat/${c.id}`;
   return scope.kind === "agent" ? `/agents/${scope.slug}/chat/${c.id}` : `/agents/chats/${c.id}`;
 }
@@ -168,7 +167,6 @@ async function workspaceActivity(o: OpenWorkspace, all: boolean): Promise<HubAct
     const inProject = c.project ? `${project.get(c.project) ?? `📁 ${c.project}`} · ` : "";
     if (scope.kind === "agent") return inProject + (agent.get(slug) ?? slug);
     if (scope.kind === "project") return project.get(slug) ?? `📁 ${slug}`;
-    if (scope.kind === "channel") return `${inProject}#${slug}`;
     if (scope.kind === "run") return `⚙️ run ${scope.runId ?? ""}`.trim();
     if (scope.kind === "knowledge") return scope.bundle ? `📚 ${scope.bundle}` : "📚 knowledge";
     return "🎩 Ralv";
@@ -185,7 +183,7 @@ async function workspaceActivity(o: OpenWorkspace, all: boolean): Promise<HubAct
     projects: projects.projects.flatMap((p): HubProject[] => (p.updatedAt ? [{ ws: o.slug, slug: p.slug, title: p.title || p.slug, path: `/projects/${encodeURIComponent(p.slug)}`, at: p.updatedAt }] : [])),
     workspaces: { [o.slug]: lastActive ? { lastActive } : {} },
     waiting: (all ? attention.items : notOf(new Set(chats.filter((c) => c.private).map((c) => c.id)), attention.items, (i) => i.chatId ?? chatInHref(i.href))).map((i) => {
-      const owner = i.owner.agent ? `${i.owner.agent.emoji || "🤖"} ${i.owner.agent.name}` : i.owner.project ? `📁 ${i.owner.project.title}` : i.owner.channel ? `#${i.owner.channel}` : i.owner.workflow ? `⚙️ ${i.owner.workflow}` : undefined;
+      const owner = i.owner.agent ? `${i.owner.agent.emoji || "🤖"} ${i.owner.agent.name}` : i.owner.project ? `📁 ${i.owner.project.title}` : i.owner.workflow ? `⚙️ ${i.owner.workflow}` : undefined;
       return {
         ws: o.slug,
         id: i.id,

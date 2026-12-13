@@ -19,8 +19,6 @@ test.describe("projects", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false } } });
   });
   test.afterAll(async ({ request }) => {
-    await request.delete("/api/channels/relaunch-crew");
-    await request.delete("/api/agents/crew-planner");
     if (chatId) await request.delete(`/api/chats/${chatId}`);
     await request.delete("/api/projects/relaunch-the-website");
     await request.put("/api/settings", { data: { projects: { enabled: false } } });
@@ -99,10 +97,9 @@ test.describe("projects", () => {
     const mine = chats.chats.find((c) => c.id === chatId);
     expect(mine?.scope).toEqual({ kind: "project", slug: "relaunch-the-website" });
 
-    // No tabs: the session is named next to the project's title, and its chat actions follow it.
+    // No tabs: the session is named next to the project's title.
     await expect(page.locator(".session-tab")).toHaveCount(0);
     await expect(page.locator(".space-title .session-crumb")).toBeVisible();
-    await expect(page.getByRole("button", { name: "add coworker" })).toBeVisible();
 
     // "Project info" in the title row shows the project in place of the chat: where it stands (state.md) and lately (log.md).
     const ctx = page.locator(".ctx");
@@ -178,24 +175,6 @@ test.describe("projects", () => {
     } finally {
       for (const id of made) await request.delete(`/api/chats/${id}`);
     }
-  });
-
-  test("with a coworker the chat is a channel session that stays in the project", async ({ page, request }) => {
-    const agent = await request.post("/api/agents", { data: { name: "Crew Planner", emoji: "🗺️", harness: "claude", system: "plan things" } });
-    expect(agent.ok()).toBe(true);
-    const r = await request.post("/api/channels/from-chat", { data: { chatId, name: "Relaunch crew", members: ["crew-planner"], responder: "crew-planner" } });
-    expect(r.ok()).toBe(true);
-
-    await page.goto(`/#/projects/relaunch-the-website/chat/${chatId}`);
-    // Channel mode, same URL: the members strip is there, and the column marks the session.
-    await expect(page.getByRole("heading", { name: "#relaunch-crew" })).toBeVisible();
-    await expect(page.locator(".channel-members .member-handle", { hasText: "@crew-planner" })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`#/projects/relaunch-the-website/chat/${chatId}$`));
-    await expect(page.locator(".space-title .session-crumb")).toContainText("Relaunch crew");
-    await page.locator(".space-title .project-home-link").click();
-    const row = page.locator(`.artifact-row[data-key='chats:${chatId}']`);
-    await expect(row).toContainText("Relaunch crew");
-    await expect(row).toContainText("#relaunch-crew");
   });
 
   test("a project is deleted from its page, also in simple mode, into the trash", async ({ page, request }) => {

@@ -9,7 +9,7 @@ import { Eyebrow } from "./layout";
  * A screen's sidebar, inside its <aside className="runs-side"> (shell.css
  * places it): a head, maybe a search, the list. The same parts in every
  * sidebar, so they read alike: knowledge, skills, workflows, runs, apps,
- * projects, channels, agents, files, a conversation's chats.
+ * projects, agents, files, a conversation's chats.
  */
 
 /** What the list is, its count, a way back and an action. `divided` starts a second group in the same list. */

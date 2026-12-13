@@ -88,7 +88,7 @@ export function setPageTitle(t: string): void {
 }
 
 /** Routes that are a conversation (the middle column); everything else is the workspace column. */
-export const CHAT_ROUTES = new Set(["agents", "team", "chats", "projects", "channels"]);
+export const CHAT_ROUTES = new Set(["agents", "team", "chats", "projects"]);
 /** A project's board page (#/projects/<slug>/boards/…): a page of its own, not the project's conversation. */
 export const isBoardPath = (path: string): boolean => {
   const seg = path.split("?")[0].split("/").filter(Boolean);
@@ -196,10 +196,9 @@ export function isEditPath(path: string): boolean {
   const seg = path.split("/").filter(Boolean);
   const slug = seg[1] ? decodeURIComponent(seg[1]) : "";
   if (!slug || slug === "chats") return false;
-  if (slug === "new") return ["projects", "agents", "team", "channels"].includes(seg[0]) && !seg[2];
+  if (slug === "new") return ["projects", "agents", "team"].includes(seg[0]) && !seg[2];
   if (seg[0] === "projects") return seg[2] === "info";
   if (seg[0] === "agents" || seg[0] === "team") return seg[2] === "info" || seg[2] === "edit";
-  if (seg[0] === "channels") return seg[2] === "edit";
   return false;
 }
 

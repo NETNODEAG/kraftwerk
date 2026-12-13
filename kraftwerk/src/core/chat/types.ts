@@ -17,9 +17,7 @@ export type ChatScope =
   /** `routine`: a scheduled run; `task`: opened for a task (<project>/<board>/<task>) the agent was assigned — both unattended. */
   | { kind: "agent"; slug: string; routine?: string; task?: string }
   /** A project: the chat carries its brief, state, systems of record and links; see projects.ts. `routine`: a scheduled run for the project's assistant — unattended. */
-  | { kind: "project"; slug: string; routine?: string }
-  /** A channel: several agents (and humans) share one transcript; see channels.ts. */
-  | { kind: "channel"; slug: string };
+  | { kind: "project"; slug: string; routine?: string };
 
 /**
  * What started a turn, where that was not a person's plain message: a routine's schedule (or its "run now"), a
@@ -45,9 +43,6 @@ export interface ChatPerson {
   /** A remote member's account email; absent for this machine's own person. */
   email?: string;
 }
-
-/** Who produced an event. Absent on single-agent chats (the one human, the one agent). */
-export type Author = { kind: "human"; name: string } | { kind: "agent"; slug: string };
 
 /**
  * What an agent is doing mid-turn, as a list shows it: thinking (the turn
@@ -81,28 +76,27 @@ export interface ChatMeta {
    */
   things?: string[];
   /**
-   * The project this chat belongs to when its scope is not the project
-   * itself: a channel that started as a project chat. Lists the chat under
-   * the project and hands every seat the project's context.
+   * The project an agent's chat is filed under (its scope is the agent):
+   * lists the chat under the project and gives the agent the project's
+   * boards and decks.
    */
   project?: string;
   /**
    * The board task this chat works on (<project>/<board>/<task> or
    * <board>/<task>) when the scope is not the agent's task session itself:
    * "work on this" from the task page. The task page lists the chat as one
-   * of its sessions, and every seat gets the task block in its context.
+   * of its sessions, and the agent gets the task block in its context.
    */
   task?: string;
   /**
-   * The agent's own session id per seat ("main", or the agent slug in a
-   * channel): after a restart or the idle reaper, the next backend resumes
-   * it (session/resume) so the agent keeps its context instead of starting
-   * over with the transcript as a summary.
+   * The agent's own session id, under "main": after a restart or the idle
+   * reaper, the next backend resumes it (session/resume) so the agent keeps
+   * its context instead of starting over with the transcript as a summary.
    */
   sessions?: Record<string, string>;
   /**
    * Settings (model, thinking depth, ...) picked while the chat's agent was
-   * not running, by config id. The next backend of the main seat applies
+   * not running, by config id. The next backend applies
    * them before its first prompt, then they are dropped: switching away
    * from a model that hit its limit must not need a message on that model.
    */
@@ -252,9 +246,7 @@ export type ChatEvent =
       options: Array<{ optionId: string; name: string; kind?: string }>;
     }
   | { type: "permission_resolved"; requestId: string; optionId: string | null }
-  /** Channels: an agent starts working on the messages it was shown (pairs with turn_end by the same author). */
-  | { type: "turn_start" }
   | { type: "turn_end"; stopReason: string }
   | { type: "error"; message: string };
 
-export type StoredChatEvent = ChatEvent & { seq: number; ts: string; from?: Author };
+export type StoredChatEvent = ChatEvent & { seq: number; ts: string };

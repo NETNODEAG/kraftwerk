@@ -16,7 +16,6 @@ const ROUTES = [
   "DELETE /api/agents/:slug/skills/:name agents.deleteSkill",
   "DELETE /api/boards/:board boards.delete",
   "DELETE /api/boards/:board/tasks/:task tasks.delete",
-  "DELETE /api/channels/:slug channels.delete",
   "DELETE /api/chats/:id chats.delete",
   "DELETE /api/chats/:id/things/:thing chats.unlink",
   "DELETE /api/contacts/:slug contacts.delete",
@@ -51,8 +50,6 @@ const ROUTES = [
   "GET /api/boards boards.list",
   "GET /api/boards/:board boards.get",
   "GET /api/boards/:board/tasks/:task tasks.get",
-  "GET /api/channels channels.list",
-  "GET /api/channels/:slug channels.get",
   "GET /api/chats chats.list",
   "GET /api/chats/:id chats.get",
   "GET /api/chats/:id/attachments/:name chats.attachment",
@@ -143,8 +140,6 @@ const ROUTES = [
   "POST /api/boards/:board/tasks/:task/log tasks.log",
   "POST /api/boards/:board/tasks/:task/move tasks.move",
   "POST /api/boards/default boards.ensure",
-  "POST /api/channels channels.create",
-  "POST /api/channels/from-chat channels.fromChat",
   "POST /api/chats chats.create",
   "POST /api/chats/:id/attachments chats.attach",
   "POST /api/chats/:id/cancel chats.cancel",
@@ -222,7 +217,6 @@ const ROUTES = [
   "PUT /api/agents/:slug agents.save",
   "PUT /api/boards/:board boards.save",
   "PUT /api/boards/:board/tasks/:task tasks.save",
-  "PUT /api/channels/:slug channels.save",
   "PUT /api/contacts/:slug contacts.save",
   "PUT /api/events/:slug events.save",
   "PUT /api/harnesses/:id/credential harnesses.setCredential",
@@ -252,7 +246,7 @@ describe("protocol", () => {
     const r = await fetch(srv.url + "/api/protocol");
     assert.equal(r.status, 200);
     const body = (await r.json()) as ApiResult<"protocol.get">;
-    assert.equal(body.version, 2);
+    assert.equal(body.version, 3);
     assert.deepEqual(body.routes.map((x) => `${x.method} ${x.path} ${x.name}`).sort(), ROUTES);
     assert.ok(body.routes.every((x) => x.summary), "every route has a summary");
     assert.deepEqual(

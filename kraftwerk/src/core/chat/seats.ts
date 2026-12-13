@@ -12,24 +12,23 @@ import { writeMeta } from "./store.js";
 import { availableSkills } from "./context.js";
 import { effectiveCwd } from "./sessions.js";
 import { sessionTemp } from "../temp.js";
-import { MAIN, type ChatState, type Seat, agentTitled, emit, isUnattended, ownerLabel, seatAuthor } from "./state.js";
+import { MAIN, type ChatState, agentTitled, emit, isUnattended, ownerLabel } from "./state.js";
 
 /**
- * Starting an agent process for a seat: its harness, tuning (model,
- * effort), working folder and context, and wiring its events into the chat.
+ * Starting a chat's agent process: its harness, tuning (model, effort),
+ * working folder and context, and wiring its events into the chat.
  */
 
 /* ---------- backend lifecycle ---------- */
 
 /** Agent sessions carry the agent's model/effort; resolved live so edits apply to new backends. */
-async function backendTuning(meta: ChatMeta, seat: Seat): Promise<BackendTuning> {
+async function backendTuning(meta: ChatMeta): Promise<BackendTuning> {
   const { scope } = meta;
-  const agent = seat.harness;
+  const agent = meta.agent;
   const tuning: BackendTuning = {};
-  const agentSlug = scope.kind === "agent" ? scope.slug : scope.kind === "channel" ? seat.key : undefined;
-  if (agentSlug) {
-    tuning.agent = agentSlug;
-    const def = await getAgent(agentSlug).catch(() => null);
+  if (scope.kind === "agent") {
+    tuning.agent = scope.slug;
+    const def = await getAgent(scope.slug).catch(() => null);
     if (def?.model) tuning.model = def.model;
     if (def?.effort) tuning.effort = def.effort;
     // Claude discovers skills natively; an agentined allowlist narrows that.
@@ -47,26 +46,25 @@ async function backendTuning(meta: ChatMeta, seat: Seat): Promise<BackendTuning>
   if ((scope.kind === "run" || meta.vibeable) && agent === "claude") tuning.addDirs = [workspaceRoot()];
   // Routine runs: never a harness mode that skips asking (see unattendedMode in permissions.ts).
   if (isUnattended(scope)) tuning.unattended = true;
-  // A seat that had a session before (restart, idle reaper) continues it.
-  const previous = meta.sessions?.[seat.key];
+  // A chat that had a session before (restart, idle reaper) continues it.
+  const previous = meta.sessions?.[MAIN];
   if (previous && agent !== "pi") tuning.resume = previous;
   // pi loads skills only when told: hand it every visible skill folder.
   if (agent === "pi") {
     const skills = await availableSkills(scope);
     if (skills.length > 0) tuning.skillDirs = skills.map((s) => s.dir);
   }
-  // Every seat gets the chat's scratch folder as its temp dir (core/temp.ts), so nothing temporary lands in files/ or /tmp.
+  // The agent gets the chat's scratch folder as its temp dir (core/temp.ts), so nothing temporary lands in files/ or /tmp.
   tuning.temp = (await sessionTemp(meta.id)).abs;
   return tuning;
 }
 
-export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatBackend> {
+export async function ensureBackend(state: ChatState): Promise<ChatBackend> {
+  const { seat } = state;
   if (seat.backend) return seat.backend;
-  const me = seatAuthor(seat);
   const hooks = {
-    emit: (ev: ChatEvent) => void emit(state, ev, me),
-    // A channel's seats each have a session of their own; only a chat's one agent names it.
-    titled: (title: string) => (seat.key === MAIN ? agentTitled(state, title) : undefined),
+    emit: (ev: ChatEvent) => void emit(state, ev),
+    titled: (title: string) => agentTitled(state, title),
     askPermission: (
       title: string,
       options: Array<{ optionId: string; name: string; kind?: string }>
@@ -81,21 +79,19 @@ export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatB
         const requestId = randomUUID();
         const notifyKey = `approval:${state.meta.id}:${requestId}`;
         let deadline: NodeJS.Timeout | undefined;
-        state.pendingSeat.set(requestId, seat.key);
         state.pendingInfo.set(requestId, { kind: "approval", title, since: new Date().toISOString(), options });
         state.pendingPermissions.set(requestId, (optionId) => {
           if (deadline) clearTimeout(deadline);
           state.pendingPermissions.delete(requestId);
-          state.pendingSeat.delete(requestId);
           state.pendingInfo.delete(requestId);
-          emit(state, { type: "permission_resolved", requestId, optionId }, me);
+          emit(state, { type: "permission_resolved", requestId, optionId });
           void dismissKey(notifyKey);
           resolve(optionId);
         });
-        emit(state, { type: "permission_request", requestId, title, options }, me);
+        emit(state, { type: "permission_request", requestId, title, options });
         // The bell: a question is waiting. Answered -> the item goes away again.
         // The owner lookup is async: answered meanwhile, there is nothing to notify about (and a late item is taken back).
-        void ownerLabel(state.meta, seat.key).then(async (who) => {
+        void ownerLabel(state.meta).then(async (who) => {
           if (!state.pendingInfo.has(requestId)) return;
           await pushNotification({
             kind: "approval",
@@ -129,20 +125,18 @@ export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatB
         const requestId = randomUUID();
         const notifyKey = `question:${state.meta.id}:${requestId}`;
         let deadline: NodeJS.Timeout | undefined;
-        state.pendingSeat.set(requestId, seat.key);
         state.pendingInfo.set(requestId, { kind: "question", title: message, since: new Date().toISOString() });
         state.pendingElicitations.set(requestId, (answer) => {
           if (deadline) clearTimeout(deadline);
           state.pendingElicitations.delete(requestId);
-          state.pendingSeat.delete(requestId);
           state.pendingInfo.delete(requestId);
-          emit(state, { type: "elicitation_resolved", requestId, ...answer }, me);
+          emit(state, { type: "elicitation_resolved", requestId, ...answer });
           void dismissKey(notifyKey);
           resolve(answer);
         });
-        emit(state, { type: "elicitation_request", requestId, message, fields }, me);
+        emit(state, { type: "elicitation_request", requestId, message, fields });
         // The owner lookup is async: answered meanwhile, there is nothing to notify about (and a late item is taken back).
-        void ownerLabel(state.meta, seat.key).then(async (who) => {
+        void ownerLabel(state.meta).then(async (who) => {
           if (!state.pendingInfo.has(requestId)) return;
           await pushNotification({
             kind: "approval",
@@ -168,22 +162,22 @@ export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatB
       });
     },
   };
-  const agent = seat.harness;
+  const agent = state.meta.agent;
   const cwd = await effectiveCwd(state.meta);
-  const tuning = await backendTuning(state.meta, seat);
+  const tuning = await backendTuning(state.meta);
   seat.backend =
     agent === "pi"
       ? startPiBackend(cwd, hooks, tuning)
       : await startAcpBackend(agent, cwd, hooks, tuning);
   if (seat.backend.sessionId) {
-    state.meta.sessions = { ...state.meta.sessions, [seat.key]: seat.backend.sessionId };
+    state.meta.sessions = { ...state.meta.sessions, [MAIN]: seat.backend.sessionId };
     void writeMeta(state.meta).catch(() => {});
   }
   // A resumed session still has the conversation (and the scope context)
   // in its window. A fresh process is a fresh context window: re-send the
   // scope context with the next prompt.
   seat.needsContext = !seat.backend.resumed;
-  await applyPendingConfig(state, seat);
+  await applyPendingConfig(state);
   return seat.backend;
 }
 
@@ -192,9 +186,10 @@ export async function ensureBackend(state: ChatState, seat: Seat): Promise<ChatB
  * the fresh backend before anything is prompted. One the agent refuses is
  * said in the thread and dropped; the chat goes on with the agent's default.
  */
-async function applyPendingConfig(state: ChatState, seat: Seat): Promise<void> {
+async function applyPendingConfig(state: ChatState): Promise<void> {
+  const { seat } = state;
   const pending = state.meta.pendingConfig;
-  if (seat.key !== MAIN || !pending) return;
+  if (!pending) return;
   delete state.meta.pendingConfig;
   void writeMeta(state.meta).catch(() => {});
   if (!seat.backend?.setConfig) return;

@@ -11,20 +11,18 @@ import { AgentHome, RalvHome } from "./agents/landing";
 import { Button, Tabs, cn } from "./ui";
 import { VIBE_ATTACH_EVENT, VIBE_SLOT_ID, VibePane, type VibeAttachment } from "./vibeables";
 import { BROWSE_EVENT, ContextBrowser } from "./context-browser";
-import type { AgentDetail, ChannelView, ProjectDetail } from "./types";
+import type { AgentDetail, ProjectDetail } from "./types";
 
 /** What the middle column talks to, read off its route. */
 type Context =
   | { kind: "general" }
   | { kind: "agent"; slug: string }
-  | { kind: "project"; slug: string }
-  | { kind: "channel"; slug: string };
+  | { kind: "project"; slug: string };
 
 export function contextOf(chatPath: string): Context {
   const seg = chatPath.split("/").filter(Boolean);
   const slug = seg[1] ? decodeURIComponent(seg[1]) : "";
   if (seg[0] === "projects" && slug && slug !== "new") return { kind: "project", slug };
-  if (seg[0] === "channels" && slug && slug !== "new") return { kind: "channel", slug };
   if ((seg[0] === "agents" || seg[0] === "team") && slug && slug !== "new" && slug !== "chats") return { kind: "agent", slug };
   return { kind: "general" };
 }
@@ -35,12 +33,11 @@ interface Links {
   agent?: AgentDetail;
   /** An agent's journal.md, its memory between sessions. */
   journal?: string;
-  channel?: ChannelView;
 }
 
 /**
- * The place's own context: its info (what the project, agent or channel
- * is, and for the workspace the dashboard) and its files — the title row's
+ * The place's own context: its info (what the project or agent is, and
+ * for the workspace the dashboard) and its files — the title row's
  * switch asks for them — and what the chat brought with it: its app and its
  * browser, as tabs once there is one. A place with nothing open is on its
  * info, and that is where work starts: the place's composer heads it
@@ -118,9 +115,8 @@ export function ContextPanel({ chatPath, hidden, compose }: {
     return () => window.removeEventListener(VIBE_ATTACH_EVENT, onAttach);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Where this place's files are: a project's own, a channel's project's, else the workspace's.
-  const filesScope =
-    ctx.kind === "project" ? `project:${ctx.slug}` : links?.channel?.project ? `project:${links.channel.project}` : "workspace";
+  // Where this place's files are: a project's own, else the workspace's.
+  const filesScope = ctx.kind === "project" ? `project:${ctx.slug}` : "workspace";
   // The workspace's files show the projects' files too, as folders of the first column.
   const fileRoots = useApi("files.scopes", filesScope === "workspace" && placeView === FILES_KEY ? {} : null, { interval: 30_000 });
   // The app open in the column: the one attached to the chat, or a project's pinned one (?app=).
@@ -163,9 +159,6 @@ export function ContextPanel({ chatPath, hidden, compose }: {
       } else if (ctx.kind === "project") {
         const project = await api.call("projects.get", { slug: ctx.slug }).catch(() => null);
         if (project) next = { project };
-      } else if (ctx.kind === "channel") {
-        const channel = (await api.call("channels.list").catch(() => null))?.channels.find((x) => x.slug === ctx.slug);
-        if (channel) next = { channel };
       }
       if (alive) setLinks(next);
     })();
@@ -204,7 +197,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
           {current === "overview" && (
             // place-info: a column that reads — the info alone has the whole workpane (shell.css).
             <div className="place-info">
-              {compose && ctx.kind !== "channel" && (
+              {compose && (
                 // Inset like what follows it: the dashboard's cards, the overview's sections.
                 <div className={ctx.kind === "general" ? "px-7" : "px-1.5"}>
                   {ctx.kind === "general" && <RalvHome />}
@@ -221,9 +214,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
                       ? { kind: "project", project: links.project }
                       : links.agent
                         ? { kind: "agent", agent: links.agent, journal: links.journal ?? "" }
-                        : links.channel
-                          ? { kind: "channel", channel: links.channel }
-                          : { kind: "workspace", brief: true }
+                        : { kind: "workspace", brief: true }
                   }
                 />
               )}

@@ -2,7 +2,6 @@ import * as z from "zod";
 import { agentRoutes } from "./agents.js";
 import { attentionRoutes } from "./attention.js";
 import { boardRoutes } from "./boards.js";
-import { channelRoutes } from "./channels.js";
 import { chatRoutes } from "./chats.js";
 import { cloudRoutes } from "./cloud.js";
 import { deviceRoutes } from "./devices.js";
@@ -28,15 +27,16 @@ import { workspaceRoutes } from "./workspace.js";
  * fields is not a bump.
  */
 /* 2: the `remoteBoards.*` / `remoteTasks.*` routes are gone (cloud boards are `@<slug>` boards of `boards.*` / `tasks.*`),
- *    and so are meta.get's `project*` fields (the pre-0.64 names of `workspace*`) and its `publicUrl`. */
-export const PROTOCOL_VERSION = 2;
+ *    and so are meta.get's `project*` fields (the pre-0.64 names of `workspace*`) and its `publicUrl`.
+ * 3: channels are gone — the `channels.*` routes, the chat scope `{kind: "channel"}`, `from` on chat events and on
+ *    `chats.message`, `agent` on `chats.cancel`, `channels` in `search.agents`, `owner.channel` in `attention.list`. */
+export const PROTOCOL_VERSION = 3;
 
 const domainRoutes = [
   ...workspaceRoutes,
   ...attentionRoutes,
   ...agentRoutes,
   ...chatRoutes,
-  ...channelRoutes,
   ...projectRoutes,
   ...boardRoutes,
   ...presentationRoutes,

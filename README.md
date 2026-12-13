@@ -62,9 +62,8 @@ agents, contacts, places and events. Working in a project is chat: every
 session opened in it starts
 with the brief, the current state, the records and the links as context,
 and the agent keeps `state.md` and the dated `log.md` current for the next
-session. Add coworkers to a project chat and it becomes a channel of the
-project, with the same context for every agent in it. Systems of record are
-context, not credentials: the harness still decides what the agent may call.
+session. Systems of record are context, not credentials: the harness still
+decides what the agent may call.
 
 ```yaml
 # kraftwerk-data/projects/relaunch/project.yml
@@ -190,8 +189,6 @@ workflows: [tagline, website-check]
 knowledge: [customer-support]   # bundles it consults & maintains
 vibeables: [support-dashboard]  # apps it builds & maintains (optional)
 ```
-
-<img src="assets/channel-light.png" alt="A channel: a person and two agents in one room; an @mention wakes an agent, and the support playbook is updated from the conversation" width="100%"/>
 
 **Knowledge.** Shared organisational and project context, kept as
 [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)

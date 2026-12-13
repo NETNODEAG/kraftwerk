@@ -14,7 +14,7 @@ export interface AgentStatus {
   working: AgentActivity[];
   /** The next enabled routine due. */
   nextRoutine?: { id: string; name: string; at: string };
-  /** Newest change in any of its sessions or channels. */
+  /** Newest change in any of its sessions. */
   lastActiveAt?: string;
 }
 
@@ -32,8 +32,7 @@ export async function agentStatuses(hidden: ReadonlySet<string> = new Set()): Pr
       const next = routines
         .filter((r) => r.nextRunAt)
         .sort((x, y) => x.nextRunAt!.localeCompare(y.nextRunAt!))[0];
-      // A channel chat counts once the agent has a session there (sessions are keyed by agent slug).
-      const mine = chats.filter((c) => !hidden.has(c.id) && ((c.scope.kind === "agent" && c.scope.slug === a.slug) || (c.scope.kind === "channel" && c.sessions?.[a.slug])));
+      const mine = chats.filter((c) => !hidden.has(c.id) && c.scope.kind === "agent" && c.scope.slug === a.slug);
       const last = mine.reduce<string | undefined>((m, c) => (!m || c.updatedAt > m ? c.updatedAt : m), undefined);
       out[a.slug] = {
         waiting: shown(act?.waiting),

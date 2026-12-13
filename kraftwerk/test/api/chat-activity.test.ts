@@ -77,7 +77,7 @@ describe("chats API: what the agent is doing", () => {
   });
 
   it("reads the activity off an event: thought, text, a tool that runs or is through, a subagent", () => {
-    assert.equal(activityOf({ type: "turn_start" }), "thinking");
+    assert.equal(activityOf({ type: "user_message", text: "go" }), "thinking");
     assert.equal(activityOf({ type: "thought", text: "hm" }), "thinking");
     assert.equal(activityOf({ type: "text", text: "so" }), "writing");
     assert.equal(activityOf({ type: "tool_call", callId: "1", title: "npm test", status: "in_progress" }), "working");
@@ -88,6 +88,6 @@ describe("chats API: what the agent is doing", () => {
     assert.equal(activityOf({ type: "usage", used: 1, size: 2 }), undefined, "says nothing about it");
     // A transcript ends on the last event that says one; usage and the like are passed over.
     assert.equal(lastActivity([]), "thinking");
-    assert.equal(lastActivity([{ type: "turn_start" }, { type: "text", text: "so" }, { type: "usage", used: 1, size: 2 }]), "writing");
+    assert.equal(lastActivity([{ type: "user_message", text: "go" }, { type: "text", text: "so" }, { type: "usage", used: 1, size: 2 }]), "writing");
   });
 });

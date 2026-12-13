@@ -28,12 +28,6 @@ export const ROUTES = {
   "boards.get": ["GET", "/api/boards/:board"],
   "boards.list": ["GET", "/api/boards"],
   "boards.save": ["PUT", "/api/boards/:board"],
-  "channels.create": ["POST", "/api/channels"],
-  "channels.delete": ["DELETE", "/api/channels/:slug"],
-  "channels.fromChat": ["POST", "/api/channels/from-chat"],
-  "channels.get": ["GET", "/api/channels/:slug"],
-  "channels.list": ["GET", "/api/channels"],
-  "channels.save": ["PUT", "/api/channels/:slug"],
   "chats.attach": ["POST", "/api/chats/:id/attachments", "upload"],
   "chats.attachment": ["GET", "/api/chats/:id/attachments/:name", "raw"],
   "chats.cancel": ["POST", "/api/chats/:id/cancel"],
@@ -226,4 +220,4 @@ export const ROUTES = {
 } as const;
 
 /** The protocol these routes belong to (the server's PROTOCOL_VERSION when this was generated). A server says its own on the socket and in `protocol.get`. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;

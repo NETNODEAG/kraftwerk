@@ -152,41 +152,6 @@ describe("projects API", () => {
     assert.doesNotMatch(await readFile(path.join(dir(), "project.yml"), "utf8"), /^(model|effort):/m);
   });
 
-  it("add a coworker: a project chat becomes a channel that stays in the project", async () => {
-    const created = await post("/api/chats", { agent: "claude", scope: { kind: "project", slug: "relaunch-netnode-ch" } });
-    const chat = (await created.json()) as ChatMeta;
-    assert.equal(created.status, 200, JSON.stringify(chat));
-
-    let r = await post("/api/channels/from-chat", { chatId: chat.id, name: "Relaunch crew", members: ["planner"], responder: "planner", project: "somewhere-else" });
-    const channel = (await r.json()) as { slug: string; project?: string; members: string[]; chatId: string; error?: string };
-    assert.equal(r.status, 200, JSON.stringify(channel));
-    assert.equal(channel.slug, "relaunch-crew");
-    assert.equal(channel.project, "relaunch-netnode-ch", "the chat decides the project, not the body");
-    assert.equal(channel.chatId, chat.id, "the existing chat is the channel's transcript");
-    assert.match(await readFile(path.join(fx.root, "channels", "relaunch-crew", "channel.yml"), "utf8"), /^project: relaunch-netnode-ch$/m);
-
-    const stored = (await (await fetch(`${srv.url}/api/chats/${chat.id}`)).json()) as { meta: ChatMeta };
-    assert.deepEqual(stored.meta.scope, { kind: "channel", slug: "relaunch-crew" });
-    assert.equal(stored.meta.project, "relaunch-netnode-ch", "listed under the project from now on");
-    assert.equal(stored.meta.title, "Relaunch crew");
-
-    // Members read the project as members, not as its assistant.
-    const ctx = await projectContext("relaunch-netnode-ch", "planner/claude", { member: true });
-    assert.match(ctx, /^## Project: Relaunch netnode\.ch\nThis channel works in the project/m);
-    assert.match(ctx, /## Systems of record/);
-    assert.match(ctx, /--actor planner\/claude/);
-
-    // A general chat still cannot become a channel; the definition is not left behind.
-    const general = (await (await post("/api/chats", { agent: "claude", scope: { kind: "general" } })).json()) as ChatMeta;
-    r = await post("/api/channels/from-chat", { chatId: general.id, name: "Nope", members: ["planner"] });
-    assert.equal(r.status, 409);
-    assert.equal((await fetch(`${srv.url}/api/channels/nope`)).status, 404);
-    assert.equal((await del(`/api/chats/${general.id}`)).status, 200);
-
-    assert.equal((await del("/api/channels/relaunch-crew")).status, 200, "removing the channel removes the transcript too");
-    assert.equal((await fetch(`${srv.url}/api/chats/${chat.id}`)).status, 404);
-  });
-
   it("POST /links adds and removes one slug; unknown kinds are refused", async () => {
     let r = await post("/api/projects/relaunch-netnode-ch/links", { kind: "agents", target: "planner" });
     const linked = (await r.json()) as ProjectDetail;

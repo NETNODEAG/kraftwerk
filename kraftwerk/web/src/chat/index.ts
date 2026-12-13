@@ -8,4 +8,3 @@
  */
 export { ChatThread } from "./view";
 export { createChatAndOpen } from "./new-chat";
-export { myName } from "./helpers";

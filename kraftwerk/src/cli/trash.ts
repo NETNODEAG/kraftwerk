@@ -7,7 +7,7 @@ import { initContext as prepare } from "./routines.js";
 
 /**
  * `kraftwerk trash` — what was deleted (agents, projects, knowledge bundles,
- * vibeables, channels, repos, chats, runs), kept under kraftwerk-data/trash
+ * vibeables, repos, chats, runs), kept under kraftwerk-data/trash
  * until it is deleted from there:
  *
  *   kraftwerk trash                  list: id, what it was, when

@@ -10,7 +10,6 @@ import type { ChatActivity, ChatEvent } from "./types.js";
 export function activityOf(ev: ChatEvent): ChatActivity | undefined {
   switch (ev.type) {
     case "user_message":
-    case "turn_start":
       return "thinking";
     case "thought":
       return ev.subagent ? "working" : "thinking";

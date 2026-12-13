@@ -2,8 +2,8 @@ import { createContext, useContext } from "react";
 import { useHashPath } from "./shared";
 
 /**
- * A place is where you work: the workspace itself, a project, an agent or a
- * channel. The columns read everything about it from one location (the hash,
+ * A place is where you work: the workspace itself, a project or an agent.
+ * The columns read everything about it from one location (the hash,
  * or the remembered one while a modal or a page is over the columns): the
  * place, the chat open in it (the path), the kind its list is filtered to
  * (`?kind=`) and what else is open (`?open=`): a thing of the list by its key
@@ -12,7 +12,7 @@ import { useHashPath } from "./shared";
  * shows what is open and nothing else: the chat alone, the thing alone, or
  * both (`besideOf`, `about.ts`).
  */
-export type Place = { kind: "workspace" } | { kind: "project" | "agent" | "channel"; slug: string };
+export type Place = { kind: "workspace" } | { kind: "project" | "agent"; slug: string };
 
 const enc = encodeURIComponent;
 
@@ -20,7 +20,6 @@ export function placeOf(path: string): Place {
   const seg = path.split("?")[0].split("/").filter(Boolean);
   const slug = seg[1] ? decodeURIComponent(seg[1]) : "";
   if (seg[0] === "projects" && slug && slug !== "new") return { kind: "project", slug };
-  if (seg[0] === "channels" && slug && slug !== "new") return { kind: "channel", slug };
   if ((seg[0] === "agents" || seg[0] === "team") && slug && slug !== "new" && slug !== "chats") return { kind: "agent", slug };
   return { kind: "workspace" };
 }
@@ -34,7 +33,6 @@ export function placeHome(place: Place): string {
 /** Where a new chat in the place starts: its composer. */
 export function placeNewChat(place: Place): string {
   if (place.kind === "workspace") return "/agents/chats";
-  if (place.kind === "channel") return placeHome(place);
   return `${placeHome(place)}/chat/new`;
 }
 
@@ -52,7 +50,7 @@ export interface PlaceState {
   /** The path without its query: the place and the chat open in it. */
   path: string;
   chatId?: string;
-  /** A conversation is open: a chat, or a channel (which is its conversation). */
+  /** A conversation is open: a chat. */
   talking: boolean;
   /** The composer was asked for (`…/chat/new`, `/agents/chats/new`): it shows whatever else is open. */
   composing: boolean;
@@ -90,10 +88,10 @@ export function parsePlace(location: string): PlaceState {
     place,
     path: path || "/",
     chatId,
-    talking: chatId !== undefined || place.kind === "channel",
+    talking: chatId !== undefined,
     // The chat column has a screen of its own that was asked for: a composer ("+" in a place, the rail's Chats row)
-    // or a landing (#/agents, #/channels, a form). Only the place's own address (and #/today, an older name for Home) is the place with nothing open.
-    composing: chatId === undefined && place.kind !== "channel" && !["/", "", "/today", placeHome(place)].includes(path),
+    // or a landing (#/agents, a form). Only the place's own address (and #/today, an older name for Home) is the place with nothing open.
+    composing: chatId === undefined && !["/", "", "/today", placeHome(place)].includes(path),
     kind: q.get("kind") ?? undefined,
     open: viewAsOpen ? undefined : opened,
     view: q.get("view") ?? (viewAsOpen ? opened : undefined),

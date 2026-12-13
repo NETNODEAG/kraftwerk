@@ -72,7 +72,7 @@ function normalize(input: string): string {
  * embedded show their own blank frame; "open in a window" is always there.
  */
 export function ContextBrowser({ storeKey, onTabs }: {
-  /** Tabs belong to a context (an agent, a project, a channel, the general chat): the host keys the browser by it. */
+  /** Tabs belong to a context (an agent, a project, the general chat): the host keys the browser by it. */
   storeKey: string;
   onTabs?: (n: number) => void;
 }) {

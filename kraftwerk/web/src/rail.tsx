@@ -234,7 +234,7 @@ function AgentMarks({ n, st }: { n: number; st?: AgentStatus }) {
  * back to everything. It says how many the place has and plays the signal of one that is going — and while one is,
  * says that instead of the count ("1 running", "needs you"): a lit glyph beside the number of workflows did not say
  * what it was lit by (Lukas, 2026-12-13). What is going on is what the trigger started (a workflow's run, a routine's
- * chat, a chat that runs a skill: `startedBy` in artifacts.tsx), and leads the list the row shows. A place that has no such kind (a channel has no routines)
+ * chat, a chat that runs a skill: `startedBy` in artifacts.tsx), and leads the list the row shows. A place that has no such kind
  * sends the row to the workspace's.
  */
 function Triggers() {

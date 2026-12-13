@@ -64,7 +64,7 @@ const WORKFLOW_ROOT_CANDIDATES = ["src/workflows", "workflows"];
 /**
  * Git sync for the workspace. The synced paths are not configurable: they
  * are the roots this file already declares (workflows, knowledge, agents,
- * skills), channels/, README.md and kraftwerk.yml itself. Commits stay manual; the
+ * skills, ...), README.md and kraftwerk.yml itself. Commits stay manual; the
  * interval fetches, pulls when `autosync` allows it, and pushes only with `autosync: push`.
  */
 /**

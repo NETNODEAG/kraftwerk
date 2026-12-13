@@ -135,7 +135,7 @@ export interface Item {
   /** Where it lives, for "open"; absent when it lives right here (a workspace routine). */
   href?: string;
   project?: string;
-  /** The agent or channel it belongs to ("agent:<slug>", "channel:<slug>"): an agent's sessions and routines, a channel's conversation. */
+  /** The agent it belongs to ("agent:<slug>"): an agent's sessions and routines. */
   owner?: string;
   updatedAt?: string;
   /** What the row says on the right instead of "Edited …" (a routine: when it fires next). */
@@ -215,16 +215,15 @@ export function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place:
  * row shows them in a project as on Home.
  */
 const PROJECT_KINDS = new Set<Kind>(["chats", "workflows", "skills", "routines", "boards", "tasks", "presentations", "runs", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
-/** An agent's: its sessions and routines, and what it is linked to. A channel's: its conversation. */
+/** An agent's: its sessions and routines, and what it is linked to. */
 const AGENT_KINDS = new Set<Kind>(["chats", "routines", "runs", "workflows", "knowledge", "vibeables"]);
-const CHANNEL_KINDS = new Set<Kind>(["chats"]);
-export const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : place.kind === "channel" ? CHANNEL_KINDS : null);
+export const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : null);
 const LINKED: Partial<Record<Kind, "knowledge" | "vibeables" | "repos" | "workflows" | "contacts" | "places" | "events">> = { knowledge: "knowledge", vibeables: "vibeables", repos: "repos", workflows: "workflows", contacts: "contacts", places: "places", events: "events" };
 
 /**
  * Everything made in the workspace, newest first, with the projects' titles (`all`), and the place's own (`items`).
  * A project's: what is filed under it, what it links to, and the runs of the workflows it links to (a run names
- * no project). An agent's: its sessions and routines and what it is linked to. A channel's: its conversation.
+ * no project). An agent's: its sessions and routines and what it is linked to.
  */
 export function useArtifacts(place: Place) {
   const only = place.kind === "project" ? place.slug : undefined;
@@ -295,7 +294,7 @@ export function useArtifacts(place: Place) {
   }
 
   const items: Item[] = ([
-    // Every conversation, a channel's included; whose it is on the second line.
+    // Every conversation.
     ...(chats?.chats ?? []).map((c) => ({ ...c, parent: chatParent(c) })).map(({ parent, ...c }) => ({
       key: `chats:${c.id}`,
       kind: "chats" as const,
@@ -307,7 +306,7 @@ export function useArtifacts(place: Place) {
       href: chatHref(c),
       about: aboutOf(c),
       chat: c,
-      owner: c.scope.kind === "agent" || c.scope.kind === "channel" ? `${c.scope.kind}:${c.scope.slug}` : undefined,
+      owner: c.scope.kind === "agent" ? `agent:${c.scope.slug}` : undefined,
       project: c.scope.kind === "project" ? c.scope.slug : c.project,
       updatedAt: c.updatedAt,
       live: c.awaitingApproval ? ("waiting" as const) : c.busy ? ("working" as const) : undefined,
@@ -459,7 +458,6 @@ export function useArtifacts(place: Place) {
   };
   const workflowsHere = agent ? (self?.workflows ?? []) : (links?.workflows ?? []).map((l) => l.slug);
   const mine = (i: Item): boolean => {
-    if (place.kind === "channel") return i.owner === `channel:${place.slug}`;
     if (agent ? i.owner === `agent:${agent}` : i.project === only) return true;
     if (agent ? i.owner : i.project) return false;
     // The workspace's skills are usable in every project: they are there, behind the skills filter.
@@ -554,7 +552,7 @@ export function ArtifactsList() {
   // place of a sort, and its + is how the first one is made), greyed, and says on hover that there is none and how to add one.
   const countOf = new Map<Kind, number>();
   for (const i of items) countOf.set(i.kind, (countOf.get(i.kind) ?? 0) + 1);
-  const where = place.kind === "project" ? "in this project" : place.kind === "agent" ? "with this agent" : place.kind === "channel" ? "in this channel" : "in this workspace";
+  const where = place.kind === "project" ? "in this project" : place.kind === "agent" ? "with this agent" : "in this workspace";
   const many = (k: (typeof KINDS)[number]) => (k.id === "knowledge" ? "knowledge bundles" : k.label.toLowerCase());
   const single = (k: (typeof KINDS)[number]) => (k.id === "presentations" ? "presentation" : k.one.toLowerCase());
   const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? `new ${single(k)}`;
@@ -567,7 +565,7 @@ export function ArtifactsList() {
   };
   // Inside this place the filter stays; a chat that lives in another place opens there.
   const to = (path: string, opens?: string): string => (samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path }) : opens ? `${path}?open=${enc(opens)}` : path);
-  // The open chat: a thing opens beside it. A channel is its own conversation and has no id to link to.
+  // The open chat: a thing opens beside it.
   const chatHere = state.chatId;
   const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
   // A chat opens with what it worked on last, or alone; a thing beside the open chat, else with the chat that worked on it last, or alone.

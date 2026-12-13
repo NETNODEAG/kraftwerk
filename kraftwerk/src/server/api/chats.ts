@@ -286,9 +286,8 @@ export const chatRoutes = [
     res.end(data);
   }),
 
-  // Channels: `from` is the poster's display name, which signs the message.
-  act("chats.message", "/api/chats/:id/message", "send a message {text, attachments?, from?}", Said.extend({ from: z.string().optional() }), async (c, body) =>
-    postMessage(c.params.id, textOf(body), { from: body.from, attachments: body.attachments, by: await chatPersonOf(c.trust) }),
+  act("chats.message", "/api/chats/:id/message", "send a message {text, attachments?}", Said, async (c, body) =>
+    postMessage(c.params.id, textOf(body), { attachments: body.attachments, by: await chatPersonOf(c.trust) }),
   ),
   act("chats.steer", "/api/chats/:id/steer", "add to the running turn {text, attachments?}", Said, async (c, body) =>
     steerChat(c.params.id, textOf(body), body.attachments, await chatPersonOf(c.trust)),
@@ -300,8 +299,7 @@ export const chatRoutes = [
     z.object({ requestId: z.string().default(""), optionId: z.string().nullable().default(null) }),
     (c, body) => resolvePermission(c.params.id, body.requestId, body.optionId),
   ),
-  // Channels: `agent` stops one member; without it every agent in the chat.
-  act("chats.cancel", "/api/chats/:id/cancel", "stop the running turn {agent?}", z.object({ agent: z.string().optional() }), (c, body) => cancelChat(c.params.id, body.agent || undefined)),
+  act("chats.cancel", "/api/chats/:id/cancel", "stop the running turn", z.object({}), (c) => cancelChat(c.params.id)),
   act(
     "chats.elicitation",
     "/api/chats/:id/elicitation",

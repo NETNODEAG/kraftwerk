@@ -235,41 +235,36 @@ describe("chats API: approval state", () => {
   it("closes permission requests and turns a restart left open", async () => {
     const id = "chat-2026-01-01-0000-00-stale";
     const ev = (o: Record<string, unknown>) => JSON.stringify(o) + "\n";
-    const dhh = { kind: "agent", slug: "dhh" };
     await fx.write(
       `output/chats/${id}/meta.json`,
       JSON.stringify({
         id,
         agent: "claude",
-        title: "Marketing",
+        title: "Push it",
         cwd: fx.root,
-        scope: { kind: "channel", slug: "marketing" },
+        scope: { kind: "agent", slug: "dhh" },
         createdAt: "2026-01-01T00:00:00.000Z",
         updatedAt: "2026-01-01T00:00:00.000Z",
       })
     );
     await fx.write(
       `output/chats/${id}/events.jsonl`,
-      ev({ type: "user_message", text: "@dhh push it", seq: 1, ts: "2026-01-01T00:00:00.000Z", from: { kind: "human", name: "you" } }) +
-        ev({ type: "turn_start", seq: 2, ts: "2026-01-01T00:00:01.000Z", from: dhh }) +
-        ev({ type: "permission_request", requestId: "done", title: "lint", options: [{ optionId: "allow", name: "Yes" }], seq: 3, ts: "2026-01-01T00:00:02.000Z", from: dhh }) +
-        ev({ type: "permission_resolved", requestId: "done", optionId: "allow", seq: 4, ts: "2026-01-01T00:00:03.000Z", from: dhh }) +
-        ev({ type: "permission_request", requestId: "orphan", title: "push", options: [{ optionId: "allow", name: "Yes" }], seq: 5, ts: "2026-01-01T00:00:04.000Z", from: dhh })
+      ev({ type: "user_message", text: "push it", seq: 1, ts: "2026-01-01T00:00:00.000Z" }) +
+        ev({ type: "permission_request", requestId: "done", title: "lint", options: [{ optionId: "allow", name: "Yes" }], seq: 2, ts: "2026-01-01T00:00:02.000Z" }) +
+        ev({ type: "permission_resolved", requestId: "done", optionId: "allow", seq: 3, ts: "2026-01-01T00:00:03.000Z" }) +
+        ev({ type: "permission_request", requestId: "orphan", title: "push", options: [{ optionId: "allow", name: "Yes" }], seq: 4, ts: "2026-01-01T00:00:04.000Z" })
     );
-    type Ev = { type: string; seq: number; requestId?: string; optionId?: string | null; message?: string; from?: { slug?: string } };
+    type Ev = { type: string; seq: number; requestId?: string; optionId?: string | null; message?: string };
     const load = async () => ((await (await fetch(`${srv.url}/api/chats/${id}`)).json()) as { events: Ev[]; busy: boolean }).events;
     const events = await load();
-    const added = events.filter((e) => e.seq > 5);
+    const added = events.filter((e) => e.seq > 4);
     assert.deepEqual(
-      added.map((e) => [e.type, e.from?.slug]),
-      [
-        ["permission_resolved", "dhh"],
-        ["error", "dhh"],
-      ]
+      added.map((e) => e.type),
+      ["permission_resolved", "error"]
     );
     assert.equal(added[0].requestId, "orphan");
     assert.equal(added[0].optionId, null);
-    assert.match(added[1].message ?? "", /@dhh was interrupted by an inspector restart — mention @dhh again/);
+    assert.match(added[1].message ?? "", /the agent was interrupted by an inspector restart — send another message/);
     assert.equal((await load()).length, events.length, "a second read settles nothing new");
     const again = await post(`/api/chats/${id}/permission`, { requestId: "orphan", optionId: "allow" });
     assert.equal(again.status, 409);

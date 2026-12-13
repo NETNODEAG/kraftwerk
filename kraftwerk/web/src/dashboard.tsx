@@ -32,12 +32,11 @@ const runStatusLabel = (s: RunListItem["status"]) =>
   s === "ok" ? "done" : s === "running" ? "working" : s === "aborted" ? "stopped" : "failed";
 
 export function chatHref(c: ChatMeta): string {
-  if (c.scope.kind === "channel") return `/channels/${c.scope.slug}`;
   if (c.scope.kind === "project") return `/projects/${c.scope.slug}/chat/${c.id}`;
   return c.scope.kind === "agent" ? `/agents/${c.scope.slug}/chat/${c.id}` : `/agents/chats/${c.id}`;
 }
 
-/** Whose a chat is, the way a person says it: "🐻 Max", "📁 Relaunch netnode.ch", "#launch", "🎩 Ralv". */
+/** Whose a chat is, the way a person says it: "🐻 Max", "📁 Relaunch netnode.ch", "🎩 Ralv". */
 export function chatOwner(c: ChatMeta, agents: Agent[], projectTitle: (slug: string) => string): string {
   switch (c.scope.kind) {
     case "agent": {
@@ -47,7 +46,6 @@ export function chatOwner(c: ChatMeta, agents: Agent[], projectTitle: (slug: str
       return c.project ? `📁 ${projectTitle(c.project)} · ${who}` : who;
     }
     case "project": return `📁 ${projectTitle(c.scope.slug)}`;
-    case "channel": return c.project ? `📁 ${projectTitle(c.project)} · #${c.scope.slug}` : `#${c.scope.slug}`;
     case "run": return `⚙️ run ${c.scope.runId}`;
     case "knowledge": return c.scope.bundle ? `📚 ${c.scope.bundle}` : "📚 knowledge";
     default: return "🎩 Ralv";

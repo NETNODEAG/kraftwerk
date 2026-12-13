@@ -43,7 +43,7 @@ describe("git sync API", () => {
     assert.equal(files.get("knowledge/notes.md")?.syncable, true);
     assert.equal(files.get("kraftwerk.yml")?.syncable, true);
     assert.equal(files.get("README.md")?.syncable, true, "the project README travels with the workspace");
-    assert.equal(files.get("channels/marketing-sales/channel.yml")?.syncable, true, "channel definitions travel with the workspace");
+    assert.match(files.get("channels/marketing-sales/channel.yml")?.reason ?? "", /outside the workspace/, "a leftover channels/ folder (channels were removed) is not synced");
     assert.match(files.get("knowledge/.env")?.reason ?? "", /secret/);
     assert.match(files.get("knowledge/vendor/")?.reason ?? "", /nested git repository/);
     assert.match(files.get("notes.txt")?.reason ?? "", /outside the workspace/);

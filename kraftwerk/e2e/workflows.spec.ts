@@ -145,7 +145,6 @@ test.describe("workflows screen", () => {
     // The rail is part of the conversation view; the pages sit under the top bar on their own.
     await page.goto("/#/agents/chats");
     const rail = page.locator(".rail");
-    await expect(rail.locator("a", { hasText: "channels" })).toHaveCount(0);
     await expect(rail.locator("a", { hasText: "agents" })).toBeVisible();
     const topbar = page.locator(".topbar");
     await expect(topbar.locator("a", { hasText: "workflows" })).toHaveCount(0);

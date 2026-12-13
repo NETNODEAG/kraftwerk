@@ -180,7 +180,7 @@ function StartPicker({ agent, picks, options, loading, error, setAgent, pick }: 
 
 /**
  * #/agents with agents in the workspace: land on the most recent agent
- * session (like #/channels lands on the latest channel); an agent that has
+ * session; an agent that has
  * never been talked to lands on its profile.
  */
 export function AgentsLanding({ agents }: { agents: Agent[] }) {

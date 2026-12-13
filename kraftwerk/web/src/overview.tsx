@@ -7,13 +7,13 @@ import { Button, ListRow, Notice, Section, TextField } from "./ui";
 import { attentionFor, attentionIcon, attentionLabel, openAttention, useAttention } from "./attention";
 import { filesHref } from "./files";
 import { statusLine } from "../../src/core/status-line";
-import type { Agent, AgentDetail, AgentStatus, AttentionItem, ChannelView, ProjectDetail } from "./types";
+import type { Agent, AgentDetail, AgentStatus, AttentionItem, ProjectDetail } from "./types";
 
 /**
  * The context column's first tab: the place at a glance, in plain words.
  * What a project is for and what happened lately, what waits for you
  * there, who works on it and where it stands; for an agent its role, what it is
- * doing, its schedule and its journal; for a channel who is in it; on Home
+ * doing, its schedule and its journal; on Home
  * and with Ralv the workspace's projects and agents. Everything that had a
  * tab of its own (state, log, journal, agents, records) is a section here.
  */
@@ -21,7 +21,6 @@ import type { Agent, AgentDetail, AgentStatus, AttentionItem, ChannelView, Proje
 export type OverviewOf =
   | { kind: "project"; project: ProjectDetail }
   | { kind: "agent"; agent: AgentDetail; journal: string }
-  | { kind: "channel"; channel: ChannelView }
   /** `brief`: under the workspace's dashboard, which already says what needs you. */
   | { kind: "workspace"; brief?: boolean };
 
@@ -164,17 +163,6 @@ export function Overview({ of }: { of: OverviewOf }) {
   }
 
   if (of.kind === "agent") return <AgentOverview agent={of.agent} journal={of.journal} waiting={waiting} status={status} />;
-
-  if (of.kind === "channel") {
-    const c = of.channel;
-    return (
-      <div className={OV}>
-        <p className={GOAL}>{c.purpose || <span className="text-fg-2">A group chat with {c.members.length} agent{c.members.length === 1 ? "" : "s"}.</span>}</p>
-        <NeedsYou items={attentionFor.channel(waiting, c.slug)} />
-        <Team slugs={c.members} agents={agents} status={status} title="in this channel" />
-      </div>
-    );
-  }
 
   return <WorkspaceOverview waiting={waiting} agents={agents} status={status} brief={of.brief} />;
 }

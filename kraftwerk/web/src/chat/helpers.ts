@@ -1,98 +1,28 @@
-/** Chat state shared by the thread, the cards and the composer: the poster's name, what the event log says the agents are doing, and who speaks. */
+/** Chat state shared by the thread, the cards and the composer: what the event log says the agent announced and waits for, and who speaks. */
 import { createContext, useContext } from "react";
 import type {
   Agent,
   AgentCommand,
   AuthStatus,
-  Author,
   ChatScope,
   ConfigOption,
   PlanEntry,
   StoredChatEvent,
 } from "../types";
-import { api } from "../api";
 import { PROJECT_ASSISTANT } from "../shared";
-
-/** The name a human posts under in channels; per browser, changeable in the composer. */
-const ME_KEY = "kw-me";
-export function myName(): string {
-  try {
-    return localStorage.getItem(ME_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-export function setMyName(name: string): void {
-  try {
-    localStorage.setItem(ME_KEY, name);
-  } catch {}
-}
-
-/** Interrupt one agent (channels) or every agent in a chat. */
-export function stopAgent(chatId: string, agent?: string): void {
-  void api.request("chats.cancel", { id: chatId, body: agent ? { agent } : {} }).catch(() => {});
-}
-
-const oneLine = (s: string, max = 90) => {
-  const t = s.replace(/\s+/g, " ").trim();
-  return t.length > max ? `${t.slice(0, max)}…` : t;
-};
-
-/**
- * A channel member's headline: `task` is the message that last addressed
- * it (what it works on), `now` its latest step in the running turn (the
- * tool it is using, else the start of what it is saying).
- */
-export function agentActivity(events: StoredChatEvent[], slug: string): { task?: string; now?: string } {
-  const mention = new RegExp(`(^|[^a-z0-9-])@${slug.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(?![a-z0-9-])`, "i");
-  let task: string | undefined;
-  let now: string | undefined;
-  let open = false;
-  let said = "";
-  for (const e of events) {
-    const mine = e.from?.kind === "agent" && e.from.slug === slug;
-    if (!mine) {
-      if ((e.type === "user_message" || e.type === "text") && mention.test(e.text)) task = oneLine(e.text);
-      continue;
-    }
-    switch (e.type) {
-      case "turn_start":
-        open = true;
-        now = undefined;
-        said = "";
-        break;
-      case "turn_end":
-      case "error":
-        open = false;
-        break;
-      case "tool_call":
-        if (open) now = oneLine(`${e.kind && e.kind !== "other" ? `${e.kind}: ` : ""}${e.title}`);
-        break;
-      case "text":
-        if (open) {
-          said += e.text;
-          if (!now || now.startsWith("says: ")) now = oneLine(`says: ${said}`);
-        }
-        break;
-    }
-  }
-  return { task, now };
-}
 
 /**
  * What the agent last announced about itself: its plan, context and cost
  * use, slash commands, settings, and who it is signed in as. The last
- * event of each kind wins; channels keep each agent's own (by author).
+ * event of each kind wins.
  */
-export function liveState(events: StoredChatEvent[], who?: Author) {
-  const same = (from?: Author) => (!who && !from) || (who?.kind === "agent" && from?.kind === "agent" && from.slug === who.slug);
+export function liveState(events: StoredChatEvent[]) {
   let plan: PlanEntry[] | null = null;
   let usage: { used: number; size: number; costUsd?: number } | undefined;
   let commands: AgentCommand[] = [];
   let config: ConfigOption[] = [];
   let auth: AuthStatus | undefined;
   for (const e of events) {
-    if (!same(e.from)) continue;
     if (e.type === "plan") plan = e.entries;
     else if (e.type === "usage") usage = { used: e.used, size: e.size, costUsd: e.costUsd };
     else if (e.type === "commands") commands = e.commands;
@@ -107,17 +37,17 @@ export function liveState(events: StoredChatEvent[], who?: Author) {
  * The waiting line, the approval and question cards and the composer all
  * name the agent instead of saying "the agent".
  */
-export const SpeakerContext = createContext<(from?: Author) => string>(() => "The agent");
+export const SpeakerContext = createContext<() => string>(() => "The agent");
 export const useSpeaker = () => useContext(SpeakerContext);
 
-/** Who asked the first request nobody answered yet: undefined = none, null = the chat's one agent. */
-export function pendingFrom(events: StoredChatEvent[]): Author | null | undefined {
-  const open = new Map<string, Author | null>();
+/** The agent asked for an approval or an answer that nobody gave yet. */
+export function awaitsAnswer(events: StoredChatEvent[]): boolean {
+  const open = new Set<string>();
   for (const e of events) {
-    if (e.type === "permission_request" || e.type === "elicitation_request") open.set(e.requestId, e.from ?? null);
+    if (e.type === "permission_request" || e.type === "elicitation_request") open.add(e.requestId);
     if (e.type === "permission_resolved" || e.type === "elicitation_resolved") open.delete(e.requestId);
   }
-  return open.size ? [...open.values()][0] : undefined;
+  return open.size > 0;
 }
 
 /** The name a chat's single agent goes by. */

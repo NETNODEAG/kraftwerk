@@ -2,7 +2,6 @@ import path from "node:path";
 import { resolveWorkspace } from "../config.js";
 import { workspaceRoot } from "./context.js";
 import { listAgents, toSummary, type AgentSummary } from "./agents.js";
-import { listChannels, toChannelSummary, type ChannelSummary } from "./channels.js";
 import { currentInstanceUrl, discoverWorkspaces, listWorkspaceRecords } from "./instances.js";
 import { CONTACTS, EVENTS, listEntities, PLACES, type EntityKindDef } from "./entities.js";
 import { listProjects, toProjectHit, type ProjectHit } from "./projects.js";
@@ -10,7 +9,7 @@ import { getBoard, listAllBoards } from "./boards.js";
 import { listAllDecks } from "./presentations/index.js";
 
 /**
- * The ⌘K palette: every active agent, project and channel in every workspace
+ * The ⌘K palette: every active agent and project in every workspace
  * this machine knows, so a user can jump to one without switching
  * workspaces first. This instance reads its own lists from disk; the others
  * come from the workspace registry, where each instance records them
@@ -31,7 +30,6 @@ export interface WorkspaceAgents {
   current: boolean;
   live: boolean;
   agents: AgentSummary[];
-  channels: ChannelSummary[];
   /** Projects that are not archived; empty when the feature is off. */
   projects: ProjectHit[];
   /** Contacts, places and events of this instance (the registry does not carry them); empty for other workspaces and while the features are off. */
@@ -114,7 +112,6 @@ export async function searchAgents(): Promise<AgentSearch> {
     current: true,
     live: true,
     agents: (await listAgents().catch(() => [])).filter((a) => !a.archived).map(toSummary),
-    channels: (await listChannels().catch(() => [])).map(toChannelSummary),
     projects: (await listProjects().catch(() => ({ projects: [] }))).projects.filter((p) => p.status !== "archived").map(toProjectHit),
     entities: (await Promise.all([CONTACTS, PLACES, EVENTS].map(entityHits))).flat(),
     tasks: await taskHits(),
@@ -133,7 +130,6 @@ export async function searchAgents(): Promise<AgentSearch> {
       current: false,
       live: w.live,
       agents: records.get(w.root!)?.agents ?? [],
-      channels: records.get(w.root!)?.channels ?? [],
       projects: records.get(w.root!)?.projects ?? [],
       entities: [],
       tasks: [],

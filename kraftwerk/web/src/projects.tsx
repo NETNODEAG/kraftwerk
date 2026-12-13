@@ -302,15 +302,12 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
 }
 
 /**
- * One chat of the project. A plain project chat is the project assistant's
- * thread; after "add coworker" the same chat is a channel session and
- * renders in channel mode (members, @mentions) without leaving the
- * project — the channel definition and the agents come from the API.
+ * One chat of the project: the project assistant's thread, or an agent's
+ * chat filed under the project (the agent speaks, the project is around it).
  */
 function ProjectChatMain({ chatId, title, goal }: { chatId: string; title: string; goal?: string }) {
   const [scope, setScope] = useState<ChatMeta["scope"] | null>(null);
   const [gone, setGone] = useState(false);
-  const [gen, setGen] = useState(0);
   useEffect(() => {
     let alive = true;
     api
@@ -320,26 +317,17 @@ function ProjectChatMain({ chatId, title, goal }: { chatId: string; title: strin
     return () => {
       alive = false;
     };
-  }, [chatId, gen]);
-  const channelSlug = scope?.kind === "channel" ? scope.slug : undefined;
+  }, [chatId]);
   const agentSlug = scope?.kind === "agent" ? scope.slug : undefined;
-  const channels = useApi("channels.list", channelSlug ? {} : null, { interval: 4000 });
-  const agents = useApi("agents.list", channelSlug || agentSlug ? {} : null, { interval: 8000 });
+  const agents = useApi("agents.list", agentSlug ? {} : null, { interval: 8000 });
   if (gone) return <EmptyState icon="chat_error">chat not found</EmptyState>;
   if (!scope) return <Loading />;
-  if (channelSlug) {
-    const channel = channels?.channels.find((c) => c.slug === channelSlug);
-    if (!channels) return <Loading />;
-    if (!channel) return <EmptyState icon="forum">channel #{channelSlug} is gone — its definition under channels/ was removed</EmptyState>;
-    return <ChatThread key={`${chatId}:channel`} id={chatId} channel={channel} agents={agents?.agents ?? []} />;
-  }
   if (agentSlug) {
-    // An agent's chat filed under the project: the agent speaks, the project is around it.
     const a = agents?.agents.find((x) => x.slug === agentSlug);
     if (!agents) return <Loading />;
-    return <ChatThread key={`${chatId}:${gen}`} id={chatId} agentName={a ? `${a.emoji || "🤖"} ${a.name}` : agentSlug} agentDescription={a?.description} onConverted={() => setGen((g) => g + 1)} />;
+    return <ChatThread key={chatId} id={chatId} agentName={a ? `${a.emoji || "🤖"} ${a.name}` : agentSlug} agentDescription={a?.description} />;
   }
-  return <ChatThread key={`${chatId}:${gen}`} id={chatId} agentName={title} agentDescription={goal} onConverted={() => setGen((g) => g + 1)} />;
+  return <ChatThread key={chatId} id={chatId} agentName={title} agentDescription={goal} />;
 }
 
 /* ---------- project page ---------- */

@@ -9,7 +9,6 @@ import { selfCommand } from "./self-command.js";
 import { DAEMON_PORT, daemonCall, findDaemon } from "./daemon.js";
 import { currentWorkspace } from "./workspace.js";
 import type { AgentSummary } from "./agents.js";
-import type { ChannelSummary } from "./channels.js";
 import type { ProjectHit } from "./projects.js";
 
 /**
@@ -64,8 +63,6 @@ export interface WorkspaceRecord {
   startCount: number;
   /** Active agents, as last seen by the instance serving this root. */
   agents?: AgentSummary[];
-  /** Channels, as last seen by the instance serving this root. */
-  channels?: ChannelSummary[];
   /** Projects (not archived), as last seen by the instance serving this root. */
   projects?: ProjectHit[];
 }
@@ -298,7 +295,6 @@ async function readRecord(file: string): Promise<WorkspaceRecord | null> {
       lastStopped: rec.lastStopped,
       startCount: rec.startCount ?? 1,
       ...(Array.isArray(rec.agents) ? { agents: rec.agents } : {}),
-      ...(Array.isArray(rec.channels) ? { channels: rec.channels } : {}),
       ...(Array.isArray(rec.projects) ? { projects: rec.projects } : {}),
     };
   } catch {
@@ -324,7 +320,6 @@ export async function registerWorkspace(root: string): Promise<void> {
       lastStarted: now,
       startCount: (prev?.startCount ?? 0) + 1,
       ...(prev?.agents ? { agents: prev.agents } : {}),
-      ...(prev?.channels ? { channels: prev.channels } : {}),
       ...(prev?.projects ? { projects: prev.projects } : {}),
     };
     await replaceFile(file, JSON.stringify(rec, null, 2));
@@ -334,12 +329,12 @@ export async function registerWorkspace(root: string): Promise<void> {
 const synced = new Map<string, string>();
 
 /**
- * Write the roster (or the channel or project list) into the workspace's record. Called
+ * Write the roster (or the project list) into the workspace's record. Called
  * on every read (the UI polls it, routines tick it), so a record only
  * changes when the list did. Roots with no record (a CLI run in a project
  * that never started the inspector) are left alone.
  */
-async function syncWorkspaceList<K extends "agents" | "channels" | "projects">(root: string, key: K, list: NonNullable<WorkspaceRecord[K]>): Promise<void> {
+async function syncWorkspaceList<K extends "agents" | "projects">(root: string, key: K, list: NonNullable<WorkspaceRecord[K]>): Promise<void> {
   // By workspace and list: one process serves several workspaces (the daemon), and kept by list alone each
   // workspace's read undid the other's memo — the record was rewritten on every read that took turns.
   const memo = `${key}\n${root}`;
@@ -355,7 +350,6 @@ async function syncWorkspaceList<K extends "agents" | "channels" | "projects">(r
 }
 
 export const syncWorkspaceAgents = (root: string, agents: AgentSummary[]): Promise<void> => syncWorkspaceList(root, "agents", agents);
-export const syncWorkspaceChannels = (root: string, channels: ChannelSummary[]): Promise<void> => syncWorkspaceList(root, "channels", channels);
 export const syncWorkspaceProjects = (root: string, projects: ProjectHit[]): Promise<void> => syncWorkspaceList(root, "projects", projects);
 
 /** Stamp lastStopped on a clean stop — every workspace this process serves when no root is given. Sync so exit handlers can call it. */

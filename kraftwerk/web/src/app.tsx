@@ -19,7 +19,6 @@ import { FocusBar } from "./focus-bar";
 import { KnowledgeScreen } from "./knowledge";
 import { SkillsScreen } from "./skills";
 import { AgentsScreen } from "./agents";
-import { ChannelsScreen } from "./channels";
 import { SettingsScreen } from "./settings";
 import { CloudScreen, ModeChip } from "./cloud-mode";
 import { TrashScreen } from "./trash";
@@ -344,7 +343,6 @@ export function App() {
   if (chatSeg.length === 0 || chatSeg[0] === "artifacts" || chatSeg[0] === "today") chatScreen = <AgentsScreen seg={["chats"]} />;
   else if (chatSeg[0] === "chats") chatScreen = <AgentsScreen seg={chatSeg} />;
   else if (chatSeg[0] === "projects") chatScreen = <ProjectsScreen seg={chatSeg.slice(1)} />;
-  else if (chatSeg[0] === "channels") chatScreen = <ChannelsScreen seg={chatSeg.slice(1)} />;
   else chatScreen = <AgentsScreen seg={chatSeg.slice(1)} />;
 
   let globalScreen: React.ReactNode = null;

@@ -1,59 +1,35 @@
-/** The thread: the blocks in order with channel bylines, the waiting line, and how each block renders (messages, activity, plans, files, failures). */
+/** The thread: the blocks in order, the waiting line, and how each block renders (messages, activity, plans, files, failures). */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import { safeHtml } from "../safe-html";
 import { onBrowseClick, withBrowseIcons } from "../context-browser";
 import { linkRefs } from "../refs";
 import type {
-  Agent,
-  Author,
-  Channel,
   Compaction,
   SessionFailure,
   StoredChatEvent,
 } from "../types";
 import { api } from "../api";
-import { Icon, Link, useExpertMode } from "../shared";
+import { Icon, useExpertMode } from "../shared";
 import { Button, cn, Dot, EmptyState, Eyebrow, type DotTone } from "../ui";
-import { pendingFrom, useSpeaker } from "./helpers";
-import { sameAuthor, toBlocks, type Block } from "./blocks";
+import { awaitsAnswer, useSpeaker } from "./helpers";
+import { toBlocks, type Block } from "./blocks";
 import { PermissionCard, QuestionCard } from "./asks";
 import { lastActivity } from "../../../src/core/chat/activity";
 import { Signal } from "../signal";
 
 const ACTIVITY_KINDS = new Set(["tool", "thought", "subagent", "task", "files"]);
 
-export function Thread({
-  id,
-  events,
-  busy,
-  channel,
-  agentMap,
-  working,
-  focus,
-}: {
-  id: string;
-  events: StoredChatEvent[];
-  busy: boolean;
-  channel?: Channel;
-  agentMap?: Map<string, Agent>;
-  working?: string[];
-  /** Channels: show one agent's session — its events and the humans' messages, activity always on. */
-  focus?: string;
-}) {
+export function Thread({ id, events, busy }: { id: string; events: StoredChatEvent[]; busy: boolean }) {
   const expert = useExpertMode();
   const blocks = useMemo(() => {
-    const shown = focus
-      ? events.filter((e) => e.from?.kind === "human" || (e.from?.kind === "agent" && e.from.slug === focus))
-      : events;
-    const all = toBlocks(shown);
+    const all = toBlocks(events);
     // Simple mode: no tool activity, no thinking — the conversation plus
-    // the "working…" indicator below is the whole story. Looking at one
-    // agent's session is the opposite: the activity is the point.
-    return expert || focus ? all : all.filter((b) => !ACTIVITY_KINDS.has(b.kind));
-  }, [events, expert, focus]);
+    // the "working…" indicator below is the whole story.
+    return expert ? all : all.filter((b) => !ACTIVITY_KINDS.has(b.kind));
+  }, [events, expert]);
   const speaker = useSpeaker();
-  const waitingFrom = useMemo(() => pendingFrom(events), [events]);
+  const waiting = useMemo(() => awaitsAnswer(events), [events]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
 
@@ -73,63 +49,27 @@ export function Thread({
       }}
     >
       {blocks.length === 0 && (
-        <EmptyState className="m-auto">
-          {channel
-            ? `say something — @mention an agent to wake it${channel.responder ? `, or just write: @${channel.responder} answers` : ""}`
-            : "say something — the agent starts on your first message"}
-        </EmptyState>
+        <EmptyState className="m-auto">say something — the agent starts on your first message</EmptyState>
       )}
-      {blocks.map((b, i) => {
-        // Channels: a byline whenever the author changes.
-        const prev = blocks[i - 1];
-        const byline = channel && b.kind !== "error" && (!prev || !sameAuthor(prev.from, b.from) || prev.kind === "error") ? b.from : undefined;
-        return (
-          <div key={b.key} className="contents">
-            {byline && <Byline from={byline} agentMap={agentMap} />}
-            <BlockView b={b} chatId={id} />
-          </div>
-        );
-      })}
-      {busy && waitingFrom !== undefined && (
+      {blocks.map((b) => (
+        <div key={b.key} className="contents">
+          <BlockView b={b} chatId={id} />
+        </div>
+      ))}
+      {busy && waiting && (
         // A turn that stopped for an approval or a question is not working: it waits for you.
         <div className="chat-working waiting flex items-center gap-2 text-xs font-semibold text-bad">
-          <Signal glyph="chats" state="waiting" size={20} /> <span className="animate-breathe">{speaker(waitingFrom ?? undefined)} is waiting for you</span>
+          <Signal glyph="chats" state="waiting" size={20} /> <span className="animate-breathe">{speaker()} is waiting for you</span>
         </div>
       )}
-      {busy && waitingFrom === undefined && (
+      {busy && !waiting && (
         <div className="chat-working flex items-center gap-2 text-xs text-fg-2">
           {/* What the agent is doing right now, read off the events as they come in. */}
           <Signal glyph="chats" state={lastActivity(events)} size={20} />{" "}
-          <span className="animate-breathe">
-            {channel && working?.length
-              ? working.map((w) => `${agentMap?.get(w)?.emoji ?? ""} @${w}`).join(", ") + (working.length === 1 ? " is working…" : " are working…")
-              : `${speaker()} is working…`}
-          </span>
+          <span className="animate-breathe">{speaker()} is working…</span>
         </div>
       )}
     </div>
-  );
-}
-
-/** Channel byline: who says the next message(s). */
-function Byline({ from, agentMap }: { from: Author; agentMap?: Map<string, Agent> }) {
-  const line = "mt-2.5 -mb-0.5 inline-flex items-center gap-2 text-sm text-fg-2 no-underline";
-  const avatar = "grid size-[22px] place-items-center rounded-full text-xs font-semibold";
-  if (from.kind === "human") {
-    return (
-      <div className={cn("byline human self-end", line)}>
-        <span className={cn(avatar, "bg-accent text-on-accent")}>{from.name.slice(0, 1).toUpperCase()}</span>
-        <span className="byline-name font-semibold text-fg">{from.name}</span>
-      </div>
-    );
-  }
-  const a = agentMap?.get(from.slug);
-  return (
-    <Link href={`/agents/${encodeURIComponent(from.slug)}/info`} className={cn("byline agent self-start", line)}>
-      <span className={cn(avatar, "bg-accent-soft text-on-accent-soft")}>{a?.emoji ?? "🤖"}</span>
-      <span className="byline-name font-semibold text-fg">{a?.name ?? from.slug}</span>
-      <span className="font-mono text-2xs">@{from.slug}</span>
-    </Link>
   );
 }
 

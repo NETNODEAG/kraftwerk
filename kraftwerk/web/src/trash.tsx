@@ -28,7 +28,6 @@ const KINDS: Record<string, { label: string; icon: string }> = {
   workflows: { label: "workflows", icon: "account_tree" },
   knowledge: { label: "knowledge bundles", icon: "menu_book" },
   vibeables: { label: "apps", icon: "web" },
-  channels: { label: "channels", icon: "forum" },
   repos: { label: "repositories", icon: "source" },
   chats: { label: "chats", icon: "chat" },
   runs: { label: "runs", icon: "play_circle" },

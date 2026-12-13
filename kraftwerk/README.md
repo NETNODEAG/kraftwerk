@@ -104,7 +104,7 @@ takes that name over while it is open). It is a search over a small
 dashboard:
 
 - **Search**, focused when the page opens. It works like ⌘K inside a
-  workspace: a few letters find workspaces, agents, projects and channels
+  workspace: a few letters find workspaces, agents and projects
   across all of them, grouped by workspace. Enter opens the hit in a new
   tab, so the page stays open to come back to, and starts its workspace
   first when that is stopped.
@@ -354,7 +354,7 @@ kraftwerk runner ps / stop <run-id>     # see / stop running sandbox containers
 ```
 
 Nothing is deleted at once. Removing an agent, a project, a workflow, a knowledge
-bundle, a vibeable, a channel, a repository, a chat or a run, in the inspector or the
+bundle, a vibeable, a repository, a chat or a run, in the inspector or the
 CLI, moves its folder to `kraftwerk-data/trash/`. The trash mirrors the
 workspace (`trash/agents/<slug>`, `trash/knowledge/<bundle>`,
 `trash/projects/<slug>`, `trash/chats/<id>`, …) and ignores itself in git.
@@ -423,12 +423,12 @@ switcher:
 ```
 
 **⌘K** (Ctrl K) anywhere in the inspector opens the palette: type a few
-letters of an agent's, project's or channel's name, description, goal or
-workspace and hit enter to jump to it. It lists the active agents, the
-projects (all but archived ones) and the channels of every workspace on this
+letters of an agent's or project's name, description, goal or
+workspace and hit enter to jump to it. It lists the active agents and the
+projects (all but archived ones) of every workspace on this
 machine, grouped by workspace and running or not (a stopped one is started
 on the way), read from the workspace registry under `~/.kraftwerk/workspaces`,
-which every inspector keeps current with its roster, project and channel
+which every inspector keeps current with its roster and project
 lists — and this workspace's contacts, places and events, by title, role,
 organisation, address or date.
 
@@ -940,10 +940,9 @@ no row of their own, and what waits in them is counted on Home. A project's
 row is its name on one line, as tall as a row of the list, with no mark in
 front of it (only a paused, done or archived one says so, after the name);
 a section counts its projects only while it is folded. The boards are a group of the rail (below); presentations are in the list (and in a
-project's context column); channels open from a project's recents or
-`#/channels`. A project is one row, with nothing under it. Its agents
+project's context column). A project is one row, with nothing under it. Its agents
 are in the overview's session picker, and every recent session names who it
-is with (the assistant, an agent, or coworkers). Its apps (the linked
+is with (the assistant or an agent). Its apps (the linked
 vibeables) are cards on the overview, between the composer and the recents:
 pin an app from the apps tab of the project's context column, or unpin it
 there; a card opens the app in the project's workpane
@@ -1109,13 +1108,6 @@ hides and shows it, remembered per kind. The lists are elsewhere: a place's
 list, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
 `…/skills`, `…/apps`). Beside a chat that works on a board, the board
 shows as its columns at a glance.
-
-**Coworkers.** "Add coworker" on a project chat works as on an agent
-session: the chat becomes a channel whose members are the agents you pick,
-with everything said so far and the project's brief, state, records and
-links as context for every member (`project:` in `channel.yml`). The
-channel lives on the channels screen and stays listed under the project.
-The first agent picked answers messages that mention nobody.
 
 ```bash
 kraftwerk projects                                   # list: title, status, goal, links
@@ -1526,8 +1518,8 @@ same colleague next week, whichever chat you open.
 
 **What needs you.** Everything that blocks an agent, an approval or a
 question it asked, plus failures nobody has opened yet, is one list
-(`GET /api/attention`), oldest first, each item with its owner: the agent,
-the project or the channel. The rail puts a red count on every row that
+(`GET /api/attention`), oldest first, each item with its owner: the agent
+or the project. The rail puts a red count on every row that
 leads there: the agent, the project (its own chats and its agents'), Ralv, and the projects header while folded. The bell lists these
 items under "needs you", grouped by owner, with finished runs and routines
 below as "updates". **next** in the top bar (⌥N) opens the next waiting
@@ -1758,57 +1750,6 @@ last run's session. On the command line a workspace routine is agent `_`:
 `kraftwerk routines add _ --name ... --schedule ... --prompt ... [--project
 <slug>] [--agent <slug>]`. Schedules missed while the server is down are
 skipped, not replayed.
-
-## Channels
-
-A channel is one conversation shared by several agents and humans — a Slack
-channel where the coworkers are agents. The definition is git-tracked with
-the workspace, the transcript is a chat like any other:
-
-```
-channels/<slug>/channel.yml     # name, purpose, members, responder, maxHops
-output/chats/<chat-id>/         # the transcript (scope { kind: channel })
-```
-
-```yaml
-name: Website relaunch
-purpose: ship the new site by March
-members: [researcher, writer, dev-ops]   # agent slugs
-responder: researcher                    # answers when nobody is @mentioned (optional)
-maxHops: 3                               # agent-to-agent handovers per human message
-```
-
-Every member agent has its own seat in the channel: its own process, its
-own persona, skills, model and permissions, exactly as in a direct session.
-What it receives is not the whole transcript each time but the messages
-since its last turn, each prefixed with the author (`[Lukas]:` a human,
-`[@writer]:` an agent). Who answers:
-
-- `@mention` an agent and it wakes; several mentions run in parallel and
-  their replies stream in as separate posts.
-- No mention: the channel's responder answers, or nobody if none is set.
-- Agents hand over by mentioning each other; `maxHops` bounds the chain
-  per human message so two agents never talk forever.
-- Humans are never blocked. An agent that is busy when mentioned again runs
-  once more when its turn ends, with everything it missed.
-- Permission questions from any agent show as cards in the channel and in
-  the bell; anyone present can answer.
-
-Create channels on the channels screen, or from an existing agent session
-with **add coworker**: the session becomes the channel's transcript, the
-agent keeps its process and memory, and the agents you pick join. Your
-messages carry the name set in the composer ("posting as"), stored per
-browser. API: `GET/POST /api/channels`, `GET/PUT/DELETE /api/channels/:slug`,
-`POST /api/channels/from-chat {chatId, name, members}`; messages go through
-the chat endpoint with `from` for the poster's name.
-
-Each member chip in a channel shows what that agent is on: the message
-that last addressed it, and while it works, its current step (the tool it
-is using, else the start of its reply). Clicking a chip opens the agent's
-own session — its stream alone, humans' messages for context, tool
-activity always visible — and a stop button interrupts just that agent
-(`POST /api/chats/:id/cancel {agent}`); "stop all" in the header
-interrupts every agent working in the channel.
 
 ## Knowledge
 

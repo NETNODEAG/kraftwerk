@@ -86,19 +86,15 @@ export function PlaceTitle({
       ? `${workspace.icon ? `${workspace.icon} ` : ""}${workspace.name || "workspace"}`
       : place.kind === "project"
         ? (project?.title ?? place.slug)
-        : place.kind === "agent"
-          ? `${agent?.emoji ? `${agent.emoji} ` : ""}${agent?.name ?? place.slug}`
-          : `#${place.slug}`;
+        : `${agent?.emoji ? `${agent.emoji} ` : ""}${agent?.name ?? place.slug}`;
   const home = placeHome(place);
-  // The pencil: you are working in this project, with this agent or in this channel — its page is where it is edited.
+  // The pencil: you are working in this project or with this agent — its page is where it is edited.
   const [editHref, editTitle] =
     place.kind === "project"
       ? [`${home}/info`, "edit the project: brief, state, records, links"]
       : place.kind === "agent"
         ? [`${home}/info`, "edit the agent: profile and settings"]
-        : place.kind === "channel"
-          ? [`${home}/edit`, "edit the channel"]
-          : ["/settings", "workspace settings"];
+        : ["/settings", "workspace settings"];
   return (
     <div className="space-title group/title flex min-w-0 items-center gap-2">
       <NavButtons fold={fold} drawer={drawer} />
@@ -114,13 +110,11 @@ export function PlaceTitle({
         <Link href={editHref} className={cn(HEAD_BUTTON, "ctx-edit text-fg-2 opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100")} title={editTitle} aria-label={editTitle}>
           <Icon name="edit" className="ms-sm" />
         </Link>
-        {place.kind !== "channel" && (
-          <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title="start a new chat here" aria-label="start a new chat">
-            <Icon name="add_comment" className="ms-sm" />
-          </Link>
-        )}
+        <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title="start a new chat here" aria-label="start a new chat">
+          <Icon name="add_comment" className="ms-sm" />
+        </Link>
       </div>
-      {chatId && place.kind !== "channel" && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? "new session" : "new chat"} backHref={home} />}
+      {chatId && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? "new session" : "new chat"} backHref={home} />}
       <div className="order-last ml-auto flex flex-none items-center gap-1 pl-2">
         {talking && !alone && (
           // side-toggle: the tests close what is beside the chat by it.

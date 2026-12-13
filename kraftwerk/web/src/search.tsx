@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { AgentSummary, AgentSearch, ChannelSummary, DeckHit, EntityHit, ProjectHit, TaskHit, WorkspaceAgents } from "./types";
+import type { AgentSummary, AgentSearch, DeckHit, EntityHit, ProjectHit, TaskHit, WorkspaceAgents } from "./types";
 import { api, useApi } from "./api";
 import { chatHref } from "./dashboard";
 import { OpenHere } from "./chat-card";
@@ -11,7 +11,7 @@ import { SkillRun } from "./skills";
 import { cn, Kbd } from "./ui";
 
 /**
- * ⌘K palette: jump to any agent, project or channel in any workspace this
+ * ⌘K palette: jump to any agent or project in any workspace this
  * machine knows. The server gathers the lists (/api/search/agents); this only
  * filters and navigates. Hits are grouped by workspace, this one first. A
  * hit of this workspace opens in place, one of another workspace loads that
@@ -22,7 +22,6 @@ import { cn, Kbd } from "./ui";
 type Hit = { ws: WorkspaceAgents; key: string } & (
   | { kind: "agent"; agent: AgentSummary }
   | { kind: "project"; project: ProjectHit }
-  | { kind: "channel"; channel: ChannelSummary }
   | { kind: "entity"; entity: EntityHit }
   | { kind: "task"; task: TaskHit }
   | { kind: "deck"; deck: DeckHit }
@@ -59,7 +58,6 @@ const flatten = (data: AgentSearch | null): Hit[] =>
   (data?.workspaces ?? []).flatMap((ws) => [
     ...ws.agents.map((agent): Hit => ({ kind: "agent", agent, ws, key: `${ws.url}|agent|${agent.slug}` })),
     ...(ws.projects ?? []).map((project): Hit => ({ kind: "project", project, ws, key: `${ws.url}|project|${project.slug}` })),
-    ...(ws.channels ?? []).map((channel): Hit => ({ kind: "channel", channel, ws, key: `${ws.url}|channel|${channel.slug}` })),
     ...(ws.entities ?? []).map((entity): Hit => ({ kind: "entity", entity, ws, key: `${ws.url}|${entity.kind}|${entity.slug}` })),
     // Tasks are this workspace's only: the registry carries none for the others.
     ...(ws.current ? (ws.tasks ?? []) : []).map((task): Hit => ({ kind: "task", task, ws, key: `${ws.url}|task|${task.project ?? ""}|${task.board}|${task.slug}` })),
@@ -67,7 +65,7 @@ const flatten = (data: AgentSearch | null): Hit[] =>
   ]);
 
 const nameOf = (hit: Hit): string =>
-  hit.kind === "thing" ? hit.thing.name : hit.kind === "agent" ? hit.agent.name : hit.kind === "project" ? hit.project.title : hit.kind === "entity" ? hit.entity.title : hit.kind === "task" ? hit.task.title : hit.kind === "deck" ? hit.deck.title : hit.channel.name;
+  hit.kind === "thing" ? hit.thing.name : hit.kind === "agent" ? hit.agent.name : hit.kind === "project" ? hit.project.title : hit.kind === "entity" ? hit.entity.title : hit.kind === "task" ? hit.task.title : hit.deck.title;
 const subOf = (hit: Hit): string | undefined =>
   hit.kind === "thing"
     ? hit.thing.sub
@@ -79,9 +77,7 @@ const subOf = (hit: Hit): string | undefined =>
         ? hit.entity.detail
         : hit.kind === "task"
           ? `${hit.task.project ? `${hit.task.project} · ` : ""}${hit.task.board} · ${hit.task.status}`
-          : hit.kind === "deck"
-            ? `${hit.deck.project ? `${hit.deck.project} · ` : ""}${hit.deck.slides} ${hit.deck.slides === 1 ? "slide" : "slides"}`
-            : hit.channel.purpose;
+          : `${hit.deck.project ? `${hit.deck.project} · ` : ""}${hit.deck.slides} ${hit.deck.slides === 1 ? "slide" : "slides"}`;
 const hrefOf = (hit: Hit): string =>
   hit.kind === "thing"
     ? hit.thing.href
@@ -93,9 +89,7 @@ const hrefOf = (hit: Hit): string =>
         ? `/${hit.entity.kind}/${encodeURIComponent(hit.entity.slug)}`
         : hit.kind === "task"
           ? hit.task.href
-          : hit.kind === "deck"
-            ? hit.deck.href
-            : `/channels/${encodeURIComponent(hit.channel.slug)}`;
+          : hit.deck.href;
 /** The singular of a hit's kind, for the tag beside its name: contact, place, event. */
 const ENTITY_WORD: Record<EntityHit["kind"], string> = { contacts: "contact", places: "place", events: "event" };
 const ENTITY_ICON: Record<EntityHit["kind"], string> = { contacts: "person", places: "location_on", events: "event" };
@@ -112,13 +106,11 @@ const emojiOf = (hit: Hit): React.ReactNode =>
     <Icon name={ENTITY_ICON[hit.entity.kind]} className="text-[18px] text-fg-2" />
   ) : hit.kind === "task" ? (
     <Icon name="task" className="text-[18px] text-fg-2" />
-  ) : hit.kind === "deck" ? (
-    <Icon name="slideshow" className="text-[18px] text-fg-2" />
   ) : (
-    <Icon name="forum" className="text-[18px] text-fg-2" />
+    <Icon name="slideshow" className="text-[18px] text-fg-2" />
   );
 
-/** "channel", "project", "stopped": what a hit or a workspace is, beside its name. */
+/** "project", "task", "stopped": what a hit or a workspace is, beside its name. */
 const PALETTE_TAG = "flex-none rounded-full border border-line px-1.5 py-px text-[10px] font-semibold tracking-[0.4px] uppercase";
 
 /**
@@ -147,9 +139,7 @@ function filter(hits: Hit[], query: string): Hit[] {
             ? [hit.entity.slug, hit.entity.detail ?? "", ENTITY_WORD[hit.entity.kind], `${ENTITY_WORD[hit.entity.kind]}:${hit.entity.slug}`]
             : hit.kind === "task"
               ? [hit.task.slug, `task:${hit.task.slug}`, hit.task.board, hit.task.project ?? "", hit.task.status, "task"]
-              : hit.kind === "deck"
-                ? [hit.deck.name, `presentation:${hit.deck.name}`, hit.deck.project ?? "", "presentation", "deck"]
-                : [hit.channel.slug, hit.channel.purpose ?? "", "channel"];
+              : [hit.deck.name, `presentation:${hit.deck.name}`, hit.deck.project ?? "", "presentation", "deck"];
     const hay = [name, ...own, hit.ws.name].join(" ").toLowerCase();
     if (!tokens.every((t) => hay.includes(t))) continue;
     const score = name.startsWith(tokens[0]) ? 0 : name.includes(tokens[0]) ? 1 : 2;
@@ -316,7 +306,7 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
   if (hits.length > 0) {
     let i = -1;
     body = (
-      <ul className="m-0 list-none overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label="agents, projects and channels" ref={listRef}>
+      <ul className="m-0 list-none overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label="results" ref={listRef}>
         {groups.map((g) => (
           <Fragment key={g.ws.url || g.ws.name}>
             {/* palette-group: the tests count the workspace groups by it. */}
@@ -382,15 +372,15 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
         ))}
       </ul>
     );
-  } else if (failed) body = <div className={empty}>could not load the agents, projects and channels</div>;
-  else if (loading) body = <div className={empty}>looking for agents, projects and channels…</div>;
+  } else if (failed) body = <div className={empty}>could not load the agents and projects</div>;
+  else if (loading) body = <div className={empty}>looking for agents and projects…</div>;
   else if (all.length === 0) {
     body = (
       <div className={empty}>
         no agents yet — <a href="#/agents/new" onClick={onClose}>create one</a>
       </div>
     );
-  } else body = <div className={empty}>no agent, project or channel matches “{query}”</div>;
+  } else body = <div className={empty}>nothing matches “{query}”</div>;
 
   return (
     // palette-backdrop: the edit modal leaves Escape to the palette while it is up (edit-modal.tsx).
@@ -398,7 +388,7 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
       <div
         className="flex max-h-[min(70dvh,560px)] w-[min(620px,100%)] animate-modal flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-modal"
         role="dialog"
-        aria-label="jump to an agent, project or channel"
+        aria-label="jump to anything"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >

@@ -60,12 +60,8 @@ export type { RepoCommit, RepoDetail, RepoFile, RepoFileText, RepoInfo, ReposVie
 export type { VibeableConfig, VibeableDev, VibeableEvent, VibeableInfo, VibeableStatus, VibeablesView } from "../../src/core/vibeables";
 export type { LinkState, ProjectDetail, ProjectHit, ProjectLayout, ProjectLinks, ProjectStatus, ProjectSummary, ProjectsView, SystemOfRecord } from "../../src/core/projects";
 export type { Notification, NotificationKind, NotificationsView } from "../../src/core/notifications";
-export type { Channel, ChannelSummary } from "../../src/core/channels";
-export type { Author } from "../../src/core/chat/types";
 export type { AgentStatus } from "../../src/core/agent-status";
 export type { AttentionItem, AttentionOwner, AttentionView } from "../../src/core/attention";
 export type { FileEntry, FilesListing, FilesScopeInfo } from "../../src/core/files";
 
-/** A channel as /api/channels returns it: the definition plus its transcript's chat id and live state. */
-export type ChannelView = import("../../src/core/channels").Channel & { chatId: string; busy: boolean; awaitingApproval: boolean; activity?: import("../../src/core/chat/types").ChatActivity; updatedAt: string };
 export type { DecisionView, DecisionRequest, DecisionAnswer, DecisionOption } from "../../src/core/decisions";

@@ -5,7 +5,7 @@ import { newestMtime } from "../mtime.js";
 import { slugify } from "../slug.js";
 import { isThingKey, thingsOnDisk } from "../things.js";
 import { perWorkspace } from "../workspace.js";
-import { emit, loadState, seatAuthor, type ChatState, type Seat } from "./state.js";
+import { emit, loadState, type ChatState } from "./state.js";
 import { writeMeta } from "./store.js";
 import type { ChatMeta, StoredChatEvent } from "./types.js";
 
@@ -62,7 +62,7 @@ async function changedAt(p: string): Promise<number> {
 }
 
 /**
- * Follow a seat's turn from the event `fromSeq` on and link what the agent
+ * Follow a chat's turn from the event `fromSeq` on and link what the agent
  * makes or changes: after tool activity and once more when the turn ends
  * (`settle`, before the turn's last event), the things on disk are compared
  * with what was there at the start. A thing is the turn's when it changed
@@ -72,10 +72,9 @@ async function changedAt(p: string): Promise<number> {
  * since some harnesses name no paths. Each thing is reported once per turn,
  * as a `touched` event; reading a thing links nothing.
  */
-export function watchTurn(state: ChatState, seat: Seat, fromSeq: number): { settle(): Promise<void> } {
+export function watchTurn(state: ChatState, fromSeq: number): { settle(): Promise<void> } {
   const startedAt = Date.now();
   const root = workspaceRoot();
-  const from = seatAuthor(seat);
   // Read once: the workspace may be closed by the time the turn ends, and asking for its turns then throws.
   const running = turns();
   const turn: Turn = { shared: running.size > 0 };
@@ -85,7 +84,6 @@ export function watchTurn(state: ChatState, seat: Seat, fromSeq: number): { sett
     (list) => new Set(list.map((t) => t.key)),
     () => null,
   );
-  const mine = (e: StoredChatEvent): boolean => (from?.kind === "agent" ? e.from?.kind === "agent" && e.from.slug === from.slug : true);
   const found = new Set<string>();
 
   const look = async (last: boolean): Promise<void> => {
@@ -95,7 +93,7 @@ export function watchTurn(state: ChatState, seat: Seat, fromSeq: number): { sett
     const files: string[] = [];
     let said = "";
     for (const e of state.events) {
-      if (e.seq <= fromSeq || !mine(e)) continue;
+      if (e.seq <= fromSeq) continue;
       if (e.type === "tool_call" || e.type === "tool_update") {
         if (e.title) said += `\n${e.title}`;
         for (const p of e.paths ?? []) files.push(path.resolve(state.meta.cwd, p));
@@ -120,7 +118,7 @@ export function watchTurn(state: ChatState, seat: Seat, fromSeq: number): { sett
     if (!hits.length) return;
     for (const k of hits) found.add(k);
     keep(state.meta, hits);
-    emit(state, { type: "touched", things: hits }, from);
+    emit(state, { type: "touched", things: hits });
     void writeMeta(state.meta).catch(() => {});
   };
 
@@ -128,7 +126,7 @@ export function watchTurn(state: ChatState, seat: Seat, fromSeq: number): { sett
   let timer: NodeJS.Timeout | undefined;
   let looking: Promise<void> = Promise.resolve();
   const onEvent = (e: StoredChatEvent): void => {
-    if (timer || !mine(e)) return;
+    if (timer) return;
     const done = (e.type === "tool_call" || e.type === "tool_update") && (e.status === "completed" || e.status === "failed");
     if (!done && e.type !== "files_changed") return;
     timer = setTimeout(() => {

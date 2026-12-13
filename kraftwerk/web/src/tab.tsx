@@ -46,9 +46,7 @@ export function useTab(workspaceIcon: string): void {
       ? (projects?.projects.find((p) => p.slug === place.slug)?.title ?? place.slug)
       : place.kind === "agent"
         ? (agents?.agents.find((a) => a.slug === place.slug)?.name ?? place.slug)
-        : place.kind === "channel"
-          ? `#${place.slug}`
-          : "";
+        : "";
   const picked = kind && specOf(kind as Parameters<typeof specOf>[0])?.label;
   useEffect(() => {
     setPlaceTitle([picked, where].filter(Boolean).join(" · "));

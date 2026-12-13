@@ -116,7 +116,7 @@ export const statusByMessage =
 interface Compiled {
   route: Route;
   parts: string[];
-  /** Literal segments score higher, so `/channels/from-chat` beats `/channels/:slug`. */
+  /** Literal segments score higher, so `/boards/default` beats `/boards/:board`. */
   rank: number;
 }
 
@@ -147,7 +147,6 @@ const MEMBER_FAMILIES = new Set([
   "agents",
   "attention",
   "boards",
-  "channels",
   "chats",
   "contacts",
   "events",

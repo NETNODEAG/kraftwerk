@@ -52,7 +52,6 @@ export const attentionFor = {
   /** A project's own chats, and everything its agents wait on. */
   project: (xs: AttentionItem[], slug: string, agents: string[] = []) =>
     xs.filter((i) => i.owner.project?.slug === slug || (!!i.owner.agent && agents.includes(i.owner.agent.slug))),
-  channel: (xs: AttentionItem[], slug: string) => xs.filter((i) => i.owner.channel === slug),
   general: (xs: AttentionItem[]) => xs.filter((i) => i.owner.general),
 };
 
@@ -62,10 +61,10 @@ export const attentionIcon = (kind: AttentionItem["kind"]): string =>
 export const attentionLabel = (kind: AttentionItem["kind"]): string =>
   kind === "approval" ? "needs approval" : kind === "question" ? "asks you" : kind === "runner" ? "no runner" : kind === "review" ? "for review" : "failed";
 
-/** "📁 Relaunch · 🦊 Lisa", "🦊 Lisa", "#launch · 🐻 Max", "Ralv", "website-check run". */
+/** "📁 Relaunch · 🦊 Lisa", "🦊 Lisa", "Ralv", "website-check run". */
 export function ownerText(o: AttentionOwner): string {
   const agent = o.agent ? `${o.agent.emoji ? `${o.agent.emoji} ` : ""}${o.agent.name}` : "";
-  const place = o.project ? `📁 ${o.project.title}` : o.channel ? `#${o.channel}` : o.general ? "Ralv" : o.workflow ? `${o.workflow} run` : "";
+  const place = o.project ? `📁 ${o.project.title}` : o.general ? "Ralv" : o.workflow ? `${o.workflow} run` : "";
   return [place, agent].filter(Boolean).join(" · ") || "workspace";
 }
 

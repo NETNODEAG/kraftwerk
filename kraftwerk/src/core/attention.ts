@@ -24,7 +24,6 @@ import { runnerFindings, WORKSPACE_ROUTINES, type RunnerRef } from "./routines.j
 export interface AttentionOwner {
   project?: { slug: string; title: string };
   agent?: { slug: string; name: string; emoji?: string };
-  channel?: string;
   /** A chat with Ralv, the workspace's general assistant. */
   general?: boolean;
   /** A workflow run. */
@@ -85,11 +84,6 @@ export async function listAttention(): Promise<AttentionView> {
       if (w.meta.project) owner.project = projectOf(w.meta.project);
     }
     if (scope.kind === "project") owner.project = projectOf(scope.slug);
-    if (scope.kind === "channel") {
-      owner.channel = scope.slug;
-      owner.agent = agentOf(w.seat);
-      if (w.meta.project) owner.project = projectOf(w.meta.project);
-    }
     if (scope.kind === "general" || scope.kind === "kraftwerk" || scope.kind === "knowledge") owner.general = true;
     return {
       id: w.requestId,

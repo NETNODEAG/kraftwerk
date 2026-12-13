@@ -1,7 +1,6 @@
 /** The thread's blocks: the event log replayed into messages, activity, plans, failures and requests. */
 import type {
   Attachment,
-  Author,
   ChatPerson,
   Compaction,
   ElicitationField,
@@ -13,14 +12,14 @@ import type {
 /** Rendered thread block. */
 export type Block =
   /** `by`: who sent it (a remote member carries an email). */
-  | { kind: "user"; text: string; steered?: boolean; attachments?: Attachment[]; key: string; from?: Author; by?: ChatPerson }
-  | { kind: "agent"; text: string; key: string; from?: Author }
-  | { kind: "thought"; text: string; key: string; from?: Author }
-  | { kind: "tool"; callId: string; title: string; toolKind?: string; status?: string; compaction?: Compaction; key: string; from?: Author }
+  | { kind: "user"; text: string; steered?: boolean; attachments?: Attachment[]; key: string; by?: ChatPerson }
+  | { kind: "agent"; text: string; key: string }
+  | { kind: "thought"; text: string; key: string }
+  | { kind: "tool"; callId: string; title: string; toolKind?: string; status?: string; compaction?: Compaction; key: string }
   /** A subagent's own stream, nested under the card that announced it. */
-  | { kind: "subagent"; sessionId: string; name: string; task: string; state?: string; children: Block[]; key: string; from?: Author }
+  | { kind: "subagent"; sessionId: string; name: string; task: string; state?: string; children: Block[]; key: string }
   /** Background work: lives on after the tool call that started it. */
-  | { kind: "task"; taskId: string; name: string; taskType: string; description: string; summary?: string; state?: string; canStop?: boolean; key: string; from?: Author }
+  | { kind: "task"; taskId: string; name: string; taskType: string; description: string; summary?: string; state?: string; canStop?: boolean; key: string }
   | {
       kind: "permission";
       requestId: string;
@@ -28,14 +27,13 @@ export type Block =
       options: Array<{ optionId: string; name: string; kind?: string }>;
       resolved: string | null | undefined; // undefined = pending
       key: string;
-      from?: Author;
     }
-  | { kind: "error"; text: string; key: string; from?: Author }
+  | { kind: "error"; text: string; key: string }
   /** A session failure the harness reported; `resolved` once a later turn ended, `retryText` is the message to send again. */
-  | { kind: "failure"; failure: SessionFailure; resolved: boolean; retryText?: string; key: string; from?: Author }
+  | { kind: "failure"; failure: SessionFailure; resolved: boolean; retryText?: string; key: string }
   /** The agent's plan, updated in place; `removed` once the agent dropped it. */
-  | { kind: "plan"; entries: PlanEntry[]; removed: boolean; key: string; from?: Author }
-  | { kind: "files"; paths: string[]; complete: boolean; note?: string; key: string; from?: Author }
+  | { kind: "plan"; entries: PlanEntry[]; removed: boolean; key: string }
+  | { kind: "files"; paths: string[]; complete: boolean; note?: string; key: string }
   | {
       kind: "question";
       requestId: string;
@@ -44,11 +42,7 @@ export type Block =
       /** undefined = waiting for an answer */
       resolved?: { action: string; content?: Record<string, unknown> };
       key: string;
-      from?: Author;
     };
-
-export const sameAuthor = (a?: Author, b?: Author): boolean =>
-  (!a && !b) || (!!a && !!b && a.kind === b.kind && (a.kind === "human" ? a.name === (b as { name: string }).name : a.slug === (b as { slug: string }).slug));
 
 export function toBlocks(events: StoredChatEvent[]): Block[] {
   const root: Block[] = [];
@@ -68,15 +62,15 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
     switch (ev.type) {
       case "user_message":
         lastUserText = ev.text;
-        blocks.push({ kind: "user", text: ev.text, steered: ev.steered, attachments: ev.attachments, key: `e${ev.seq}`, from: ev.from, by: ev.by });
+        blocks.push({ kind: "user", text: ev.text, steered: ev.steered, attachments: ev.attachments, key: `e${ev.seq}`, by: ev.by });
         break;
       case "text":
-        if (last?.kind === "agent" && sameAuthor(last.from, ev.from)) last.text += ev.text;
-        else blocks.push({ kind: "agent", text: ev.text, key: `e${ev.seq}`, from: ev.from });
+        if (last?.kind === "agent") last.text += ev.text;
+        else blocks.push({ kind: "agent", text: ev.text, key: `e${ev.seq}` });
         break;
       case "thought":
-        if (last?.kind === "thought" && sameAuthor(last.from, ev.from)) last.text += ev.text;
-        else blocks.push({ kind: "thought", text: ev.text, key: `e${ev.seq}`, from: ev.from });
+        if (last?.kind === "thought") last.text += ev.text;
+        else blocks.push({ kind: "thought", text: ev.text, key: `e${ev.seq}` });
         break;
       case "tool_call": {
         const b: Extract<Block, { kind: "tool" }> = {
@@ -87,7 +81,6 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
           status: ev.status,
           compaction: ev.compaction,
           key: `e${ev.seq}`,
-          from: ev.from,
         };
         toolIndex.set(ev.callId, b);
         blocks.push(b);
@@ -110,7 +103,6 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
           task: ev.task,
           children: [],
           key: `e${ev.seq}`,
-          from: ev.from,
         };
         subIndex.set(ev.sessionId, b);
         root.push(b);
@@ -131,7 +123,6 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
           canStop: ev.canStop,
           state: "running",
           key: `e${ev.seq}`,
-          from: ev.from,
         };
         taskIndex.set(ev.taskId, b);
         blocks.push(b);
@@ -155,7 +146,6 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
           options: ev.options,
           resolved: undefined,
           key: `e${ev.seq}`,
-          from: ev.from,
         });
         break;
       case "permission_resolved": {
@@ -164,10 +154,10 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
         break;
       }
       case "error":
-        blocks.push({ kind: "error", text: ev.message, key: `e${ev.seq}`, from: ev.from });
+        blocks.push({ kind: "error", text: ev.message, key: `e${ev.seq}` });
         break;
       case "failure": {
-        const { type: _t, seq: _s, ts: _ts, from, ...failure } = ev;
+        const { type: _t, seq: _s, ts: _ts, ...failure } = ev;
         const existing = failIndex.get(failure.id);
         // The harness never says "resolved": a new revision replaces the
         // report in place, a later finished turn settles it.
@@ -176,7 +166,7 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
           existing.resolved = false;
           existing.retryText = lastUserText;
         } else if (!existing) {
-          const b: Extract<Block, { kind: "failure" }> = { kind: "failure", failure, resolved: false, retryText: lastUserText, key: `e${ev.seq}`, from };
+          const b: Extract<Block, { kind: "failure" }> = { kind: "failure", failure, resolved: false, retryText: lastUserText, key: `e${ev.seq}` };
           failIndex.set(failure.id, b);
           root.push(b);
         }
@@ -193,7 +183,7 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
         } else if (plan && !plan.removed) {
           plan.entries = ev.entries;
         } else {
-          plan = { kind: "plan", entries: ev.entries, removed: false, key: `e${ev.seq}`, from: ev.from };
+          plan = { kind: "plan", entries: ev.entries, removed: false, key: `e${ev.seq}` };
           root.push(plan);
         }
         break;
@@ -205,12 +195,11 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
             complete: ev.complete,
             ...(ev.uncertainty ? { note: ev.uncertainty } : {}),
             key: `e${ev.seq}`,
-            from: ev.from,
           });
         }
         break;
       case "elicitation_request": {
-        const b: Extract<Block, { kind: "question" }> = { kind: "question", requestId: ev.requestId, message: ev.message, fields: ev.fields, key: `e${ev.seq}`, from: ev.from };
+        const b: Extract<Block, { kind: "question" }> = { kind: "question", requestId: ev.requestId, message: ev.message, fields: ev.fields, key: `e${ev.seq}` };
         questionIndex.set(ev.requestId, b);
         root.push(b);
         break;
@@ -220,7 +209,7 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
         if (b) b.resolved = { action: ev.action, ...(ev.action === "accept" ? { content: ev.content } : {}) };
         break;
       }
-      // turn_start, usage, commands, config, auth render nothing here (see liveState).
+      // usage, commands, config, auth render nothing here (see liveState).
     }
   }
   return root;

@@ -1,24 +1,20 @@
-/** The composer: the message field with attachments, the / skill and @ mention menu, steering, and the channel poster's name. */
+/** The composer: the message field with attachments, the / skill menu, deck references and steering. */
 import { useEffect, useRef, useState } from "react";
 import type {
-  Agent,
   AgentCommand,
   Attachment,
-  Channel,
   ChatScope,
   SkillInfo,
 } from "../types";
 import { api, useApi } from "../api";
 import { Icon, useFeatures } from "../shared";
-import { Button, cn, IconButton, Notice, TextField } from "../ui";
-import { myName, setMyName, useSpeaker } from "./helpers";
+import { Button, cn, IconButton, Notice } from "../ui";
+import { useSpeaker } from "./helpers";
 
 export function Composer({
   id,
   busy,
   scope,
-  channel,
-  agentMap,
   commands = [],
   canSteer,
   account,
@@ -29,8 +25,6 @@ export function Composer({
   id: string;
   busy: boolean;
   scope?: ChatScope;
-  channel?: Channel;
-  agentMap?: Map<string, Agent>;
   /** The agent's own slash commands, offered next to the skills. */
   commands?: AgentCommand[];
   /** A running turn can take a message (steering) instead of blocking the composer. */
@@ -70,15 +64,12 @@ export function Composer({
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [sel, setSel] = useState(0);
   const [dismissed, setDismissed] = useState(false);
-  const [me, setMe] = useState(myName);
-  const [editingMe, setEditingMe] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  // Channels never block the humans: an agent that is busy is woken again
-  // when its turn ends. Ordinary chats take one message per turn — unless
-  // the agent takes steering, then a message goes into the running turn.
-  const steering = busy && !channel && !!canSteer;
-  const locked = busy && !channel && !canSteer;
+  // A chat takes one message per turn — unless the agent takes steering,
+  // then a message goes into the running turn.
+  const steering = busy && !!canSteer;
+  const locked = busy && !canSteer;
 
   // Skills the /-menu offers: all discovered ones, narrowed by the agent
   // member's allowlist when this is a agent session, plus the member's own
@@ -123,13 +114,7 @@ export function Composer({
     slashQuery !== undefined && !dismissed
       ? commands.filter((c) => c.name.toLowerCase().startsWith(slashQuery.toLowerCase()) && !skillNames.has(c.name.toLowerCase()))
       : [];
-  // Channels: "@partial" at the caret offers the members.
   const caret = taRef.current?.selectionStart ?? text.length;
-  const atMatch = channel && !dismissed ? /(^|\s)@([a-z0-9-]*)$/i.exec(text.slice(0, caret)) : null;
-  const mentionMatches =
-    atMatch && channel
-      ? channel.members.filter((m) => m.startsWith(atMatch[2].toLowerCase()) || (agentMap?.get(m)?.name ?? "").toLowerCase().startsWith(atMatch[2].toLowerCase()))
-      : [];
   // "presentation:partial" at the caret offers the decks; the token links in the message and tells the agent which deck.
   const features = useFeatures();
   const refMatch = !dismissed && features.presentations ? /(^|\s)presentation:([a-z0-9-]*)$/.exec(text.slice(0, caret)) : null;
@@ -154,20 +139,6 @@ export function Composer({
       pick: () => {
         setText(`/${c.name} `);
         setSel(0);
-      },
-    })),
-    ...mentionMatches.map((m) => ({
-      id: `@${m}`,
-      label: `${agentMap?.get(m)?.emoji ?? "🤖"} @${m}`,
-      hint: agentMap?.get(m)?.name,
-      pick: () => {
-        const before = text.slice(0, caret).replace(/@[a-z0-9-]*$/i, `@${m} `);
-        setText(before + text.slice(caret));
-        setSel(0);
-        requestAnimationFrame(() => {
-          const el = taRef.current;
-          if (el) el.selectionStart = el.selectionEnd = before.length;
-        });
       },
     })),
     ...deckMatches.map((d) => ({
@@ -197,7 +168,7 @@ export function Composer({
     setText("");
     setFiles([]);
     setProblem(null);
-    const body = { text: t, ...(attachments.length ? { attachments } : {}), ...(channel ? { from: me || "you" } : {}) };
+    const body = { text: t, ...(attachments.length ? { attachments } : {}) };
     const r = await (steering ? api.request("chats.steer", { id, body }) : api.request("chats.message", { id, body })).catch(() => null);
     if (r && !r.ok) {
       setProblem(r.error ?? `not sent (${r.status})`);
@@ -243,37 +214,6 @@ export function Composer({
           {uploading > 0 && <span className={FILE_CHIP}>uploading…</span>}
         </div>
       )}
-      {channel && (
-        <div className="composer-me flex basis-full items-center gap-1.5 px-1 pb-1 text-xs text-fg-2">
-          posting as{" "}
-          {editingMe ? (
-            <TextField
-              autoFocus
-              className="h-7 w-48 text-xs"
-              value={me}
-              placeholder="your name"
-              aria-label="your name"
-              onChange={(e) => setMe(e.target.value)}
-              onBlur={() => {
-                setMyName(me.trim());
-                setEditingMe(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === "Escape") (e.target as HTMLInputElement).blur();
-              }}
-            />
-          ) : (
-            <button
-              type="button"
-              className="me-name inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] font-semibold text-fg"
-              onClick={() => setEditingMe(true)}
-              title="change your name"
-            >
-              {me || "you"} <Icon name="edit" className="ms-sm" />
-            </button>
-          )}
-        </div>
-      )}
       {menuOpen && (
         <div className="skill-menu absolute inset-x-0 bottom-full z-5 mb-1.5 flex max-h-[46vh] flex-col overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-pop">
           {matches.map((s, i) => (
@@ -313,16 +253,8 @@ export function Composer({
           ref={taRef}
           value={text}
           className="max-h-[40vh] min-h-[44px] w-full min-w-0 flex-none resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1.5 py-2 font-sans text-md leading-[1.5] text-fg shadow-none outline-none [field-sizing:content] placeholder:text-fg-2"
-          placeholder={
-            channel
-              ? locked ? "the agents are working…" : "Message the channel…"
-              : locked
-                ? `${name} is working…`
-                : steering
-                  ? `Add to what ${name} is doing…`
-                  : `Message ${name}…`
-          }
-          title={`${channel ? "Enter to send · Shift+Enter for a newline · @ mentions an agent · / for skills · drop or paste files" : "Enter to send · Shift+Enter for a newline · / for skills · drop or paste files"}${account ? `\nruns as ${account}` : ""}`}
+          placeholder={locked ? `${name} is working…` : steering ? `Add to what ${name} is doing…` : `Message ${name}…`}
+          title={`Enter to send · Shift+Enter for a newline · / for skills · drop or paste files${account ? `\nruns as ${account}` : ""}`}
           rows={Math.min(6, Math.max(1, text.split("\n").length))}
           onChange={(e) => {
             setText(e.target.value);

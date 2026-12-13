@@ -187,7 +187,6 @@ body.kw-resizing iframe { pointer-events: none; }
 .runs-screen { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
 .agents-screen { grid-template-columns: 240px minmax(0, 1fr); }
 .agents-screen.has-knowledge { grid-template-columns: 240px minmax(0, 1fr) var(--kside-w, 460px); }
-.channels-screen { grid-template-columns: 280px minmax(0, 1fr); }
 
 .runs-side {
   position: sticky;
@@ -250,7 +249,6 @@ body.kw-resizing iframe { pointer-events: none; }
 
 /* The rail is the roster, the list has the sessions: the screens' own copies step aside. */
 .col-chat .agents-screen > aside.runs-side:first-child,
-.col-chat .channels-screen > aside.runs-side:first-child,
 .col-chat .knowledge-side,
 .col-chat .kside-reopen { display: none; }
 

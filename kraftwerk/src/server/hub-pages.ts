@@ -3,7 +3,6 @@ import type http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import type { AgentSummary } from "../core/agents.js";
-import type { ChannelSummary } from "../core/channels.js";
 import { configAt } from "../config.js";
 import { discoverWorkspaces, listWorkspaceRecords, recordSlug, tildify } from "../core/instances.js";
 import { logoSvg } from "../core/logo.js";
@@ -76,7 +75,7 @@ const HUB_STYLE =
   `.group{display:flex;align-items:center;gap:6px;padding:12px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--text2)}.group:first-child{padding-top:6px}` +
   `.group b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
   `.row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;color:inherit;text-decoration:none;cursor:pointer}.row[aria-selected=true]{background:var(--s2)}` +
-  `.mark{flex:none;width:24px;text-align:center;font-size:18px;line-height:1}.mark.hash{color:var(--text2);font-weight:600}` +
+  `.mark{flex:none;width:24px;text-align:center;font-size:18px;line-height:1}` +
   `.tile{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c);color:#fff;font-weight:650;font-size:12px;line-height:1}` +
   `.txt{flex:1;min-width:0;display:flex;flex-direction:column}.name{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
   `.desc{font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}` +
@@ -100,7 +99,7 @@ const HUB_STYLE =
  * The hub page: a search over a small dashboard.
  *
  * - The search, after the ⌘K palette (web/src/search.tsx): the workspaces
- *   and each one's agents, projects and channels. A query is matched as the
+ *   and each one's agents and projects. A query is matched as the
  *   palette does — every word has to be in the hit's name, slug,
  *   description, kind or workspace name — and the hits come in workspace
  *   groups, ranked by where the first word lands; while one is typed the
@@ -217,7 +216,6 @@ D.forEach((ws, i) => {
   hits.push({ ws, i, kind: "workspace", name: ws.name, sub: [ws.slug, ws.folder].filter(Boolean).join(" · "), own: [ws.slug || "", ws.folder || "", "workspace"], path: "" });
   for (const a of ws.agents) hits.push({ ws, i, kind: "agent", name: a.name, sub: a.description, mark: a.emoji, own: [a.slug, a.description || "", a.group || "", "agent"], path: "#/agents/" + enc(a.slug) });
   for (const p of ws.projects) hits.push({ ws, i, kind: "project", name: p.title, sub: p.goal || (p.status !== "active" ? p.status : ""), mark: MARK[p.status] || "📁", own: [p.slug, p.goal || "", p.status, "project"], path: "#/projects/" + enc(p.slug) });
-  for (const c of ws.channels) hits.push({ ws, i, kind: "channel", name: c.name, sub: c.purpose, mark: "#", own: [c.slug, c.purpose || "", "channel"], path: "#/channels/" + enc(c.slug) });
 });
 // What this browser remembers: since when it looks (base), which feed rows were opened at which state (seen), what was put away (hidden: its "since", so it is back when it moves).
 const STORE = "kraftwerk.hub";
@@ -401,7 +399,7 @@ const render = () => {
     a.target = "_blank";
     a.rel = "noopener";
     if (h.kind === "workspace") a.append(tile(h.ws));
-    else { const m = el("span", h.kind === "channel" ? "mark hash" : "mark", h.mark || "•"); m.setAttribute("aria-hidden", "true"); a.append(m); }
+    else { const m = el("span", "mark", h.mark || "•"); m.setAttribute("aria-hidden", "true"); a.append(m); }
     const txt = el("span", "txt"), n = numbers(h.ws);
     // On the board a workspace says what goes on in it; among search hits, where it is.
     const sub = grouped || h.kind !== "workspace" ? h.sub : !h.ws.live ? h.sub : n.working ? "working now" : n.at ? (ago(n.at) === "now" ? "just now" : ago(n.at) + " ago") : "no chats yet";
@@ -425,7 +423,7 @@ const render = () => {
     li.append(a);
     list.append(li);
   });
-  if (!shown.length) list.append(el("li", "empty", grouped ? "no workspace, agent, project or channel matches “" + q.value.trim() + "”" : only ? "No workspace has anything " + LABEL[only] + "." : D.length ? "No workspace is running." : "No workspace yet. Run kraftwerk ui in a workspace folder."));
+  if (!shown.length) list.append(el("li", "empty", grouped ? "no workspace, agent or project matches “" + q.value.trim() + "”" : only ? "No workspace has anything " + LABEL[only] + "." : D.length ? "No workspace is running." : "No workspace yet. Run kraftwerk ui in a workspace folder."));
   const stopped = D.filter((w) => !w.live).length;
   if (!grouped && !only && stopped) list.append(fold((unfolded ? "▾ hide the " : "▸ ") + stopped + " not running", () => { unfolded = !unfolded; render(); }));
   list.scrollTop = at;
@@ -1055,15 +1053,14 @@ interface HubEntry {
   folder?: string;
   live: boolean;
   agents: AgentSummary[];
-  channels: ChannelSummary[];
   projects: ProjectHit[];
 }
 
 /**
  * The page at a daemon's own address: the way in to everything on this
  * machine. A search field (focused, so typing starts at once) over the
- * workspaces and, as in the ⌘K palette, each one's agents, projects and
- * channels (from the workspace registry, where every instance records them).
+ * workspaces and, as in the ⌘K palette, each one's agents and projects
+ * (from the workspace registry, where every instance records them).
  * A workspace links to <slug>.localhost on this machine, to the path form on
  * the address a paired device used (it cannot resolve <slug>.localhost).
  * This machine's own browser also sees the folders and the workspaces that
@@ -1096,7 +1093,7 @@ export async function hubPage(req: http.IncomingMessage, res: Res, open: OpenWor
   // This machine's own browser: the folders, and what is not running.
   const mine = local && trust.kind === "local";
   const records = new Map((await listWorkspaceRecords().catch(() => [])).map((r) => [r.root, r]));
-  const found = (root: string) => ({ agents: records.get(root)?.agents ?? [], channels: records.get(root)?.channels ?? [], projects: records.get(root)?.projects ?? [] });
+  const found = (root: string) => ({ agents: records.get(root)?.agents ?? [], projects: records.get(root)?.projects ?? [] });
   // kraftwerk.yml `color` when it is a plain hex colour, else the one derived from the folder — as in the web UI.
   const colorOf = (color: string | undefined, root: string) => (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color ?? "") ? color! : `hsl(${hubHue(root)} 58% 46%)`);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
@@ -1137,7 +1134,7 @@ export async function hubPage(req: http.IncomingMessage, res: Res, open: OpenWor
   const suggestParent = tildify(latest ? path.dirname(latest.root) : path.join(os.homedir(), "kraftwerk"));
   send(
     `<div class="panel top"><div class="bar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>` +
-      `<input id="q" type="search" placeholder="jump to a workspace, agent, project or channel…" aria-label="search" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus><kbd>esc</kbd></div></div>` +
+      `<input id="q" type="search" placeholder="jump to a workspace, agent or project…" aria-label="search" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus><kbd>esc</kbd></div></div>` +
       (mine
         ? `<form class="panel create" id="create" hidden data-parent="${suggestParent.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}"><div class="head">New workspace</div>` +
           `<label>Name<input name="name" placeholder="e.g. Team Marketing" autocomplete="off" required></label>` +
@@ -1146,7 +1143,7 @@ export async function hubPage(req: http.IncomingMessage, res: Res, open: OpenWor
           `<div class="row2"><p id="cerr" role="alert"></p><button type="button" class="do" id="ccancel">cancel</button><button class="do yes">create and start</button></div></form>`
         : "") +
       `<div class="stats" id="stats" aria-label="what is going on, in numbers"></div>` +
-      `<div class="cols" id="cols"><section class="panel"><div class="head" id="lhead">Workspaces</div><ul id="list" role="listbox" aria-label="workspaces, agents, projects and channels"></ul>` +
+      `<div class="cols" id="cols"><section class="panel"><div class="head" id="lhead">Workspaces</div><ul id="list" role="listbox" aria-label="workspaces, agents and projects"></ul>` +
       `<div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span class="wide"><kbd>tab</kbd> other column</span><span class="wide"><kbd>→</kbd> only this one</span><span id="status" role="status"></span></div></section>` +
       `<div class="side" id="side"><button type="button" class="chip" id="scope" title="show every workspace again" hidden></button>` +
       `<section class="panel need" id="need" aria-label="what needs you" hidden><div class="head"><span>Needs you</span><span class="live" id="nlive"></span></div><ul id="wait"></ul></section>` +

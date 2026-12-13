@@ -495,12 +495,10 @@ export async function deleteProject(slug: string): Promise<void> {
  * every link with how to reach it, and how to keep the project current.
  * `actor` is stamped on log entries the agent writes.
  */
-export async function projectContext(slug: string, actor: string, opts: { member?: boolean } = {}): Promise<string> {
+export async function projectContext(slug: string, actor: string): Promise<string> {
   const p = await getProject(slug).catch(() => null);
   if (!p) {
-    return opts.member
-      ? `This channel belongs to project "${slug}", but its folder under the projects root is missing (or projects are switched off in this workspace). Tell the humans.`
-      : `You were opened for project "${slug}", but its folder under the projects root is missing (or projects are switched off in this workspace). Tell the user and ask how to proceed.`;
+    return `You were opened for project "${slug}", but its folder under the projects root is missing (or projects are switched off in this workspace). Tell the user and ask how to proceed.`;
   }
   const linkLines = (kind: LinkKind, describe: (l: LinkState) => string): string =>
     p.links[kind].map((l) => (l.found ? describe(l) : `- ${l.slug} (configured but not found in this workspace — tell the user if you need it)`)).join("\n");
@@ -523,15 +521,10 @@ export async function projectContext(slug: string, actor: string, opts: { member
     entityBlock(EVENTS, p.events, "Events", "Dates of this project (reference one as event:<slug>):"),
   ]);
   const sections = [
-    (opts.member
-      ? `## Project: ${p.title}\nThis channel works in the project "${p.title}" (status ${p.status}) of this kraftwerk workspace. ` +
-        `Goal: ${p.goal || "(no goal written yet)"}\n` +
-        `The project folder is ${p.path} (project.yml, brief.md, state.md, log.md); your working directory is the workspace root, ` +
-        `so every linked folder below is reachable by path. Keep your role, but work towards this goal with what the project has gathered, and keep its files current.`
-      : `You are the assistant of the project "${p.title}" in this kraftwerk workspace. Status: ${p.status}.\n` +
-        `Goal: ${p.goal || "(no goal written yet — ask the user what the project is for)"}\n` +
-        `The project folder is ${p.path} (project.yml, brief.md, state.md, log.md); your working directory is the workspace root, ` +
-        `so every linked folder below is reachable by path. Work towards the goal, use what the project has gathered, and keep its files current.`),
+    `You are the assistant of the project "${p.title}" in this kraftwerk workspace. Status: ${p.status}.\n` +
+      `Goal: ${p.goal || "(no goal written yet — ask the user what the project is for)"}\n` +
+      `The project folder is ${p.path} (project.yml, brief.md, state.md, log.md); your working directory is the workspace root, ` +
+      `so every linked folder below is reachable by path. Work towards the goal, use what the project has gathered, and keep its files current.`,
     `## Brief\n${p.brief.trim() || "(no brief yet — ask the user what done looks like and write brief.md together)"}`,
     `## Current state\n${p.state.trim() || "(nothing recorded yet)"}`,
     p.records.length > 0

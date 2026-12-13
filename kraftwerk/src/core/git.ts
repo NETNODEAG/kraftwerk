@@ -10,7 +10,7 @@ import { readIdentity } from "./identity.js";
 
 /**
  * Workspace git sync. Several people run kraftwerk against one git repo, so
- * knowledge, agents, skills, channels and workflows travel between them like
+ * knowledge, agents, skills and workflows travel between them like
  * any other tracked file. The inspector shows what changed, lets a human pick files and
  * commit them, and pushes on request.
  *
@@ -405,7 +405,7 @@ interface Scope {
 
 /**
  * The roots that may be committed, as repo-relative paths: the workflows,
- * knowledge, agents, skills, channels, vibeables, projects and files roots this project
+ * knowledge, agents, skills, vibeables, projects and files roots this project
  * declares, plus kraftwerk.yml and the project README. The output directory
  * is excluded even when it lives inside one of them.
  */
@@ -430,8 +430,6 @@ function scopeFor({ project, repoRoot }: Repo): Scope {
     path.resolve(project.root, project.config.knowledge ?? "knowledge"),
     path.resolve(project.root, project.config.agents ?? "agents"),
     path.resolve(project.root, project.config.skills ?? "skills"),
-    // Channels have no configurable root: channels/ under the project.
-    path.resolve(project.root, "channels"),
     // Vibeables are the workspace's own apps: versioned with it, unlike clones.
     vibeablesRootFor(project),
     // Projects too: briefs, state and logs are the workspace's own record.

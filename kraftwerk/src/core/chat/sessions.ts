@@ -1,22 +1,19 @@
 import { promises as fs } from "node:fs";
 import { workspaceRoot } from "../context.js";
 import { safeRunDir } from "../runs.js";
-import { getAgent } from "../agents.js";
 import { resolveVibeable } from "../vibeables.js";
 import { announcedOptions, deleteAgentSession, listAgentSessions } from "./acp.js";
 import { listPiModels, piOptions } from "./pi.js";
 import { chatHref, pushNotification } from "../notifications.js";
 import type { Attachment, ChatActivity, ChatAgentId, ChatMeta, ConfigOption, ChatPerson, ChatScope, ElicitationAnswer, StoredChatEvent, TurnOrigin } from "./types.js";
 import type { PromptFile } from "./backend.js";
-import { type Channel } from "../channels.js";
 import { moveToTrash } from "../trash.js";
 import { removeSessionTemp } from "../temp.js";
 import { attachmentPath, copyChatFiles, listChatMetas, newChatId, readMetaAt, safeChatDir, writeMeta } from "./store.js";
 import { watchTurn } from "./things.js";
-import { postChannelMessage } from "./channel-turns.js";
 import { expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
-import { MAIN, type Seat, chatLabel, chatStates, dropBackend, dropSeat, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, mainSeat, newSeat, ownerLabel, routineRef, titleFromMessage } from "./state.js";
+import { MAIN, chatLabel, chatStates, dropBackend, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, newState, ownerLabel, routineRef, titleFromMessage } from "./state.js";
 import { currentPerson } from "../person.js";
 import { changed } from "../changes.js";
 export { agentFilesContext, agentJournalContext, agentVibeablesContext, vibeableContext } from "./context.js";
@@ -25,8 +22,8 @@ export { disposeAllBackends, disposeWorkspaceBackends } from "./state.js";
 /**
  * Chats: what the API does with them — create, post, steer, answer, fork,
  * rename, delete, subscribe. The pieces live beside it: the live state and
- * its events (state.ts), the context an agent is given (context.ts), its
- * process (seats.ts) and channel turns (channel-turns.ts).
+ * its events (state.ts), the context an agent is given (context.ts) and its
+ * process (seats.ts).
  */
 
 /* ---------- public API (used by server.ts) ---------- */
@@ -93,17 +90,7 @@ export async function createChat(opts: {
     updatedAt: now,
   };
   await writeMeta(meta);
-  chatStates().set(meta.id, {
-    meta,
-    events: [],
-    subscribers: new Set(),
-    seats: new Map(),
-    pendingPermissions: new Map(),
-    pendingElicitations: new Map(),
-    pendingSeat: new Map(),
-    pendingInfo: new Map(),
-    writeChain: Promise.resolve(),
-  });
+  chatStates().set(meta.id, newState(meta));
   return meta;
 }
 
@@ -114,11 +101,11 @@ export function chatAwaitingApproval(id: string): boolean {
 
 /** What started the turn that runs in this chat, where that was not a person's plain message; nothing once it ended (live state only). */
 export function turnOrigin(id: string): TurnOrigin | undefined {
-  const seat = chatStates().get(id)?.seats.get(MAIN);
+  const seat = chatStates().get(id)?.seat;
   return seat?.busy ? seat.origin : undefined;
 }
 
-/** A request in a chat that waits for a human: an approval or a question, with the seat (agent) that raised it. */
+/** A request in a chat that waits for a human: an approval or a question. */
 export interface WaitingRequest {
   requestId: string;
   kind: "approval" | "question";
@@ -127,8 +114,6 @@ export interface WaitingRequest {
   /** An approval's choices (allow once, always, reject, ...), as the agent offered them. */
   options?: Array<{ optionId: string; name: string; kind?: string }>;
   meta: ChatMeta;
-  /** The seat that asked: MAIN in an ordinary chat, the agent slug in a channel. */
-  seat: string;
 }
 
 /** Every request waiting for a human, across the chats in memory. */
@@ -136,7 +121,7 @@ export function waitingRequests(): WaitingRequest[] {
   const out: WaitingRequest[] = [];
   for (const state of chatStates().values()) {
     for (const [requestId, info] of state.pendingInfo) {
-      out.push({ requestId, ...info, meta: state.meta, seat: state.pendingSeat.get(requestId) ?? MAIN });
+      out.push({ requestId, ...info, meta: state.meta });
     }
   }
   return out;
@@ -150,23 +135,21 @@ export interface AgentActivity {
 }
 
 /**
- * Live work per agent slug, from the chats in memory: where its seat is
+ * Live work per agent slug, from the chats in memory: where its session is
  * mid-turn (working) and where it raised a permission request or a
- * question nobody answered yet (waiting). Agent sessions and channel seats
- * alike; plain and project chats have no agent and are left out.
+ * question nobody answered yet (waiting). Plain and project chats have no
+ * agent and are left out.
  */
 export function agentActivity(): Map<string, { working: AgentActivity[]; waiting: AgentActivity[] }> {
   const out = new Map<string, { working: AgentActivity[]; waiting: AgentActivity[] }>();
   const of = (slug: string) => out.get(slug) ?? out.set(slug, { working: [], waiting: [] }).get(slug)!;
   for (const state of chatStates().values()) {
-    const { meta } = state;
-    for (const seat of state.seats.values()) {
-      const slug = meta.scope.kind === "agent" ? meta.scope.slug : meta.scope.kind === "channel" ? seat.key : undefined;
-      if (!slug) continue;
-      const item = { chatId: meta.id, title: meta.title };
-      if (seat.busy) of(slug).working.push({ ...item, ...(seat.busySince ? { since: seat.busySince } : {}) });
-      if ([...state.pendingSeat.values()].includes(seat.key)) of(slug).waiting.push(item);
-    }
+    const { meta, seat } = state;
+    if (meta.scope.kind !== "agent") continue;
+    const slug = meta.scope.slug;
+    const item = { chatId: meta.id, title: meta.title };
+    if (seat.busy) of(slug).working.push({ ...item, ...(seat.busySince ? { since: seat.busySince } : {}) });
+    if (state.pendingInfo.size > 0) of(slug).waiting.push(item);
   }
   return out;
 }
@@ -212,14 +195,13 @@ const promptFiles = (id: string, attachments: Attachment[] = []): PromptFile[] =
 export async function postMessage(
   id: string,
   text: string,
-  opts: { from?: string; attachments?: Attachment[]; by?: ChatPerson; /** A routine sends it (its schedule, its "run now"): the turn is the routine's (`TurnOrigin`). */ routine?: boolean } = {}
+  opts: { attachments?: Attachment[]; by?: ChatPerson; /** A routine sends it (its schedule, its "run now"): the turn is the routine's (`TurnOrigin`). */ routine?: boolean } = {}
 ): Promise<{ error?: string }> {
   const state = await loadState(id);
   if (!state) return { error: "not found" };
   const attachments = opts.attachments?.length ? opts.attachments : undefined;
   const by = opts.by ?? (await localPerson());
-  if (state.meta.scope.kind === "channel") return postChannelMessage(state, state.meta.scope.slug, text, opts.from, attachments, by);
-  const seat = mainSeat(state);
+  const { seat } = state;
   if (seat.busy) return { error: "agent is still working — wait for the turn to finish" };
 
   seat.busy = true;
@@ -233,7 +215,7 @@ export async function postMessage(
   }
   const turnStart = emit(state, { type: "user_message", text, ...(attachments ? { attachments } : {}), by }).seq;
   // What the agent makes or changes while it works is linked to the chat (things.ts).
-  const watch = watchTurn(state, seat, turnStart);
+  const watch = watchTurn(state, turnStart);
 
   // The turn runs in the background; the HTTP request returns immediately
   // and the browser follows along on the SSE stream.
@@ -247,8 +229,8 @@ export async function postMessage(
         seat.origin = { ...seat.origin, skill };
         changed();
       }
-      const backend = await ensureBackend(state, seat);
-      const context = seat.needsContext ? await scopeContext(state.meta, seat) : "";
+      const backend = await ensureBackend(state);
+      const context = seat.needsContext ? await scopeContext(state.meta) : "";
       seat.needsContext = false;
       const promptText = context ? `<context>\n${context}\n</context>\n\n${body}` : body;
       const { stopReason, failure } = await backend.prompt(promptText, promptFiles(id, attachments));
@@ -267,7 +249,7 @@ export async function postMessage(
         );
         void pushNotification({
           kind: failed ? "routine_failed" : "routine_done",
-          title: `${await ownerLabel(state.meta, MAIN)} · ${chatLabel(state.meta)} ${failed ? "ended with an error" : "finished"}`,
+          title: `${await ownerLabel(state.meta)} · ${chatLabel(state.meta)} ${failed ? "ended with an error" : "finished"}`,
           body: failed ? lastEventText(state, turnStart, "error") : lastEventText(state, turnStart, "text"),
           href: chatHref(state.meta),
           ...(failed ? { diagnose: routineRef(state.meta) } : {}),
@@ -279,7 +261,7 @@ export async function postMessage(
       if (isUnattended(state.meta.scope)) {
         void pushNotification({
           kind: "routine_failed",
-          title: `${await ownerLabel(state.meta, MAIN)} · ${chatLabel(state.meta)} failed`,
+          title: `${await ownerLabel(state.meta)} · ${chatLabel(state.meta)} failed`,
           body: (err as Error).message,
           href: chatHref(state.meta),
           diagnose: routineRef(state.meta),
@@ -287,7 +269,7 @@ export async function postMessage(
       }
       // A failed turn may mean a dead subprocess; drop it so the next
       // message spawns a fresh agent (thread history stays on disk).
-      forgetFailedResume(state, seat);
+      forgetFailedResume(state);
       dropBackend(state);
     } finally {
       seat.busy = false;
@@ -296,79 +278,6 @@ export async function postMessage(
     }
   })();
   return {};
-}
-
-/* ---------- channels ---------- */
-
-/** The chat that holds a channel's transcript; created on first use. */
-export async function ensureChannelChat(channel: Channel): Promise<ChatMeta> {
-  const metas = await listChatMetas();
-  const existing = metas.find((m) => m.scope.kind === "channel" && m.scope.slug === channel.slug);
-  if (existing) return chatStates().get(existing.id)?.meta ?? existing;
-  const meta = await createChat({ agent: "claude", scope: { kind: "channel", slug: channel.slug }, title: channel.name });
-  if (channel.project) {
-    meta.project = channel.project;
-    await writeMeta(meta);
-  }
-  return meta;
-}
-
-/**
- * "Add a coworker": the chat becomes the channel's transcript.
- *
- * From an agent session, the agent keeps its process and memory — it has
- * seen every message so far — and learns the channel rules with its next
- * prompt. From a project chat, the project assistant has no agent identity
- * to keep, so its process goes; the members join with the whole transcript
- * (a fresh seat starts at seq 0) and the project's context, and the chat
- * stays listed under the project through meta.project.
- */
-export async function convertChatToChannel(chatId: string, channel: Channel): Promise<{ error?: string; meta?: ChatMeta }> {
-  const state = await loadState(chatId);
-  if (!state) return { error: "chat not found" };
-  const scope = state.meta.scope;
-  if (scope.kind !== "agent" && scope.kind !== "project") return { error: "only an agent session or a project chat can become a channel" };
-  if (scope.kind === "agent" && !channel.members.includes(scope.slug)) return { error: `the channel must include @${scope.slug}` };
-  if (isBusy(state)) return { error: "agent is still working — wait for the turn to finish" };
-  if (scope.kind === "project") {
-    if (channel.project !== scope.slug) return { error: `the channel must belong to project "${scope.slug}"` };
-    dropBackend(state);
-    state.seats.delete(MAIN);
-    if (state.meta.sessions?.[MAIN]) {
-      const { [MAIN]: _gone, ...rest } = state.meta.sessions;
-      state.meta.sessions = rest;
-    }
-    state.meta.project = scope.slug;
-  } else {
-    const main = state.seats.get(MAIN);
-    state.seats.delete(MAIN);
-    const seat = main ?? newSeat(scope.slug, state.meta.agent);
-    seat.key = scope.slug;
-    seat.needsContext = true;
-    seat.seenSeq = state.events[state.events.length - 1]?.seq ?? 0;
-    state.seats.set(scope.slug, seat);
-    if (state.meta.sessions?.[MAIN]) {
-      const { [MAIN]: session, ...rest } = state.meta.sessions;
-      state.meta.sessions = { ...rest, [scope.slug]: session };
-    }
-  }
-  state.meta.scope = { kind: "channel", slug: channel.slug };
-  state.meta.title = channel.name;
-  state.meta.updatedAt = new Date().toISOString();
-  await writeMeta(state.meta);
-  return { meta: state.meta };
-}
-
-/** Members left the channel: their processes go, the transcript stays. */
-export async function dropChannelSeats(chatId: string, keep: string[]): Promise<void> {
-  const state = chatStates().get(chatId);
-  if (!state) return;
-  for (const [key, seat] of state.seats) {
-    if (!keep.includes(key)) {
-      dropSeat(seat);
-      state.seats.delete(key);
-    }
-  }
 }
 
 /**
@@ -409,7 +318,7 @@ export async function setChatVibeable(
   dropBackend(state);
   // The agent's session belongs to the old folder: start over there.
   delete state.meta.sessions;
-  for (const seat of state.seats.values()) seat.needsContext = true;
+  state.seat.needsContext = true;
   await writeMeta(state.meta);
   return { meta: state.meta };
 }
@@ -426,15 +335,13 @@ export async function forkChat(id: string, by?: ChatPerson): Promise<{ error?: s
   const state = await loadState(id);
   if (!state) return { error: "not found", status: 404 };
   const { meta } = state;
-  if (meta.scope.kind === "channel") return { error: "a channel cannot be forked", status: 409 };
   if (meta.agent === "pi") return { error: "pi chats have no session to fork", status: 409 };
   if (meta.agent === "codex" || meta.agent === "antigravity") return { error: `fork is not supported by ${meta.agent}`, status: 409 };
   if (!meta.sessions?.[MAIN]) return { error: "nothing to fork yet — the agent has not answered in this chat", status: 409 };
   if (isBusy(state)) return { error: "agent is still working — wait for the turn to finish", status: 409 };
-  const seat = mainSeat(state);
   let forked: string;
   try {
-    const backend = await ensureBackend(state, seat);
+    const backend = await ensureBackend(state);
     if (!backend.fork) return { error: `${meta.agent} cannot fork sessions`, status: 409 };
     forked = await backend.fork();
   } catch (err) {
@@ -467,7 +374,7 @@ export async function resetSession(id: string): Promise<{ error?: string; status
   if (isBusy(state)) return { error: "agent is still working — wait for the turn to finish", status: 409 };
   dropBackend(state);
   delete state.meta.sessions;
-  for (const seat of state.seats.values()) seat.needsContext = true;
+  state.seat.needsContext = true;
   state.meta.updatedAt = new Date().toISOString();
   await writeMeta(state.meta);
   emit(state, { type: "error", message: "session reset — the next message starts a fresh one, with the conversation so far as context" });
@@ -491,8 +398,7 @@ export async function answerElicitation(id: string, requestId: string, answer: E
 export async function steerChat(id: string, text: string, attachments?: Attachment[], by?: ChatPerson): Promise<{ error?: string }> {
   const state = await loadState(id);
   if (!state) return { error: "not found" };
-  if (state.meta.scope.kind === "channel") return { error: "channels take messages, not steering — @mention the agent" };
-  const seat = mainSeat(state);
+  const { seat } = state;
   const files = attachments?.length ? attachments : undefined;
   const person = by ?? (await localPerson());
   if (!seat.busy || !seat.backend?.steer) return postMessage(id, text, { attachments: files, by: person });
@@ -510,7 +416,7 @@ export async function steerChat(id: string, text: string, attachments?: Attachme
 export async function stopChatTask(id: string, taskId: string): Promise<{ error?: string }> {
   const state = await loadState(id);
   if (!state) return { error: "not found" };
-  const backend = [...state.seats.values()].find((s) => s.backend?.stopTask)?.backend;
+  const backend = state.seat.backend;
   if (!backend?.stopTask) return { error: "no running agent to stop the task on" };
   try {
     await backend.stopTask(taskId);
@@ -524,8 +430,7 @@ export async function stopChatTask(id: string, taskId: string): Promise<{ error?
 export async function setChatConfig(id: string, configId: string, value: string | boolean): Promise<{ error?: string }> {
   const state = await loadState(id);
   if (!state) return { error: "not found" };
-  const seat = mainSeat(state);
-  const backend = seat.backend;
+  const backend = state.seat.backend;
   if (!backend) return pendConfig(state, configId, value);
   if (!backend.setConfig) return { error: "this agent does not take settings" };
   try {
@@ -543,7 +448,7 @@ export async function setChatConfig(id: string, configId: string, value: string 
  * the agent announced before, with a value it offered, is kept.
  */
 async function pendConfig(state: NonNullable<Awaited<ReturnType<typeof loadState>>>, configId: string, value: string | boolean): Promise<{ error?: string }> {
-  const last = [...state.events].reverse().find((e) => e.type === "config" && !e.from);
+  const last = [...state.events].reverse().find((e) => e.type === "config");
   const options = last?.type === "config" ? last.options : [];
   const option = options.find((o) => o.id === configId);
   if (!option) return { error: "the agent is not running and has not announced this setting yet — send a message first" };
@@ -618,8 +523,8 @@ export async function renameChat(id: string, title: unknown): Promise<{ meta?: C
 /**
  * File an agent's chat under a project, or under none (`null`). The chat is
  * then listed with the project, and the agent reads the project's context
- * with its next message. Project chats and channels belong where
- * their scope says and cannot move; the caller checks that the project exists.
+ * with its next message. Other chats belong where their scope says and
+ * cannot move; the caller checks that the project exists.
  */
 export async function setChatProject(id: string, project: string | null): Promise<{ meta?: ChatMeta; error?: string; status?: number }> {
   const state = await loadState(id);
@@ -627,7 +532,7 @@ export async function setChatProject(id: string, project: string | null): Promis
   if (state.meta.scope.kind !== "agent") return { error: "only an agent's chat can be filed under a project", status: 409 };
   if (project) state.meta.project = project;
   else delete state.meta.project;
-  for (const seat of state.seats.values()) seat.needsContext = true;
+  state.seat.needsContext = true;
   await writeMeta(state.meta);
   return { meta: state.meta };
 }
@@ -648,31 +553,17 @@ export async function deleteChat(id: string): Promise<{ error?: string }> {
 /** The agents' own transcripts of a chat folder (one in the trash), deleted for good. Best effort. */
 export async function purgeChatTranscripts(dir: string): Promise<void> {
   const meta = await readMetaAt(dir);
-  const cwd = await effectiveCwd(meta);
-  for (const [seatKey, sessionId] of Object.entries(meta.sessions ?? {})) {
-    const harness = seatKey === MAIN ? meta.agent : (await getAgent(seatKey).catch(() => null))?.harness;
-    if (harness && harness !== "pi") await deleteAgentSession(harness, cwd, sessionId).catch(() => {});
-  }
+  const sessionId = meta.sessions?.[MAIN];
+  if (sessionId && meta.agent !== "pi") await deleteAgentSession(meta.agent, await effectiveCwd(meta), sessionId).catch(() => {});
 }
 
-/**
- * Interrupt the agent's turn — in a channel, one agent's (`agent` = its
- * slug) or every agent's. Whatever the agent was waiting on from a human
- * is dismissed, and an agent queued to run again when its turn ends is
- * not woken after all.
- */
-export async function cancelChat(id: string, agent?: string): Promise<{ error?: string }> {
+/** Interrupt the agent's turn. Whatever the agent was waiting on from a human is dismissed. */
+export async function cancelChat(id: string): Promise<{ error?: string }> {
   const state = await loadState(id);
   if (!state) return { error: "not found" };
-  const seats = agent ? [state.seats.get(agent)].filter((s): s is Seat => !!s) : [...state.seats.values()];
-  if (agent && seats.length === 0) return { error: `@${agent} is not running in this chat` };
-  const mine = (requestId: string) => !agent || state.pendingSeat.get(requestId) === agent;
-  for (const [requestId, resolve] of state.pendingPermissions) if (mine(requestId)) resolve(null);
-  for (const [requestId, resolve] of state.pendingElicitations) if (mine(requestId)) resolve({ action: "cancel" });
-  for (const seat of seats) {
-    seat.wake = null;
-    seat.backend?.cancel();
-  }
+  for (const resolve of state.pendingPermissions.values()) resolve(null);
+  for (const resolve of state.pendingElicitations.values()) resolve({ action: "cancel" });
+  state.seat.backend?.cancel();
   return {};
 }
 

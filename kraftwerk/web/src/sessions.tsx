@@ -57,14 +57,14 @@ export function ChatNameInput({ name, className, onDone }: { name: string; class
   );
 }
 
-/** The title a session shows: its own, a channel's name, or the fallback. */
-export const sessionTitle = (c: Session, fallback: string): string => (c.scope.kind === "channel" ? c.title || `#${c.scope.slug}` : c.title || fallback);
+/** The title a session shows: its own, or the fallback. */
+export const sessionTitle = (c: Session, fallback: string): string => c.title || fallback;
 
 /**
  * The open session's name next to the title of the space it belongs to
  * ("Project / Session ▾"), where the tab strip used to name it: the menu
- * renames or deletes it, and the chat's own actions (add coworker, file
- * under a project) render after it (`StripEnd`).
+ * renames or deletes it, and the chat's own actions (file under a
+ * project) render after it (`StripEnd`).
  */
 export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fallbackTitle: string; backHref: string }) {
   const data = useApi("chats.list", {}, { refresh: id });
@@ -103,7 +103,6 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
             >
               {/* The chat's window: what its agent is doing, a check when it is through, the bubble dimmed at rest. */}
               {c && <LiveSignal glyph="chats" state={chatSignal(c)} rest="idle" size={24} title={chatSignalTitle(c)} label={chatSignalTitle(c)} />}
-              {c?.scope.kind === "channel" && <Icon name="forum" className="ms-sm text-fg-2" />}
               <span className="truncate">{title || "…"}</span>
               <Icon name="expand_more" className="ms-sm flex-none text-fg-2" />
             </button>

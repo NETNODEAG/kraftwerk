@@ -12,15 +12,13 @@ import { boardsContext, taskContext } from "../boards.js";
 import { presentationsContext } from "../presentations/index.js";
 import { unattendedTimeoutLabel } from "./permissions.js";
 import type { ChatAgentId, ChatMeta, ChatScope } from "./types.js";
-import { getChannel } from "../channels.js";
 import { JOURNAL_FILE, journalExcerpt, readJournal } from "../journal.js";
 import { filesSummary } from "../files.js";
 import { sessionTemp, tempContext } from "../temp.js";
-import { type Seat } from "./state.js";
 
 /**
  * What an agent is told about where it works: the skills it may use and
- * the scope's context block (the workspace, a run, a project, a channel,
+ * the scope's context block (the workspace, a run, a project, an agent,
  * an app) that goes into the first prompt.
  */
 
@@ -435,21 +433,15 @@ const RENDERING_BLOCK =
   `Prefer these relative /api/... URLs over file paths when showing results: they render directly ` +
   `in this chat and keep working wherever the inspector is reachable.`;
 
-export async function scopeContext(meta: ChatMeta, seat: Seat): Promise<string> {
-  // A channel seat is the member agent in its own right: persona, skills and
-  // repositories as in its direct sessions, plus the channel rules.
-  const scope: ChatScope = meta.scope.kind === "channel" ? { kind: "agent", slug: seat.key } : meta.scope;
-  const agent = seat.harness;
+export async function scopeContext(meta: ChatMeta): Promise<string> {
+  const { scope, agent } = meta;
   // The repositories block reads every clone from git, so it runs alongside
   // the rest instead of adding its spawns to the first prompt's latency.
-  const [base, repos, vibe, skills, channel, project, entities, boards, decks] = await Promise.all([
+  const [base, repos, vibe, skills, entities, boards, decks] = await Promise.all([
     baseScopeContext(scope, agent),
     scope.kind === "agent" || scope.kind === "kraftwerk" ? reposContext() : Promise.resolve(""),
     meta.vibeable ? vibeableContext(meta.vibeable, meta.cwd) : Promise.resolve(""),
     availableSkills(scope),
-    meta.scope.kind === "channel" ? channelContext(meta.scope.slug, seat.key) : Promise.resolve(""),
-    // A channel that works in a project: every member reads the project too, as a member, not as its assistant.
-    meta.scope.kind === "channel" && meta.project ? projectContext(meta.project, `${seat.key}/${agent}`, { member: true }) : Promise.resolve(""),
     // Who, where and when: the workspace's contacts, places and events, wherever the chat works (a run discusses its own artifacts only).
     scope.kind === "run" ? Promise.resolve("") : entitiesContext().catch(() => ""),
     // Boards: a project chat sees the project's boards; an agent sees the workspace boards narrowed to its tasks, plus its project's when filed under one.
@@ -474,33 +466,5 @@ export async function scopeContext(meta: ChatMeta, seat: Seat): Promise<string> 
   const temp = await sessionTemp(meta.id).catch(() => null);
   // "Work on this" from a task page: the chat is tagged with the task (meta.task) and reads it like the agent's own task session would.
   const task = meta.task && !(scope.kind === "agent" && scope.task === meta.task) ? await taskContext(meta.task).catch(() => "") : "";
-  return [base, channel, project, boards, task, decks, repos, entities, vibe, temp ? tempContext(temp.abs) : "", RENDERING_BLOCK, skillsBlock(skills)].filter(Boolean).join("\n\n");
-}
-
-/** The channel block a member agent gets once per process: who is here, how turns work, how to hand over. */
-async function channelContext(slug: string, self: string): Promise<string> {
-  const channel = await getChannel(slug).catch(() => null);
-  if (!channel) return `You sit in channel #${slug}, but its definition under channels/ is missing. Tell the humans.`;
-  const agents = await listAgents().catch(() => []);
-  const others = channel.members
-    .filter((m) => m !== self)
-    .map((m) => {
-      const a = agents.find((x) => x.slug === m);
-      return `- @${m}${a ? ` — ${a.emoji} ${a.name}${a.description ? `: ${a.description}` : ""}` : ""}`;
-    })
-    .join("\n");
-  return (
-    `## Channel #${channel.slug} — ${channel.name}\n` +
-    (channel.purpose ? `Purpose: ${channel.purpose}\n` : "") +
-    `This is a group conversation, like a Slack channel: humans and several agents share one transcript. ` +
-    `You are @${self}. Other agents here:\n${others || "(none — you are the only agent)"}\n\n` +
-    `How it works: each time you are woken you receive the messages posted since your last turn, each prefixed ` +
-    `with its author ("[Lukas]:" is a human, "[@slug]:" an agent). Reply as yourself, to the channel — everyone reads it. ` +
-    `You are woken when a message @mentions you` +
-    (channel.responder === self ? `, and for every message that mentions nobody (you are the channel's responder)` : "") +
-    `. To hand a task to another agent, @mention them in your reply and say what you need; they are woken with your ` +
-    `message. Do not mention an agent just to be polite — every mention starts a turn, and handovers are limited to ` +
-    `${channel.maxHops} per human message. Do not repeat what others already said; add your part. Keep replies short ` +
-    `unless the task needs detail; a long result is better as a file in the project than as a wall of text.`
-  );
+  return [base, boards, task, decks, repos, entities, vibe, temp ? tempContext(temp.abs) : "", RENDERING_BLOCK, skillsBlock(skills)].filter(Boolean).join("\n\n");
 }
