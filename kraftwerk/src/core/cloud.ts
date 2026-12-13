@@ -63,7 +63,7 @@ export interface CloudFile {
 }
 
 /** Where the effective origin came from. */
-export type CloudUrlSource = "env" | "cloud.json" | "kraftwerk.yml" | "default";
+export type CloudUrlSource = "env" | "cloud.json" | "default";
 
 export interface MachineCloud {
   enabled: boolean;
@@ -188,15 +188,16 @@ export async function writeCloudFile(change: CloudFile): Promise<CloudFile> {
 export const envCloudOff = (): boolean => process.env.KRAFTWERK_CLOUD_URL?.trim().toLowerCase() === "off";
 
 /**
- * The machine's effective cloud. `ymlUrls`: `cloud.url` of open workspaces
- * (deprecated) — used only when neither the environment nor cloud.json names
- * an origin.
+ * The machine's effective cloud: the environment's, else cloud.json's, else the default. Never a
+ * workspace's — a `cloud.url` in kraftwerk.yml used to count when the machine named none, and that file
+ * comes with the workspace: whoever could commit to a shared one sent every machine that served it to a
+ * host of their choosing, the machine's id, key and secret first (the secret is the relay's and the
+ * sync's too). The machine's cloud is set on the machine: `kraftwerk cloud on --url <origin>`.
  */
-export async function machineCloud(ymlUrls: string[] = []): Promise<MachineCloud> {
+export async function machineCloud(): Promise<MachineCloud> {
   const file = await readCloudFile();
   const env = process.env.KRAFTWERK_CLOUD_URL?.trim();
-  const [url, source]: [string, CloudUrlSource] =
-    env && !envCloudOff() ? [env, "env"] : file.url ? [file.url, "cloud.json"] : ymlUrls[0] ? [ymlUrls[0], "kraftwerk.yml"] : [CLOUD_DEFAULT_URL, "default"];
+  const [url, source]: [string, CloudUrlSource] = env && !envCloudOff() ? [env, "env"] : file.url ? [file.url, "cloud.json"] : [CLOUD_DEFAULT_URL, "default"];
   const base = { url: url.replace(/\/+$/, ""), source };
   if (envCloudOff()) return { ...base, enabled: false, reason: "KRAFTWERK_CLOUD_URL=off" };
   if (file.enabled === false) return { ...base, enabled: false, reason: "turned off for this machine (`kraftwerk cloud on` turns it on)" };

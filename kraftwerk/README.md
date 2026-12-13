@@ -764,9 +764,9 @@ cloud:
   enabled: false   # leave this workspace out of the machine's record
 ```
 
-(`cloud.url` there is deprecated — honored with a warning when the machine
-names no origin — and `cloud.interval` is ignored: the cloud sets the
-cadence.) `/api/meta` and `/api/cloud` report the machine's state and claim
+(`cloud.url` there is ignored, with a warning: a workspace does not choose
+the machine's cloud — `kraftwerk cloud on --url <origin>` does. So is
+`cloud.interval`: the cloud sets the cadence.) `/api/meta` and `/api/cloud` report the machine's state and claim
 code; `kraftwerk doctor` prints what happens to the workspace.
 
 ### Who works here: users

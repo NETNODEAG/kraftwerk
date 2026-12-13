@@ -79,13 +79,26 @@ describe("kraftwerk.yml cloud: what doctor says", () => {
     }
   });
 
-  it("a cloud.url in kraftwerk.yml is deprecated: used when the machine names none, ignored when it does", async () => {
-    const used = await doctor("cloud:\n  url: https://cloud.example.com\n");
-    assert.match(used.stdout, /cloud: https:\/\/cloud\.example\.com/);
-    assert.match(used.stdout, /kraftwerk\.yml cloud\.url is deprecated — the cloud is the machine's now/);
+  /**
+   * kraftwerk.yml comes with the workspace: whoever can commit to a shared one must not be able to send the
+   * machines that serve it to a cloud of their choosing (it would be handed the machine's secret on registering).
+   */
+  it("a cloud.url in kraftwerk.yml names nothing: the machine's cloud is set on the machine", async () => {
+    const yml = await doctor("cloud:\n  url: https://cloud.example.com\n");
+    assert.doesNotMatch(yml.stdout, /cloud: https:\/\/cloud\.example\.com/, "the workspace's origin is not the machine's");
+    assert.match(yml.stdout, /kraftwerk\.yml cloud\.url is ignored — the machine's cloud is \S+ \(default\)/);
+    assert.match(yml.stdout, /kraftwerk cloud on --url https:\/\/cloud\.example\.com/, "and says how to choose it");
     const env = await doctor("cloud:\n  url: https://cloud.example.com\n", { KRAFTWERK_CLOUD_URL: "https://other.example.com" });
     assert.match(env.stdout, /cloud: https:\/\/other\.example\.com/);
-    assert.match(env.stdout, /deprecated — ignored: the machine's cloud is https:\/\/other\.example\.com \(env\)/);
+    assert.match(env.stdout, /is ignored — the machine's cloud is https:\/\/other\.example\.com \(env\)/);
+    await writeFile(path.join(fx.home, ".kraftwerk", "cloud.json"), JSON.stringify({ enabled: true, url: "https://mine.example.com" }));
+    try {
+      const file = await doctor("cloud:\n  url: https://cloud.example.com\n");
+      assert.match(file.stdout, /cloud: https:\/\/mine\.example\.com/);
+      assert.match(file.stdout, /is ignored — the machine's cloud is https:\/\/mine\.example\.com \(cloud\.json\)/);
+    } finally {
+      await rm(path.join(fx.home, ".kraftwerk", "cloud.json"), { force: true });
+    }
   });
 });
 

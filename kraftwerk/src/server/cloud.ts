@@ -201,16 +201,13 @@ function warnYml(cloud: { source: CloudUrlSource; url: string }, ymlUrls: string
   const key = `${cloud.source}:${ymlUrls[0]}`;
   if (m.warned.has(key)) return;
   m.warned.add(key);
-  if (cloud.source === "kraftwerk.yml") {
-    log("warn", "cloud", `kraftwerk.yml cloud.url is deprecated — the cloud is the machine's now: \`kraftwerk cloud on --url ${cloud.url}\` (using ${cloud.url} for now)`);
-  } else {
-    log("warn", "cloud", `kraftwerk.yml cloud.url (${ymlUrls[0]}) is ignored: the machine's cloud is ${cloud.url} (${cloud.source}); remove it from kraftwerk.yml`);
-  }
+  // A workspace does not choose the machine's cloud (core/cloud.ts machineCloud): said once, with the way to choose it.
+  log("warn", "cloud", `kraftwerk.yml cloud.url (${ymlUrls[0]}) is ignored: the machine's cloud is ${cloud.url} (${cloud.source}). To use it, \`kraftwerk cloud on --url ${ymlUrls[0]}\`; then remove it from kraftwerk.yml`);
 }
 
 async function register(): Promise<boolean> {
   const { list, ymlUrls } = await entries(false);
-  const cloud = await machineCloud(ymlUrls);
+  const cloud = await machineCloud();
   warnYml(cloud, ymlUrls);
   if (!cloud.enabled) {
     m.status = { url: cloud.url, state: "off", source: cloud.source, ...(cloud.reason ? { reason: cloud.reason } : {}) };
@@ -349,7 +346,7 @@ export async function startMachineCloud(opts: { version: string; workspaces: Wor
  */
 export async function applyMachineCloud(): Promise<CloudStatus> {
   if (!m.started) return m.status;
-  const cloud = await machineCloud((await entries(false)).ymlUrls);
+  const cloud = await machineCloud();
   if (!cloud.enabled || (m.registered && cloud.url !== m.status.url)) {
     await serial(async () => {
       if (m.registered && m.creds) await machineGoodbye(m.status.url, m.creds, m.version).catch(() => {});

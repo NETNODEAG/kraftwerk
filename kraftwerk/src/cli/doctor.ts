@@ -191,7 +191,7 @@ export async function runDoctor(cwd: string, opts: { fix?: boolean } = {}): Prom
 
   // The kraftwerk cloud: the daemon registers the machine; doctor only says what would happen to this workspace.
   const ymlCloud = project.config.cloud;
-  const cloud = await machineCloud(ymlCloud?.url ? [ymlCloud.url] : []);
+  const cloud = await machineCloud();
   if (!cloudIncluded(project.config)) {
     report("info", "cloud: this workspace is left out", "cloud.enabled: false in kraftwerk.yml — the machine's cloud record does not list it");
   } else if (!cloud.enabled) {
@@ -200,9 +200,7 @@ export async function runDoctor(cwd: string, opts: { fix?: boolean } = {}): Prom
     report("ok", `cloud: ${cloud.url}`, "the daemon registers this machine and lists this workspace; `kraftwerk login` claims it, `kraftwerk cloud off` opts out");
   }
   if (ymlCloud?.url) {
-    report("warn", "kraftwerk.yml cloud.url is deprecated", cloud.source === "kraftwerk.yml"
-      ? `the cloud is the machine's now — \`kraftwerk cloud on --url ${ymlCloud.url}\`, then remove it from kraftwerk.yml`
-      : `ignored: the machine's cloud is ${cloud.url} (${cloud.source}) — remove it from kraftwerk.yml`);
+    report("warn", "kraftwerk.yml cloud.url is ignored", `the machine's cloud is ${cloud.url} (${cloud.source}) — a workspace does not choose it. To use ${ymlCloud.url}: \`kraftwerk cloud on --url ${ymlCloud.url}\`; then remove it from kraftwerk.yml`);
   }
 
   const found = project.workflowsRoot ? await discoverWorkflows(cwd) : [];

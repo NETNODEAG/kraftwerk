@@ -232,6 +232,7 @@ export function serveSocket(
   const watchdog = personal ? setInterval(() => void stillStanding(), RECHECK_MS) : undefined;
   watchdog?.unref?.();
 
+  let checked: Promise<void> = Promise.resolve();
   conn.onMessage((text) => {
     let msg: Message;
     try {
@@ -245,9 +246,17 @@ export function serveSocket(
     if (msg.ws !== undefined && !ws) return refuse(msg, 404, `no workspace "${String(msg.ws)}" here`);
     if (!ws && !(typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call))) return refuse(msg, 404, "name a workspace: `ws` on the message");
     const run = (fn: () => Promise<void>) => runInHub(hub, () => (ws ? ws.run(fn) : fn()));
-    void run(async () => {
-      if (await mayRun(msg, slug)) await handle(msg, Buffer.byteLength(text));
-    }).catch((err: Error) => send({ id: msg.id, error: err.message }));
+    const failed = (err: Error) => send({ id: msg.id, error: err.message });
+    // One after the other: a connection's messages are checked in the order they came, so a watch and its
+    // unwatch — or the last watch a connection may keep and the one past it — are taken in that order. What
+    // a message then starts (a call that takes long) does not hold the next one up.
+    checked = checked
+      .then(() =>
+        run(async () => {
+          if (await mayRun(msg, slug)) void handle(msg, Buffer.byteLength(text)).catch(failed);
+        }),
+      )
+      .catch(failed);
   });
   conn.onClose(() => {
     clearInterval(watchdog);
