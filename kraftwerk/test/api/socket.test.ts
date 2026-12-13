@@ -147,6 +147,45 @@ describe("socket", () => {
     conn.send({ unsub: "control" });
   });
 
+  it("a call's body obeys the limit HTTP has: 413, and the connection stays", async () => {
+    const big = await conn.call("knowledge.create", { body: { name: "too-big", pad: "x".repeat(1_200_000) } });
+    assert.equal(big.status, 413);
+    assert.match((big.data as { error: string }).error, /too large/);
+    const list = await conn.call("knowledge.list");
+    assert.equal(list.status, 200, "the connection is still there");
+    assert.doesNotMatch(JSON.stringify(list.data), /too-big/, "and the route never ran");
+    // Below the limit it goes through, also when the whole message (its envelope included) is larger than the body.
+    const fits = await conn.call("knowledge.create", { body: { name: "fits", pad: "x".repeat(900_000) }, query: { pad: "y".repeat(200_000) } });
+    assert.equal(fits.status, 200);
+  });
+
+  it("a connection keeps a limited number of watches and subscriptions", async () => {
+    const many = new Conn(wsUrl());
+    await many.opened;
+    try {
+      const total = 520;
+      for (let n = 0; n < total; n++) many.send({ watch: `m${n}`, name: "knowledge.list", input: { query: { n } }, interval: 600_000 });
+      const answers: Msg[] = [];
+      for (let n = 0; n < total; n++) answers.push(await many.next((m) => typeof m.watch === "string" && m.watch.startsWith("m")));
+      const refused = answers.filter((m) => "error" in m);
+      assert.equal(answers.length - refused.length, 500, "500 are kept");
+      assert.equal(refused.length, 20);
+      for (const m of refused) assert.match(String(m.error), /too many/);
+      assert.deepEqual(refused.map((m) => m.watch).sort(), Array.from({ length: 20 }, (_, i) => `m${500 + i}`).sort(), "the ones past the limit");
+      // A subscription counts too.
+      many.send({ sub: "s", topic: "vibeable.twice" });
+      assert.match(String((await many.next((m) => m.sub === "s")).error), /too many/);
+      // A key it already holds is replaced, not added; one let go makes room for another.
+      many.send({ watch: "m0", name: "knowledge.list", input: { query: { n: "again" } }, interval: 600_000 });
+      assert.ok("data" in (await many.next((m) => m.watch === "m0")));
+      many.send({ unwatch: "m1" });
+      many.send({ watch: "fresh", name: "knowledge.list", interval: 600_000 });
+      assert.ok("data" in (await many.next((m) => m.watch === "fresh")));
+    } finally {
+      many.close();
+    }
+  });
+
   it("refuses a socket opened by a page from another origin", async () => {
     const evil = new Conn(wsUrl(), { origin: "https://evil.example" });
     await assert.rejects(evil.opened, /refused/);

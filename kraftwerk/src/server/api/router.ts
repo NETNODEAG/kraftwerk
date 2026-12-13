@@ -66,10 +66,10 @@ export interface RouteDef<N extends string, P extends string = string, S extends
   /** The JSON body's schema: validated before the handler, typed for clients. */
   body?: S;
   /**
-   * Who may call it. Default: anyone trusted (this machine, a paired
-   * device, a workspace's member — except the machine-level routes
-   * MEMBER_DENIED names). `public`: also unpaired callers (pairing, the
-   * protocol). `local`: this machine only (managing devices).
+   * Who may call it. Default: anyone trusted — this machine, a paired
+   * device, and a workspace's member where the route's family is open to
+   * members (MEMBER_FAMILIES). `public`: also unpaired callers (pairing,
+   * the protocol). `local`: this machine only (managing devices).
    */
   access?: "public" | "local";
 }
@@ -131,19 +131,51 @@ export interface Router {
 
 /**
  * What a member session (one workspace, over the relay; see members.ts) may
- * not call: the machine's own business — its workspaces, devices, cloud
- * record, settings, updates, restarts, identity, trash. server.ts already
- * keeps the session inside its workspace; this keeps it out of the machine.
+ * call: the workspace's content, family by family (a route's family is its
+ * name up to the first dot). Every other family is the machine's own
+ * business — its workspaces, devices, cloud record, settings, harnesses,
+ * updates, restarts, identity, trash — and so is a family that is new:
+ * closed to members until it is named here (test/api/member-access.test.ts
+ * pins what is refused). server.ts already keeps the session inside its
+ * workspace; this keeps it out of the machine.
  */
-const MEMBER_DENIED = /^(hub|devices|cloud|settings|harnesses|server|update|workspaces|identity|trash)\./;
-/** …except asking who it is. */
+const MEMBER_FAMILIES = new Set([
+  "agents",
+  "attention",
+  "boards",
+  "channels",
+  "chats",
+  "contacts",
+  "events",
+  "files",
+  "git",
+  "knowledge",
+  "me",
+  "meta",
+  "notifications",
+  "places",
+  "presentations",
+  "projects",
+  "refs",
+  "repos",
+  "routines",
+  "runs",
+  "search",
+  "skills",
+  "tasks",
+  "temp",
+  "vibeables",
+  "workflows",
+]);
+/** …and asking who it is. */
 const MEMBER_ALLOWED = new Set(["devices.self"]);
+const openToMembers = (route: Route): boolean => route.access !== "local" && (MEMBER_ALLOWED.has(route.name) || MEMBER_FAMILIES.has(route.name.split(".")[0]));
 
 /** Why a caller may not use a route, or undefined when it may. */
 function refusal(route: Route, trust: Trust): ApiError | undefined {
   if (route.access === "public") return undefined;
   if (trust.kind === "none") return new ApiError(401, "pair this device first", { error: "pair this device first", pair: true });
-  if (trust.kind === "member" && (route.access === "local" || (MEMBER_DENIED.test(route.name) && !MEMBER_ALLOWED.has(route.name)))) {
+  if (trust.kind === "member" && !openToMembers(route)) {
     return new ApiError(403, `${route.name} is not open to a workspace member — only to the machine kraftwerk runs on`);
   }
   if (route.access === "local" && trust.kind !== "local") return new ApiError(403, "only on the machine kraftwerk runs on");
@@ -164,8 +196,8 @@ export function json(res: http.ServerResponse, body: unknown, status = 200, head
   res.end(JSON.stringify(body));
 }
 
-/** The largest JSON body a route reads, in bytes. */
-const MAX_BODY = 1_000_000;
+/** The largest JSON body a route reads, in bytes — over HTTP and over the socket (socket.ts). */
+export const MAX_BODY = 1_000_000;
 
 /**
  * A request's JSON body as text, at most MAX_BODY bytes. A larger one is answered with 413 and not kept: its

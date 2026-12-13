@@ -11,6 +11,7 @@ import type { Hub } from "../server.js";
 import type { Trust } from "../trust.js";
 import type { Socket } from "../ws.js";
 import { apiRouter, PROTOCOL_VERSION, routes } from "./index.js";
+import { MAX_BODY } from "./router.js";
 
 /**
  * The control plane over one WebSocket (`/api/ws`): every JSON route by
@@ -33,9 +34,18 @@ import { apiRouter, PROTOCOL_VERSION, routes } from "./index.js";
  *
  * `key`s are the client's own names, unique per connection. A refusal of a
  * message is `{id?, watch?, sub?, error}`.
+ *
+ * Two limits, so a connection costs no more than HTTP would let it: a
+ * call's body is as large as a request's may be (router.ts MAX_BODY, else
+ * 413 — the socket's own cap on a message is higher, and is the
+ * transport's), and a connection keeps at most MAX_FOLLOWED watches and
+ * subscriptions (each watch is a route the server works out again and
+ * again).
  */
 
 const DEFAULT_INTERVAL = 5000;
+/** Watches and subscriptions one connection may keep. The web UI holds a few dozen. */
+const MAX_FOLLOWED = 500;
 
 const GET_ROUTES = new Set(routes.filter((r) => r.method === "GET" && !r.raw).map((r) => r.name as string));
 
@@ -132,8 +142,15 @@ export function serveSocket(
   const refuse = (msg: Message, status: number, error: string) =>
     send({ id: msg.id, ...(typeof msg.watch === "string" ? { watch: msg.watch } : {}), ...(typeof msg.sub === "string" ? { sub: msg.sub } : {}), status, data: { error }, error });
 
-  async function handle(msg: Message): Promise<void> {
+  /** Whether the connection may keep (another) `key`: one it holds is replaced, a new one needs room. */
+  const room = (key: string): boolean => stops.has(key) || stops.size < MAX_FOLLOWED;
+  const full = `too many watches and subscriptions on this connection (${MAX_FOLLOWED})`;
+
+  async function handle(msg: Message, bytes: number): Promise<void> {
     if (typeof msg.call === "string") {
+      // Only a message larger than a body may be is looked at more closely: its envelope (path, query) is not the body.
+      if (bytes > MAX_BODY && Buffer.byteLength(JSON.stringify(objectOf(msg.input).body ?? null)) > MAX_BODY)
+        return send({ id: msg.id, status: 413, data: { error: "body too large" } });
       const r = await apiRouter.invoke(msg.call, objectOf(msg.input), trust);
       return send({ id: msg.id, status: r.status, data: r.data });
     }
@@ -143,6 +160,7 @@ export function serveSocket(
       if (!GET_ROUTES.has(name)) return send({ watch: key, error: `${name} cannot be watched` });
       const refused = apiRouter.allowed(name, trust);
       if (refused) return send({ watch: key, error: refused.error });
+      if (!room(key)) return send({ watch: key, error: full });
       const input = objectOf(msg.input);
       const interval = typeof msg.interval === "number" && msg.interval > 0 ? msg.interval : DEFAULT_INTERVAL;
       stop(key);
@@ -163,6 +181,7 @@ export function serveSocket(
     }
     if (typeof msg.unwatch === "string") return stop(msg.unwatch);
     if (typeof msg.sub === "string" && typeof msg.topic === "string") {
+      if (!room(msg.sub)) return send({ sub: msg.sub, error: full });
       stop(msg.sub);
       const placeholder = () => {};
       stops.set(msg.sub, placeholder);
@@ -197,7 +216,7 @@ export function serveSocket(
     if (!ws && !(typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call))) return refuse(msg, 404, "name a workspace: `ws` on the message");
     const run = (fn: () => Promise<void>) => runInHub(hub, () => (ws ? ws.run(fn) : fn()));
     void run(async () => {
-      if (await stillPaired()) await handle(msg);
+      if (await stillPaired()) await handle(msg, Buffer.byteLength(text));
     }).catch((err: Error) => send({ id: msg.id, error: err.message }));
   });
   conn.onClose(() => {
