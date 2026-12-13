@@ -7,7 +7,7 @@ import { makeProject, startServer, type Fixture, type RunningServer } from "../h
 /**
  * Paired devices. Two servers on one workspace: `local` trusts this
  * machine as usual (where codes are made and devices managed); `remote`
- * trusts nobody without a token — what a phone on the network sees. An
+ * trusts nobody without a token — what a phone sees through the relay or a proxy. An
  * unpaired caller gets the web UI's shell, the protocol and pairing, and
  * nothing else; a paired one gets the API by header, cookie or socket, but
  * cannot manage devices; revoking ends a token at once; guessing codes is
@@ -125,5 +125,26 @@ describe("devices", () => {
     let last = 0;
     for (let i = 0; i < 12; i++) last = (await pair({ code: `GUESS-${i}`, name: "x" })).status;
     assert.equal(last, 429);
+  });
+
+  // Network addresses were where a phone on the same Wi-Fi opened kraftwerk (`--lan`, plain http, removed 2026-12-13):
+  // the code comes alone, and with the relay on, with the link that pairs a device from anywhere.
+  it("a code carries no network addresses; with the relay on, the link that pairs from anywhere", async () => {
+    const made = async () => (await (await fetch(local.url + "/api/devices/code", { method: "POST" })).json()) as Record<string, unknown>;
+    const off = await made();
+    assert.deepEqual(Object.keys(off).sort(), ["code", "expiresAt"]);
+
+    const { readRelaySettings, remoteLink } = await import("../../src/server/relay.js");
+    const relay = (body: unknown) => fetch(local.url + "/api/devices/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal((await relay({ enabled: true, url: "https://srv.relay.example" })).status, 200);
+    try {
+      const on = await made();
+      assert.deepEqual(Object.keys(on).sort(), ["code", "expiresAt", "remote"]);
+      const s = await readRelaySettings();
+      assert.equal(on.remote, remoteLink("https://srv.relay.example", s!.publicKey, on.code as string));
+      assert.match(on.remote as string, /\/_kw\/#k=.*&c=/);
+    } finally {
+      await relay({ enabled: false });
+    }
   });
 });

@@ -3,7 +3,6 @@ import type { Command } from "commander";
 import { DAEMON_PORT, daemonState, lastOpenRoots, setDaemonVersion, writeDaemonFile } from "../core/daemon.js";
 import { tildify } from "../core/instances.js";
 import { log } from "../core/log.js";
-import { networkUrls } from "../server/bind.js";
 import { cloudStatus, startMachineCloud, syncMachineCloud } from "../server/cloud.js";
 import { startPushWatcher } from "../server/push.js";
 import { applyRelay, relayPush } from "../server/relay.js";
@@ -11,6 +10,7 @@ import { startHub } from "../server/server.js";
 import { getPkgVersion } from "../server/version.js";
 import { ensureBuilt, supervise } from "./ui.js";
 import { installDaemon, uninstallDaemon } from "./daemon-login.js";
+import { LAN_REMOVED, lanOption } from "./lan-removed.js";
 import { daemonLogs, daemonStatus, restartDaemon, startDaemon, stopDaemon } from "./daemon-control.js";
 
 /**
@@ -21,8 +21,7 @@ import { daemonLogs, daemonStatus, restartDaemon, startDaemon, stopDaemon } from
  * starts again. Runs in the foreground, restarted by a supervisor after a
  * self-update like `kraftwerk ui`.
  */
-export async function runDaemon(opts: { port?: string; lan?: boolean }): Promise<void> {
-  if (opts.lan) process.env.KRAFTWERK_UI_HOST ||= "0.0.0.0";
+export async function runDaemon(opts: { port?: string }): Promise<void> {
   if (process.env.KRAFTWERK_UI_SUPERVISED !== "1") return supervise(["daemon", ...(opts.port ? ["--port", opts.port] : [])], "the daemon");
 
   // A busy one counts too: a second daemon would only crash on its port.
@@ -68,8 +67,6 @@ export async function runDaemon(opts: { port?: string; lan?: boolean }): Promise
   // What needs you, pushed to the phones that asked (through the relay, sealed per device).
   startPushWatcher(hub, relayPush);
   if (relay.state !== "off") log("info", "relay", `reachable from anywhere through ${relay.url ?? ""} (\`kraftwerk remote pair\` pairs a device)`);
-  const lan = networkUrls(hub.port);
-  if (lan.length) log("info", "daemon", `on your network: ${lan.join(", ")} (add /w/<slug>/; devices pair first)`);
 }
 
 export function registerDaemonCommand(program: Command): void {
@@ -77,7 +74,7 @@ export function registerDaemonCommand(program: Command): void {
     .command("daemon")
     .description("Run the machine's kraftwerk: one process serving every open workspace at <slug>.localhost; install it as a login item")
     .option("--port <port>", `Port (default: KRAFTWERK_DAEMON_PORT, else ${DAEMON_PORT})`)
-    .option("--lan", "Listen on the network too, for paired devices")
+    .addOption(lanOption())
     .option("-d, --detach", "Run in the background (same as `kraftwerk daemon start`)")
     .addHelpText(
       "after",
@@ -90,8 +87,10 @@ In the background:
   kraftwerk daemon stop         stop it`,
     )
     .action(async (opts: { port?: string; lan?: boolean; detach?: boolean }) => {
-      if (opts.detach) return startDaemon(opts);
-      await runDaemon(opts);
+      // A login item installed with `--lan` still passes it: it starts, on this machine only.
+      if (opts.lan) log("warn", "daemon", LAN_REMOVED);
+      if (opts.detach) return startDaemon({ port: opts.port });
+      await runDaemon({ port: opts.port });
     });
   daemon
     .command("status")
@@ -131,11 +130,13 @@ In the background:
     .command("install")
     .description("Start the daemon at login (macOS LaunchAgent), and now unless one runs")
     .option("--port <port>", `Port (default: KRAFTWERK_DAEMON_PORT, else ${DAEMON_PORT})`)
-    .option("--lan", "Listen on the network too, for paired devices (a phone on the same Wi-Fi)")
+    .addOption(lanOption())
     .action(async (opts: { port?: string; lan?: boolean }) => {
       // `--port`/`--lan` after `install` are taken by `daemon` itself, which has the same options.
       const parent = daemon.opts() as { port?: string; lan?: boolean };
-      await installDaemon({ port: opts.port ?? parent.port, lan: opts.lan ?? parent.lan });
+      // The item is installed without it: the daemon listens on this machine only.
+      if (opts.lan || parent.lan) console.log(chalk.yellow(`⚠ ${LAN_REMOVED}`));
+      await installDaemon({ port: opts.port ?? parent.port });
     });
   daemon
     .command("uninstall")

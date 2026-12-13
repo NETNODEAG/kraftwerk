@@ -13,8 +13,9 @@ import { fmtAgo } from "./workspaces.js";
  *   kraftwerk devices pair           a one-time code to pair one (10 minutes)
  *   kraftwerk devices revoke <id>    unpair one: its token stops working at once
  *
- * A device reaches this machine when the UI listens on the network:
- * `kraftwerk ui --lan` (or through a tunnel, see `kraftwerk tunnel`).
+ * A device reaches this machine through the relay (`kraftwerk remote on`,
+ * end to end encrypted); `kraftwerk remote pair` makes a code with the link
+ * that pairs it. kraftwerk itself listens on this machine only.
  */
 export function registerDevicesCommands(program: Command): void {
   const devices = program.command("devices").description("Paired devices: list, pair one, revoke one");
@@ -38,11 +39,7 @@ export function registerDevicesCommands(program: Command): void {
     .action(async () => {
       const { code } = await createPairCode();
       console.log(`${chalk.green("✔")} pairing code ${chalk.bold.cyan(code)} ${chalk.dim(`— valid ${PAIR_CODE_TTL_MS / 60_000} minutes, once`)}`);
-      console.log(
-        chalk.dim(
-          "Open kraftwerk on the device (start the UI with `kraftwerk ui --lan` to reach it on your network) and enter the code.",
-        ),
-      );
+      console.log(chalk.dim("Enter it on the device's pairing screen. A device reaches this machine through the relay: `kraftwerk remote on`, then `kraftwerk remote pair` makes a link that carries the code."));
     });
 
   devices

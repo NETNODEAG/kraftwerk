@@ -10,7 +10,6 @@ import { slugClashes } from "../core/instances.js";
 import { daemonCall, findDaemon } from "../core/daemon.js";
 import { selfCommand } from "../core/self-command.js";
 import { RESTART_EXIT_CODE, startInspector } from "../server/server.js";
-import { networkUrls } from "../server/bind.js";
 
 /**
  * `kraftwerk ui` — start the inspector web UI pointed at the current
@@ -58,9 +57,9 @@ export function ensureBuilt(): string {
   return dist;
 }
 
-export async function runUi(cwd: string, opts: { port?: string; output?: string; lan?: boolean; standalone?: boolean }): Promise<void> {
+export async function runUi(cwd: string, opts: { port?: string; output?: string; standalone?: boolean }): Promise<void> {
   // The machine runs a daemon: hand it this workspace, it serves it next to the others.
-  if (!opts.standalone && !opts.port && !opts.output && !opts.lan && process.env.KRAFTWERK_UI_SUPERVISED !== "1") {
+  if (!opts.standalone && !opts.port && !opts.output && process.env.KRAFTWERK_UI_SUPERVISED !== "1") {
     const daemon = await findDaemon();
     if (daemon) {
       const project = await resolveWorkspace(cwd);
@@ -75,8 +74,6 @@ export async function runUi(cwd: string, opts: { port?: string; output?: string;
       return;
     }
   }
-  // The server reads its bind address when it starts — in the supervised child, which inherits this.
-  if (opts.lan) process.env.KRAFTWERK_UI_HOST ||= "0.0.0.0";
   if (process.env.KRAFTWERK_UI_SUPERVISED !== "1") return superviseUi(opts);
 
   const staticDir = ensureBuilt();
@@ -97,11 +94,6 @@ export async function runUi(cwd: string, opts: { port?: string; output?: string;
     `${chalk.green("✔")} Kraftwerk UI: ${chalk.cyan(`http://localhost:${port}`)} ` +
       chalk.dim(`(output: ${outputDir})`)
   );
-  const lan = networkUrls(port);
-  if (lan.length) {
-    console.log(`${chalk.green("✔")} On your network: ${lan.map((u) => chalk.cyan(u)).join(", ")}`);
-    console.log(chalk.dim("  Devices there get a pairing screen — `kraftwerk devices pair` (or settings → devices) makes the code."));
-  }
 }
 
 /**

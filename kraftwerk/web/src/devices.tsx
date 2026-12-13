@@ -111,7 +111,7 @@ function RemoteAccess({ onError }: { onError: (e: string) => void }) {
     if (r && !r.ok) onError(failure(r));
   };
   const state = !relay.enabled
-    ? "off — devices reach this machine on your network only"
+    ? "off — no device can reach this machine"
     : !relay.daemon
       ? "on — the daemon connects it (this kraftwerk is not the daemon: `kraftwerk daemon`)"
       : relay.state === "connected"
@@ -145,7 +145,7 @@ export function DevicesPanel() {
   const self = useApi("devices.self", {}, { interval: 60_000 });
   const local = self?.trust === "local";
   const list = useApi("devices.list", local ? {} : null, { interval: 15_000 });
-  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; urls: string[]; remote?: string } | null>(null);
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; remote?: string } | null>(null);
   const [error, setError] = useState("");
 
   if (!self) return null;
@@ -191,14 +191,10 @@ export function DevicesPanel() {
               </span>
             </div>
           )}
-          {pairing.urls.length ? (
+          {!pairing.remote && (
             <span className="text-sm text-fg-2">
-              On the device, open {pairing.urls.map((u, i) => <span key={u}>{i > 0 && " or "}<code>{u}</code></span>)} and enter the code.
-            </span>
-          ) : pairing.remote ? null : (
-            <span className="text-sm text-fg-2">
-              This kraftwerk only listens on this machine. Restart it with <code>kraftwerk ui --lan</code> to reach it from your network (or use a tunnel), then enter
-              the code on the device — or turn on “reach this machine from anywhere”.
+              No device can reach this machine yet: kraftwerk listens here only. Turn on “reach this machine from anywhere” below, then pair again for a link and
+              a QR code that pair the device.
             </span>
           )}
         </FormStack>

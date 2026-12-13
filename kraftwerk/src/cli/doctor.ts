@@ -13,6 +13,7 @@ import { slugClashes } from "../core/instances.js";
 import { daemonState } from "../core/daemon.js";
 import { daemonLoginItem } from "./daemon-login.js";
 import { readRelaySettings } from "../server/relay.js";
+import { IN_CONTAINER, INSPECTOR_HOST, LOOPBACK_BIND } from "../server/bind.js";
 import { readIdentity, identityString } from "../core/identity.js";
 import { adoptUnassigned, runnerFindings } from "../core/routines.js";
 import { setDefaultWorkspace, Workspace } from "../core/workspace.js";
@@ -259,7 +260,10 @@ export async function runDoctor(cwd: string, opts: { fix?: boolean } = {}): Prom
   const devices = await listDevices();
   if (process.env.KRAFTWERK_UI_TRUST_NETWORK === "1")
     report("warn", "KRAFTWERK_UI_TRUST_NETWORK=1", "anyone who reaches the UI over the network uses it without pairing — unset it and pair devices instead (`kraftwerk devices pair`)");
-  report("info", devices.length ? `${devices.length} paired device(s)` : "no paired devices", devices.length ? devices.map((d) => d.name).join(", ") : "a phone or another computer can use kraftwerk once paired: `kraftwerk ui --lan`, then `kraftwerk devices pair`");
+  // The bind address is for a container or a proxy in front; on a person's machine it is plain http on the network.
+  if (!LOOPBACK_BIND && !IN_CONTAINER)
+    report("warn", `KRAFTWERK_UI_HOST=${INSPECTOR_HOST}`, "puts plain http on the network, device tokens unencrypted — it is meant for a container or a reverse proxy in front; unset it here, devices reach this machine through `kraftwerk remote on`");
+  report("info", devices.length ? `${devices.length} paired device(s)` : "no paired devices", devices.length ? devices.map((d) => d.name).join(", ") : "a phone or another computer can use kraftwerk once paired: `kraftwerk remote on`, then `kraftwerk remote pair`");
 
   // The daemon: whether one runs, and whether it starts at login.
   const state = await daemonState();

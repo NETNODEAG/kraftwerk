@@ -170,27 +170,19 @@ you when it opens.
 `kraftwerk ui` hands the workspace to the daemon whenever one is running;
 `kraftwerk ui --standalone` starts a server of its own anyway.
 
-**From your phone or another computer** on the same network:
+**From your phone or another computer**, on the same Wi-Fi or anywhere
+else, with no port opened. Kraftwerk listens on this machine only; a device
+comes in through the relay:
 
-1. Let the daemon listen on your network: `kraftwerk daemon install --lan`
-   (or run `kraftwerk daemon --lan`). It prints the address, for example
-   `http://192.168.1.20:1980`.
-2. Open that address on the phone. It shows a pairing form, nothing else.
-3. On this computer, run `kraftwerk devices pair` (or settings → devices →
-   pair a device) and type the code on the phone.
-
-The phone now sees your workspaces, each at `/w/<slug>/` on that address,
-and the workspace menu switches between them. One pairing covers all of them
-(see [Inspector on your phone](#inspector-on-your-phone-paired-devices)).
-
-**From anywhere** (mobile data, another Wi-Fi), with no port opened:
-
-1. `kraftwerk remote on`. The daemon connects to the kraftwerk relay.
+1. `kraftwerk remote on` (or settings → devices → *reach this machine from
+   anywhere*). The daemon connects to the kraftwerk relay.
 2. `kraftwerk remote pair`, or settings → devices → pair a device, which shows
    a QR code. Open the link (scan the code) on the phone and tap *Pair*.
 
-The phone runs the same web UI, end to end encrypted through the relay
-(see [From anywhere: the relay](#from-anywhere-the-relay)).
+The phone runs the same web UI, end to end encrypted through the relay, and
+the workspace menu switches between your workspaces. One pairing covers all
+of them (see [Inspector on your phone](#inspector-on-your-phone-paired-devices)
+and [From anywhere: the relay](#from-anywhere-the-relay)).
 
 **What to do first in the inspector.** Talk to **Ralv**, the workspace's
 general chat, in plain words: it knows what is in the workspace and helps
@@ -338,9 +330,9 @@ kraftwerk run --detach maintenance "…"  # long run: returns at once with the r
 kraftwerk runs wait <run-id>            # exit 0 ok, 3 failed, 4 still running after --timeout (default 540 s) — ask again
 kraftwerk runs                          # past runs from output/*/trace.jsonl; runs show <id> for detail
 kraftwerk knowledge                     # Knowledge: OKF bundles (list/get/put/verify/search/...)
-kraftwerk ui                            # start this workspace: http://localhost:1981 (or open it in the daemon); --port, --lan, --standalone
-kraftwerk daemon                        # one kraftwerk for every open workspace: http://<slug>.localhost:1980; --port, --lan
-kraftwerk daemon install                # start the daemon at login (macOS LaunchAgent); --lan, --port; `daemon uninstall` removes it
+kraftwerk ui                            # start this workspace: http://localhost:1981 (or open it in the daemon); --port, --standalone
+kraftwerk daemon                        # one kraftwerk for every open workspace: http://<slug>.localhost:1980; --port
+kraftwerk daemon install                # start the daemon at login (macOS LaunchAgent); --port; `daemon uninstall` removes it
 kraftwerk daemon status                 # whether it runs (exit 3 when not; --json); daemon start|stop|restart; daemon logs [-n N] [-f]
 kraftwerk workspaces                    # every workspace on this machine; workspaces start|stop|forget <ref>
 kraftwerk devices                       # paired devices (a phone, another computer); devices pair|revoke
@@ -371,14 +363,18 @@ back where it came from. Deleting it there, or `kraftwerk trash empty`, makes it
 final. A chat's agent transcripts are only removed then, so a restored chat can resume.
 
 The inspector binds `127.0.0.1`: its chat runs coding agents against the
-repo, so it stays off the network unless you ask (`--lan`), and there only
-paired devices get in. While bound to loopback it only answers requests
+repo, so it stays off the network. A phone or another computer comes in
+through the relay (`kraftwerk remote on`), not over plain http on your
+Wi-Fi. While bound to loopback it only answers requests
 whose `Host` is a loopback name or `<slug>.localhost` (so a page on another
 site cannot reach it by re-pointing its own DNS at 127.0.0.1). Inside a
 container it binds all interfaces instead, because the port mapping is the
 boundary there (the compose file in `docker/` publishes to localhost
-only). `KRAFTWERK_UI_HOST` overrides the default either
-way. A reverse proxy in front of it must set `X-Forwarded-Host` to the host
+only). `KRAFTWERK_UI_HOST` overrides the default either way. It is for a
+container or a reverse proxy in front, where only paired devices get in, not
+for putting a laptop on the Wi-Fi: that is plain http on the network, and
+`kraftwerk doctor` warns when it is set to a network address outside a
+container. A reverse proxy in front of it must set `X-Forwarded-Host` to the host
 the browser addressed (Caddy and traefik do by default; nginx needs
 `proxy_set_header X-Forwarded-Host $host;`), and its visitors pair like any
 other device.
@@ -508,18 +504,18 @@ follows to author the workflow folder and validate and smoke it with this CLI.
 
 ### Inspector on your phone (paired devices)
 
-`kraftwerk ui --lan` (or `kraftwerk daemon --lan`, `kraftwerk daemon install
---lan` for the login item) also listens on your network and prints the
-addresses (for example `http://192.168.1.20:1981`). On the daemon, a device
-opens a workspace at `/w/<slug>/` on that address
-(`http://192.168.1.20:1980/w/team-blau/`), because `<slug>.localhost` only
-works on this machine. The daemon's own address lists them once the device
-is paired, and pairs it when it is not, and the workspace menu links the
-others the same way. Anyone who opens one gets a pairing screen, nothing
-else. To let a device in, make a one-time code on
-the machine kraftwerk runs on, with `kraftwerk devices pair` or settings →
-devices → pair a device, and enter it on the device. The code works once,
-for 10 minutes. The device stays paired until you unpair it in the same
+A phone or another computer reaches this machine through the relay, end to
+end encrypted (see [From anywhere: the relay](#from-anywhere-the-relay)):
+kraftwerk itself listens on this machine only. To let a device in, turn on
+*reach this machine from anywhere* (`kraftwerk remote on`) and make a
+one-time pairing link on the machine kraftwerk runs on, with
+`kraftwerk remote pair` or settings → devices → pair a device (a QR code).
+The code in it works once, for 10 minutes. On the device, a workspace is
+at `/w/<slug>/`, because `<slug>.localhost` only works on this machine; the
+daemon's own page lists them, and the workspace menu links the others the
+same way. Anyone who gets there unpaired sees a pairing screen, nothing
+else (`kraftwerk devices pair` makes a bare code for that screen, for a
+device that comes in through a reverse proxy). The device stays paired until you unpair it in the same
 place (`kraftwerk devices revoke <id>`), and its access ends at once.
 
 One pairing covers every workspace on the machine. The tokens live in
@@ -557,7 +553,7 @@ Everything between the phone and the machine is end to end encrypted:
 - The phone checks the machine's key (the fingerprint `kraftwerk remote` shows
   is on the pairing page), so nobody else can answer in its place.
 - Through the relay, a request counts as a network device's: it needs the
-  device's pairing like on your Wi-Fi, and unpairing ends it at once.
+  device's pairing, and unpairing ends it at once.
 - One trust remains: the remote page's code comes from the cloud that serves
   it. A native app will remove that.
 

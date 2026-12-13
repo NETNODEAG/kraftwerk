@@ -30,7 +30,8 @@ docker compose up -d                   # then open http://localhost:1981
 
 Several workspaces run in one kraftwerk with `kraftwerk daemon`, each at
 `http://<slug>.localhost:1980`, and the workspace menu in the header
-switches between them. Your phone joins with `--lan` and a pairing code. [Start and use kraftwerk](kraftwerk/README.md#start-and-use-kraftwerk)
+switches between them. Your phone joins from anywhere through the end-to-end
+encrypted relay (`kraftwerk remote on`) and a pairing link. [Start and use kraftwerk](kraftwerk/README.md#start-and-use-kraftwerk)
 explains all three; [Install](#install) has the details.
 
 ## Why teams need it

@@ -1,7 +1,6 @@
 import * as z from "zod";
 import { log } from "../../core/log.js";
 import { createPairCode, listDevices, redeemPairCode, revokeDevice, setDevicePush } from "../../core/devices.js";
-import { networkUrls } from "../bind.js";
 import { currentHub } from "../hub-context.js";
 import { applyRelay, keyFingerprint, readRelaySettings, relayStatus, remoteLink, setRelay } from "../relay.js";
 import { getPkgVersion } from "../version.js";
@@ -81,14 +80,13 @@ export const deviceRoutes = [
     return { ok: true };
   }),
   route({ name: "devices.list", method: "GET", path: "/api/devices", summary: "every paired device", access: "local" }, async () => ({ devices: await listDevices() })),
-  // The code is shown once; the addresses are where a device on the network opens kraftwerk (none while bound to this machine only),
-  // and with the relay on, `remote` is the link that pairs a device from anywhere (code and machine key in its fragment).
-  route({ name: "devices.code", method: "POST", path: "/api/devices/code", summary: "a one-time pairing code, valid 10 minutes", access: "local" }, async (c) => {
+  // The code is shown once; with the relay on, `remote` is the link that pairs a device from anywhere (code and machine key in its fragment).
+  // Without it a device has no way in, unless kraftwerk runs in a container or behind a proxy (KRAFTWERK_UI_HOST): it enters the code there.
+  route({ name: "devices.code", method: "POST", path: "/api/devices/code", summary: "a one-time pairing code, valid 10 minutes", access: "local" }, async () => {
     const pair = await createPairCode();
     const relay = await readRelaySettings();
     return {
       ...pair,
-      urls: networkUrls(c.req?.socket.localPort ?? 0),
       ...(relay?.enabled ? { remote: remoteLink(relay.url, relay.publicKey, pair.code) } : {}),
     };
   }),

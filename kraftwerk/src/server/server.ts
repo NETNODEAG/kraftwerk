@@ -210,7 +210,7 @@ function installExitHandlers(): void {
 
 /**
  * Listen on `port`. On the default bind (127.0.0.1), and on 0.0.0.0
- * (`--lan`, IPv4 only), the same port on ::1 feeds the same server: macOS resolves localhost and <slug>.localhost to
+ * (KRAFTWERK_UI_HOST in a container, IPv4 only), the same port on ::1 feeds the same server: macOS resolves localhost and <slug>.localhost to
  * ::1 first, and a client that does not fall back to IPv4 (a native app's
  * HTTP library) would find nothing there. Best effort — without IPv6, or
  * with ::1:port taken, it stays IPv4 only, as before.

@@ -79,13 +79,20 @@ describe("kraftwerk daemon install", { skip: process.platform !== "darwin" && "a
     }
   });
 
-  it("--lan puts the daemon on the network too", async () => {
+  // `--lan` put the daemon on the network as plain http and was removed (2026-12-13): an old habit or script that still
+  // passes it gets a login item on this machine only, and is told where devices come in now.
+  it("--lan is taken but installs without it: the daemon listens on this machine only", async () => {
     await rm(path.join(home, "launchctl.log"), { force: true });
-    const r = await run(["daemon", "install", "--lan"]);
-    assert.equal(r.code, 0, r.all);
-    assert.match(r.stdout, /devices pair/);
-    const json = JSON.parse(spawnSync("plutil", ["-convert", "json", "-o", "-", plist()], { encoding: "utf8" }).stdout) as { ProgramArguments: string[] };
-    assert.deepEqual(json.ProgramArguments.slice(2), ["daemon", "--lan"]);
+    for (const args of [["daemon", "install", "--lan"], ["daemon", "--lan", "install"]]) {
+      const r = await run(args);
+      assert.equal(r.code, 0, r.all);
+      assert.match(r.stdout, /--lan was removed: kraftwerk listens on this machine only/);
+      assert.match(r.stdout, /reach this machine from anywhere/);
+      assert.match(r.stdout, /login item installed/);
+      assert.doesNotMatch(r.stdout, /on your network/);
+      const json = JSON.parse(spawnSync("plutil", ["-convert", "json", "-o", "-", plist()], { encoding: "utf8" }).stdout) as { ProgramArguments: string[] };
+      assert.deepEqual(json.ProgramArguments.slice(2), ["daemon"], args.join(" "));
+    }
   });
 
   it("uninstall unloads and removes it; again, there is nothing to remove", async () => {

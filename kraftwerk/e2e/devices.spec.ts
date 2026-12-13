@@ -16,7 +16,11 @@ test.describe("devices", () => {
     await page.getByRole("button", { name: "pair a device" }).click();
     const code = (await page.getByLabel("pairing code").textContent())?.trim() ?? "";
     expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-    await expect(page.getByText("kraftwerk ui --lan")).toBeVisible();
+    // With the relay off there is no way in for a device: the dialog says so and points at the relay, not at the network.
+    await expect(page.getByText("No device can reach this machine yet")).toBeVisible();
+    await expect(page.getByText("off — no device can reach this machine")).toBeVisible();
+    await expect(page.getByText("kraftwerk ui --lan")).toHaveCount(0);
+    await expect(page.getByText("on your network")).toHaveCount(0);
 
     // The device: a fresh browser context, no cookie.
     const phone = await browser.newContext();

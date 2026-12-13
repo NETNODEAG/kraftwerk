@@ -33,6 +33,7 @@ import { applyDotenv } from "../dotenv.js";
 import { resolveWorkspace } from "../config.js";
 import { registerRoutineCommands } from "./routines.js";
 import { listRuns, reportDetachedExit, showRun, startDetached, waitRun } from "./runs.js";
+import { LAN_REMOVED, lanOption } from "./lan-removed.js";
 import { runUi } from "./ui.js";
 
 /**
@@ -413,10 +414,11 @@ program
   .description("Start the inspector web UI for this project's runs and workflows")
   .option("--port <port>", "Port for the web UI (default: kraftwerk.yml `port`, else 1981)")
   .option("--output <dir>", "Output directory to inspect (default: the project's output dir)")
-  .option("--lan", "Listen on the network too, so paired devices (a phone) reach it — others get a pairing screen")
+  .addOption(lanOption())
   .option("--standalone", "Run a server of its own even when the kraftwerk daemon runs")
   .action(async (opts: { port?: string; output?: string; lan?: boolean; standalone?: boolean }) => {
-    await runUi(process.cwd(), opts);
+    if (opts.lan) console.error(chalk.yellow(`⚠ ${LAN_REMOVED}`));
+    await runUi(process.cwd(), { port: opts.port, output: opts.output, standalone: opts.standalone });
   });
 
 const runner = program
