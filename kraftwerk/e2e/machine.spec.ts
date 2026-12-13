@@ -63,7 +63,8 @@ test.describe("the machine's page", () => {
 
   test("its search finds an agent in any workspace and opens it there", async ({ page, context }) => {
     await page.goto(`${daemon}/`);
-    await expect(page.getByRole("option", { name: new RegExp(`^${NAME}`) })).toBeVisible();
+    // Its row in the list (the activity filter has an option of that name too, once the activity is in).
+    await expect(page.getByRole("listbox", { name: "workspaces" }).getByRole("option", { name: new RegExp(`^${NAME}`) })).toBeVisible();
     // Typing anywhere starts the search.
     await page.locator("body").click({ position: { x: 5, y: 300 } });
     await page.keyboard.type("max");
