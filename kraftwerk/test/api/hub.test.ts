@@ -372,6 +372,34 @@ describe("hub: one kraftwerk, several workspaces", () => {
     }
   });
 
+  it("a machine watch slower than its interval does not run twice at once", async () => {
+    const { apiRouter } = await import("../../src/server/api/index.js");
+    const invoke = apiRouter.invoke.bind(apiRouter);
+    let running = 0;
+    let most = 0;
+    let calls = 0;
+    // Each answer takes longer than the interval, as hub.activity can on a machine with many long chats.
+    apiRouter.invoke = (async (name: string, ...rest: unknown[]) => {
+      if (name !== "hub.activity") return (invoke as (...a: unknown[]) => unknown)(name, ...rest);
+      calls++;
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+      running--;
+      return { status: 200, data: { calls } };
+    }) as typeof apiRouter.invoke;
+    const ws = new WebSocket(`ws://127.0.0.1:${hub.port}/api/ws`);
+    await new Promise<void>((resolve) => (ws.onopen = () => resolve()));
+    try {
+      ws.send(JSON.stringify({ watch: "slow", name: "hub.activity", interval: 1000 }));
+      await new Promise((resolve) => setTimeout(resolve, 4500));
+    } finally {
+      ws.close();
+      apiRouter.invoke = invoke;
+    }
+    assert.ok(calls >= 2, `it keeps working it out (${calls} calls)`);
+    assert.equal(most, 1, "one run at a time");
+  });
+
   it("a finished chat says what came of it: the first line of the agent's closing message", async () => {
     const { createChat } = await import("../../src/core/chat/sessions.js");
     const { appendEvent } = await import("../../src/core/chat/store.js");

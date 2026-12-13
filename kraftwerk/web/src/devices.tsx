@@ -193,8 +193,7 @@ export function DevicesPanel() {
           )}
           {!pairing.remote && (
             <span className="text-sm text-fg-2">
-              No device can reach this machine yet: kraftwerk listens here only. Turn on “reach this machine from anywhere” below, then pair again for a link and
-              a QR code that pair the device.
+              For a link and a QR code that pair a device from anywhere, turn on “reach this machine from anywhere” below, then pair again.
             </span>
           )}
         </FormStack>

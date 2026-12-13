@@ -15,7 +15,7 @@ import { makeProject, type Fixture } from "../helpers/project.js";
 describe("kraftwerk doctor: KRAFTWERK_UI_HOST", { skip: IN_CONTAINER && "inside a container a network bind is expected" }, () => {
   let fx: Fixture;
   const doctor = (env: Record<string, string>) =>
-    cli(fx.root, fx.home, ["doctor"], { env: { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, KRAFTWERK_UI_HOST: "", ...env } });
+    cli(fx.root, fx.home, ["doctor"], { env: { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, KRAFTWERK_UI_HOST: "", KUBERNETES_SERVICE_HOST: "", ...env } });
 
   before(async () => {
     fx = await makeProject();
@@ -26,6 +26,11 @@ describe("kraftwerk doctor: KRAFTWERK_UI_HOST", { skip: IN_CONTAINER && "inside 
     const r = await doctor({ KRAFTWERK_UI_HOST: "0.0.0.0" });
     assert.match(r.stdout, /⚠ KRAFTWERK_UI_HOST=0\.0\.0\.0 in this shell — a kraftwerk started from here puts plain http on the network.*meant for a container or a reverse proxy/);
     assert.match(r.stdout, /`kraftwerk remote on`/);
+  });
+
+  it("says nothing about it in a Kubernetes sandbox, where the variable is what reaches the UI", async () => {
+    const r = await doctor({ KRAFTWERK_UI_HOST: "0.0.0.0", KUBERNETES_SERVICE_HOST: "10.0.0.1" });
+    assert.doesNotMatch(r.stdout, /KRAFTWERK_UI_HOST/);
   });
 
   it("says nothing about it on loopback or when it is not set", async () => {

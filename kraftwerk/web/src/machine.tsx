@@ -3,7 +3,7 @@ import { api, failure, useApi, useServerVersion, workspaceInPath } from "./api";
 import { App, Topbar } from "./app";
 import { DoctorScreen } from "./doctor";
 import { MachineHome } from "./machine-home";
-import { useHashPath } from "./shared";
+import { useHashPath, workspaceHref } from "./shared";
 import { Signal } from "./signal";
 import { Button, buttonClass, EmptyState, Hint, Loading, Notice, Title } from "./ui";
 
@@ -160,7 +160,12 @@ function NotRunning({ slug }: { slug: string }) {
     setBusy(true);
     setError("");
     const r = await api.request("hub.open", { body: { root: known.root } }).catch(() => null);
-    if (r?.ok) return location.reload();
+    if (r?.ok) {
+      // Where the daemon put it — its slug may not be this address's (a clash, a record of its own) — at the place asked for.
+      const to = new URL(workspaceHref({ url: r.data.url, slug: r.data.slug, here: true }), location.href);
+      to.hash = location.hash;
+      return to.href === location.href ? location.reload() : location.assign(to.href);
+    }
     setBusy(false);
     setError((r && failure(r)) || "could not start it");
   };

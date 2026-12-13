@@ -95,8 +95,8 @@ export const NO_NUMBERS: Numbers = { working: 0, waiting: 0, old: 0, failed: 0 }
 
 /**
  * `known`: the slugs of the workspaces on the page (anything else is not listed). `away`: the put-away ones are
- * asked for. `pruned` is the memory without what no longer waits — only for open workspaces: a stopped one says
- * nothing — or null when nothing was dropped.
+ * asked for. `pruned` is the memory without what no longer waits or is no longer listed — only for the workspaces in
+ * `known`: any other says nothing — or null when nothing was dropped.
  */
 export function digest(A: Activity, known: Set<string>, mem: Memory, away: boolean, now = Date.now()) {
   const needs: Need[] = [];
@@ -191,12 +191,20 @@ export function digest(A: Activity, known: Set<string>, mem: Memory, away: boole
   }
   needs.sort((a, b) => Number(a.hid) - Number(b.hid) || Number(b.first) - Number(a.first) || Number(a.old) - Number(b.old) || b.at.localeCompare(a.at));
   items.sort((a, b) => Number(b.cls === "working") - Number(a.cls === "working") || b.at.localeCompare(a.at));
-  // What no longer waits needs no memory.
+  // What no longer waits needs no memory, nor a row that is no longer shown: it is new again when it moves. Only a
+  // workspace on the page speaks for its keys — one not listed yet (hub.list still loading) or stopped says nothing.
   let pruned: Memory | null = null;
+  const shown = new Set(items.map((x) => x.key));
+  const gone = (k: string, here: Set<string>) => known.has(k.split("|")[0]) && !here.has(k);
   for (const k in mem.hidden)
-    if (A.workspaces[k.split("|")[0]] && !there.has(k)) {
-      pruned ??= { ...mem, hidden: { ...mem.hidden } };
+    if (gone(k, there)) {
+      pruned ??= { ...mem, hidden: { ...mem.hidden }, seen: { ...mem.seen } };
       delete pruned.hidden[k];
+    }
+  for (const k in mem.seen)
+    if (gone(k, shown)) {
+      pruned ??= { ...mem, hidden: { ...mem.hidden }, seen: { ...mem.seen } };
+      delete pruned.seen[k];
     }
   return { needs, items, per, put, pruned };
 }

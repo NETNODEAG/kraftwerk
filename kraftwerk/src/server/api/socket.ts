@@ -171,23 +171,29 @@ export function serveSocket(
   const room = (key: string): boolean => stops.has(key) || stops.size < MAX_FOLLOWED;
   const full = `too many watches and subscriptions on this connection (${MAX_FOLLOWED})`;
 
-  /** Keep a machine route's result pushed without a workspace: worked out now and every `interval`, sent when it changed. */
+  /**
+   * Keep a machine route's result pushed without a workspace: worked out now and again `interval` after each answer, sent
+   * when it changed. One run at a time: a slow answer (hub.activity reads every recent chat) delays the next, so runs never
+   * pile up and an older answer never lands after a newer one.
+   */
   function machineWatch(key: string, name: string, input: Record<string, unknown>, interval: number): () => void {
     let last: string | undefined;
     let ended = false;
+    let timer: NodeJS.Timeout | undefined;
     const tick = async () => {
       const r = await apiRouter.invoke(name, input, trust).catch((err: Error) => ({ status: 500, data: { error: err.message } }));
+      if (ended || stops.get(key) !== end) return;
+      timer = setTimeout(() => void tick(), interval);
       // A failed call is not a result: the page keeps the last one, as a workspace's watch does (live.ts).
       if (r.status >= 300) return;
       const json = JSON.stringify(r.data);
-      if (ended || stops.get(key) !== end || json === last) return;
+      if (json === last) return;
       last = json;
       send({ watch: key, data: r.data });
     };
-    const timer = setInterval(() => void tick(), interval);
     const end = () => {
       ended = true;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
     queueMicrotask(() => void tick());
     return end;

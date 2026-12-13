@@ -261,7 +261,8 @@ export async function runDoctor(cwd: string, opts: { fix?: boolean } = {}): Prom
   if (process.env.KRAFTWERK_UI_TRUST_NETWORK === "1")
     report("warn", "KRAFTWERK_UI_TRUST_NETWORK=1", "anyone who reaches the UI over the network uses it without pairing — unset it and pair devices instead (`kraftwerk devices pair`)");
   // The bind address is for a container or a proxy in front; on a person's machine it is plain http on the network.
-  if (!LOOPBACK_BIND && !IN_CONTAINER)
+  // A Kubernetes sandbox sets it on purpose and is not detected as a container (bind.ts): its own variable tells.
+  if (!LOOPBACK_BIND && !IN_CONTAINER && !process.env.KUBERNETES_SERVICE_HOST)
     report("warn", `KRAFTWERK_UI_HOST=${INSPECTOR_HOST} in this shell`, "a kraftwerk started from here puts plain http on the network, device tokens unencrypted — it is meant for a container or a reverse proxy in front; unset it here, devices reach this machine through `kraftwerk remote on`");
   report("info", devices.length ? `${devices.length} paired device(s)` : "no paired devices", devices.length ? devices.map((d) => d.name).join(", ") : "a phone or another computer can use kraftwerk once paired: `kraftwerk remote on`, then `kraftwerk remote pair`");
 
