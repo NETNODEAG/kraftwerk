@@ -2,7 +2,7 @@ import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { api, failure, live, useApi, withBase } from "./api";
 import { sendFirst } from "./chat-card";
 import { Icon, navigate } from "./shared";
-import { Button, cn, Dot, EmptyState, Hint, IconButton, Notice, Tag, TextField, type DotTone, Loading } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, IconButton, Notice, TextField, type DotTone, Loading } from "./ui";
 import type { ChatAgentId, ChatMeta, VibeableStatus } from "./types";
 
 /**

@@ -4,8 +4,6 @@
  * erased at build time.
  */
 export type {
-  RunStatus,
-  GateView,
   PhaseView,
   FileView,
   RunListItem,
@@ -23,7 +21,6 @@ export type {
   ChatScope,
   ChatMeta,
   ChatPerson,
-  ChatEvent,
   Compaction,
   SessionFailure,
   StoredChatEvent,
@@ -35,7 +32,6 @@ export type {
   PlanEntry,
 } from "../../src/core/chat/types";
 export type {
-  KnowledgeIndex,
   BundleDetail,
 } from "../../src/core/knowledge";
 export type {
@@ -53,18 +49,12 @@ export type { TaskSession } from "../../src/core/board-wake";
 export type { DeckDoc, SlideDef, LayoutInfo, SlotInfo, PresentationDetail, PresentationRef, PresentationSummary, PresentationsView, RenderWarning, TemplateSummary } from "../../src/core/presentations/index";
 export type { TaskHit, DeckHit } from "../../src/core/search";
 export type {
-  Routine,
-  RoutineRunner,
   RoutineStatus,
-  RunnerRef,
 } from "../../src/core/routines";
 export type {
   BundleInfo,
   ConceptInfo,
   ConceptDetail,
-  SourceEntry,
-  VerifiedEntry,
-  TrustTier,
 } from "../../src/okf";
 export type { RepoCommit, RepoDetail, RepoFile, RepoFileText, RepoInfo, ReposView, RepoTree } from "../../src/core/repos";
 export type { VibeableConfig, VibeableDev, VibeableEvent, VibeableInfo, VibeableStatus, VibeablesView } from "../../src/core/vibeables";

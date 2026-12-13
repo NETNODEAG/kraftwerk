@@ -69,8 +69,6 @@ const Shape = z.object({
   /** Line width in points. */
   width: z.number().positive().optional(),
 });
-export type ShapeDef = z.output<typeof Shape>;
-
 const Layout = z.object({
   /** The slide background (a color name or #hex); the template's `background` otherwise. */
   background: Color.optional(),

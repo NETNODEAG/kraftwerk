@@ -1,4 +1,5 @@
 import type http from "node:http";
+import { hostnameOf, loopbackName } from "./bind.js";
 import { deviceForToken, type Device } from "../core/devices.js";
 import { MEMBER_HEADER, memberSession, type Member } from "./members.js";
 import type { SignedIn } from "./users.js";
@@ -43,20 +44,11 @@ export const remoteCaller = (t: Trust): boolean => t.kind === "member" || (t.kin
 export const DEVICE_COOKIE = "kw_device";
 
 const LOOPBACK_PEER = /^(127\.|::1$|::ffff:127\.)/;
-const LOOPBACK_NAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-
 /** The Host names a loopback name, and no proxy forwarded the request. */
 function addressedLocally(req: http.IncomingMessage): boolean {
   if (req.headers["x-forwarded-for"] || req.headers["x-forwarded-host"] || req.headers["x-forwarded-proto"] || req.headers.forwarded) return false;
   const host = req.headers.host;
-  if (!host) return false;
-  let name: string;
-  try {
-    name = new URL(`http://${host}`).hostname;
-  } catch {
-    return false;
-  }
-  return LOOPBACK_NAMES.has(name) || name.endsWith(".localhost");
+  return !!host && loopbackName(hostnameOf(host));
 }
 
 /** The device token a request carries, if any. `?token=` only counts where asked (the socket). */

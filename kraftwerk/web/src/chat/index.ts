@@ -7,5 +7,5 @@
  * events stream over SSE.
  */
 export { ChatThread } from "./view";
-export { NewChat, createChatAndOpen } from "./new-chat";
+export { createChatAndOpen } from "./new-chat";
 export { myName } from "./helpers";

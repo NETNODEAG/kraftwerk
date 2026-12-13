@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import type http from "node:http";
 import os from "node:os";
 
 /**
@@ -24,3 +25,21 @@ export function networkUrls(port: number): string[] {
     .filter((a): a is os.NetworkInterfaceInfo => !!a && a.family === "IPv4" && !a.internal)
     .map((a) => `http://${a.address}:${port}`);
 }
+
+/** First X-Forwarded-Host value, or undefined when no proxy set one. */
+export function forwardedHost(req: http.IncomingMessage): string | undefined {
+  const forwarded = req.headers["x-forwarded-host"];
+  return (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0].trim() || undefined;
+}
+
+/** "localhost:1981" → "localhost", "[::1]:1981" → "[::1]"; "" when unparsable. */
+export function hostnameOf(host: string): string {
+  try {
+    return new URL(`http://${host}`).hostname;
+  } catch {
+    return "";
+  }
+}
+
+/** A name of this machine itself: a loopback name or anything under `.localhost`. */
+export const loopbackName = (name: string): boolean => LOOPBACK_NAMES.has(name) || name.endsWith(".localhost");

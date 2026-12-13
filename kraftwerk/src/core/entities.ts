@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse, stringify } from "yaml";
-import { ENTITY_KINDS, entitiesRootFor, resolveWorkspace, type EntityKind, type ResolvedWorkspace } from "../config.js";
+import { entitiesRootFor, resolveWorkspace, type EntityKind, type ResolvedWorkspace } from "../config.js";
 import { workspaceRoot } from "./context.js";
 import { cleanRecords, recordLine, type SystemOfRecord } from "./records.js";
 import { resolveRefs, type LinkState, type RefKind } from "./refs.js";
@@ -225,10 +225,6 @@ export function eventTime(iso: string, endOfDay = false): number {
   }
   return Date.parse(iso);
 }
-
-export const ENTITY_DEFS: { [K in EntityKind]: EntityKindDef<any> } = { contacts: CONTACTS, places: PLACES, events: EVENTS };
-
-export const entityDef = (kind: string): EntityKindDef | undefined => (ENTITY_KINDS as readonly string[]).includes(kind) ? ENTITY_DEFS[kind as EntityKind] : undefined;
 
 /* ---------- root ---------- */
 

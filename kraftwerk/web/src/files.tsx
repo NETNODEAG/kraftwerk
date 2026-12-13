@@ -220,8 +220,6 @@ export function FileBrowser({
   const error = failed || loadError;
 
   const entriesOf = (p: string): FileEntry[] => by[p]?.entries ?? [];
-  // The column the keyboard is in: the folder's own once a file in it is selected, else its parent's, where the folder is.
-  const active = file ? dir : parentOf(dir);
   const sel = file ?? (dir || undefined);
   const selected = sel ? entriesOf(parentOf(sel)).find((e) => e.path === sel) : undefined;
   const rootLabel = by[""]?.label ?? (scope === WORKSPACE ? "Workspace" : (project?.label ?? scope.replace(/^project:/, "")));

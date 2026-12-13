@@ -49,11 +49,6 @@ function StateWord({ label, state }: { label: string; state: RepoState }) {
 }
 
 const BRANCH = "rounded-full border border-line px-[7px] py-px font-mono text-xs text-fg-2";
-/** A file or commit line that opens its diff. */
-const ITEM = "border-line px-[18px] py-2 [&+&]:border-t";
-const ITEM_BUTTON =
-  "group/item flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-0 py-0.5 text-left font-[inherit] text-fg";
-const ITEM_PATH = "min-w-0 truncate font-mono text-[12.5px] group-hover/item:underline";
 
 function BackHead({ title, embedded, children }: { title: string; embedded?: boolean; children?: React.ReactNode }) {
   // In focus mode the bar above is the way back.

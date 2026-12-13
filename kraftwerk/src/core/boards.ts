@@ -262,13 +262,6 @@ export function parseTaskRef(text: string): { board: BoardRef; task: string } {
   throw new Error(`invalid task reference "${text}" (expected <board>/<task> or <project>/<board>/<task>)`);
 }
 
-export function parseBoardRef(text: string): BoardRef {
-  const parts = text.trim().split("/").filter(Boolean);
-  if (parts.length === 1) return { board: safeBoardSlug(parts[0]) };
-  if (parts.length === 2) return { project: safeProjectSlug(parts[0]), board: safeBoardSlug(parts[1]) };
-  throw new Error(`invalid board reference "${text}" (expected <board> or <project>/<board>)`);
-}
-
 /* ---------- board.md ---------- */
 
 const cleanColumns = (v: unknown): Column[] => {
@@ -637,14 +630,6 @@ async function requireBoard(ref: BoardRef): Promise<BoardDetail> {
   const b = await getBoard(ref);
   if (!b) throw new Error(`no board "${boardKey(ref)}"`);
   return b;
-}
-
-/** Tasks of a board, optionally narrowed by column, assignee (or "" for unassigned) and tag. */
-export async function listTasks(ref: BoardRef, filter: { status?: string; assignee?: string; tag?: string } = {}): Promise<TaskSummary[]> {
-  const b = await requireBoard(ref);
-  return b.items.filter(
-    (t) => (filter.status === undefined || t.status === filter.status) && (filter.assignee === undefined || (t.assignee ?? "") === filter.assignee) && (filter.tag === undefined || t.tags.includes(filter.tag)),
-  );
 }
 
 /** A task by its folder name or its bare number. */

@@ -840,5 +840,4 @@ export function LiveSignal({
   return calm ? <Signal {...signal} state={rest} bare tone={signal.tone ?? "ink"} /> : <Signal {...signal} state={rest} />;
 }
 
-export const SIGNAL_STATES = Object.keys(PROGRAMS) as SignalState[];
 export const SIGNAL_GLYPHS = Object.keys(GLYPHS) as SignalGlyph[];

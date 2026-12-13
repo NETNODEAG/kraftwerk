@@ -73,8 +73,7 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : `on ${dayOf(at)}`);
 /** A day as a stage of the task's way names it: "6 Dec". */
 const dayOf = (at: number): string => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-/** The column agents pick from (todo, else the second), and the first finished column — the same rule as the server's. */
-const pickColumn = (columns: Column[]): Column | undefined => columns.find((c) => c.slug === "todo") ?? columns[1];
+/** The first finished column — the same rule as the server's. */
 const doneColumn = (columns: Column[]): Column | undefined => columns.find((c) => c.done);
 
 /* ---------- a board ---------- */
@@ -718,14 +717,6 @@ function TaskLinks({ refs, busy, onChange }: { refs: string[]; busy: boolean; on
       </div>
     </Field>
   );
-}
-
-/** A task ref (<project>/<board>/<task> or <board>/<task>) as where it is; null for anything else. */
-export function taskAt(ref: string): (BoardAt & { task: string }) | null {
-  const seg = ref.split("/").filter(Boolean);
-  if (seg.length === 3) return { project: seg[0], board: seg[1], task: seg[2] };
-  if (seg.length === 2) return { board: seg[0], task: seg[1] };
-  return null;
 }
 
 /**

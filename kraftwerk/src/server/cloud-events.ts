@@ -223,9 +223,6 @@ export function keepEventStream(): void {
   ws.addEventListener("error", () => {});
 }
 
-/** Whether the stream is up (tests, status). */
-export const eventStreamOpen = (): boolean => stream.ws?.readyState === 1;
-
 /** Hook in (cloud.ts startMachineCloud): the task context, the heartbeat's count, the link's changes. Not at import — the modules load each other. */
 export function installCloudEvents(): void {
   setCloudTaskContext(cloudContext);

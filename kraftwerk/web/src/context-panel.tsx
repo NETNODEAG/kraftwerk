@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useApi } from "./api";
-import { Icon, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
+import { isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
 import { FILES_KEY, OVERVIEW_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
 import { DashboardScreen } from "./dashboard";

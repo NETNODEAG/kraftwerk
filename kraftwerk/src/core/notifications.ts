@@ -155,7 +155,3 @@ export async function clearNotifications(): Promise<void> {
   persist([]);
 }
 
-/** Tests / project switches: forget the in-memory copy so the next read hits disk. */
-export function resetNotificationsCache(): void {
-  store().cache = null;
-}

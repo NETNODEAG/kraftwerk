@@ -236,7 +236,7 @@ type Guide = { axis: "x" | "y"; at: number };
 type Corner = "nw" | "ne" | "sw" | "se";
 
 export function Stage(p: StageProps) {
-  const { view, theme, slide, selected, editing } = p;
+  const { view, theme, selected, editing } = p;
   const wrap = useRef<HTMLDivElement>(null);
   const [fitW, setFitW] = useState(0);
   const [live, setLive] = useState<Record<string, Box & { rotate?: number }>>({});

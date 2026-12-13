@@ -188,13 +188,6 @@ export async function existingDeckDir(ref: PresentationRef): Promise<string> {
 /** "<project>/<name>" or "<name>". */
 export const deckKey = (ref: PresentationRef): string => (ref.project ? `${ref.project}/${ref.name}` : ref.name);
 
-export function parseDeckRef(text: string): PresentationRef {
-  const parts = text.trim().split("/").filter(Boolean);
-  if (parts.length === 1) return { name: safeDeckSlug(parts[0]) };
-  if (parts.length === 2) return { project: safeProjectSlug(parts[0]), name: safeDeckSlug(parts[1]) };
-  throw new Error(`invalid presentation reference "${text}" (expected <name> or <project>/<name>)`);
-}
-
 /* ---------- templates ---------- */
 
 export async function listTemplates(): Promise<TemplateSummary[]> {
@@ -476,14 +469,6 @@ async function requireDeck(ref: PresentationRef): Promise<PresentationDetail> {
   const d = await getDeck(ref);
   if (!d) throw new Error(`no presentation "${deckKey(ref)}"`);
   return d;
-}
-
-/** A deck by "<project>/<name>" or "<name>". */
-export async function findDeck(reference: string): Promise<PresentationSummary | null> {
-  const ref = parseDeckRef(reference);
-  const dir = await deckDir(ref).catch(() => null);
-  if (!dir || !(await fs.stat(path.join(dir, DECK_FILE)).catch(() => null))) return null;
-  return readSummary(ref, dir);
 }
 
 /* ---------- render (cached) ---------- */

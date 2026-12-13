@@ -13,8 +13,6 @@ import { agentsRoot, getAgent, safeAgentSlug } from "./agents.js";
 
 export const JOURNAL_FILE = "journal.md";
 export const JOURNAL_KINDS = ["learned", "decided", "promised", "done", "note"] as const;
-export type JournalKind = (typeof JOURNAL_KINDS)[number];
-
 async function journalPath(slug: string): Promise<string> {
   return path.join(await agentsRoot(), safeAgentSlug(slug), JOURNAL_FILE);
 }
