@@ -99,6 +99,7 @@ export const ROUTES = {
   "hub.close": ["POST", "/api/hub/close"],
   "hub.create": ["POST", "/api/hub/create"],
   "hub.doctor": ["GET", "/api/hub/doctor"],
+  "hub.known": ["GET", "/api/hub/known"],
   "hub.list": ["GET", "/api/hub"],
   "hub.log": ["GET", "/api/hub/log"],
   "hub.open": ["POST", "/api/hub/open"],

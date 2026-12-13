@@ -17,9 +17,30 @@ import { cn, Kbd } from "./ui";
  * hit of this workspace opens in place, one of another workspace loads that
  * workspace's UI at the hit's URL — starting the workspace first when it is
  * not running.
+ *
+ * The machine's page (machine-home.tsx) has the same palette over its own
+ * source (`PaletteSource`): the lists from the hub's routes, the workspaces
+ * themselves as hits, starting through the hub, and everything opening in a
+ * tab of its own so the page stays.
  */
 
+/** Where the palette's lists come from, and how it gets into a workspace that is not running. */
+export interface PaletteSource {
+  /** Names the source's last answer, kept for the next time the palette opens. */
+  key: string;
+  load: () => Promise<AgentSearch>;
+  /** Start a stopped workspace (its root); resolves with the address to open it at. */
+  start: (root: string) => Promise<string>;
+  /** The workspaces are hits of their own, and never cut from the results. */
+  workspaces?: boolean;
+  /** What is opened opens in a tab of its own: the page stays, as the place to come back to. */
+  newTab?: boolean;
+}
+
+const WORKSPACE_SOURCE: PaletteSource = { key: "workspace", load: () => api.call("search.agents"), start: startWorkspace };
+
 type Hit = { ws: WorkspaceAgents; key: string } & (
+  | { kind: "workspace" }
   | { kind: "agent"; agent: AgentSummary }
   | { kind: "project"; project: ProjectHit }
   | { kind: "entity"; entity: EntityHit }
@@ -51,11 +72,12 @@ interface Thing {
 const MAX_SHOWN = 40;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** The last answer, so reopening the palette shows results before the refresh lands. */
-let cached: AgentSearch | null = null;
+/** The last answer per source, so reopening the palette shows results before the refresh lands. */
+const cached = new Map<string, AgentSearch>();
 
-const flatten = (data: AgentSearch | null): Hit[] =>
+const flatten = (data: AgentSearch | null, workspaces = false): Hit[] =>
   (data?.workspaces ?? []).flatMap((ws) => [
+    ...(workspaces ? [{ kind: "workspace", ws, key: `${ws.url}|workspace` } as Hit] : []),
     ...ws.agents.map((agent): Hit => ({ kind: "agent", agent, ws, key: `${ws.url}|agent|${agent.slug}` })),
     ...(ws.projects ?? []).map((project): Hit => ({ kind: "project", project, ws, key: `${ws.url}|project|${project.slug}` })),
     ...(ws.entities ?? []).map((entity): Hit => ({ kind: "entity", entity, ws, key: `${ws.url}|${entity.kind}|${entity.slug}` })),
@@ -65,9 +87,11 @@ const flatten = (data: AgentSearch | null): Hit[] =>
   ]);
 
 const nameOf = (hit: Hit): string =>
-  hit.kind === "thing" ? hit.thing.name : hit.kind === "agent" ? hit.agent.name : hit.kind === "project" ? hit.project.title : hit.kind === "entity" ? hit.entity.title : hit.kind === "task" ? hit.task.title : hit.deck.title;
+  hit.kind === "workspace" ? hit.ws.name : hit.kind === "thing" ? hit.thing.name : hit.kind === "agent" ? hit.agent.name : hit.kind === "project" ? hit.project.title : hit.kind === "entity" ? hit.entity.title : hit.kind === "task" ? hit.task.title : hit.deck.title;
 const subOf = (hit: Hit): string | undefined =>
-  hit.kind === "thing"
+  hit.kind === "workspace"
+    ? [hit.ws.slug, (hit.ws as { rootLabel?: string }).rootLabel].filter(Boolean).join(" · ") || undefined
+    : hit.kind === "thing"
     ? hit.thing.sub
     : hit.kind === "agent"
     ? hit.agent.description
@@ -79,7 +103,7 @@ const subOf = (hit: Hit): string | undefined =>
           ? `${hit.task.project ? `${hit.task.project} · ` : ""}${hit.task.board} · ${hit.task.status}`
           : `${hit.deck.project ? `${hit.deck.project} · ` : ""}${hit.deck.slides} ${hit.deck.slides === 1 ? "slide" : "slides"}`;
 const hrefOf = (hit: Hit): string =>
-  hit.kind === "thing"
+  hit.kind === "workspace" ? "/" : hit.kind === "thing"
     ? hit.thing.href
     : hit.kind === "agent"
     ? `/agents/${encodeURIComponent(hit.agent.slug)}`
@@ -96,7 +120,9 @@ const ENTITY_ICON: Record<EntityHit["kind"], string> = { contacts: "person", pla
 /** The same marks the rail uses for a project's status. */
 const PROJECT_MARK: Record<ProjectHit["status"], string> = { active: "📁", paused: "⏸️", done: "✅", archived: "🗄️" };
 const emojiOf = (hit: Hit): React.ReactNode =>
-  hit.kind === "agent" ? (
+  hit.kind === "workspace" ? (
+    hit.ws.icon || <Icon name="workspaces" className="text-[18px] text-fg-2" />
+  ) : hit.kind === "agent" ? (
     hit.agent.emoji
   ) : hit.kind === "thing" ? (
     <Icon name={hit.thing.icon} className="text-[18px] text-fg-2" />
@@ -129,7 +155,9 @@ function filter(hits: Hit[], query: string): Hit[] {
     if (!order.has(hit.ws)) order.set(hit.ws, order.size);
     const name = nameOf(hit).toLowerCase();
     const own =
-      hit.kind === "thing"
+      hit.kind === "workspace"
+        ? [hit.ws.slug ?? "", (hit.ws as { rootLabel?: string }).rootLabel ?? "", "workspace"]
+        : hit.kind === "thing"
         ? [hit.thing.id, hit.thing.sub ?? "", hit.thing.type, hit.thing.words ?? ""]
         : hit.kind === "agent"
         ? [hit.agent.slug, hit.agent.description ?? "", hit.agent.group ?? "", "agent"]
@@ -159,26 +187,58 @@ function group(hits: Hit[]): { ws: WorkspaceAgents; hits: Hit[] }[] {
   return groups;
 }
 
-async function openHit(hit: Hit): Promise<void> {
+/**
+ * Go to a hit: in place in this workspace, else at its workspace's address — started first when it is not running.
+ * With a source that opens tabs, the tab is opened at once (while the click still allows it) and sent there after.
+ */
+async function openHit(hit: Hit, source: PaletteSource): Promise<void> {
   const target = hrefOf(hit);
   if (hit.ws.current) return navigate(target);
-  const url = hit.ws.live || !hit.ws.root ? workspaceHref(hit.ws) : await startWorkspace(hit.ws.root);
-  window.location.assign(`${url.replace(/\/+$/, "")}/#${target}`);
+  const at = (url: string) => `${url.replace(/\/+$/, "")}/#${target}`;
+  const ready = hit.ws.live || !hit.ws.root;
+  if (source.newTab && ready) return void window.open(at(workspaceHref(hit.ws)), "_blank", "noopener");
+  const tab = source.newTab ? window.open("", "_blank") : null;
+  try {
+    const url = at(ready ? workspaceHref(hit.ws) : await source.start(hit.ws.root!));
+    if (!tab) return window.location.assign(url);
+    tab.opener = null;
+    tab.location.replace(url);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
 }
 
 const CMD_CHAT: Thing = { type: "command", id: "New chat", name: "New chat", href: "/agents/chats", icon: "chat", words: "start session message ask", keys: "⌥C", act: { kind: "chat", label: "chat" } };
 const CMD_TASK: Thing = { type: "command", id: "New task", name: "New task", href: "/boards", icon: "task_alt", words: "add todo create", keys: "⌥T", act: { kind: "task", label: "add" } };
 
-export function SearchPalette() {
+/**
+ * The palette's button in the top bar (⌘K, ⌥C, ⌥T). With `field` it is a search field instead (the machine's page),
+ * and a letter typed anywhere outside a field opens the palette with it: typing starts at once.
+ */
+export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: PaletteSource; field?: string } = {}) {
   const [open, setOpen] = useState<boolean | Thing>(false);
+  const [typed, setTyped] = useState("");
   const features = useFeatures();
+  const own = source === WORKSPACE_SOURCE;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setTyped("");
         setOpen((o) => !o);
         return;
       }
+      if (field && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && e.key !== " " && !e.defaultPrevented) {
+        const el = e.target as HTMLElement | null;
+        if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+        if (document.querySelector(".palette-backdrop, [role=dialog]")) return;
+        e.preventDefault();
+        setTyped(e.key);
+        setOpen(true);
+        return;
+      }
+      if (!own) return;
       // ⌥C: a new chat, ⌥T: a new task — from anywhere but a field being typed in (where ⌥ makes letters).
       if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || (e.code !== "KeyC" && e.code !== "KeyT")) return;
       const el = e.target as HTMLElement | null;
@@ -189,7 +249,28 @@ export function SearchPalette() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [features.boards]);
+  }, [features.boards, field, own]);
+  const palette = open && <Palette source={source} initial={typed} start={open === true ? undefined : open} onClose={() => setOpen(false)} />;
+  if (field)
+    return (
+      <>
+        <button
+          type="button"
+          // palette-field: the tests open the machine's search by it.
+          className="palette-field flex w-full cursor-text items-center gap-2.5 rounded-card border border-line bg-surface px-4 py-3 text-left font-[inherit] text-[16px] text-fg-2 transition-colors hover:border-fg-2"
+          onClick={() => {
+            setTyped("");
+            setOpen(true);
+          }}
+          aria-label="search"
+        >
+          <Icon name="search" />
+          <span className="min-w-0 flex-1 truncate">{field}</span>
+          <Kbd>{isMac ? "⌘K" : "Ctrl K"}</Kbd>
+        </button>
+        {palette}
+      </>
+    );
   return (
     <>
       <button
@@ -202,16 +283,16 @@ export function SearchPalette() {
         <Icon name="search" />
         <Kbd className="max-[1100px]:hidden">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
       </button>
-      {open && <Palette start={open === true ? undefined : open} onClose={() => setOpen(false)} />}
+      {palette}
     </>
   );
 }
 
-function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
-  const [data, setData] = useState<AgentSearch | null>(cached);
-  const [loading, setLoading] = useState(cached === null);
+function Palette({ onClose, start, source, initial = "" }: { onClose: () => void; start?: Thing; source: PaletteSource; initial?: string }) {
+  const [data, setData] = useState<AgentSearch | null>(cached.get(source.key) ?? null);
+  const [loading, setLoading] = useState(!cached.has(source.key));
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial);
   const [active, setActive] = useState(0);
   const [starting, setStarting] = useState<string | null>(null);
   const [startError, setStartError] = useState("");
@@ -219,10 +300,10 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
 
   useEffect(() => {
     let alive = true;
-    api
-      .call("search.agents")
+    source
+      .load()
       .then((d) => {
-        cached = d;
+        cached.set(source.key, d);
         if (alive) setData(d);
       })
       .catch(() => alive && setFailed(true))
@@ -230,12 +311,12 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [source]);
 
-  const things = useThings();
+  const things = useThings(source === WORKSPACE_SOURCE);
   const [acting, setActing] = useState<Thing | null>(start ?? null);
   const all = useMemo(() => {
-    const flat = flatten(data);
+    const flat = flatten(data, source.workspaces);
     const ws = data?.workspaces.find((w) => w.current);
     if (!ws) return flat;
     const own = things.map((thing): Hit => ({ kind: "thing", thing, ws, key: `${ws.url}|${thing.type}|${thing.id}` }));
@@ -245,8 +326,15 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
     const cmds = own.filter((h) => h.kind === "thing" && h.thing.type === "command");
     const rest = own.filter((h) => !cmds.includes(h));
     return at < 0 ? [...own, ...flat] : [...flat.slice(0, at), ...cmds, ...flat.slice(at, end), ...rest, ...flat.slice(end)];
-  }, [data, things]);
-  const hits = useMemo(() => filter(all, query).slice(0, MAX_SHOWN), [all, query]);
+  }, [data, things, source.workspaces]);
+  const hits = useMemo(() => {
+    const found = filter(all, query);
+    if (!source.workspaces) return found.slice(0, MAX_SHOWN);
+    // The workspaces themselves are always among the shown: on the machine's page they are what it is for.
+    const room = Math.max(MAX_SHOWN - found.filter((h) => h.kind === "workspace").length, 0);
+    let rest = 0;
+    return found.filter((h) => h.kind === "workspace" || rest++ < room);
+  }, [all, query, source.workspaces]);
   const groups = useMemo(() => group(hits), [hits]);
   const current = Math.min(active, Math.max(hits.length - 1, 0));
 
@@ -261,16 +349,19 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
     if (hit.kind === "thing" && hit.thing.type === "command" && hit.thing.act) return setActing(hit.thing);
     if (hit.ws.current || hit.ws.live) {
       onClose();
-      void openHit(hit);
+      void openHit(hit, source);
       return;
     }
     // A stopped workspace: keep the palette up while it starts.
     setStarting(hit.key);
     setStartError("");
-    openHit(hit).catch((err: Error) => {
-      setStarting(null);
-      setStartError(`${hit.ws.name}: ${err.message}`);
-    });
+    openHit(hit, source).then(
+      () => source.newTab && onClose(),
+      (err: Error) => {
+        setStarting(null);
+        setStartError(`${hit.ws.name}: ${err.message}`);
+      },
+    );
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -374,6 +465,7 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
     );
   } else if (failed) body = <div className={empty}>could not load the agents and projects</div>;
   else if (loading) body = <div className={empty}>looking for agents and projects…</div>;
+  else if (all.length === 0 && source.workspaces) body = <div className={empty}>no workspace yet</div>;
   else if (all.length === 0) {
     body = (
       <div className={empty}>
@@ -402,7 +494,7 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
               setQuery(e.target.value);
               setActive(0);
             }}
-            placeholder="jump to anything, or do something: new chat, new task, a skill, a workflow…"
+            placeholder={source.workspaces ? "jump to a workspace, agent or project…" : "jump to anything, or do something: new chat, new task, a skill, a workflow…"}
             disabled={!!acting}
             aria-label="search"
             autoComplete="off"
@@ -447,16 +539,18 @@ function Palette({ onClose, start }: { onClose: () => void; start?: Thing }) {
 
 const enc = encodeURIComponent;
 
-/** This workspace's own things, read while the palette is open. */
-function useThings(): Thing[] {
+/** This workspace's own things, read while the palette is open (none where no workspace is: the machine's page). */
+function useThings(here: boolean): Thing[] {
   const features = useFeatures();
-  const skills = useApi("skills.list", {});
-  const wfs = useApi("workflows.list", {});
-  const routines = useApi("routines.list", {});
-  const know = useApi("knowledge.list", {});
-  const vibes = useApi("vibeables.list", features.vibeables ? {} : null);
-  const chats = useApi("chats.list", {});
+  const on = here ? {} : null;
+  const skills = useApi("skills.list", on);
+  const wfs = useApi("workflows.list", on);
+  const routines = useApi("routines.list", on);
+  const know = useApi("knowledge.list", on);
+  const vibes = useApi("vibeables.list", here && features.vibeables ? {} : null);
+  const chats = useApi("chats.list", on);
   return useMemo(() => {
+    if (!here) return [];
     const page = (name: string, href: string, icon: string, words = ""): Thing => ({ type: "page", id: href, name, href, icon, words: `settings overview ${words}` });
     const cmd = (name: string, href: string, icon: string, words: string, act?: Thing["act"]): Thing => ({ type: "command", id: name, name, href, icon, words, act });
     return [
@@ -498,5 +592,5 @@ function useThings(): Thing[] {
       page("Trash", "/trash", "delete", "deleted restore"),
       page("Workspaces", "/workspaces", "workspaces"),
     ];
-  }, [features, skills, wfs, routines, know, vibes, chats]);
+  }, [here, features, skills, wfs, routines, know, vibes, chats]);
 }

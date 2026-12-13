@@ -1,5 +1,5 @@
 import { ChatAsideHost } from "./chat-aside";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AttentionItem, Notification, NotificationKind, NotificationsView, RunListItem } from "./types";
 import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
 import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
@@ -417,19 +417,11 @@ export function App() {
 
   return (
     <>
-      {/* topbar: the global nav and the search button still style through it (workspace-tabs.tsx, search.tsx). */}
-      <header
-        className="topbar sticky top-0 z-10 flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 min-[801px]:grid min-[801px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 max-[800px]:gap-1.5 max-[800px]:px-3"
-        style={{ "--ws-c": workspaceColor(configuredColor, workspaceRootAbs || workspaceName) } as CSSProperties}
-      >
-        {/* The logo as the workspace's pulse (pulse.tsx) on the left, the workspace's name in the middle of the bar:
-            the two sides are columns of equal width wherever the tools on the right fit theirs, so the name is centred
-            there, and stands as near the middle as the tools allow where they do not. A phone keeps one row from the left. */}
-        <span className="flex flex-none items-center">
-          <Pulse />
-        </span>
-        {/* topbar-place: the tests measure where the workspace's name stands by it. */}
-        <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 max-[800px]:flex-[0_1_auto] max-[800px]:gap-1">
+      <Topbar
+        color={workspaceColor(configuredColor, workspaceRootAbs || workspaceName)}
+        logo={<Pulse />}
+        place={
+          <>
           <a
             href="#/"
             className="grid size-8 place-items-center rounded-full text-[15px] leading-none transition-shadow hover:shadow-[0_0_0_4px_color-mix(in_srgb,var(--ws-c,var(--text))_16%,transparent)]"
@@ -452,9 +444,10 @@ export function App() {
               entries={switcher}
             />
           )}
-        </span>
-        <span className="hidden flex-[1_1_8px] max-[800px]:block" />
-        <span className="flex items-center justify-end gap-3.5 max-[1520px]:gap-2.5 max-[800px]:contents">
+          </>
+        }
+        tools={
+          <>
         <SearchPalette />
         <TopbarTools path={path} />
         <ModeChip />
@@ -463,8 +456,9 @@ export function App() {
         <NotificationBell />
         <PersonMenu />
         <RelaunchNote />
-        </span>
-      </header>
+          </>
+        }
+      />
       {/* The settings section: its navigation under the top bar, and the page below counts both as the bar above it. */}
       {subnav && <SettingsNav path={path} />}
       {focusPage && <FocusBar path={path} columns={colsAt} />}
@@ -536,7 +530,7 @@ export function App() {
 }
 
 /** One workspace-switcher entry (kraftwerk.yml `switcher:` or auto-discovered). */
-interface SwitcherEntry {
+export interface SwitcherEntry {
   name: string;
   url: string;
   icon?: string;
@@ -555,6 +549,29 @@ interface SwitcherEntry {
   /** Its slug, and whether the hub serving this page serves it too (see workspaceHref). */
   slug?: string;
   here?: boolean;
+}
+
+/**
+ * The bar at the top of every screen: the logo on the left, the place (the workspace's name, or the machine) in the
+ * middle, the tools on the right. The workspace's UI and the machine's own screens (machine.tsx) share it.
+ */
+export function Topbar({ color, logo, place, tools }: { color?: string; logo: ReactNode; place: ReactNode; tools: ReactNode }) {
+  return (
+    // topbar: the global nav and the search button still style through it (workspace-tabs.tsx, search.tsx).
+    <header
+      className="topbar sticky top-0 z-10 flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 min-[801px]:grid min-[801px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 max-[800px]:gap-1.5 max-[800px]:px-3"
+      style={color ? ({ "--ws-c": color } as CSSProperties) : undefined}
+    >
+      {/* The logo as the workspace's pulse (pulse.tsx) on the left, the workspace's name in the middle of the bar:
+          the two sides are columns of equal width wherever the tools on the right fit theirs, so the name is centred
+          there, and stands as near the middle as the tools allow where they do not. A phone keeps one row from the left. */}
+      <span className="flex flex-none items-center">{logo}</span>
+      {/* topbar-place: the tests measure where the workspace's name stands by it. */}
+      <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 max-[800px]:flex-[0_1_auto] max-[800px]:gap-1">{place}</span>
+      <span className="hidden flex-[1_1_8px] max-[800px]:block" />
+      <span className="flex items-center justify-end gap-3.5 max-[1520px]:gap-2.5 max-[800px]:contents">{tools}</span>
+    </header>
+  );
 }
 
 /** "localhost:2027" → ":2027"; anything else keeps its host. */
@@ -596,12 +613,46 @@ function NameLine({ name, named }: { name: string; named?: boolean }) {
   );
 }
 
+/** Open what `url` resolves to: here, or in a tab of its own opened at once (while the click still allows it) and sent there after. */
+export async function openWhenReady(url: Promise<string>, newTab?: boolean): Promise<void> {
+  const tab = newTab ? window.open("", "_blank") : null;
+  try {
+    const to = await url;
+    if (!tab) return window.location.assign(to);
+    tab.opener = null;
+    tab.location.replace(to);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
+}
+
 /**
  * A known project that is not running: no link, a Start button instead.
  * Start asks this instance to spawn `kraftwerk ui` in the project's root
- * (detached) and follows the link once the new inspector answers.
+ * (detached) and follows the link once the new inspector answers. The
+ * machine's page (machine-home.tsx) lists them too: there `start` is the
+ * daemon's (hub.open) and the workspace opens in a tab of its own.
  */
-function StoppedWorkspace({ entry, ambiguous }: { entry: SwitcherEntry; ambiguous: boolean }) {
+export function StoppedWorkspace({
+  entry,
+  ambiguous,
+  start: starter = startWorkspace,
+  newTab,
+  role = "menuitem",
+  extra,
+  selected,
+}: {
+  entry: SwitcherEntry;
+  ambiguous: boolean;
+  start?: (root: string) => Promise<string>;
+  newTab?: boolean;
+  role?: string;
+  /** More on the right: what the machine's page says of it. */
+  extra?: ReactNode;
+  /** The row the arrow keys are on (the machine's page). */
+  selected?: boolean;
+}) {
   const [state, setState] = useState<"idle" | "starting" | "error">("idle");
   const [error, setError] = useState("");
   const missing = entry.exists === false;
@@ -610,7 +661,8 @@ function StoppedWorkspace({ entry, ambiguous }: { entry: SwitcherEntry; ambiguou
     setState("starting");
     setError("");
     try {
-      window.location.assign(await startWorkspace(entry.root!));
+      await openWhenReady(starter(entry.root!), newTab);
+      setState("idle");
     } catch (err) {
       setState("error");
       setError((err as Error).message);
@@ -619,8 +671,10 @@ function StoppedWorkspace({ entry, ambiguous }: { entry: SwitcherEntry; ambiguou
 
   return (
     <span
-      className={cn(ROW, "cursor-default")}
-      role="menuitem"
+      className={cn(ROW, "cursor-default", selected && "bg-surface-2")}
+      role={role}
+      aria-selected={role === "option" ? !!selected : undefined}
+      data-start-root={entry.root}
       data-stopped=""
       data-missing={missing ? "" : undefined}
       style={{ "--ws-c": workspaceColor(entry.color, entry.root ?? entry.url) } as CSSProperties}
@@ -637,6 +691,7 @@ function StoppedWorkspace({ entry, ambiguous }: { entry: SwitcherEntry; ambiguou
         )}
       </span>
       <span className="ml-auto inline-flex flex-none items-center gap-3">
+        {extra}
         <Port entry={entry} />
         <Button
           variant="quiet"
@@ -673,25 +728,54 @@ function Port({ entry }: { entry: SwitcherEntry }) {
   );
 }
 
-/** A running or linked workspace: a link to its inspector. */
-function LinkedWorkspace({ entry, ambiguous }: { entry: SwitcherEntry; ambiguous: boolean }) {
+/**
+ * A running or linked workspace: a link to its inspector. The machine's page (machine-home.tsx) lists its workspaces
+ * with it too: opening in a tab of its own, with a line of its own under the name (what goes on in it), and `extra`
+ * beside the link — what is at work there, each a button.
+ */
+export function LinkedWorkspace({
+  entry,
+  ambiguous,
+  newTab,
+  role = "menuitem",
+  sub,
+  extra,
+  selected,
+}: {
+  entry: SwitcherEntry;
+  ambiguous: boolean;
+  newTab?: boolean;
+  role?: string;
+  sub?: ReactNode;
+  extra?: ReactNode;
+  selected?: boolean;
+}) {
   const seed = entry.root ?? entry.url;
-  return (
+  const link = (
     <a
-      className={cn(ROW, "hover:bg-surface-2 active:bg-surface-2")}
-      role="menuitem"
+      className={cn(ROW, "hover:bg-surface-2 active:bg-surface-2", extra !== undefined && "min-w-0 flex-1", selected && "bg-surface-2")}
+      role={role}
+      aria-selected={role === "option" ? !!selected : undefined}
       href={workspaceHref(entry)}
+      {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
       style={{ "--ws-c": workspaceColor(entry.color, seed) } as CSSProperties}
     >
       <WorkspaceTile icon={entry.icon} name={entry.name} color={entry.color} seed={seed} ambiguous={ambiguous} />
       <span className="flex min-w-0 flex-1 flex-col">
         <NameLine name={entry.name} named={entry.named} />
-        <RootLine label={entry.rootLabel ?? (entry.root ? undefined : entry.url.replace(/^https?:\/\//, ""))} />
+        {sub !== undefined ? <span className={SUB}>{sub}</span> : <RootLine label={entry.rootLabel ?? (entry.root ? undefined : entry.url.replace(/^https?:\/\//, ""))} />}
       </span>
       <span className="ml-auto inline-flex flex-none items-center gap-3">
         <Port entry={entry} />
       </span>
     </a>
+  );
+  if (extra === undefined) return link;
+  return (
+    <div className="flex items-center gap-1.5 pr-3">
+      {link}
+      {extra}
+    </div>
   );
 }
 

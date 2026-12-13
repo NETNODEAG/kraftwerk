@@ -60,7 +60,10 @@ const outdatedListeners = new Set<() => void>();
  * reloads. A restart of the same version changes nothing.
  */
 function heard(hello: { protocol: number; version: string }): void {
-  loadedWith ??= hello.version;
+  if (loadedWith === undefined) {
+    loadedWith = hello.version;
+    for (const fn of versionListeners) fn();
+  }
   if (replacedBy !== null || (hello.protocol === PROTOCOL && hello.version === loadedWith)) return;
   replacedBy = hello.version;
   for (const fn of outdatedListeners) fn();
@@ -74,6 +77,19 @@ export function usePageOutdated(): string | null {
       return () => outdatedListeners.delete(fn);
     },
     () => replacedBy,
+  );
+}
+
+const versionListeners = new Set<() => void>();
+
+/** The version of the server this page talks to, once its socket said hello (the machine's page names it). */
+export function useServerVersion(): string | undefined {
+  return useSyncExternalStore(
+    (fn) => {
+      versionListeners.add(fn);
+      return () => versionListeners.delete(fn);
+    },
+    () => loadedWith,
   );
 }
 

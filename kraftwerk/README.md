@@ -95,21 +95,22 @@ then it has its address, its routines fire and its git sync runs. One that
 is **not running** has none of that until you start it — `kraftwerk ui` in
 its folder, the way in, or the workspace menu. The daemon serves the
 workspaces you started, not every one it knows, and starts them again
-after a restart. The address of one that is not running shows a page that
-says so, with a button that starts it.
+after a restart. The address of one that is not running shows a screen that
+says so, with a button that starts it (on this machine; anyone else is told
+only that nothing runs there).
 
 `http://localhost:1980` is the way in, also at
 `http://kraftwerk.localhost:1980` (a workspace whose slug is `kraftwerk`
-takes that name over while it is open). It is a search over a small
-dashboard:
+takes that name over while it is open). It is a screen of the same web UI
+as a workspace's: a search over a small dashboard.
 
-- **Search**, focused when the page opens. It works like ⌘K inside a
-  workspace: a few letters find workspaces, agents and projects
+- **Search**: start typing anywhere on the page, or ⌘K. It is the ⌘K
+  palette of a workspace: a few letters find workspaces, agents and projects
   across all of them, grouped by workspace. Enter opens the hit in a new
   tab, so the page stays open to come back to, and starts its workspace
   first when that is stopped.
 - **Counters**: chats at work, what waits for you, what failed, workspaces
-  running. Click one (or alt+1…3) and the lists below show only that; the
+  running. Click one (or alt+1…4) and the lists below show only that; the
   workspaces counter shows everything again. "Waiting" counts this week's;
   older ones are named beside it.
 - **Workspaces**, each with what goes on in it: those at work first, then
@@ -132,16 +133,18 @@ dashboard:
   and that you have not opened from here. A click on a row's workspace
   narrows the list to it.
 
-On this machine's own browser a sidebar on the left leads to Home (this
-page) and to the doctor's sections.
+On this machine's own browser the top bar also has the doctor and
+**New workspace**, and names the version that runs. A paired phone or
+laptop sees the open workspaces, without their folders; a browser that is
+not paired yet gets the pairing screen only.
 
-**New workspace** (in the sidebar) asks for a name and a
+**New workspace** (in the top bar, or `/#new`) asks for a name and a
 folder. A new folder is created with what `kraftwerk init` writes; a folder
 that already is a workspace is started as it is. Either way it runs in the
 daemon from then on, at the address its folder name gives it.
 
 **Doctor** (`/doctor`, on this machine only)
-is the daemon looking at itself, in four sections of the sidebar. **Health**: four cards
+is the daemon looking at itself, in four tabs (`/doctor#/workspaces` opens one). **Health**: four cards
 say how it is, which version runs, how many workspaces run and how long it
 has been up; below them what needs a look, with what to do about it (the
 checks that passed stay folded). **Workspaces**: every workspace it knows
@@ -156,8 +159,10 @@ with a line filter; scrolling up pauses the following. "Copy report" gives
 it all as text. `GET /api/hub/doctor` answers the same as JSON,
 `GET /api/hub/log?from=<byte>` what the log gained since.
 
-Tab moves the arrow keys to the other column. The page scrolls as one, with
-the search and the workspaces staying in view.
+With nothing focused, the arrow keys move through a column, Tab moves them
+to the other one, → narrows the right one to the workspace and ← comes back,
+Enter opens and Esc steps back out. The page scrolls as one, with the
+search and the workspaces staying in view.
 
 It reads the open workspaces again every few seconds.
 A workspace with a `port:` of its own is served there too, so old links

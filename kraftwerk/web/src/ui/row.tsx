@@ -19,6 +19,7 @@ export function ListRow({
   meta,
   actions,
   href,
+  external,
   onClick,
   active,
   dim,
@@ -38,6 +39,8 @@ export function ListRow({
   /** Shown on hover and focus, right of the meta. */
   actions?: ReactNode;
   href?: string;
+  /** `href` is an address of its own (another workspace's), opened in a new tab: not a route of this page. */
+  external?: boolean;
   onClick?: (e: MouseEvent) => void;
   active?: boolean;
   /** Greyed out: a link whose target is gone. */
@@ -77,7 +80,11 @@ export function ListRow({
     (href || onClick) && "cursor-pointer",
     dim && "opacity-55"
   );
-  const inner = href ? (
+  const inner = href && external ? (
+    <a href={href} target="_blank" rel="noopener" onClick={onClick} className={rowCls} aria-label={label} aria-current={active ? "true" : undefined} {...innerProps}>
+      {body}
+    </a>
+  ) : href ? (
     <Link href={href} onClick={onClick} className={rowCls} aria-label={label} aria-current={active ? "page" : undefined} {...innerProps}>
       {body}
     </Link>

@@ -10,9 +10,9 @@ import { chatInHref, notOf } from "./private.js";
 import type { Trust } from "./trust.js";
 
 /**
- * What is happening on this machine, across every open workspace: the hub
- * page's second column (server.ts hubPage), read again every few seconds
- * (hub.activity). Two lists, each naming its workspace by slug:
+ * What is happening on this machine, across every open workspace: the machine
+ * page's "needs you" and its list of recent work (web/src/machine-home.tsx),
+ * watched there (hub.activity). Two lists, each naming its workspace by slug:
  *
  * - `waiting`: what waits for someone — approvals, questions, failures,
  *   routines without a runner, tasks in review (core/attention.ts);

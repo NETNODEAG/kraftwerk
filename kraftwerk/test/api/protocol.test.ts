@@ -74,6 +74,7 @@ const ROUTES = [
   "GET /api/hub hub.list",
   "GET /api/hub/activity hub.activity",
   "GET /api/hub/doctor hub.doctor",
+  "GET /api/hub/known hub.known",
   "GET /api/hub/log hub.log",
   "GET /api/identity identity.get",
   "GET /api/knowledge knowledge.list",

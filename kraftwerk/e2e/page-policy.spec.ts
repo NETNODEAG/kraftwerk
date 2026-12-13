@@ -24,7 +24,9 @@ test.describe("the inspector's page under its policy", () => {
   test("the page says what it may run, and its own screens break none of it", async ({ page, request }) => {
     const shell = await request.get("/");
     const policy = shell.headers()["content-security-policy"] ?? "";
-    expect(policy).toMatch(/script-src 'self' 'sha256-[A-Za-z0-9+/=]+'(;|$)/);
+    // The page's own files and nothing else: no inline script, not even one named by its hash (the theme is web/public/theme.js).
+    expect(policy).toMatch(/script-src 'self'(;|$)/);
+    expect(policy).not.toContain("sha256-");
     expect(policy).toContain("frame-ancestors 'self'");
     expect(policy).toContain("object-src 'none'");
 
@@ -35,7 +37,7 @@ test.describe("the inspector's page under its policy", () => {
       await page.waitForLoadState("networkidle");
       expect(await violations(page), at).toEqual([]);
     }
-    // The theme is set by the page's one inline script, before the first paint: it ran.
+    // The theme is set by the page's theme.js, before the first paint: it ran.
     await page.evaluate(() => localStorage.setItem("kw-theme", "light"));
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

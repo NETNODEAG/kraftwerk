@@ -17,7 +17,7 @@ import type http from "node:http";
  */
 export const IN_CONTAINER = existsSync("/.dockerenv") || existsSync("/run/.containerenv");
 export const INSPECTOR_HOST = process.env.KRAFTWERK_UI_HOST || (IN_CONTAINER ? "0.0.0.0" : "127.0.0.1");
-export const LOOPBACK_NAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const LOOPBACK_NAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 export const LOOPBACK_BIND = LOOPBACK_NAMES.has(INSPECTOR_HOST);
 
 /** First X-Forwarded-Host value, or undefined when no proxy set one. */

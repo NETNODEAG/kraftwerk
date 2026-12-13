@@ -35,4 +35,6 @@ await startInspector({ outputDir: path.join(fx.root, "output"), staticDir: dist,
 const { startHub } = await import("../src/server/server.js");
 const daemon = await startHub({ port: port + 2, staticDir: dist, daemon: true });
 await daemon.open(fx.root);
-console.log(`e2e inspector on http://127.0.0.1:${port} (as a remote device sees it: ${port + 1}; by a daemon: ${port + 2}) for ${fx.root}`);
+// A daemon as a device on the network sees it, nothing open: its own address shows an unpaired browser the pairing screen only (machine.spec.ts).
+await startHub({ port: port + 3, staticDir: dist, daemon: true, trustLoopback: false });
+console.log(`e2e inspector on http://127.0.0.1:${port} (as a remote device sees it: ${port + 1}; by a daemon: ${port + 2}; a daemon as a device sees it: ${port + 3}) for ${fx.root}`);

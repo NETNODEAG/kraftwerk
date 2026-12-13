@@ -6,7 +6,6 @@ import { setDefaultWorkspace, Workspace } from "../core/workspace.js";
 import { stopMachineCloud } from "./cloud.js";
 import { disposeAllBackends, disposeWorkspaceBackends } from "../core/chat/sessions.js";
 import { markWorkspaceStopped, registerInstance, registerWorkspace, unregisterInstance } from "../core/instances.js";
-import { hubDoctorPage, hubPage, notRunningPage } from "./hub-pages.js";
 import { startGitSync, stopGitSync } from "../core/git.js";
 import { disposeAllDevs, disposeWorkspaceDevs, safeVibeableSlug } from "../core/vibeables.js";
 import { proxyUpgrade, serveVibeable, takeVibeablePass, vibeablePass } from "./preview.js";
@@ -311,12 +310,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       const target = targetIn(req);
       const open = pick(target, portDefault());
       if (target.slug !== undefined && !open) {
-        // The machine's own routes answer under any name, so the page below can start the workspace from where it is.
-        const machine = MACHINE_PATHS.test(target.url.pathname);
-        // Someone opening the address in a browser gets a page that says so and starts it, not an error to read.
-        if (!machine && opts.daemon && req.method === "GET" && !target.url.pathname.startsWith("/api/") && /text\/html/.test(req.headers.accept ?? "")) {
-          return await notRunningPage(req, res, target.slug, (await trustOf(req, target.url, trustOpts)).kind === "local", port);
-        }
+        // The machine's own routes answer under any name, so the web UI can start the workspace from where it is.
+        const { pathname } = target.url;
+        const machine = MACHINE_PATHS.test(pathname);
+        // A browser opening the address gets the web UI — its own files load from there too — which says that the
+        // workspace is not running and starts it (web/src/machine.tsx). The page is a 404: nothing is served here yet.
+        const page = (req.method === "GET" || req.method === "HEAD") && !pathname.startsWith("/api/") && pathname !== "/vibeables" && !pathname.startsWith("/vibeables/");
+        if (!machine && opts.daemon && page) return await serveStatic(req, res, opts.staticDir, pathname, { shellStatus: 404, kind: "not-running" });
         if (!machine) return json(res, { error: `no workspace "${target.slug}" here` }, 404);
       }
       const { url } = target;
@@ -387,15 +387,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         }
         return await run(() => serveVibeable(req, res, url));
       }
-      // A daemon's own address lists its workspaces; anywhere else, the web UI's shell (public: an unpaired browser needs it to pair).
-      if (!open && (url.pathname === "/" || url.pathname === "/index.html")) return await hubPage(req, res, [...bySlug.values()], trust);
-      // The daemon's doctor page: this machine only; anyone else is sent to the way in.
-      if (!open && opts.daemon && url.pathname === "/doctor") {
-        if (trust.kind === "local") return await hubDoctorPage(res, hub);
+      // The daemon's doctor is this machine's: anyone else is sent to the way in. Its data is too (hub.doctor, hub.log: access local).
+      if (!open && opts.daemon && url.pathname === "/doctor" && trust.kind !== "local") {
         res.writeHead(302, { location: "/", "cache-control": "no-store" });
         return void res.end();
       }
-      await serveStatic(req, res, opts.staticDir, url.pathname);
+      // The web UI's shell, at every address — the daemon's own (/, /doctor) is its machine page — and public: an unpaired browser needs it to pair.
+      await serveStatic(req, res, opts.staticDir, url.pathname, { kind: open ? "workspace" : "machine" });
     } catch (err) {
       json(res, { error: (err as Error).message }, 500);
     }

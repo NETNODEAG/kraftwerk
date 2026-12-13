@@ -89,7 +89,7 @@ const line = (pts: [number, number][], w: number): Glyph => stroke(16, pts.map((
 
 /** The K of the signal study, dot for dot: the logo's. */
 const K8 = rows(["........", ".#..##..", ".#.#....", ".##.....", ".##.....", ".#.#....", ".#..##..", "........"]);
-// The logo's K: one definition, shared with the pages the server renders (src/core/logo.ts).
+// The logo's K: one definition (src/core/logo.ts).
 const K16: Glyph = logoK;
 
 /** A play triangle: how far right it reaches by the distance from its top or bottom row. */

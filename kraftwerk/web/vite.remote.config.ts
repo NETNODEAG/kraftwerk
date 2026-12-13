@@ -9,6 +9,8 @@ import { defineConfig } from "vite";
 export default defineConfig(({ mode }) =>
   mode === "sw"
     ? {
+        // The web UI's public files (theme.js) are not the remote page's.
+        publicDir: false,
         build: {
           outDir: "dist-remote",
           emptyOutDir: false,

@@ -45,6 +45,8 @@ import { MAX_BODY } from "./router.js";
  */
 
 const DEFAULT_INTERVAL = 5000;
+/** A machine route watched without a workspace is worked out again at most this often. */
+const MIN_MACHINE_INTERVAL = 1000;
 /** Watches and subscriptions one connection may keep. The web UI holds a few dozen. */
 const MAX_FOLLOWED = 500;
 
@@ -99,7 +101,8 @@ export const standingOf = (t: Trust): string =>
  * the connection's own (the one the socket was opened for) when it names
  * none. A daemon's socket opened at its root has no workspace of its own:
  * there, a message without `ws` reaches only the machine's routes (hub,
- * devices, protocol).
+ * devices, protocol) — called, or watched at their interval (no workspace's
+ * changes announce them).
  */
 export function serveSocket(
   conn: Socket,
@@ -168,7 +171,27 @@ export function serveSocket(
   const room = (key: string): boolean => stops.has(key) || stops.size < MAX_FOLLOWED;
   const full = `too many watches and subscriptions on this connection (${MAX_FOLLOWED})`;
 
-  async function handle(msg: Message, bytes: number): Promise<void> {
+  /** Keep a machine route's result pushed without a workspace: worked out now and every `interval`, sent when it changed. */
+  function machineWatch(key: string, name: string, input: Record<string, unknown>, interval: number): () => void {
+    let last: string | undefined;
+    let ended = false;
+    const tick = async () => {
+      const r = await apiRouter.invoke(name, input, trust).catch((err: Error) => ({ status: 500, data: { error: err.message } }));
+      const json = JSON.stringify(r.data);
+      if (ended || stops.get(key) !== end || json === last) return;
+      last = json;
+      send({ watch: key, data: r.data });
+    };
+    const timer = setInterval(() => void tick(), interval);
+    const end = () => {
+      ended = true;
+      clearInterval(timer);
+    };
+    queueMicrotask(() => void tick());
+    return end;
+  }
+
+  async function handle(msg: Message, bytes: number, inWorkspace: boolean): Promise<void> {
     if (typeof msg.call === "string") {
       // Only a message larger than a body may be is looked at more closely: its envelope (path, query) is not the body.
       if (bytes > MAX_BODY && Buffer.byteLength(JSON.stringify(objectOf(msg.input).body ?? null)) > MAX_BODY)
@@ -186,6 +209,9 @@ export function serveSocket(
       const input = objectOf(msg.input);
       const interval = typeof msg.interval === "number" && msg.interval > 0 ? msg.interval : DEFAULT_INTERVAL;
       stop(key);
+      // A machine route watched where no workspace is (the daemon's own page): no workspace's changes announce it, so it is
+      // worked out again at its interval, and pushed when it differs.
+      if (!inWorkspace) return void stops.set(key, machineWatch(key, name, input, Math.max(interval, MIN_MACHINE_INTERVAL)));
       stops.set(
         key,
         watch(
@@ -246,7 +272,8 @@ export function serveSocket(
     const slug = typeof msg.ws === "string" ? msg.ws : undefined;
     const ws = workspaceOf(slug);
     if (msg.ws !== undefined && !ws) return refuse(msg, 404, `no workspace "${String(msg.ws)}" here`);
-    if (!ws && !(typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call))) return refuse(msg, 404, "name a workspace: `ws` on the message");
+    const machine = (typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call)) || (typeof msg.watch === "string" && MACHINE_ROUTES.test(String(msg.name ?? "")));
+    if (!ws && !machine) return refuse(msg, 404, "name a workspace: `ws` on the message");
     const run = (fn: () => Promise<void>) => runInHub(hub, () => (ws ? ws.run(fn) : fn()));
     const failed = (err: Error) => send({ id: msg.id, error: err.message });
     // One after the other: a connection's messages are checked in the order they came, so a watch and its
@@ -255,7 +282,7 @@ export function serveSocket(
     checked = checked
       .then(() =>
         run(async () => {
-          if (await mayRun(msg, slug)) void handle(msg, Buffer.byteLength(text)).catch(failed);
+          if (await mayRun(msg, slug)) void handle(msg, Buffer.byteLength(text), !!ws).catch(failed);
         }),
       )
       .catch(failed);

@@ -34,6 +34,7 @@ const REFUSED = [
   "hub.close",
   "hub.create",
   "hub.doctor",
+  "hub.known",
   "hub.list",
   "hub.log",
   "hub.open",

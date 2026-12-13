@@ -27,6 +27,9 @@ const freePort = (): Promise<number> =>
     });
   });
 
+/** What the daemon sends at its own pages: the web UI's shell, nothing of its own (web/src/machine.tsx draws them). */
+const SHELL = `<!doctype html><html><head><script src="/theme.js"></script></head><body><div id="root"></div><script type="module" src="/assets/index.js"></script></body></html>`;
+
 describe("hub: one kraftwerk, several workspaces", () => {
   let a: Fixture;
   let b: Fixture;
@@ -76,6 +79,9 @@ describe("hub: one kraftwerk, several workspaces", () => {
     await b.write(".env", "TEAM=beta\n");
     process.env.SHELL_WINS = "from-shell";
     process.env.HOME = a.home;
+    // The web UI's shell (the built index.html stands in): every page of the daemon is it.
+    await a.write("index.html", SHELL);
+    await a.write("assets/index.js", "export {};\n");
 
     const { startHub } = await import("../../src/server/server.js");
     hub = await startHub({ port: 0, staticDir: a.root, daemon: true });
@@ -98,16 +104,15 @@ describe("hub: one kraftwerk, several workspaces", () => {
       ["alpha", `http://alpha.localhost:${hub.port}`, a.root],
       ["beta", `http://beta.localhost:${hub.port}`, b.root],
     ]);
+    // Its own address is the web UI's shell — the machine's page is a screen of it — and the screen's data is the API's.
     const page = await fetch(base() + "/");
-    const html = await page.text();
-    // A search field, focused, over what the page knows of each workspace: where it opens and, on this machine, its folder.
-    assert.match(html, /<input id="q" type="search"[^>]* autofocus>/);
-    const listed = JSON.parse(/<script type="application\/json" id="data">(.*?)<\/script>/s.exec(html)![1]) as Array<{ name: string; href?: string; folder?: string; live: boolean }>;
-    assert.deepEqual(
-      listed.filter((w) => w.live).map((w) => [w.name, w.href]),
-      [["Alpha", `http://alpha.localhost:${hub.port}/`], ["Beta", `http://beta.localhost:${hub.port}/`]],
-    );
-    assert.ok(listed[0].folder, "this machine's browser is told the folder");
+    assert.equal(page.status, 200);
+    assert.equal(await page.text(), SHELL);
+    // What the page shows of each and searches: where it opens, its folder on this machine, its icon, agents and projects.
+    const listed = (list.body as { workspaces: Array<{ name: string; url: string; rootLabel?: string; agents: unknown[]; projects: unknown[] }> }).workspaces;
+    assert.deepEqual(listed.map((w) => [w.name, w.url]), [["Alpha", `http://alpha.localhost:${hub.port}`], ["Beta", `http://beta.localhost:${hub.port}`]]);
+    assert.ok(listed[0].rootLabel, "this machine's browser is told the folder");
+    assert.ok(Array.isArray(listed[0].agents) && Array.isArray(listed[0].projects), "and what the search finds in it");
     const meta = await get("/api/meta");
     assert.equal(meta.status, 404, "an API call at the daemon's address must name a workspace");
     assert.deepEqual((meta.body as { workspaces: string[] }).workspaces, ["alpha", "beta"]);
@@ -262,29 +267,48 @@ describe("hub: one kraftwerk, several workspaces", () => {
     assert.match(((await self.json()) as { error: string }).error, /this workspace/);
   });
 
-  it("its own page links each workspace by host on this machine, by path for a paired device on the network; an unpaired one gets a pairing form", async () => {
-    const page = (headers: http.OutgoingHttpHeaders) =>
-      new Promise<string>((resolve, reject) => {
+  it("its own page: this machine sees every workspace with its folder and the ones not running; a paired device what is open, without folders; an unpaired one only the way to pair", async () => {
+    const ask = (p: string, headers: http.OutgoingHttpHeaders) =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
         http
-          .get({ host: "127.0.0.1", port: hub.port, path: "/", headers }, (res) => {
+          .get({ host: "127.0.0.1", port: hub.port, path: p, headers: { host: `localhost:${hub.port}`, ...headers } }, (res) => {
             let body = "";
             res.on("data", (c) => (body += c));
-            res.on("end", () => resolve(body));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
           })
           .on("error", reject);
       });
-    assert.ok((await page({ host: `localhost:${hub.port}` })).includes(`"href":"http://beta.localhost:${hub.port}/"`));
+    const json = async (p: string, headers: http.OutgoingHttpHeaders = {}) => {
+      const r = await ask(p, headers);
+      return { status: r.status, body: JSON.parse(r.body) as Record<string, unknown> };
+    };
+    type Listed = { workspaces: Array<{ slug: string; url: string; root?: string; rootLabel?: string }> };
+    // This machine: the address by host (the page links <slug>.localhost), the folders, and the known ones that are not open.
+    const mine = (await json("/api/hub")).body as unknown as Listed;
+    assert.equal(mine.workspaces.find((w) => w.slug === "beta")?.url, `http://beta.localhost:${hub.port}`);
+    assert.equal(mine.workspaces.find((w) => w.slug === "beta")?.root, b.root);
+    const known = await json("/api/hub/known");
+    assert.equal(known.status, 200);
+    // A paired device on the network: what is open, no folders (the page links it by path: web/src/shared.tsx workspaceHref), nothing else.
     const { createPairCode, redeemPairCode } = await import("../../src/core/devices.js");
     const { token } = await redeemPairCode((await createPairCode()).code, "phone");
-    const remote = await page({ host: `localhost:${hub.port}`, "x-forwarded-host": "mac.example", authorization: `Bearer ${token}` });
-    assert.ok(remote.includes(`"href":"/w/beta/"`));
-    assert.doesNotMatch(remote, /\.localhost/);
-    assert.ok(!remote.includes(path.basename(path.dirname(b.root))), "a device on the network is not told the folders");
-    // Not paired yet: a form for the code, and nothing about the workspaces.
-    const stranger = await page({ host: `localhost:${hub.port}`, "x-forwarded-host": "mac.example" });
-    assert.match(stranger, /<form id="pair">/);
-    assert.match(stranger, /fetch\("\/api\/pair"/);
-    assert.doesNotMatch(stranger, /Beta|beta|Alpha|alpha/);
+    const device = { "x-forwarded-host": "mac.example", authorization: `Bearer ${token}` };
+    const remote = await ask("/api/hub", device);
+    assert.equal(remote.status, 200);
+    assert.deepEqual((JSON.parse(remote.body) as Listed).workspaces.map((w) => w.slug), ["alpha", "beta"]);
+    assert.ok(!remote.body.includes(path.basename(path.dirname(b.root))) && !remote.body.includes('"root"'), "a device on the network is not told the folders");
+    assert.equal((await json("/api/hub/known", device)).status, 403, "nor the workspaces that are not open, nor where they live");
+    assert.equal((await ask("/", device)).body, SHELL, "its page is the web UI's, which asks the API");
+    // Not paired yet: the page (the same shell: it shows the pairing screen at the first 401), and nothing about the workspaces.
+    const stranger = { "x-forwarded-host": "mac.example" };
+    const page = await ask("/", stranger);
+    assert.equal(page.status, 200);
+    assert.equal(page.body, SHELL);
+    assert.doesNotMatch(page.body, /Beta|beta|Alpha|alpha/);
+    for (const p of ["/api/hub", "/api/hub/known", "/api/hub/activity"]) {
+      const r = await json(p, stranger);
+      assert.deepEqual([r.status, r.body.pair], [401, true], p);
+    }
   });
 
   it("says what is happening across its workspaces: the recent chats, each with its workspace and where it opens", async () => {
@@ -298,10 +322,21 @@ describe("hub: one kraftwerk, several workspaces", () => {
     assert.ok(Array.isArray(activity.waiting));
     assert.ok((r.body as { workspaces: Record<string, { lastActive?: string }> }).workspaces.alpha.lastActive, "and when each workspace was last active");
     assert.deepEqual(Object.keys((r.body as { workspaces: object }).workspaces).sort(), hub.list().map((o) => o.slug).sort());
-    // The page carries the same, so its second column is there before the first refresh.
-    const html = await (await fetch(base() + "/")).text();
-    assert.match(html, /<ul id="act">/);
-    assert.ok(/<script type="application\/json" id="activity">(.*?)<\/script>/s.exec(html)![1].includes("Plan the offsite"));
+    // The page watches the same over the socket of its own address, where no workspace is: worked out again at its interval.
+    const ws = new WebSocket(`ws://127.0.0.1:${hub.port}/api/ws`);
+    const pushed = await new Promise<{ chats: Array<{ title: string }> }>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("no push")), 5000);
+      ws.onmessage = (m) => {
+        const msg = JSON.parse(String(m.data)) as { watch?: string; data?: { chats: Array<{ title: string }> } };
+        if (msg.watch === "a" && msg.data) {
+          clearTimeout(timer);
+          resolve(msg.data);
+        }
+      };
+      ws.onopen = () => ws.send(JSON.stringify({ watch: "a", name: "hub.activity", interval: 1000 }));
+    });
+    ws.close();
+    assert.ok(pushed.chats.some((c) => c.title === "Plan the offsite"), "a machine route is watched without a workspace");
   });
 
   it("a finished chat says what came of it: the first line of the agent's closing message", async () => {
@@ -337,9 +372,6 @@ describe("hub: one kraftwerk, several workspaces", () => {
     const r = await fetch(`${base()}/w/alpha/api/notifications/read`, { method: "POST", headers: { "content-type": "application/json", origin: base() }, body: JSON.stringify({ ids: [n.id] }) });
     assert.equal(r.status, 200);
     assert.deepEqual(await waiting(), []);
-    const html = await (await fetch(base() + "/")).text();
-    assert.match(html, /<section class="panel need" id="need"[^>]*hidden>/, "what needs you has its own place above the feed, shown when there is something");
-    assert.match(html, /<ul id="wait">/);
   });
 
   it("the doctor: the daemon says what it runs and how each workspace is; a record missing from the registry is found and written again", async () => {
@@ -371,16 +403,15 @@ describe("hub: one kraftwerk, several workspaces", () => {
     assert.deepEqual(await fixed.json(), { written: 1 });
     assert.ok((await readdir(dir)).includes(mine));
     assert.equal((await look()).workspaces.find((w) => w.slug === "alpha")!.registered, true);
-    // The page: on this machine only, linked from the way in.
+    // The page: the web UI's (web/src/doctor.tsx), on this machine only.
     const page = await fetch(base() + "/doctor");
-    assert.match(await page.text(), /<ul id="checks">/);
-    assert.match(await (await fetch(base() + "/")).text(), /<a class="item" data-tab="overview" href="\/doctor">/);
+    assert.deepEqual([page.status, await page.text()], [200, SHELL]);
     const remote = await fetch(base() + "/doctor", { headers: { "x-forwarded-host": "mac.example" }, redirect: "manual" });
     assert.equal(remote.status, 302, "not for a device on the network");
     assert.equal((await fetch(base() + "/api/hub/doctor", { headers: { "x-forwarded-host": "mac.example" } })).status, 401, "nor its data");
   });
 
-  it("the address of a workspace that is not running is a page that says so and starts it — on this machine; data and other devices get no names", async () => {
+  it("the address of a workspace that is not running is the web UI, which says so and starts it — on this machine; data and other devices get no names", async () => {
     // Gamma is known and closed.
     const ask = (host: string, p: string, headers: Record<string, string> = {}) =>
       new Promise<{ status: number; body: string }>((resolve, reject) => {
@@ -392,17 +423,21 @@ describe("hub: one kraftwerk, several workspaces", () => {
           })
           .on("error", reject);
       });
+    // The page is the web UI's shell, a 404 (nothing is served there), its own files loading from that address too.
     const page = await ask("gamma.localhost", "/#/chats");
-    assert.equal(page.status, 404);
-    assert.match(page.body, /<h1>Gamma<\/h1>/);
-    assert.match(page.body, /not running: nothing is served at this address, and its routines do not fire/);
-    assert.match(page.body, /<button>start it<\/button>/);
-    assert.ok(page.body.includes(`href="http://localhost:${hub.port}/"`), "and the way in");
-    assert.match((await ask("localhost", "/w/gamma/")).body, /<h1>Gamma<\/h1>/, "the path form too");
+    assert.deepEqual([page.status, page.body], [404, SHELL]);
+    assert.equal((await ask("gamma.localhost", "/assets/index.js")).status, 200, "the page's own files load at the address");
+    assert.deepEqual([(await ask("localhost", "/w/gamma/")).status, (await ask("localhost", "/w/gamma/")).body], [404, SHELL], "the path form too");
+    // What it says comes from this machine's route: the name and the folder of the workspace with that slug.
+    const known = JSON.parse((await ask("gamma.localhost", "/api/hub/known", { accept: "application/json" })).body) as { workspaces: Array<{ slug?: string; name: string; root: string; live: boolean }> };
+    assert.deepEqual(known.workspaces.filter((w) => w.slug === "gamma").map((w) => [w.name, w.root, w.live]), [["Gamma", g.root, false]]);
     // Data stays data; a slug nobody knows, and a device on the network, are told nothing.
     assert.deepEqual(JSON.parse((await ask("gamma.localhost", "/api/meta", { accept: "application/json" })).body), { error: 'no workspace "gamma" here' });
-    assert.doesNotMatch((await ask("nobody.localhost", "/")).body, /start it/);
-    assert.doesNotMatch((await ask("localhost", "/w/gamma/", { "x-forwarded-host": "mac.example" })).body, /Gamma|start it/);
+    assert.deepEqual([(await ask("nobody.localhost", "/")).status, (await ask("nobody.localhost", "/")).body], [404, SHELL]);
+    const far = await ask("localhost", "/w/gamma/", { "x-forwarded-host": "mac.example" });
+    assert.equal(far.body, SHELL);
+    assert.doesNotMatch(far.body, /Gamma|start it/);
+    assert.equal((await ask("localhost", "/w/gamma/api/hub/known", { "x-forwarded-host": "mac.example", accept: "application/json" })).status, 401, "nor its route");
     // The button: the machine's own route answers under the workspace's name, and the address works from then on.
     const started = await new Promise<number>((resolve, reject) => {
       const req = http.request({ host: "127.0.0.1", port: hub.port, path: "/api/hub/open", method: "POST", headers: { host: `gamma.localhost:${hub.port}`, "content-type": "application/json", origin: `http://gamma.localhost:${hub.port}` } }, (res) => {
@@ -476,8 +511,8 @@ describe("hub: one kraftwerk, several workspaces", () => {
     assert.ok(!existsSync(path.join(parent, "elsewhere")), "and nothing was created for it");
     assert.equal((await post("/api/hub/create", { folder: "relative/path" })).status, 400);
     assert.equal(await hub.close(made.root), true);
-    // The page offers it on this machine.
-    assert.match(await (await fetch(base() + "/")).text(), /<form class="panel create" id="create" hidden data-parent="[^"]+">/);
+    // The page offers it on this machine, in a folder next to the workspace started last.
+    assert.equal(((await get("/api/hub/known")).body as { folder: string }).folder, "~/made");
   });
 
   it("kraftwerk.localhost is its own page, like the bare address — until a workspace with that slug is open", async () => {
@@ -491,22 +526,23 @@ describe("hub: one kraftwerk, several workspaces", () => {
           })
           .on("error", reject);
       });
+    // The web UI's shell; no workspace answers there (meta is a 404), so it shows the machine's page (web/src/machine.tsx).
     const own = await at("kraftwerk.localhost", "/");
-    assert.equal(own.status, 200);
-    assert.match(own.body, /<input id="q" type="search"/);
-    assert.ok(own.body.includes(`"href":"http://alpha.localhost:${hub.port}/"`), "this machine's browser: the workspaces by host, as at localhost");
-    assert.equal(JSON.parse((await at("kraftwerk.localhost", "/api/hub")).body).workspaces.length, hub.list().length, "its API answers there too");
+    assert.deepEqual([own.status, own.body], [200, SHELL]);
+    assert.equal((await at("kraftwerk.localhost", "/api/meta")).status, 404);
+    const listed = JSON.parse((await at("kraftwerk.localhost", "/api/hub")).body) as { workspaces: Array<{ slug: string; url: string }> };
+    assert.equal(listed.workspaces.find((w) => w.slug === "alpha")?.url, `http://alpha.localhost:${hub.port}`, "this machine's browser: the workspaces by host, as at localhost");
+    assert.equal(listed.workspaces.length, hub.list().length, "its API answers there too");
     assert.equal((await at("kraftwerk.localhost", "/w/kraftwerk/api/meta")).status, 404, "the path form names a workspace, and none has that slug");
     // A workspace of that slug takes the name while it is open; the list stays at localhost.
     const k = await makeProject("name: Named Kraftwerk\nslug: kraftwerk\ngit:\n  interval: 0\n");
     try {
       await hub.open(k.root);
       const meta = await at("kraftwerk.localhost", "/api/meta?probe=1");
-      assert.equal(meta.status, 200);
-      assert.doesNotMatch((await at("kraftwerk.localhost", "/")).body, /id="q"/);
-      assert.match((await at("localhost", "/")).body, /Named Kraftwerk/);
+      assert.equal(meta.status, 200, "the page there is the workspace's UI");
+      assert.match((await at("localhost", "/api/hub")).body, /Named Kraftwerk/);
       await hub.close(k.root);
-      assert.match((await at("kraftwerk.localhost", "/")).body, /id="q"/, "closed again: the name is the daemon's");
+      assert.equal((await at("kraftwerk.localhost", "/api/meta?probe=1")).status, 404, "closed again: the name is the daemon's");
     } finally {
       await k.cleanup();
     }

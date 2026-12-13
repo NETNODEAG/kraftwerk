@@ -143,7 +143,7 @@ export async function readEvents(id: string): Promise<StoredChatEvent[]> {
 /**
  * The last events of a chat, from the end of its file: at most `bytes` of
  * it, so a transcript of many megabytes costs no more than a short one
- * (the hub page's result lines read every recent chat).
+ * (the machine page's result lines read every recent chat).
  */
 export async function readLastEvents(id: string, bytes = 256 * 1024): Promise<StoredChatEvent[]> {
   let raw: string;

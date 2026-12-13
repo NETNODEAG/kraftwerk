@@ -14,7 +14,7 @@ import { getDiskVersion, getPkgVersion } from "./version.js";
 
 /**
  * The daemon looking at itself: what `http://kraftwerk.localhost:<port>/doctor`
- * shows (server.ts hubDoctorPage) and hub.doctor answers. For the questions
+ * shows (the doctor screen of the web UI, web/src/doctor.tsx) and hub.doctor answers. For the questions
  * "which kraftwerk runs here, from where, and is it well", and "what does it
  * know of each workspace" — the things that are otherwise spread over
  * `kraftwerk daemon status`, `kraftwerk workspaces list`, the daemon file,

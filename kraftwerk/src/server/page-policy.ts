@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 /**
  * What the pages this server sends may load and run, said to the browser
  * (Content-Security-Policy) — the layer under the sanitizers. The inspector
@@ -7,9 +5,12 @@ import { createHash } from "node:crypto";
  * the person: approve a request, read a secret, start a run. Each of those
  * places sanitizes; this is what holds when one of them misses.
  *
- * - Scripts come from the page's own files, and the few inline ones are
- *   named by their hash. Markup that reaches the page by any way — a
- *   handler attribute, a `<script>`, a `javascript:` link — does not run.
+ * - Scripts come from the page's own built files and nowhere else: no
+ *   inline script, not even one named by its hash (the theme is set by a
+ *   file, `web/public/theme.js`). Markup that reaches the page by any way
+ *   — a handler attribute, a `<script>`, a `javascript:` link — does not run.
+ *   Every page of the daemon is the web UI's (its own page, the doctor, a
+ *   workspace that is not running): none is written as HTML by the server.
  * - No other site frames a page of ours. A machine trusts its own browser
  *   without a sign-in, so a page that frames http://localhost:<port> and
  *   lays its own picture over it has the person's clicks ("approve").
@@ -21,19 +22,6 @@ import { createHash } from "node:crypto";
  * them.
  */
 
-/** A script's name in a policy: the hash of its text, exactly as it stands between the tags. */
-export const scriptHash = (script: string): string => `'sha256-${createHash("sha256").update(script).digest("base64")}'`;
-
-/** The inline scripts of a page as the browser will hash them (data blocks — `type="application/json"` — run nothing and need no name). */
-export function inlineScripts(html: string): string[] {
-  const out: string[] = [];
-  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc\s*=/.test(m[1]) || /type\s*=\s*["']?application\/json/i.test(m[1])) continue;
-    out.push(m[2]);
-  }
-  return out;
-}
-
 /** Headers every page of ours carries, whatever its policy: not framed by another site (for browsers that predate `frame-ancestors`), read as what it says it is. */
 const ALWAYS = { "x-frame-options": "SAMEORIGIN", "x-content-type-options": "nosniff" } as const;
 
@@ -41,16 +29,15 @@ const ALWAYS = { "x-frame-options": "SAMEORIGIN", "x-content-type-options": "nos
 const cleanHost = (host: string | undefined): string => (host && /^[\w.\-:[\]]{1,255}$/.test(host) ? host : "");
 
 /**
- * The inspector's own page (the built web UI's index.html). `html` is the
- * file as it is sent — its inline scripts (the theme, set before the first
- * paint) are the only ones named. `host` is the request's, for the socket:
- * `'self'` covers ws:// in current browsers, an older Safari wants it said.
+ * The inspector's own page (the built web UI's index.html), wherever it is
+ * served. `host` is the request's, for the socket: `'self'` covers ws:// in
+ * current browsers, an older Safari wants it said.
  */
-export function shellHeaders(html: string, host?: string): Record<string, string> {
+export function shellHeaders(host?: string): Record<string, string> {
   const own = cleanHost(host);
   const policy = [
     "default-src 'self'",
-    `script-src 'self' ${inlineScripts(html).map(scriptHash).join(" ")}`.trimEnd(),
+    "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data:",
@@ -67,16 +54,14 @@ export function shellHeaders(html: string, host?: string): Record<string, string
 }
 
 /**
- * A page this server writes itself (the hub, the doctor, pairing, "not
- * running", a sign-in problem). `scripts` are its inline scripts, each a
- * constant of the code: text from a workspace or a request is never part
- * of one — it goes into a data block or an attribute — so nothing that is
- * written into the page can run. Such a page loads nothing but itself.
+ * The one page the server still writes itself: a sign-in problem (users.ts),
+ * text and a link, no script at all — what it says comes from a request, so
+ * it is escaped, and nothing in it could run anyway.
  */
-export function pageHeaders(scripts: string[] = []): Record<string, string> {
+export function pageHeaders(): Record<string, string> {
   const policy = [
     "default-src 'none'",
-    `script-src ${scripts.length ? scripts.map(scriptHash).join(" ") : "'none'"}`,
+    "script-src 'none'",
     "style-src 'unsafe-inline'",
     "img-src 'self' data:",
     "connect-src 'self'",
