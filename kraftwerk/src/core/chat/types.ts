@@ -22,6 +22,17 @@ export type ChatScope =
   | { kind: "channel"; slug: string };
 
 /**
+ * What started a turn, where that was not a person's plain message: a routine's schedule (or its "run now"), a
+ * skill's command ("/name …", by its name). It holds for that turn only: a chat a routine opened is the routine's
+ * run until that turn ends and a conversation after it, and a chat that ran a skill once is not running it in the
+ * turns that follow. What a chat belongs to for good is its scope (`routine`) and its things (`ChatMeta.things`).
+ */
+export interface TurnOrigin {
+  routine?: true;
+  skill?: string;
+}
+
+/**
  * The person behind a chat or a message: this machine's identity handle
  * (local use, a paired device) or a remote member of the workspace (the
  * cloud vouched for their handle and email; see server/members.ts).

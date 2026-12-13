@@ -79,6 +79,8 @@ const atOf = (i: Item): string | undefined => i.sortAt ?? i.updatedAt;
  */
 export const TRIGGER_KINDS: readonly Kind[] = ["routines", "workflows", "skills"];
 const ofTrigger = (key: string): boolean => TRIGGER_KINDS.some((k) => key.startsWith(`${k}:`));
+/** Whether a trigger of this kind started the row (`Item.started`): a workflow's run, a chat in which a routine's or a skill's turn runs. While it is live it lights the rail's row of the kind and leads the list filtered to it. */
+export const startedBy = (i: Pick<Item, "started">, kind: Kind): boolean => !!i.started?.some((k) => k.startsWith(`${kind}:`));
 /**
  * What the rail holds, and the list's strip and stream therefore do not: the triggers, and the boards — a board is
  * a place (Lukas, 2026-12-10: rail.tsx `Boards`, boards.tsx `BoardPlace`), gone to like a project; its tasks are
@@ -147,6 +149,14 @@ export interface Item {
    * and where the list is filtered to its kind or searched.
    */
   parent?: string;
+  /**
+   * The triggers that started what the row is, or what goes on in it right now (`startedBy`). A run: its workflow,
+   * for good — a run is nothing else. A chat: the routine or the skill (`skills:<name>`) whose turn runs in it, for
+   * that turn only (`TurnOrigin` on the server): a chat a routine opened is a conversation once its turn ended, and
+   * a message somebody adds to it is not the routine running; a chat that ran a skill is not running it in the
+   * turns after. What a row belongs to for good — and is folded into — is its `parent`.
+   */
+  started?: string[];
   /** Where it stands in the stream when that is not when it last changed: a routine that never ran but will is with today's, not at the very end behind "show older". */
   sortAt?: string;
   /** Why it is `broken`, for the tooltip, where it is not that the thing cannot be read. */
@@ -243,15 +253,19 @@ export function useArtifacts(place: Place) {
 
   // What the runs under way say about their workflows: one waits for a decision, or one is working.
   const runningOf = new Map<string, SignalState>();
+  const runningCount = new Map<string, number>();
   for (const r of runs?.runs ?? []) {
     if (!r.workflow || r.status !== "running") continue;
+    runningCount.set(r.workflow, (runningCount.get(r.workflow) ?? 0) + 1);
     if (r.awaitingDecision) runningOf.set(r.workflow, "waiting");
     else if (!runningOf.has(r.workflow)) runningOf.set(r.workflow, "working");
   }
   const chatById = new Map((chats?.chats ?? []).map((c) => [c.id, c]));
   // A routine's tile: its run waits for you, its run is under way, or it fires within the next minutes.
   const routineSignal = (r: { enabled: boolean; nextRunAt?: string; lastChatId?: string; awaitingApproval?: boolean }): SignalState | undefined => {
-    const run = r.lastChatId ? chatById.get(r.lastChatId) : undefined;
+    // Its run is the turn it started: somebody who goes on with the conversation in that chat is not the routine running.
+    const last = r.lastChatId ? chatById.get(r.lastChatId) : undefined;
+    const run = last?.startedBy?.routine ? last : undefined;
     if (r.awaitingApproval || run?.awaitingApproval) return "waiting";
     if (run?.busy) return "working";
     const due = r.enabled && r.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : NaN;
@@ -282,12 +296,14 @@ export function useArtifacts(place: Place) {
 
   const items: Item[] = ([
     // Every conversation, a channel's included; whose it is on the second line.
-    ...(chats?.chats ?? []).map((c) => ({
+    ...(chats?.chats ?? []).map((c) => ({ ...c, parent: chatParent(c) })).map(({ parent, ...c }) => ({
       key: `chats:${c.id}`,
       kind: "chats" as const,
       // A routine's run is titled "⏰ <routine>" and a task's session "📋 <task>" (core/routines.ts, board-wake.ts) for the bell; in the list the emoji only repeats the glyph of the routine or the task.
       title: (c.title || "New chat").replace(/^(?:⏰|📋)\s*/u, ""),
-      parent: chatParent(c),
+      parent,
+      // Whose turn runs in it: its routine's, a skill's.
+      started: c.startedBy ? [...(c.startedBy.routine && parent?.startsWith("routines:") ? [parent] : []), ...(c.startedBy.skill ? [`skills:${c.startedBy.skill}`] : [])] : undefined,
       href: chatHref(c),
       about: aboutOf(c),
       chat: c,
@@ -306,6 +322,9 @@ export function useArtifacts(place: Place) {
       const last = lastRun.get(w.slug);
       const failed = !w.error && last?.status === "failed";
       const n = runCount.get(w.slug) ?? 0;
+      // While a run is under way the row says so in words, not when the workflow last changed: the lit glyph alone left "3m" to be read as an age (Lukas, 2026-12-13).
+      const under = runningCount.get(w.slug) ?? 0;
+      const goes = runningOf.get(w.slug) === "waiting" ? "decision needed" : under > 1 ? `${under} running` : under ? "running" : undefined;
       return {
         key: `workflows:${w.slug}`,
         kind: "workflows" as const,
@@ -314,7 +333,7 @@ export function useArtifacts(place: Place) {
         updatedAt: w.updatedAt,
         broken: !!w.error || failed,
         brokenWhy: failed ? "last run failed" : undefined,
-        when: failed ? `failed ${short(last?.updatedAt)}` : undefined,
+        when: goes ?? (failed ? `failed ${short(last?.updatedAt)}` : undefined),
         sub: n ? `${n} run${n === 1 ? "" : "s"}` : undefined,
         signal: runningOf.get(w.slug),
       };
@@ -328,6 +347,7 @@ export function useArtifacts(place: Place) {
         kind: "runs" as const,
         title: r.workflow ?? "unknown workflow",
         parent: r.workflow ? `workflows:${r.workflow}` : undefined,
+        started: r.workflow ? [`workflows:${r.workflow}`] : undefined,
         href: `/runs/${enc(r.id)}`,
         updatedAt: r.updatedAt,
         live: waiting ? ("waiting" as const) : running ? ("working" as const) : undefined,
@@ -343,7 +363,7 @@ export function useArtifacts(place: Place) {
     }),
     ...(know?.bundles ?? []).map((b) => ({ key: `knowledge:${b.name}`, kind: "knowledge" as const, title: b.name, href: `/knowledge/${enc(b.name)}`, updatedAt: b.updatedAt, sub: `${b.concepts} concept${b.concepts === 1 ? "" : "s"}` })),
     // Every routine: the workspace's own (owner "_") and each agent's; newest run first, the ones that never ran last.
-    ...(routines?.routines ?? []).map((r) => ({
+    ...(routines?.routines ?? []).map((r) => ({ ...r, goes: routineSignal(r) })).map((r) => ({
       key: `routines:${r.owner}:${r.id}`,
       kind: "routines" as const,
       title: r.name,
@@ -352,9 +372,9 @@ export function useArtifacts(place: Place) {
       project: r.project,
       updatedAt: r.lastRunAt,
       sortAt: !r.lastRunAt && r.enabled && r.nextRunAt ? TODAY_0 : undefined,
-      // How long until it fires; why it does not, where it does not.
-      when: r.enabled && r.nextRunAt ? fmtIn(r.nextRunAt) : routineWhen(r),
-      signal: routineSignal(r),
+      // How long until it fires; why it does not, where it does not. While its run is under way, that.
+      when: r.goes === "waiting" ? "needs approval" : r.goes === "working" ? "running" : r.enabled && r.nextRunAt ? fmtIn(r.nextRunAt) : routineWhen(r),
+      signal: r.goes,
       broken: !!r.lastError,
       sub: routineWho(r),
     })),
@@ -417,10 +437,14 @@ export function useArtifacts(place: Place) {
   ] as Item[]);
   // A thing stands for its traces: it is as recent as the newest of them, and what goes on in one goes on in it (waiting for you before working, either before "about to").
   const byKey = new Map(items.map((i) => [i.key, i]));
+  // Started by a trigger that is there: a skill the list does not hold (a personal one, one deleted while its turn runs) would light the Skills row for nothing in it.
+  for (const i of items) if (i.started) i.started = i.started.filter((k) => byKey.has(k));
   for (const trace of items) {
     const thing = trace.parent ? byKey.get(trace.parent) : undefined;
     if (!thing) continue;
     if (trace.updatedAt && (!thing.updatedAt || trace.updatedAt > thing.updatedAt)) thing.updatedAt = trace.updatedAt;
+    // A routine's chat is the routine going on only while the routine's own turn runs in it (`Item.started`); a task's chat is work on the task whoever writes.
+    if (trace.kind === "chats" && ofTrigger(thing.key) && !trace.started?.includes(thing.key)) continue;
     if (trace.signal === "waiting") thing.signal = "waiting";
     else if (trace.signal && thing.signal !== "waiting") thing.signal = thing.signal && thing.signal !== "queued" ? thing.signal : "working";
   }
@@ -448,9 +472,22 @@ export function useArtifacts(place: Place) {
   // The chat a thing belongs beside: the one working on it that was active last.
   const chatOf = new Map<string, Item>();
   for (const i of items) if (i.kind === "chats" && i.chat && i.href) for (const key of thingsOf(i.chat)) if (!chatOf.has(key)) chatOf.set(key, i);
+  const own = place.kind === "workspace" ? items : items.filter(mine);
+  // A skill is run by a chat's turn (`Item.started`): while it runs, the skill's row is lit and says so. By the place's own
+  // chats only — the workspace's skills are listed in every project, and one lit by a chat that is not in the list
+  // would lead nowhere.
+  for (const chat of own) {
+    if (!chat.live) continue;
+    for (const key of chat.started ?? []) {
+      const skill = key.startsWith("skills:") ? byKey.get(key) : undefined;
+      if (!skill || skill.signal === "waiting") continue;
+      skill.signal = chat.live;
+      skill.when = chat.live === "waiting" ? "needs approval" : "running";
+    }
+  }
   if (place.kind === "workspace") return { items, all: items, chatOf, loading, projectTitle };
   // In a project its own title goes without saying; an agent's sessions say which project they are filed under.
-  return { items: items.filter(mine), all: items, chatOf, loading: !chats && !tasks && !decks && !boards && !links && !self, projectTitle: only ? () => undefined : projectTitle };
+  return { items: own, all: items, chatOf, loading: !chats && !tasks && !decks && !boards && !links && !self, projectTitle: only ? () => undefined : projectTitle };
 }
 
 /**
@@ -496,7 +533,13 @@ export function ArtifactsList() {
   /** The row that stands for a folded trace: the newest of its trigger, or its thing. */
   const standsFor = (i: Item): string | undefined => (!i.parent ? undefined : ofTrigger(i.parent) ? newest.get(i.parent) : keys.has(i.parent) ? i.parent : undefined);
   const folded = (i: Item): boolean => folding && (RAIL_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
-  const shown = items.filter((i) => (filter === "all" || i.kind === filter) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i));
+  // Filtered to a trigger kind (the rail's row), the list leads with what those triggers started that is going on
+  // right now — a workflow's run, a routine's chat, a chat that runs a skill: the row's signal is lit by them, and a list of definitions only
+  // did not say which one, nor lead to it (Lukas, 2026-12-13: "I see all workflows, but not actually the runs").
+  // A run that is open stays listed when it ends: a row does not vanish under the reader. (Not a chat: a routine's
+  // row opens with the chat that ran it last, which is no news.)
+  const started = (i: Item): boolean => filter !== "all" && TRIGGER_KINDS.includes(filter) && startedBy(i, filter) && (!!i.live || (i.kind !== "chats" && open === i.key));
+  const shown = items.filter((i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i));
   const loading = kinds.length > 0 && none;
   // What is going on right now leads the stream: what waits for you first, then what is working.
   const rank = (i: Item) => (i.live === "waiting" ? 0 : i.live === "working" ? 1 : 2);

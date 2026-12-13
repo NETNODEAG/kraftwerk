@@ -38,7 +38,10 @@ test.describe("skills landing", () => {
     await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+\?kind=skills&open=skills%3A/);
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText(`/${NAME} tidy this up`);
     await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "use this skill" })).toBeVisible();
-    await expect(page.locator(".artifact-row", { hasText: `/${NAME}` })).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(`.artifact-row[data-key='skills:${NAME}']`)).toHaveAttribute("aria-current", "true");
+    // The chat runs the skill: while it is at it (the fake agent asks before it goes on), it leads the skills' list (`startedBy` in artifacts.tsx).
+    await expect(page.locator(".artifact-row").first()).toHaveAttribute("data-artifact", "chats");
+    await expect(page.locator(".artifact-row").first()).toHaveAttribute("data-live", /^(working|waiting)$/);
   });
 
   test("on the skill's own page the chat opens in the panel beside it; / offers skills and @ picks the agent in a chat window", async ({ page, request }) => {

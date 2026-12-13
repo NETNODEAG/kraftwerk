@@ -7,7 +7,7 @@ import { changed } from "./changes.js";
 import { getAgent, listAgents, safeAgentSlug, agentsRoot } from "./agents.js";
 import { getProject } from "./projects.js";
 import type { ChatAgentId, ChatScope } from "./chat/types.js";
-import { chatAwaitingApproval, createChat, postMessage } from "./chat/sessions.js";
+import { chatAwaitingApproval, createChat, postMessage, turnOrigin } from "./chat/sessions.js";
 import { pushNotification } from "./notifications.js";
 import { isIdentityString, localIdentity, readIdentity, identityString } from "./identity.js";
 import { gitCommit, repoRootFor } from "./git.js";
@@ -394,7 +394,8 @@ export async function routineStatuses(slug: string): Promise<RoutineStatus[]> {
       ...(firesHere(r, me) ? { nextRunAt: nextRun(r.schedule) } : {}),
       ...(s.lastRunAt ? { lastRunAt: s.lastRunAt } : {}),
       ...(s.lastChatId ? { lastChatId: s.lastChatId } : {}),
-      ...(s.lastChatId && chatAwaitingApproval(s.lastChatId) ? { awaitingApproval: true } : {}),
+      // Its run waits for you — not a conversation somebody went on with in the chat of its last run.
+      ...(s.lastChatId && chatAwaitingApproval(s.lastChatId) && turnOrigin(s.lastChatId)?.routine ? { awaitingApproval: true } : {}),
       ...(s.lastError ? { lastError: s.lastError } : {}),
     };
   });
@@ -427,7 +428,7 @@ async function fireRoutine(owner: string, routine: Routine): Promise<string> {
     title: `⏰ ${routine.name}`,
     ...(routine.private ? { private: true } : {}),
   });
-  const { error } = await postMessage(meta.id, routine.prompt);
+  const { error } = await postMessage(meta.id, routine.prompt, { routine: true });
   if (error) throw new Error(error);
   return meta.id;
 }

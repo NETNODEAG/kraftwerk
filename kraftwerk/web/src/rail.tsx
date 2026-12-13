@@ -4,10 +4,10 @@ import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
 import { Link, useFeatures, type BoardUp } from "./shared";
 import { usePlace } from "./place";
-import { RAIL_KINDS, TRIGGER_KINDS, kindsOf, specOf, useArtifacts } from "./artifacts";
+import { RAIL_KINDS, TRIGGER_KINDS, kindsOf, specOf, startedBy, useArtifacts } from "./artifacts";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, IconButton, ListRow } from "./ui";
+import { Badge, Button, IconButton, ListRow, cn } from "./ui";
 import { LiveSignal, Signal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 
@@ -231,8 +231,11 @@ function AgentMarks({ n, st }: { n: number; st?: AgentStatus }) {
  * The triggers — routines, workflows, skills — as rows of the rail (see `TRIGGER_KINDS` in artifacts.tsx). They start something and hold no work, like the places and agents above and below them. A row is a way to
  * the list, not a list itself (Lukas, 2026-12-09: "I want to see the routines in the second col not in the left
  * sidebar"): it shows the place's routines (workflows, skills) in the list column, and pressed again gives the list
- * back to everything. It says how many the place has and plays the signal of one that is going. A place that has
- * no such kind (a channel has no routines) sends the row to the workspace's.
+ * back to everything. It says how many the place has and plays the signal of one that is going — and while one is,
+ * says that instead of the count ("1 running", "needs you"): a lit glyph beside the number of workflows did not say
+ * what it was lit by (Lukas, 2026-12-13). What is going on is what the trigger started (a workflow's run, a routine's
+ * chat, a chat that runs a skill: `startedBy` in artifacts.tsx), and leads the list the row shows. A place that has no such kind (a channel has no routines)
+ * sends the row to the workspace's.
  */
 function Triggers() {
   const now = usePlace();
@@ -250,6 +253,14 @@ function Triggers() {
         const active = here && now.kind === kind;
         const going = rows.find((i) => i.signal === "waiting") ?? rows.find((i) => i.signal && i.signal !== "queued") ?? rows.find((i) => i.signal);
         const t = specOf(kind);
+        // What the kind's triggers started that is going on right now, what waits for you first.
+        const started = here ? items.filter((i) => i.live && startedBy(i, kind)) : [];
+        const waits = going?.signal === "waiting" || started.some((i) => i.live === "waiting");
+        const runs = going?.signal && going.signal !== "queued" ? Math.max(started.length, 1) : started.length;
+        const says = waits ? "needs you" : runs ? `${runs} running` : undefined;
+        // Named by the triggers that are going (a chat that runs a skill has a title of its own).
+        const lit = rows.filter((i) => i.signal && i.signal !== "queued");
+        const names = [...new Set((lit.length ? lit : started).map((i) => i.title))].join(", ");
         // A new routine is defined beside the list, in the place you are in (a project's is the project's); workflows and skills are asked for in a chat.
         const add = kind === "routines" && now.place.kind === "project" ? now.href({ kind, open: NEW }) : t.newHref;
         return (
@@ -258,10 +269,18 @@ function Triggers() {
               size="sm"
               href={here ? now.href({ kind: active ? undefined : kind, open: active || now.open?.startsWith(`${kind}:`) ? now.open : undefined }) : `/?kind=${kind}`}
               active={active}
-              innerProps={{ title: active ? "show everything again" : `show the ${t.label.toLowerCase()} in the list` }}
+              innerProps={{ title: `${says ? `${names}: ${says} — ` : ""}${active ? "show everything again" : says ? `show ${started.length > 1 ? "them" : "it"} and the ${t.label.toLowerCase()} in the list` : `show the ${t.label.toLowerCase()} in the list`}` }}
               leading={<LiveSignal calm glyph={kind} state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
               title={t.label}
-              meta={here && <span className="section-count tabular-nums group-hover/sec:invisible group-focus-within/sec:invisible pointer-coarse:invisible">{rows.length}</span>}
+              meta={
+                here &&
+                (says ? (
+                  // trigger-live: the tests read what the row says is going on by it.
+                  <span className={cn("trigger-live text-2xs tabular-nums group-hover/sec:invisible group-focus-within/sec:invisible pointer-coarse:invisible", waits ? "text-accent" : "text-fg-2")}>{says}</span>
+                ) : (
+                  <span className="section-count tabular-nums group-hover/sec:invisible group-focus-within/sec:invisible pointer-coarse:invisible">{rows.length}</span>
+                ))
+              }
             />
             <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/sec:opacity-100 group-focus-within/sec:opacity-100 pointer-coarse:opacity-100">
               <IconButton size="sm" icon="add" label={t.newTitle ?? `new ${t.one.toLowerCase()}`} href={add} />

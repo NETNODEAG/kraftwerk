@@ -4,7 +4,7 @@ import { getAgent } from "../agents.js";
 import { getProject } from "../projects.js";
 import { dismissKey, type DiagnoseRef } from "../notifications.js";
 import type { ChatBackend } from "./backend.js";
-import type { Author, ChatActivity, ChatAgentId, ChatEvent, ChatMeta, ChatScope, ElicitationAnswer, StoredChatEvent } from "./types.js";
+import type { Author, ChatActivity, ChatAgentId, ChatEvent, ChatMeta, ChatScope, ElicitationAnswer, StoredChatEvent, TurnOrigin } from "./types.js";
 import { appendEvent, readEvents, readMeta, writeMeta } from "./store.js";
 import { activityOf } from "./activity.js";
 
@@ -27,6 +27,8 @@ export interface Seat {
   busy: boolean;
   /** When the running turn started (ISO); meaningful while busy. */
   busySince?: string;
+  /** What started the running turn, where that was not a person's plain message (`TurnOrigin`); meaningful while busy. */
+  origin?: TurnOrigin;
   /** True right after a backend spawn: the next prompt must carry scope context. */
   needsContext: boolean;
   /** Channels: last transcript seq this agent has been shown. */

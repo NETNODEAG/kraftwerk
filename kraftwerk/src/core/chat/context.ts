@@ -61,21 +61,24 @@ function skillsBlock(skills: SkillInfo[]): string {
  * Explicit skill invocation: a message starting with /<skill-name> is
  * expanded into the skill's SKILL.md instructions (the stored user_message
  * keeps the original "/name args" text). Unknown names pass through as-is.
+ * Says which skill it was (by the name it is listed under): the turn is that skill's (`TurnOrigin`).
  */
-export async function expandSkillInvocation(scope: ChatScope, text: string): Promise<string> {
+export async function expandSkillInvocation(scope: ChatScope, text: string): Promise<{ text: string; skill?: string }> {
   const m = /^\/([A-Za-z0-9][\w-]*)[ \t]*([\s\S]*)$/.exec(text);
-  if (!m) return text;
+  if (!m) return { text };
   const skills = await availableSkills(scope);
   const skill = skills.find((s) => s.name.toLowerCase() === m[1].toLowerCase());
-  if (!skill) return text;
+  if (!skill) return { text };
   const body = await readSkill(skill);
-  if (!body.trim()) return text;
+  if (!body.trim()) return { text };
   const args = m[2].trim();
-  return (
-    `The user invoked the skill "${skill.name}" (${skill.path}). Follow the skill's instructions:\n\n` +
-    `<skill name="${skill.name}">\n${body.trim()}\n</skill>\n\n` +
-    `Arguments the user passed to the skill: ${args || "(none)"}`
-  );
+  return {
+    skill: skill.name,
+    text:
+      `The user invoked the skill "${skill.name}" (${skill.path}). Follow the skill's instructions:\n\n` +
+      `<skill name="${skill.name}">\n${body.trim()}\n</skill>\n\n` +
+      `Arguments the user passed to the skill: ${args || "(none)"}`,
+  };
 }
 
 /* ---------- scope context ---------- */

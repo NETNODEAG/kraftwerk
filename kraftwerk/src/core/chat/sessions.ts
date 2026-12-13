@@ -6,7 +6,7 @@ import { resolveVibeable } from "../vibeables.js";
 import { announcedOptions, deleteAgentSession, listAgentSessions } from "./acp.js";
 import { listPiModels, piOptions } from "./pi.js";
 import { chatHref, pushNotification } from "../notifications.js";
-import type { Attachment, ChatActivity, ChatAgentId, ChatMeta, ConfigOption, ChatPerson, ChatScope, ElicitationAnswer, StoredChatEvent } from "./types.js";
+import type { Attachment, ChatActivity, ChatAgentId, ChatMeta, ConfigOption, ChatPerson, ChatScope, ElicitationAnswer, StoredChatEvent, TurnOrigin } from "./types.js";
 import type { PromptFile } from "./backend.js";
 import { type Channel } from "../channels.js";
 import { moveToTrash } from "../trash.js";
@@ -18,6 +18,7 @@ import { expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
 import { MAIN, type Seat, chatLabel, chatStates, dropBackend, dropSeat, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, mainSeat, newSeat, ownerLabel, routineRef, titleFromMessage } from "./state.js";
 import { currentPerson } from "../person.js";
+import { changed } from "../changes.js";
 export { agentFilesContext, agentJournalContext, agentVibeablesContext, vibeableContext } from "./context.js";
 export { disposeAllBackends, disposeWorkspaceBackends } from "./state.js";
 
@@ -111,6 +112,12 @@ export function chatAwaitingApproval(id: string): boolean {
   return (chatStates().get(id)?.pendingInfo.size ?? 0) > 0;
 }
 
+/** What started the turn that runs in this chat, where that was not a person's plain message; nothing once it ended (live state only). */
+export function turnOrigin(id: string): TurnOrigin | undefined {
+  const seat = chatStates().get(id)?.seats.get(MAIN);
+  return seat?.busy ? seat.origin : undefined;
+}
+
 /** A request in a chat that waits for a human: an approval or a question, with the seat (agent) that raised it. */
 export interface WaitingRequest {
   requestId: string;
@@ -170,6 +177,8 @@ export type ChatRow = ChatMeta & {
   awaitingApproval: boolean;
   /** While busy: what the agent is doing (thinking, working, writing). */
   activity?: ChatActivity;
+  /** While busy: the routine or the skill that started the turn that runs (`TurnOrigin`); left out where a person's plain message did. */
+  startedBy?: TurnOrigin;
 };
 
 export async function listChats(): Promise<ChatRow[]> {
@@ -177,11 +186,13 @@ export async function listChats(): Promise<ChatRow[]> {
   return metas.map((m) => {
     const state = chatStates().get(m.id);
     const busy = state ? isBusy(state) : false;
+    const startedBy = turnOrigin(m.id);
     return {
       ...(state?.meta ?? m),
       busy,
       awaitingApproval: chatAwaitingApproval(m.id),
       ...(busy ? { activity: state?.activity ?? "thinking" } : {}),
+      ...(startedBy ? { startedBy } : {}),
     };
   });
 }
@@ -201,7 +212,7 @@ const promptFiles = (id: string, attachments: Attachment[] = []): PromptFile[] =
 export async function postMessage(
   id: string,
   text: string,
-  opts: { from?: string; attachments?: Attachment[]; by?: ChatPerson } = {}
+  opts: { from?: string; attachments?: Attachment[]; by?: ChatPerson; /** A routine sends it (its schedule, its "run now"): the turn is the routine's (`TurnOrigin`). */ routine?: boolean } = {}
 ): Promise<{ error?: string }> {
   const state = await loadState(id);
   if (!state) return { error: "not found" };
@@ -213,6 +224,8 @@ export async function postMessage(
 
   seat.busy = true;
   seat.busySince = new Date().toISOString();
+  // Whose turn it is, for as long as it runs: a routine's here, a skill's once its command is read (below).
+  seat.origin = opts.routine ? { routine: true } : undefined;
   const isFirst = !state.events.some((e) => e.type === "user_message");
   if (isFirst && !state.meta.title) {
     state.meta.title = titleFromMessage(text);
@@ -226,12 +239,17 @@ export async function postMessage(
   // and the browser follows along on the SSE stream.
   void (async () => {
     try {
+      // "/<skill> args" expands to the skill's instructions for the agent;
+      // the thread keeps the short form the user typed. Read before the
+      // agent is spawned, so a list says at once that the skill runs.
+      const { text: body, skill } = await expandSkillInvocation(state.meta.scope, text);
+      if (skill) {
+        seat.origin = { ...seat.origin, skill };
+        changed();
+      }
       const backend = await ensureBackend(state, seat);
       const context = seat.needsContext ? await scopeContext(state.meta, seat) : "";
       seat.needsContext = false;
-      // "/<skill> args" expands to the skill's instructions for the agent;
-      // the thread keeps the short form the user typed.
-      const body = await expandSkillInvocation(state.meta.scope, text);
       const promptText = context ? `<context>\n${context}\n</context>\n\n${body}` : body;
       const { stopReason, failure } = await backend.prompt(promptText, promptFiles(id, attachments));
       await watch.settle();
@@ -273,6 +291,7 @@ export async function postMessage(
       dropBackend(state);
     } finally {
       seat.busy = false;
+      seat.origin = undefined;
       void writeMeta(state.meta).catch(() => {});
     }
   })();
