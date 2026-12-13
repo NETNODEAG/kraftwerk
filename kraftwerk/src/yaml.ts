@@ -425,9 +425,6 @@ export async function loadWorkflow(givenPath: string): Promise<LoadedWorkflow> {
   };
 }
 
-/** Back-compat alias for the single-file entry point. */
-export const loadWorkflowYaml = loadWorkflow;
-
 /** One YAML gate entry (single-key mapping, schema-checked) -> a Gate. */
 async function buildGate(
   g: any,

@@ -17,15 +17,19 @@ describe("/api/workspaces", () => {
   let legacyRoot: string;
   before(async () => {
     fx = await makeProject();
-    // A record written by a kraftwerk before 0.49 under the old registry name.
+    // A record last written before 0.66: no slug in it. Such records are still around and still count.
     legacyRoot = path.join(fx.home, "legacy");
     await mkdir(legacyRoot, { recursive: true });
     await writeFile(path.join(legacyRoot, "kraftwerk.yml"), "name: Legacy\n");
     process.env.HOME = fx.home; // the registry paths are resolved when the module loads
     const { workspaceRecordName } = await import("../../src/core/instances.js");
-    const legacyDir = path.join(fx.home, ".kraftwerk", "projects");
-    await mkdir(legacyDir, { recursive: true });
-    await writeFile(path.join(legacyDir, workspaceRecordName(legacyRoot)), JSON.stringify({ root: legacyRoot, firstSeen: "2026-01-01T00:00:00.000Z", lastStarted: "2026-01-01T00:00:00.000Z", startCount: 1 }));
+    const registry = path.join(fx.home, ".kraftwerk", "workspaces");
+    await mkdir(registry, { recursive: true });
+    await writeFile(path.join(registry, workspaceRecordName(legacyRoot)), JSON.stringify({ root: legacyRoot, firstSeen: "2026-01-01T00:00:00.000Z", lastStarted: "2026-01-01T00:00:00.000Z", startCount: 1 }));
+    // What a kraftwerk before 0.49 left in the old registry folder is no longer read.
+    const oldRegistry = path.join(fx.home, ".kraftwerk", "projects");
+    await mkdir(oldRegistry, { recursive: true });
+    await writeFile(path.join(oldRegistry, "aaaaaaaaaaaaaaaa.json"), JSON.stringify({ root: path.join(fx.home, "long-gone"), firstSeen: "2026-01-01T00:00:00.000Z", lastStarted: "2026-01-01T00:00:00.000Z", startCount: 1 }));
     // A second project *inside* the private HOME, so `~/other` addresses it.
     otherRoot = path.join(fx.home, "other");
     await mkdir(otherRoot, { recursive: true });
@@ -41,8 +45,7 @@ describe("/api/workspaces", () => {
     const r = await fetch(srv.url + route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
-  // Registration is fire-and-forget after listen, and the legacy record is
-  // migrated first: wait until this instance's own record is there.
+  // Registration is fire-and-forget after listen: wait until this instance's own record is there.
   const roots = async (): Promise<string[]> => {
     const dir = path.join(fx.home, ".kraftwerk", "workspaces");
     const read = async (): Promise<string[]> => {
@@ -86,10 +89,11 @@ describe("/api/workspaces", () => {
     await rm(path.join(fx.home, ".kraftwerk", "workspaces", workspaceRecordName(twin)));
   });
 
-  it("moves records from the pre-0.49 ~/.kraftwerk/projects into the workspaces registry", async () => {
+  it("lists a record without a slug under its folder name; the pre-0.49 ~/.kraftwerk/projects is left alone and not read", async () => {
     const stored = await roots();
-    assert.ok(stored.includes(legacyRoot), `legacy record missing in ${stored.join(", ")}`);
-    assert.equal((await readdir(path.join(fx.home, ".kraftwerk", "projects"))).length, 1, "the old directory stays for inspectors of older versions");
+    assert.ok(stored.includes(legacyRoot), `record missing in ${stored.join(", ")}`);
+    assert.ok(!stored.some((r) => r.endsWith("long-gone")), "nothing is copied over from the old folder");
+    assert.equal((await readdir(path.join(fx.home, ".kraftwerk", "projects"))).length, 1, "the old folder is not touched");
   });
 
   it("expands ~ in a root sent to the registry and stores the absolute form", async () => {
@@ -99,11 +103,13 @@ describe("/api/workspaces", () => {
     assert.ok(stored.includes(otherRoot), `expected ${otherRoot} in ${stored.join(", ")}`);
     assert.ok(stored.every((r) => !r.includes("~")), `tilde stored: ${stored.join(", ")}`);
 
-    const list = (await (await fetch(srv.url + "/api/workspaces")).json()) as { root?: string; name: string }[];
+    const list = (await (await fetch(srv.url + "/api/workspaces")).json()) as { root?: string; name: string; slug?: string }[];
     const entry = list.find((e) => e.root === otherRoot);
     assert.ok(entry, "listed under its absolute root");
     assert.equal(entry.name, "Other");
-    assert.equal(list.find((e) => e.root === legacyRoot)?.name, "Legacy", "the migrated record reads its name from its root");
+    assert.equal(list.find((e) => e.root === legacyRoot)?.name, "Legacy", "a record reads its name from its root");
+    assert.equal(list.find((e) => e.root === legacyRoot)?.slug, "legacy", "and without a slug of its own, its folder name is its address");
+    assert.ok(!list.some((e) => e.root?.endsWith("long-gone")), "the old registry folder is not read");
   });
 
   it("forget and stop address a record by its ~ form too", async () => {
@@ -117,11 +123,12 @@ describe("/api/workspaces", () => {
     assert.ok(!(await roots()).includes(otherRoot));
   });
 
-  it("forget drops a migrated record from the old directory too, so it does not come back", async () => {
+  it("forget drops a record for good", async () => {
     const r = await post("/api/workspaces/forget", { root: legacyRoot });
     assert.equal(r.status, 200);
-    assert.deepEqual(await readdir(path.join(fx.home, ".kraftwerk", "projects")), []);
     assert.ok(!(await roots()).includes(legacyRoot));
+    const list = (await (await fetch(srv.url + "/api/workspaces")).json()) as { root?: string }[];
+    assert.ok(!list.some((e) => e.root === legacyRoot), "and it does not come back");
   });
 
   it("start rejects a ~ root that does not exist with the expanded path in the error", async () => {
@@ -129,5 +136,36 @@ describe("/api/workspaces", () => {
     assert.equal(r.status, 409);
     assert.match(String(r.body.error), new RegExp(path.join(fx.home, "nowhere").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.doesNotMatch(String(r.body.error), /~/);
+  });
+  /**
+   * A record is read back by everything that lists workspaces. Written in place, two writers once left one file
+   * with the end of the other's text (a record on a real machine no longer parsed, and its workspace was gone
+   * from every list). Now each write is a new file moved into place: a reader sees the old record or the new one.
+   */
+  it("a record is replaced whole on every write, never written in place", async () => {
+    const { registerWorkspace, syncWorkspaceAgents, syncWorkspaceProjects, markWorkspaceStopped, workspaceRecordName } = await import("../../src/core/instances.js");
+    const file = path.join(fx.home, ".kraftwerk", "workspaces", workspaceRecordName(otherRoot));
+    const { stat } = await import("node:fs/promises");
+    const inode = async () => (await stat(file)).ino;
+    await registerWorkspace(otherRoot);
+    // A file moved into place is a different file than the one it replaces; one written in place stays the same file.
+    let before = await inode();
+    await registerWorkspace(otherRoot);
+    assert.notEqual(await inode(), before, "registerWorkspace");
+    before = await inode();
+    await syncWorkspaceAgents(otherRoot, [{ slug: "a", name: "A" }] as never);
+    assert.notEqual(await inode(), before, "syncWorkspaceAgents");
+    before = await inode();
+    markWorkspaceStopped(otherRoot);
+    assert.notEqual(await inode(), before, "markWorkspaceStopped");
+
+    for (let i = 0; i < 20; i++) {
+      const agents = Array.from({ length: 1 + (i % 7) * 5 }, (_, n) => ({ slug: `agent-${i}-${n}`, name: `Agent ${n}`, description: "x".repeat(40 * (i % 5)) }));
+      const projects = Array.from({ length: (i * 3) % 11 }, (_, n) => ({ slug: `p-${i}-${n}`, title: `Project ${n}`, status: "active" as const, goal: "y".repeat(25 * (i % 4)) }));
+      await Promise.all([registerWorkspace(otherRoot), syncWorkspaceAgents(otherRoot, agents as never), syncWorkspaceProjects(otherRoot, projects as never), registerWorkspace(otherRoot)]);
+      const text = await readFile(file, "utf8");
+      assert.doesNotThrow(() => JSON.parse(text), `round ${i}: ${text.slice(-80)}`);
+    }
+    assert.deepEqual((await readdir(path.dirname(file))).filter((f) => f.endsWith(".tmp")), [], "no temporary file left behind");
   });
 });

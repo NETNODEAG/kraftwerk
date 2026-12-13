@@ -41,7 +41,7 @@ describe("agent search API", () => {
 
     other = http.createServer((req, res) => {
       res.setHeader("content-type", "application/json");
-      if (req.url?.startsWith("/api/meta")) res.end(JSON.stringify({ version: "0.0.0", projectName: "Other", projectIcon: "🛰️" }));
+      if (req.url?.startsWith("/api/meta")) res.end(JSON.stringify({ version: "0.0.0", workspaceName: "Other", workspaceIcon: "🛰️" }));
       else {
         res.statusCode = 404;
         res.end("{}");

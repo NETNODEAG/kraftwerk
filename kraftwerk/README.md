@@ -230,9 +230,9 @@ Code (`claude`), Codex (`codex`), or Pi (`pi`). See [Harnesses](#harnesses)
 for how to get them. `kraftwerk doctor` checks for all of it and names
 whatever is missing. It also lists what older versions left behind: a
 workspace still served by an older kraftwerk (relaunch it), several
-`kraftwerk` installs on your PATH at different versions, the old
-`~/.kraftwerk/projects` registry, chats and runs in old formats. Those
-are notes, never failures, and doctor changes nothing.
+`kraftwerk` installs on your PATH at different versions, chats and runs
+in old formats. Those are notes, never failures, and doctor changes
+nothing.
 
 Install it globally to get the `kraftwerk` command in every project:
 

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fsSync, { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { replaceFile, replaceFileSync } from "./replace-file.js";
 import { absolutePath, isDir, resolveWorkspace, slugFromFolder, workspaceSlug } from "../config.js";
 import { selfCommand } from "./self-command.js";
 import { DAEMON_PORT, daemonCall, findDaemon } from "./daemon.js";
@@ -35,8 +36,6 @@ import type { ProjectHit } from "./projects.js";
 const kwHome = () => path.join(os.homedir(), ".kraftwerk");
 const instancesDir = () => path.join(kwHome(), "instances");
 const workspacesDir = () => path.join(kwHome(), "workspaces");
-/** Where the records lived before 0.49 (`kraftwerk projects`); moved over once, see migrateRegistry. */
-export const legacyWorkspacesDir = () => path.join(kwHome(), "projects");
 const logsDir = () => path.join(kwHome(), "logs");
 
 interface InstanceFile {
@@ -162,7 +161,7 @@ export async function registerInstance(port: number, root: string, opts: { url?:
   try {
     await fs.mkdir(instancesDir(), { recursive: true });
     const rec: InstanceFile = { pid: process.pid, port, startedAt: new Date().toISOString(), root: abs, ...(opts.hub ? { url, slug: opts.slug, hub: true } : {}) };
-    await fs.writeFile(file, JSON.stringify(rec));
+    await replaceFile(file, JSON.stringify(rec));
     // Closed while this wrote (an open and a close in quick succession): the file must not outlive it.
     if (own.get(abs) !== mine) await fs.unlink(file).catch(() => {});
   } catch {} // best-effort — without it discovery just won't see us
@@ -210,26 +209,14 @@ async function probeAt(host: string, port: number, slug?: string): Promise<Omit<
       signal: AbortSignal.timeout(400),
     });
     if (!r.ok) return null;
-    // Instances before 0.64 answer with project* names only.
-    const meta = (await r.json()) as {
-      version?: string;
-      workspaceName?: string;
-      workspaceIcon?: string;
-      workspaceColor?: string;
-      workspaceNamed?: boolean;
-      projectName?: string;
-      projectIcon?: string;
-      projectColor?: string;
-      projectNamed?: boolean;
-    };
+    const meta = (await r.json()) as { version?: string; workspaceName?: string; workspaceIcon?: string; workspaceColor?: string; workspaceNamed?: boolean };
     if (typeof meta.version !== "string") return null; // some other app took the port
-    const named = meta.workspaceNamed ?? meta.projectNamed;
     return {
-      name: meta.workspaceName || meta.projectName || `localhost:${port}`,
+      name: meta.workspaceName || `localhost:${port}`,
       url: `http://localhost:${port}`,
-      icon: meta.workspaceIcon || meta.projectIcon || undefined,
-      color: meta.workspaceColor || meta.projectColor || undefined,
-      named: typeof named === "boolean" ? named : undefined,
+      icon: meta.workspaceIcon || undefined,
+      color: meta.workspaceColor || undefined,
+      named: typeof meta.workspaceNamed === "boolean" ? meta.workspaceNamed : undefined,
       version: meta.version,
       live: true,
     };
@@ -299,35 +286,6 @@ function notSelf(entries: DiscoveredInstance[]): DiscoveredInstance[] {
 
 /* ---------- workspaces (durable) ---------- */
 
-let migrated: Promise<void> | null = null;
-
-/**
- * Records were written under ~/.kraftwerk/projects until 0.48. Copy them
- * into the new directory once per process, never overwriting a record
- * that is already there, so a machine that upgrades keeps every workspace
- * it knew. The old directory stays: an inspector of an older version may
- * still be running and reading it. forgetWorkspace drops a record from
- * both, so a forgotten workspace does not come back on the next start.
- * Best-effort like everything else in this registry.
- */
-function migrateRegistry(): Promise<void> {
-  return (migrated ??= (async () => {
-    let legacy: string[];
-    try {
-      legacy = await fs.readdir(legacyWorkspacesDir());
-    } catch {
-      return;
-    }
-    try {
-      await fs.mkdir(workspacesDir(), { recursive: true });
-      for (const f of legacy) {
-        if (!f.endsWith(".json")) continue;
-        await fs.copyFile(path.join(legacyWorkspacesDir(), f), path.join(workspacesDir(), f), fsSync.constants.COPYFILE_EXCL).catch(() => {});
-      }
-    } catch {}
-  })());
-}
-
 async function readRecord(file: string): Promise<WorkspaceRecord | null> {
   try {
     const rec = JSON.parse(await fs.readFile(file, "utf8")) as Partial<WorkspaceRecord>;
@@ -354,7 +312,6 @@ export async function registerWorkspace(root: string): Promise<void> {
   // Where it goes is decided now: the registry of the home this was called in, whatever HOME is by the time it writes.
   const dir = workspacesDir();
   const file = path.join(dir, workspaceRecordName(abs));
-  await migrateRegistry();
   const now = new Date().toISOString();
   try {
     await fs.mkdir(dir, { recursive: true });
@@ -370,7 +327,7 @@ export async function registerWorkspace(root: string): Promise<void> {
       ...(prev?.channels ? { channels: prev.channels } : {}),
       ...(prev?.projects ? { projects: prev.projects } : {}),
     };
-    await fs.writeFile(file, JSON.stringify(rec, null, 2));
+    await replaceFile(file, JSON.stringify(rec, null, 2));
   } catch {} // best-effort, like the instance file
 }
 
@@ -383,14 +340,13 @@ const synced = new Map<string, string>();
  * that never started the inspector) are left alone.
  */
 async function syncWorkspaceList<K extends "agents" | "channels" | "projects">(root: string, key: K, list: NonNullable<WorkspaceRecord[K]>): Promise<void> {
-  await migrateRegistry();
   const stamp = `${root}\n${JSON.stringify(list)}`;
   if (synced.get(key) === stamp) return;
   try {
     const file = recordFile(root);
     const rec = await readRecord(file);
     if (!rec) return;
-    await fs.writeFile(file, JSON.stringify({ ...rec, [key]: list }, null, 2));
+    await replaceFile(file, JSON.stringify({ ...rec, [key]: list }, null, 2));
     synced.set(key, stamp);
   } catch {}
 }
@@ -406,14 +362,13 @@ export function markWorkspaceStopped(root?: string): void {
       const file = recordFile(r);
       const rec = JSON.parse(fsSync.readFileSync(file, "utf8")) as WorkspaceRecord;
       rec.lastStopped = new Date().toISOString();
-      fsSync.writeFileSync(file, JSON.stringify(rec, null, 2));
+      replaceFileSync(file, JSON.stringify(rec, null, 2));
     } catch {}
   }
 }
 
 /** All known workspaces, most recently started first. */
 export async function listWorkspaceRecords(): Promise<WorkspaceRecord[]> {
-  await migrateRegistry();
   let files: string[];
   try {
     files = await fs.readdir(workspacesDir());
@@ -428,7 +383,7 @@ export async function listWorkspaceRecords(): Promise<WorkspaceRecord[]> {
     .sort((a, b) => b.lastStarted.localeCompare(a.lastStarted));
 }
 
-/** A record's slug: as registered, or (records from before 0.66) its folder name made into one. */
+/** A record's slug: as registered, or its folder name made into one (a record last written before 0.66: kept, such records are still around). */
 export const recordSlug = (r: WorkspaceRecord): string => r.slug ?? slugFromFolder(path.basename(r.root));
 
 /** Other registered workspaces with this slug — two workspaces cannot share an address. */
@@ -437,18 +392,12 @@ export async function slugClashes(slug: string, root: string): Promise<Workspace
   return (await listWorkspaceRecords()).filter((r) => r.root !== abs && recordSlug(r) === slug);
 }
 
-/** Drop a workspace record (the root itself is untouched) — from the legacy directory too, see migrateRegistry. */
+/** Drop a workspace record (the root itself is untouched). */
 export async function forgetWorkspace(root: string): Promise<boolean> {
-  await migrateRegistry();
-  const legacy = fs.unlink(path.join(legacyWorkspacesDir(), workspaceRecordName(root))).catch(() => {});
-  try {
-    await fs.unlink(recordFile(root));
-    await legacy;
-    return true;
-  } catch {
-    await legacy;
-    return false;
-  }
+  return fs.unlink(recordFile(root)).then(
+    () => true,
+    () => false,
+  );
 }
 
 /**
@@ -503,32 +452,13 @@ export async function discoverWorkspaces(): Promise<WorkspaceEntry[]> {
         .filter((p) => p.root !== me)
         .map(async (p): Promise<WorkspaceEntry> => {
           const base = { root: p.root, rootLabel: tildify(p.root), lastStarted: p.lastStarted, lastStopped: p.lastStopped };
-          let running = liveByRoot.get(p.root);
-          let d: Awaited<ReturnType<typeof describeRoot>> | undefined;
-          if (!running) {
-            d = await describeRoot(p.root);
-            // A pre-0.33 inspector still serving this root registered no
-            // root — match it by the port the root would use, else the
-            // switcher shows the same project twice (live + stopped).
-            running = live.find((i) => !i.root && i.url === `http://localhost:${d!.port}`);
-          }
+          const running = liveByRoot.get(p.root);
           if (running) {
             consumed.add(running);
-            // An instance from before 0.38 answers without color/named — read them from its root.
-            if (running.named === undefined) d = await describeRoot(p.root);
-            return {
-              ...base,
-              name: running.name,
-              url: running.url,
-              icon: running.icon,
-              color: running.color ?? d?.color,
-              named: running.named ?? d?.named,
-              slug: running.slug ?? recordSlug(p),
-              live: true,
-              exists: true,
-            };
+            return { ...base, name: running.name, url: running.url, icon: running.icon, color: running.color, named: running.named, slug: running.slug ?? recordSlug(p), live: true, exists: true };
           }
-          return { ...base, name: d!.name, url: `http://localhost:${d!.port}`, icon: d!.icon, color: d!.color, named: d!.named, slug: d!.slug, live: false, exists: d!.exists };
+          const d = await describeRoot(p.root);
+          return { ...base, name: d.name, url: `http://localhost:${d.port}`, icon: d.icon, color: d.color, named: d.named, slug: d.slug, live: false, exists: d.exists };
         })
     )
   ).concat(

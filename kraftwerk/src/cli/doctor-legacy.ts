@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, promises as fs, realpathSync } from "node:fs";
 import path from "node:path";
 import type { ResolvedWorkspace } from "../config.js";
-import { discoverInstances, legacyWorkspacesDir, tildify } from "../core/instances.js";
+import { discoverInstances, tildify } from "../core/instances.js";
 
 /**
  * `kraftwerk doctor`'s legacy section: what older kraftwerk versions left
@@ -60,14 +60,6 @@ function installsOnPath(): Finding[] {
   ];
 }
 
-/** ~/.kraftwerk/projects: where the workspace registry lived until 0.48. Its records were copied over on first use. */
-async function oldRegistry(): Promise<Finding[]> {
-  const dir = legacyWorkspacesDir();
-  const files = await fs.readdir(dir).catch(() => null);
-  if (!files) return [];
-  return [{ level: "info", label: `old workspace registry at ${tildify(dir)}`, detail: `${files.length} file(s), copied to ~/.kraftwerk/workspaces since 0.49 — safe to delete` }];
-}
-
 /** Chats saved before 0.36 scope agent sessions as {kind: "team", member}: read fine, rewritten when next saved. */
 async function oldChatScopes(outputDir: string): Promise<Finding[]> {
   const chats = path.join(outputDir, "chats");
@@ -92,23 +84,13 @@ async function oldRunFolders(outputDir: string): Promise<Finding[]> {
     : [];
 }
 
-/** kraftwerk.yml keys from the Cloudflare Tunnel (removed in 0.65): the loader ignores them (`legacyKeys`). */
-function oldConfigKeys(ws: ResolvedWorkspace): Finding[] {
-  const keys = ws.legacyKeys ?? [];
-  return keys.length
-    ? [{ level: "info", label: "kraftwerk.yml still has public:/tunnel:", detail: `${keys.map((k) => `${k}:`).join(", ")} — the Cloudflare Tunnel was removed in 0.65 and these keys are ignored; delete them` }]
-    : [];
-}
-
 export async function legacyFindings(ws: ResolvedWorkspace, version: string): Promise<Finding[]> {
   const output = existsSync(ws.outputDir) ? ws.outputDir : "";
   const found = [
     ...(await olderInstances(version)),
     ...installsOnPath(),
-    ...(await oldRegistry()),
-    ...oldConfigKeys(ws),
     ...(output ? await oldChatScopes(output) : []),
     ...(output ? await oldRunFolders(output) : []),
   ];
-  return found.length ? found : [{ level: "ok", label: "no legacy leftovers", detail: "no older servers, installs, registry, config keys or data formats" }];
+  return found.length ? found : [{ level: "ok", label: "no legacy leftovers", detail: "no older servers, installs or data formats" }];
 }

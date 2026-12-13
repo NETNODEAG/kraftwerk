@@ -376,8 +376,6 @@ export interface ResolvedWorkspace {
   workflowsRoot?: string;
   /** Absolute run-artifact directory (may not exist yet). */
   outputDir: string;
-  /** Keys in kraftwerk.yml that an older kraftwerk read and this one ignores (`public`, `tunnel`), for doctor. Absent when none. */
-  legacyKeys?: string[];
 }
 
 const exists = async (p: string): Promise<boolean> => !!(await stat(p).catch(() => null));
@@ -432,12 +430,11 @@ export async function resolveWorkspace(cwd: string): Promise<ResolvedWorkspace> 
     const configPath = await findConfigFile(dir);
     if (configPath) {
       // Above a bare candidate an unreadable kraftwerk.yml is someone else's problem.
-      const loaded = bare ? await loadConfig(configPath).catch(() => null) : await loadConfig(configPath);
-      if (!loaded) return bare!;
-      const { config, legacyKeys } = loaded;
+      const config = bare ? await loadConfig(configPath).catch(() => null) : await loadConfig(configPath);
+      if (!config) return bare!;
       const workflowsRoot = await findWorkflowsDir(dir, config.workflows);
       if (!bare || (workflowsRoot && path.resolve(workflowsRoot) === bare.workflowsRoot)) {
-        return { root: dir, config, configPath, ...(config.id ? { id: config.id } : {}), workflowsRoot, outputDir: path.resolve(dir, config.output ?? "output"), ...(legacyKeys.length ? { legacyKeys } : {}) };
+        return { root: dir, config, configPath, ...(config.id ? { id: config.id } : {}), workflowsRoot, outputDir: path.resolve(dir, config.output ?? "output") };
       }
       return bare;
     }
@@ -454,12 +451,6 @@ export async function resolveWorkspace(cwd: string): Promise<ResolvedWorkspace> 
   return { root, config: {}, outputDir: path.join(root, "output") };
 }
 
-/** @deprecated Renamed: a kraftwerk.yml root is a workspace (projects are the folders inside). Use `resolveWorkspace`. */
-export const resolveProject = resolveWorkspace;
-/** @deprecated Use `ResolvedWorkspace`. */
-export type Project = ResolvedWorkspace;
-/** @deprecated Use `WorkspaceConfig`. */
-export type ProjectConfig = WorkspaceConfig;
 
 /** A workspace slug: a DNS label, so `<slug>.localhost` is a valid host name. */
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -516,16 +507,6 @@ export async function addWorkspaceId(configPath: string): Promise<string> {
 const KNOWN_KEYS = ["id", "name", "slug", "icon", "color", "port", "workflows", "output", "knowledge", "agents", "skills", "switcher", "git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations", "cloud", "users"];
 
 /**
- * Keys an older kraftwerk understood and this one ignores, so the files
- * that still carry them keep loading: `public:` and `tunnel:` (the
- * Cloudflare Tunnel, removed in 0.65). Dropped before validation, so they
- * never reach the rest of the code; doctor names them (`legacyKeys`).
- */
-const LEGACY_KEYS = ["public", "tunnel"];
-
-type LoadedConfig = { config: WorkspaceConfig; legacyKeys: string[] };
-
-/**
  * kraftwerk.yml, parsed and checked — from the file cache while the file is
  * unchanged (every request resolves the workspace, so this runs constantly).
  * Each caller gets its own copy.
@@ -538,14 +519,14 @@ type LoadedConfig = { config: WorkspaceConfig; legacyKeys: string[] };
 export async function configAt(root: string): Promise<WorkspaceConfig> {
   for (const name of CONFIG_FILENAMES) {
     const loaded = await loadConfig(path.join(root, name)).catch(() => null);
-    if (loaded) return loaded.config;
+    if (loaded) return loaded;
   }
   return {};
 }
 
-async function loadConfig(configPath: string): Promise<LoadedConfig> {
+async function loadConfig(configPath: string): Promise<WorkspaceConfig> {
   try {
-    return await readParsed(configPath, (text) => checkConfig(configPath, text), (r) => ({ config: structuredClone(r.config), legacyKeys: [...r.legacyKeys] }));
+    return await readParsed(configPath, (text) => checkConfig(configPath, text), (r) => structuredClone(r));
   } catch (err) {
     // The file could not be read at all (gone, no permission); a parse or validation error is already worded.
     if ((err as NodeJS.ErrnoException).code) throw new Error(`${path.basename(configPath)}: unreadable YAML: ${(err as Error).message}`);
@@ -553,20 +534,18 @@ async function loadConfig(configPath: string): Promise<LoadedConfig> {
   }
 }
 
-function checkConfig(configPath: string, text: string): LoadedConfig {
+function checkConfig(configPath: string, text: string): WorkspaceConfig {
   let raw: unknown;
   try {
     raw = parse(text);
   } catch (err) {
     throw new Error(`${path.basename(configPath)}: unreadable YAML: ${(err as Error).message}`);
   }
-  if (raw === null || raw === undefined) return { config: {}, legacyKeys: [] };
+  if (raw === null || raw === undefined) return {};
   if (typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error(`${path.basename(configPath)}: expected a mapping (${KNOWN_KEYS.join(", ")})`);
   }
   const config = raw as Record<string, unknown>;
-  const legacyKeys = LEGACY_KEYS.filter((key) => key in config);
-  for (const key of legacyKeys) delete config[key];
   const known = KNOWN_KEYS;
   for (const key of Object.keys(config)) {
     if (!known.includes(key)) {
@@ -623,7 +602,7 @@ function checkConfig(configPath: string, text: string): LoadedConfig {
       throw new Error(`${path.basename(configPath)}: ${key} must be a string`);
     }
   }
-  return { config: config as WorkspaceConfig, legacyKeys };
+  return config as WorkspaceConfig;
 }
 
 /** cloud: { enabled?, url?, interval? } */
