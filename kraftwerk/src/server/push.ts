@@ -81,6 +81,13 @@ export function startPushWatcher(hub: Hub, send: (pushes: PushMessage[]) => bool
     if (running) return 0;
     running = true;
     try {
+      // Nobody to tell: do not look at all (a look reads every agent, project and task of every workspace).
+      // What is there when a device signs up for pushes is then learnt by the first look, not pushed.
+      const targets = await pushTargets();
+      if (!targets.length) {
+        seen = null;
+        return 0;
+      }
       const now = new Map<string, { item: AttentionItem; ws: { slug: string; name: string } }>();
       for (const open of hub.list()) {
         const view = await open.ws.run(() => listAttention()).catch(() => null);
@@ -90,8 +97,6 @@ export function startPushWatcher(hub: Hub, send: (pushes: PushMessage[]) => bool
       const fresh = first ? [] : [...now.entries()].filter(([k]) => !seen!.has(k)).map(([, v]) => v);
       seen = new Set(now.keys());
       if (!fresh.length) return 0;
-      const targets = await pushTargets();
-      if (!targets.length) return 0;
       const pushes: PushMessage[] = [];
       for (const { item, ws } of fresh) {
         const content = contentOf(item, ws);

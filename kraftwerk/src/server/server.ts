@@ -1,5 +1,4 @@
 import { logoSvg } from "../core/logo.js";
-import { promises as fs } from "node:fs";
 import { log } from "../core/log.js";
 import http from "node:http";
 import net from "node:net";
@@ -27,7 +26,7 @@ import { apiRouter } from "./api/index.js";
 import { serveSocket } from "./api/socket.js";
 import { acceptWebSocket } from "./ws.js";
 import { json } from "./api/router.js";
-import { MIME } from "./api/mime.js";
+import { serveStatic } from "./static.js";
 import { getPkgVersion, RESTART_EXIT_CODE } from "./version.js";
 import { trustOf, type Trust, type TrustOptions } from "./trust.js";
 import { fromBrowser, handleAuth, signedIn, type SigninTarget } from "./users.js";
@@ -122,27 +121,6 @@ function sameOrigin(req: http.IncomingMessage): boolean {
   }
 }
 
-async function serveStatic(res: Res, staticDir: string, pathname: string): Promise<void> {
-  // SPA: unknown paths fall back to index.html (routing is client-side).
-  const rel = pathname === "/" ? "index.html" : pathname.slice(1);
-  let abs = path.resolve(staticDir, rel);
-  if (!abs.startsWith(path.resolve(staticDir) + path.sep) && abs !== path.resolve(staticDir)) {
-    return json(res, { error: "not found" }, 404);
-  }
-  let buf = await fs.readFile(abs).catch(() => null);
-  if (buf === null) {
-    abs = path.join(staticDir, "index.html");
-    buf = await fs.readFile(abs).catch(() => null);
-  }
-  if (buf === null) return json(res, { error: "inspector assets missing" }, 500);
-  const ext = path.extname(abs).toLowerCase();
-  res.writeHead(200, {
-    "content-type": MIME[ext] ?? "application/octet-stream",
-    // Vite emits content-hashed asset names; index.html must stay fresh.
-    "cache-control": abs.endsWith("index.html") ? "no-store" : "public, max-age=31536000, immutable",
-  });
-  res.end(buf);
-}
 
 export interface InspectorOptions {
   outputDir: string;
@@ -1550,7 +1528,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         res.writeHead(302, { location: "/", "cache-control": "no-store" });
         return void res.end();
       }
-      await serveStatic(res, opts.staticDir, url.pathname);
+      await serveStatic(req, res, opts.staticDir, url.pathname);
     } catch (err) {
       json(res, { error: (err as Error).message }, 500);
     }

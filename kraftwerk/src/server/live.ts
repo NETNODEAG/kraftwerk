@@ -18,6 +18,17 @@ import { currentWorkspace, perWorkspace, type Workspace } from "../core/workspac
  *   workspace's files are watched that is only a slow safety net
  *   (FALLBACK_MS), so an idle screen costs next to nothing.
  *
+ * A change says that something changed, not what: every watch of the
+ * workspace is evaluated again. Most cost a millisecond or two; a few do
+ * not (the repositories' list starts three git processes per clone — on a
+ * real workspace it was 98 of the 103 ms one change cost, measured
+ * 2026-12-13). So a watch is timed, and one that is costly every time is
+ * held back for changes that do not name it — a chat's activity, a file
+ * written somewhere: it runs at most once per COSTLY_SHARE times its own
+ * cost, and once more after the last change, so what it shows is never
+ * left behind. A change made through the API is never held back: whoever
+ * pressed the button sees the result at once.
+ *
  * Evaluation runs in the watch's workspace — bound when the watch is made,
  * so a re-evaluation whatever triggers it (a timer, a change elsewhere)
  * never runs without one. This module knows nothing about routes: the
@@ -37,6 +48,11 @@ interface Watch {
   /** The last pushed JSON, to push changes only. */
   last?: string;
   timer?: ReturnType<typeof setTimeout>;
+  /** How long its last evaluations took (ms, the latest last) and when the last one ended. */
+  costs: number[];
+  ranAt?: number;
+  /** The evaluation held back for later (see COSTLY_MS). */
+  held?: ReturnType<typeof setTimeout>;
   /** The evaluation in flight, and the one waiting behind it. */
   running?: Promise<void>;
   queued?: { promise: Promise<void>; forced: Set<Watcher> };
@@ -48,6 +64,13 @@ const TOUCH_DEBOUNCE_MS = 60;
 const FILES_THROTTLE_MS = 1000;
 /** The interval while the workspace's files are watched: only what no file and no API call announces (a process ending, the clock). */
 const FALLBACK_MS = 20_000;
+/** A watch is costly when each of its last COSTLY_SAMPLES evaluations took at least this long (one slow run among quick ones is the machine, not the watch). */
+const COSTLY_MS = 25;
+const COSTLY_SAMPLES = 3;
+/** A costly watch evaluates, for changes that do not name it, at most once per this many times its own cost (a fortieth of the time: about every 3 s for the repositories' list), within these bounds. */
+const COSTLY_SHARE = 40;
+const COSTLY_MIN_GAP_MS = 1000;
+const COSTLY_MAX_GAP_MS = 10_000;
 
 /**
  * Changes that never matter to a watch: version control and build trees,
@@ -67,12 +90,43 @@ interface FilesWatch {
 const state = perWorkspace(() => ({
   watches: new Map<string, Watch>(),
   touchTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+  /** Whether a change through the API is among those the pending touch stands for. */
+  touchDirect: false,
   files: undefined as FilesWatch | undefined,
 }));
 
-/** Re-evaluate every watch of the workspace now (each after whatever runs). */
-function runAll(s: ReturnType<typeof state>): void {
-  for (const w of s.watches.values()) void run(w, undefined).finally(() => schedule(w));
+/** How long a watch waits before it may evaluate again for a change that does not name it: 0 unless it is costly and ran lately. */
+function holdFor(w: Watch): number {
+  if (w.costs.length < COSTLY_SAMPLES || w.ranAt === undefined) return 0;
+  const cost = Math.min(...w.costs);
+  if (cost < COSTLY_MS) return 0;
+  const gap = Math.min(COSTLY_MAX_GAP_MS, Math.max(COSTLY_MIN_GAP_MS, cost * COSTLY_SHARE));
+  return w.ranAt + gap - Date.now();
+}
+
+/**
+ * Re-evaluate every watch of the workspace (each after whatever runs).
+ * `direct` — a change made through the API — evaluates all of them now;
+ * otherwise a costly watch that ran lately is held until its turn.
+ */
+function runAll(s: ReturnType<typeof state>, direct: boolean): void {
+  for (const w of s.watches.values()) {
+    const wait = direct ? 0 : holdFor(w);
+    if (wait <= 0) {
+      clearTimeout(w.held);
+      w.held = undefined;
+      void run(w, undefined).finally(() => schedule(w));
+    } else if (!w.held) {
+      // One evaluation after the wait covers every change that arrives during it.
+      const held = setTimeout(() => {
+        if (w.held !== held) return;
+        w.held = undefined;
+        if (w.watchers.size) void run(w, undefined).finally(() => schedule(w));
+      }, wait);
+      held.unref?.();
+      w.held = held;
+    }
+  }
 }
 
 /**
@@ -89,7 +143,7 @@ function watchFiles(ws: Workspace, s: ReturnType<typeof state>): void {
     if (files.timer || s.files !== files) return;
     files.timer = setTimeout(() => {
       files.timer = undefined;
-      if (s.files === files && !ws.closed) runAll(s);
+      if (s.files === files && !ws.closed) runAll(s, false);
     }, FILES_THROTTLE_MS);
     files.timer.unref?.();
   };
@@ -132,8 +186,11 @@ function run(w: Watch, force: Watcher | undefined): Promise<void> {
   const forced = new Set<Watcher>(force ? [force] : []);
   const promise = (w.running ?? Promise.resolve()).then(async () => {
     w.queued = undefined;
+    const started = performance.now();
     try {
       const r = await w.evaluate();
+      w.costs = [...w.costs.slice(1 - COSTLY_SAMPLES), performance.now() - started];
+      w.ranAt = Date.now();
       // A failed evaluation keeps the last good value on every client.
       if (!r.ok) return;
       const json = JSON.stringify(r.data) ?? "null";
@@ -166,7 +223,7 @@ export function watch(key: string, evaluate: Watch["evaluate"], interval: number
   let w = watches.get(key);
   if (!w) {
     const ws = currentWorkspace();
-    w = { evaluate: () => ws.run(evaluate), files: () => !!s.files, watchers: new Set() };
+    w = { evaluate: () => ws.run(evaluate), files: () => !!s.files, watchers: new Set(), costs: [] };
     watches.set(key, w);
     watchFiles(ws, s);
   }
@@ -179,6 +236,8 @@ export function watch(key: string, evaluate: Watch["evaluate"], interval: number
     current.watchers.delete(watcher);
     if (!current.watchers.size) {
       clearTimeout(current.timer);
+      clearTimeout(current.held);
+      current.held = undefined;
       if (watches.get(key) === current) watches.delete(key);
       // Nobody watches anything here any more: the folder tree need not be watched either.
       if (!watches.size) stopFiles(s);
@@ -189,15 +248,24 @@ export function watch(key: string, evaluate: Watch["evaluate"], interval: number
 /** The current workspace closes: its watches stop re-evaluating (their sockets close with it). */
 export function closeWatches(): void {
   const s = state();
-  for (const w of s.watches.values()) clearTimeout(w.timer);
+  for (const w of s.watches.values()) {
+    clearTimeout(w.timer);
+    clearTimeout(w.held);
+  }
   s.watches.clear();
   stopFiles(s);
   clearTimeout(s.touchTimer);
   s.touchTimer = undefined;
+  s.touchDirect = false;
 }
 
-/** Something changed: re-evaluate every watch of this workspace soon (debounced). */
-export function touch(): void {
+/**
+ * Something changed: re-evaluate the watches of this workspace soon (debounced).
+ * `direct` is a change made through the API (the router calls this after every
+ * request that is not a GET): every watch, now. Without it the change is one
+ * the domain announced (`changed()`): a costly watch takes its turn.
+ */
+export function touch(direct = true): void {
   // Outside any workspace (a unit test, a CLI command) nobody can be watching.
   let s: ReturnType<typeof state>;
   try {
@@ -205,13 +273,17 @@ export function touch(): void {
   } catch {
     return;
   }
-  if (!s.watches.size || s.touchTimer) return;
+  if (!s.watches.size) return;
+  s.touchDirect ||= direct;
+  if (s.touchTimer) return;
   s.touchTimer = setTimeout(() => {
     s.touchTimer = undefined;
-    runAll(s);
+    const now = s.touchDirect;
+    s.touchDirect = false;
+    runAll(s, now);
   }, TOUCH_DEBOUNCE_MS);
   s.touchTimer.unref?.();
 }
 
 // Domain code announces changes without knowing about watches.
-onChanged(touch);
+onChanged(() => touch(false));

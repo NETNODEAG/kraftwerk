@@ -6,6 +6,20 @@ import type { ApiName, ApiResult, CallInput, Client } from "./index.js";
  * carries them all; the server pushes a watched result when it changes,
  * and replays a chat's events from the last one seen after a reconnect.
  *
+ * Watches of the same route with the same input are one watch: a page has many
+ * hooks that ask for the same list (the chats are shown in eight places), and
+ * each used to be a watch of its own — the server sent the same result once per
+ * hook on every change. Now it is asked for once and handed to each listener
+ * as a copy of its own, so none can change what another one holds, and only
+ * when it differs from what the listener already has.
+ *
+ * A listener that joins never gets the result kept from before: a screen acts
+ * on the first result it sees (it leaves when its list is empty, or not), and
+ * the kept one may be a moment behind. Joining asks the server again under a
+ * new key, so the first thing a joiner hears was worked out after it joined —
+ * as it was when every hook had its own watch. Several that join in one go
+ * (a page being built) are one question.
+ *
  * Without a socket — none in this runtime, or the connection is down — a
  * watch polls over HTTP at its interval and a stream uses the server-sent
  * events route where the runtime has EventSource, so callers never notice
@@ -34,12 +48,26 @@ export interface LiveOptions {
 }
 
 interface WatchEntry {
+  /** What makes two watches the same one: the route and its input. */
+  id: string;
+  /** Its name on the socket; a new one each time the server is asked again (see above). */
+  key: string;
   name: ApiName;
   input: Record<string, unknown>;
+  /** The shortest any listener asked for. */
   interval: number;
-  onData: (data: never) => void;
+  /** Who listens, and whether they have heard a result yet. */
+  listeners: Map<(data: never) => void, { got: boolean }>;
+  /** The last result, as JSON. */
+  last?: string;
+  /** The server is asked when this turn of the event loop ends. */
+  asking?: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
+
+/** JSON with the keys in order, so `{a, b}` and `{b, a}` are the same input. */
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x)) ?? "";
 
 interface SubEntry {
   topic: string;
@@ -55,6 +83,8 @@ export function createLive(opts: LiveOptions): Live {
   const ES = opts.EventSource ?? (typeof EventSource === "undefined" ? undefined : EventSource);
   const { client } = opts;
   const watches = new Map<string, WatchEntry>();
+  /** The same entries by what they watch, to find the one a new listener joins. */
+  const shared = new Map<string, string>();
   const subs = new Map<string, SubEntry>();
   let socket: WebSocket | null = null;
   let connected = false;
@@ -73,6 +103,35 @@ export function createLive(opts: LiveOptions): Live {
     if (connected) socket?.send(JSON.stringify(msg));
   };
 
+  /** A watch's result: to every listener for whom it is news, each a copy of its own. */
+  const arrived = (w: WatchEntry, data: unknown) => {
+    const json = JSON.stringify(data) ?? "null";
+    const changed = json !== w.last;
+    w.last = json;
+    for (const [fn, l] of [...w.listeners]) {
+      if (!w.listeners.has(fn) || (l.got && !changed)) continue;
+      l.got = true;
+      fn(JSON.parse(json) as never);
+    }
+  };
+
+  /** Ask the server for a watch's result (again) when this turn ends: it answers with the current one, changed or not. */
+  const ask = (w: WatchEntry) => {
+    if (w.asking) return;
+    w.asking = true;
+    queueMicrotask(() => {
+      w.asking = false;
+      // Everyone left in the meantime.
+      if (watches.get(w.key) !== w) return;
+      if (connected) send({ watch: w.key, name: w.name, input: w.input, interval: w.interval });
+      else {
+        // Until the socket is up (or for good, without one), poll.
+        poll(w.key);
+        connect();
+      }
+    });
+  };
+
   /* ---------- fallbacks ---------- */
 
   const poll = (key: string) => {
@@ -80,7 +139,7 @@ export function createLive(opts: LiveOptions): Live {
     if (!w || connected) return;
     clearTimeout(w.timer);
     void (client.request as (n: ApiName, i: unknown) => Promise<{ ok: boolean; data: unknown }>)(w.name, w.input)
-      .then((r) => r.ok && watches.get(key) === w && !connected && w.onData(r.data as never))
+      .then((r) => r.ok && watches.get(key) === w && !connected && arrived(w, r.data))
       .catch(() => {})
       .finally(() => {
         if (watches.get(key) === w && !connected) w.timer = setTimeout(() => poll(key), w.interval);
@@ -160,8 +219,10 @@ export function createLive(opts: LiveOptions): Live {
       } catch {
         return;
       }
-      if (msg.watch && "data" in msg) watches.get(msg.watch)?.onData(msg.data as never);
-      else if (msg.event) deliver(msg.event, msg.data);
+      if (msg.watch && "data" in msg) {
+        const w = watches.get(msg.watch);
+        if (w) arrived(w, msg.data);
+      } else if (msg.event) deliver(msg.event, msg.data);
     };
     ws.onclose = () => {
       socket = null;
@@ -179,18 +240,39 @@ export function createLive(opts: LiveOptions): Live {
       return connected;
     },
     watch(name, input, o, onData) {
-      const key = `w${++counter}`;
-      watches.set(key, { name, input: (input ?? {}) as Record<string, unknown>, interval: o.interval ?? 6000, onData: onData as (d: never) => void });
-      if (connected) send({ watch: key, name, input: input ?? {}, interval: o.interval ?? 6000 });
-      else {
-        // Until the socket is up (or for good, without one), poll.
-        poll(key);
-        connect();
+      const listener = onData as (d: never) => void;
+      const interval = o.interval ?? 6000;
+      const id = `${name} ${stable(input ?? {})}`;
+      const found = watches.get(shared.get(id) ?? "");
+      let entry: WatchEntry;
+      if (!found) {
+        entry = { id, key: `w${++counter}`, name, input: (input ?? {}) as Record<string, unknown>, interval, listeners: new Map([[listener, { got: false }]]) };
+        watches.set(entry.key, entry);
+        shared.set(id, entry.key);
+        ask(entry);
+      } else {
+        entry = found;
+        entry.listeners.set(listener, { got: false });
+        if (interval < entry.interval) entry.interval = interval;
+        // Not yet asked in this turn: ask again under a new key. What is still on its way under the old one
+        // was worked out before this listener joined, and is dropped.
+        if (!entry.asking) {
+          const old = entry.key;
+          watches.delete(old);
+          entry.key = `w${++counter}`;
+          watches.set(entry.key, entry);
+          shared.set(id, entry.key);
+          ask(entry);
+          // After the new one is asked for, so the server's watch (and what it knows of its cost) carries over.
+          queueMicrotask(() => send({ unwatch: old }));
+        }
       }
       return () => {
-        clearTimeout(watches.get(key)?.timer);
-        watches.delete(key);
-        send({ unwatch: key });
+        if (!entry.listeners.delete(listener) || entry.listeners.size || watches.get(entry.key) !== entry) return;
+        clearTimeout(entry.timer);
+        watches.delete(entry.key);
+        if (shared.get(id) === entry.key) shared.delete(id);
+        send({ unwatch: entry.key });
       };
     },
     subscribe(topic, o, onEvent) {
@@ -215,6 +297,7 @@ export function createLive(opts: LiveOptions): Live {
       for (const w of watches.values()) clearTimeout(w.timer);
       for (const s of subs.values()) s.source?.close();
       watches.clear();
+      shared.clear();
       subs.clear();
     },
   };

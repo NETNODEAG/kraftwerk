@@ -77,20 +77,104 @@ describe("client", () => {
     }
   });
 
+  /** A page has many hooks that ask for the same list: the server is asked once, and every one of them is served. */
+  it("live: watches of the same route and input are one watch on the server; each listener gets its own copy", async () => {
+    const sent: Array<{ watch?: string; unwatch?: string; name?: string }> = [];
+    class Counting extends WebSocket {
+      override send(data: string): void {
+        sent.push(JSON.parse(data));
+        super.send(data);
+      }
+    }
+    /** The watches the server holds for this connection, by what was sent to it. */
+    const open = (name: string) => {
+      const keys = new Map<string, string>();
+      for (const m of sent) {
+        if (m.watch) keys.set(m.watch, m.name ?? "");
+        if (m.unwatch) keys.delete(m.unwatch);
+      }
+      return [...keys.values()].filter((n) => n === name).length;
+    };
+    const live = createLive({ client: api, WebSocket: Counting as never });
+    type List = { bundles: Array<{ name: string }> };
+    const names = (seen: List[], at = -1) => (seen.at(at)?.bundles ?? []).map((b) => b.name);
+    try {
+      // Connected first, so what is counted is what a page that is up sends.
+      const stopFirst = live.watch("meta.get", {}, { interval: 60_000 }, () => {});
+      await waitFor(() => live.connected);
+      const a: List[] = [];
+      const b: List[] = [];
+      const stopA = live.watch("knowledge.list", undefined, { interval: 60_000 }, (d) => a.push(d as unknown as List));
+      // The same input written another way, in the same go (a page being built).
+      const stopB = live.watch("knowledge.list", {}, { interval: 60_000 }, (d) => b.push(d as unknown as List));
+      await waitFor(() => a.length > 0 && b.length > 0);
+      assert.equal(sent.filter((m) => m.watch && m.name === "knowledge.list").length, 1, "one question for both");
+      await api.call("knowledge.create", { body: { name: "shared-made" } });
+      await waitFor(() => names(a).includes("shared-made") && names(b).includes("shared-made"));
+      assert.equal(open("knowledge.list"), 1, "one watch for both");
+      // What one listener does to its result is not seen by the other.
+      assert.notEqual(a.at(-1), b.at(-1));
+      a.at(-1)!.bundles.length = 0;
+      assert.ok(names(b).includes("shared-made"));
+
+      // A listener that joins later: its first result is the server's answer to its joining, not the one kept
+      // from before — here the folder was written behind the server's back a moment ago.
+      const [heardA, heardB] = [a.length, b.length];
+      await fx.write("knowledge/behind-the-back/index.md", "# written on disk\n");
+      const c: List[] = [];
+      const stopC = live.watch("knowledge.list", undefined, { interval: 60_000 }, (d) => c.push(d as unknown as List));
+      await waitFor(() => c.length > 0);
+      assert.ok(names(c, 0).includes("behind-the-back"), `the first result a joiner hears is current: ${names(c, 0)}`);
+      await waitFor(() => names(a).includes("behind-the-back") && names(b).includes("behind-the-back"));
+      assert.deepEqual([a.length, b.length], [heardA + 1, heardB + 1], "the others heard the change once");
+      await waitFor(() => open("knowledge.list") === 1, 2000);
+
+      // A joiner when nothing changed: it gets the result, the others are not told what they already have.
+      const d: List[] = [];
+      const stopD = live.watch("knowledge.list", undefined, { interval: 60_000 }, (x) => d.push(x as unknown as List));
+      await waitFor(() => d.length > 0);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.deepEqual([a.length, b.length, c.length], [heardA + 1, heardB + 1, 1]);
+      stopD();
+
+      // One leaves: the others go on, and the server's watch stays.
+      stopA();
+      const seenByA = a.length;
+      await api.call("knowledge.create", { body: { name: "after-one-left" } });
+      await waitFor(() => names(b).includes("after-one-left") && names(c).includes("after-one-left"));
+      assert.equal(a.length, seenByA, "who left hears nothing more");
+      assert.equal(open("knowledge.list"), 1);
+      // The last one leaves: now the server's watch ends.
+      stopB();
+      stopC();
+      await waitFor(() => open("knowledge.list") === 0, 2000);
+      // A different input is a different watch.
+      const stopE = live.watch("meta.get", { query: { probe: true } }, { interval: 60_000 }, () => {});
+      await waitFor(() => open("meta.get") === 2, 2000);
+      stopE();
+      stopFirst();
+    } finally {
+      live.close();
+    }
+  });
+
   it("live: without a socket a watch polls over HTTP", async () => {
     // A runtime whose socket cannot connect at all.
-    const none = createLive({ client: api, WebSocket: class { constructor() { throw new Error("no socket here"); } } as never });
+    let asked = 0;
+    const counting = createClient({ baseUrl: srv.url, fetch: (...args) => (asked++, fetch(...args)) });
+    const none = createLive({ client: counting, WebSocket: class { constructor() { throw new Error("no socket here"); } } as never });
     try {
       let n = 0;
       const stop = none.watch("meta.get", { query: { probe: true } }, { interval: 50 }, () => n++);
-      await waitFor(() => n >= 2);
+      await waitFor(() => asked >= 3 && n >= 1);
+      assert.equal(n, 1, "asked again and again; a result that did not change is not handed over again");
       assert.equal(none.connected, false);
       stop();
       // Polling slowly, a change this client makes still shows at once.
       const seen: string[] = [];
       const stopList = none.watch("knowledge.list", undefined, { interval: 60_000 }, (d) => seen.push(JSON.stringify(d)));
       await waitFor(() => seen.length > 0);
-      await api.call("knowledge.create", { body: { name: "polled-made" } });
+      await counting.call("knowledge.create", { body: { name: "polled-made" } });
       await waitFor(() => seen.some((x) => x.includes("polled-made")), 2000);
       stopList();
     } finally {

@@ -97,6 +97,16 @@ describe("push notifications", () => {
       assert.equal((await listDevices()).length, 1, "turning pushes off is not unpairing");
       await ws.ws.run(() => pushNotification({ kind: "routine_failed", title: "digest failed", href: "/agents/a" }));
       assert.equal(await watcher.scan(), 0);
+
+      // Turned on again: what came up while nobody was to be told is learnt, not pushed; the next new thing is.
+      const on = await asDevice("/api/devices/push", { method: "POST", body: JSON.stringify({ token: apns, environment: "sandbox", key }) });
+      assert.equal(on.status, 200, await on.text());
+      const before = sent.length;
+      assert.equal(await watcher.scan(), 0, "the first look with someone to tell only learns what is there");
+      assert.equal(sent.length, before);
+      await ws.ws.run(() => pushNotification({ kind: "run_failed", title: "weekly run failed", href: "/runs/z" }));
+      assert.equal(await watcher.scan(), 1);
+      assert.equal(open(sent.at(-1)![0].sealed).body, "weekly run failed");
     } finally {
       watcher.stop();
     }
