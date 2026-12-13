@@ -78,12 +78,19 @@ test.describe("the inspector's page under its policy", () => {
     });
     await new Promise<void>((r) => other.listen(0, "127.0.0.1", r));
     try {
-      await page.goto(`http://localhost:${(other.address() as AddressInfo).port}/`);
+      await page.goto(`http://localhost:${(other.address() as AddressInfo).port}/`, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveTitle("other");
-      await expect.poll(() => page.frames().length).toBe(2);
-      await page.waitForTimeout(500);
-      await expect(page.frameLocator("#it").locator("#root")).toHaveCount(0);
+      await page.waitForTimeout(1000);
+      // What a refused frame is differs by browser: an error page, an empty frame, a frame with no document to ask.
+      // What it never is: the inspector's page, at the inspector's address, with its root in it.
+      const framed = async (): Promise<boolean> => {
+        const child = page.frames().find((f) => f !== page.mainFrame());
+        if (!child || !child.url().startsWith(baseURL!)) return false;
+        return Promise.race([child.locator("#root").count().then((n) => n > 0), new Promise<boolean>((r) => setTimeout(() => r(false), 2000))]);
+      };
+      expect(await framed()).toBe(false);
     } finally {
+      other.closeAllConnections();
       await new Promise((r) => other.close(r));
     }
     // And the inspector still frames itself where it means to (an app's preview, a file): its own address is allowed.
