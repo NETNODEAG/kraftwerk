@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -194,6 +194,13 @@ describe("presentations api", () => {
     assert.equal(pic.status, 200);
     assert.equal(pic.headers.get("content-type"), "image/png");
     assert.equal((await fetch(`${srv.url}/api/presentations/why-nodehive/file?path=../../project.yml&project=netnode`)).status, 404);
+    // A link among a deck's pictures that leads out of the deck is not one of them.
+    await writeFile(path.join(fx.root, "private.png"), "secret");
+    await symlink(path.join(fx.root, "private.png"), path.join(deckDir("why-nodehive", "netnode"), "assets/leak.png"));
+    const leak = await fetch(`${srv.url}/api/presentations/why-nodehive/file?path=assets/leak.png&project=netnode`);
+    assert.equal(leak.status, 404);
+    assert.doesNotMatch(await leak.text(), /secret/);
+    await rm(path.join(deckDir("why-nodehive", "netnode"), "assets/leak.png"));
 
     r = await fetch(`${srv.url}/api/presentations/why-nodehive/export?format=html&project=netnode`);
     assert.equal(r.status, 200);

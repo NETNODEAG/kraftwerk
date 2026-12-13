@@ -99,7 +99,9 @@ The harness decides what an agent may do, and a person answers its requests in t
 - **Words from a request that reach a command line** stand after `--` (`runArgs` in `src/core/runner.ts`): a run's request of `--from=…` was read as the option.
 - **A body is read to its limit and dropped there** (`readBody` in `src/server/api/router.ts`): refuse, stop keeping, close.
 
-Each has a test that plants the thing and looks for its effect: `e2e/markup-safety.spec.ts`, `test/api/chats.test.ts` (attachments), `test/api/body-limit.test.ts`, `test/cli/run.test.ts`. A new surface that shows or serves workspace content gets a case there.
+- **A path stays inside its folder on disk, not only by its text** (`src/core/inside.ts`): `below()` is the text rule, `reallyInside()` follows links, `resolveInside()` is both. A link inside a folder that leads out of it (a clone's committed link to `~/.ssh`) was read through the files API, the deck's pictures and the app preview. A new route that takes a path uses these and never a `startsWith` of its own. The folder itself may be a link — the owner put it there.
+
+Each has a test that plants the thing and looks for its effect: `e2e/markup-safety.spec.ts`, `test/api/chats.test.ts` (attachments), `test/api/body-limit.test.ts`, `test/cli/run.test.ts`, and the link cases in `test/api/files.test.ts`, `vibeables.test.ts`, `presentations.test.ts`, `repo-editor.test.ts`. A new surface that shows or serves workspace content gets a case there.
 
 ## Things that happen while nobody watches go to the bell
 
@@ -149,7 +151,11 @@ Any path a user hands the tool — a project root in a request body, a `kraftwer
 
 ## A file that is re-read is replaced whole, never written in place
 
-A chat's `meta.json` was written with `fs.writeFile` on the file itself, and every chat list re-reads every meta.json: a list read in the middle of a write found an empty or half file, could not parse it and left the chat out for that moment — in the UI a row that flickers away, in CI the failed `npm test` that stopped the 0.114.0 publish (2026-12-09; it passed on a fast local disk). `writeMeta` in `src/core/chat/store.ts` now writes beside the file and renames, and a chat's writes go one after the other in the order they were asked for, so an earlier state never lands after a later one. Do the same for any file another request may read while it is written (lists, registries, state files): write a temp file next to it and `rename`; and when several writes of the same object can be under way (`void write(...)` without await), put them in a queue per file. A test for it reads the list in a loop while it writes (`test/api/chat-title.test.ts`).
+A chat's `meta.json` was written with `fs.writeFile` on the file itself, and every chat list re-reads every meta.json: a list read in the middle of a write found an empty or half file, could not parse it and left the chat out for that moment — in the UI a row that flickers away, in CI the failed `npm test` that stopped the 0.114.0 publish (2026-12-09; it passed on a fast local disk). `writeMeta` in `src/core/chat/store.ts` now writes beside the file and renames, and a chat's writes go one after the other in the order they were asked for, so an earlier state never lands after a later one. Do the same for any file another request may read while it is written (lists, registries, state files): `replaceFile()` in `src/core/replace-file.ts` (a temp file of its own name beside it, then `rename`; `mode: 0o600` for anything secret) — never a hand-written temp name, five of the ten copies it replaced used only the process id and collided when two writes overlapped; and when several writes of the same object can be under way (`void write(...)` without await), put them in a queue per file. A test for it reads the list in a loop while it writes (`test/api/chat-title.test.ts`).
+
+## One helper per file rule
+
+Small file rules were written again wherever they were needed and drifted apart: four frontmatter parsers disagreed about an empty block and about spaces after the dashes, eight "is this path inside" checks, ten write-then-rename blocks. They are one each now — `splitFrontmatter()` in `src/core/frontmatter.ts` (`separator: true` where the blank line after the block is not part of the notes), `src/core/inside.ts`, `src/core/replace-file.ts`. Before writing a regex for frontmatter, a `startsWith(root + path.sep)` or a `.tmp` name, use these; when one does not fit, extend it there.
 
 ## Scratch goes to the temp folder, never to files
 

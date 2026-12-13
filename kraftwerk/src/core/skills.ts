@@ -6,6 +6,7 @@ import { resolveWorkspace } from "../config.js";
 import { workspaceRoot } from "./context.js";
 import { moveToTrash } from "./trash.js";
 import { safeAgentSlug, agentsRoot } from "./agents.js";
+import { splitFrontmatter } from "./frontmatter.js";
 
 /**
  * Skills: reusable instruction packages for chats, discovered from the
@@ -57,10 +58,10 @@ export interface SkillDetail extends SkillInfo {
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
 function frontmatter(md: string): Record<string, unknown> {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(md);
-  if (!m) return {};
+  const { fm } = splitFrontmatter(md);
+  if (fm === null) return {};
   try {
-    const parsed = parse(m[1]);
+    const parsed = parse(fm);
     return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
   } catch {
     return {};

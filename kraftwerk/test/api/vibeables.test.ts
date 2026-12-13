@@ -1,7 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { VibeableInfo, VibeableStatus, VibeablesView } from "../../src/core/vibeables.js";
@@ -117,6 +117,16 @@ describe("vibeables API", () => {
     assert.equal(new URL(noSlash.headers.get("location") ?? "", `${srv.url}/vibeables/hello`).pathname, "/vibeables/hello/");
 
     assert.equal((await fetch(`${srv.url}/vibeables/hello/missing.js`)).status, 404);
+    // A link in the app's folder that leads out of it is not served.
+    await writeFile(path.join(fx.root, "private.txt"), "secret\n");
+    await symlink(path.join(fx.root, "private.txt"), path.join(appDir(), "leak.txt"));
+    await symlink(fx.root, path.join(appDir(), "up"));
+    const leak = await fetch(`${srv.url}/vibeables/hello/leak.txt`);
+    assert.equal(leak.status, 404);
+    assert.doesNotMatch(await leak.text(), /secret/);
+    assert.equal((await fetch(`${srv.url}/vibeables/hello/up/private.txt`)).status, 404);
+    await rm(path.join(appDir(), "leak.txt"));
+    await rm(path.join(appDir(), "up"));
     await writeFile(path.join(appDir(), "index.html.bak"), await readFile(path.join(appDir(), "index.html")));
     await (await import("node:fs/promises")).rm(path.join(appDir(), "index.html"));
     const noIndex = await fetch(`${srv.url}/vibeables/hello/`);

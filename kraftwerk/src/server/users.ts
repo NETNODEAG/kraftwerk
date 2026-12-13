@@ -7,6 +7,7 @@ import { CloudError, signinExchange, signinUrl, signinVerify, type CloudUser } f
 import { log } from "../core/log.js";
 import { machineLink } from "./cloud.js";
 import { browserCloudUrl, sandboxOrigin, viaPublicOrigin } from "./sandbox.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * People signing in to a workspace's UI — kraftwerk.yml `users: cloud`.
@@ -116,12 +117,7 @@ let writing: Promise<void> = Promise.resolve();
 function save(): Promise<void> {
   const target = loadedFrom;
   const data = JSON.stringify(Object.fromEntries(sessions ?? []), null, 2) + "\n";
-  writing = writing.then(async () => {
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    const tmp = `${target}.${process.pid}.tmp`;
-    await fs.writeFile(tmp, data, { mode: 0o600 });
-    await fs.rename(tmp, target);
-  }).catch((err) => log("warn", "users", `could not store the sign-in sessions: ${(err as Error).message}`));
+  writing = writing.then(() => replaceFile(target, data, { mode: 0o600 })).catch((err) => log("warn", "users", `could not store the sign-in sessions: ${(err as Error).message}`));
   return writing;
 }
 

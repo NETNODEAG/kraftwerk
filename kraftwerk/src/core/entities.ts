@@ -7,6 +7,7 @@ import { cleanRecords, recordLine, type SystemOfRecord } from "./records.js";
 import { resolveRefs, type LinkState, type RefKind } from "./refs.js";
 import { SLUG_RE, slugify } from "./slug.js";
 import { moveToTrash } from "./trash.js";
+import { splitFrontmatter } from "./frontmatter.js";
 
 /**
  * Contacts, places and events: the workspace's own records of who, where
@@ -351,16 +352,6 @@ const withDerived = <D extends EntityBase>(def: EntityKindDef<D>, d: D): D => ({
 
 /* ---------- files ---------- */
 
-/** Split a Markdown file into its frontmatter text and body; null frontmatter when the file has none. */
-function splitFrontmatter(raw: string): { fm: string | null; body: string } {
-  if (!raw.startsWith("---")) return { fm: null, body: raw };
-  // An empty block (`---` straight after `---`) is frontmatter with nothing in it, not two lines of notes.
-  const m = /^---[ \t]*\r?\n---[ \t]*(\r?\n|$)/.exec(raw) ?? /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/.exec(raw);
-  if (!m) return { fm: null, body: raw };
-  // The blank line toFile puts between the frontmatter and the body is a separator, not part of the notes.
-  return { fm: m[1] ?? "", body: raw.slice(m[0].length).replace(/^\r?\n/, "") };
-}
-
 /** The file as written: frontmatter with the known fields in their order, extras after, then the notes. */
 function toFile<D extends EntityBase>(def: EntityKindDef<D>, d: D, notes: string): string {
   const derived = new Set(Object.keys(def.derive?.(d) ?? {}));
@@ -389,7 +380,7 @@ async function readFile<D extends EntityBase>(def: EntityKindDef<D>, root: strin
     return null;
   }
   const updatedAt = new Date(st.mtimeMs).toISOString();
-  const { fm, body } = splitFrontmatter(raw);
+  const { fm, body } = splitFrontmatter(raw, { separator: true });
   try {
     const data = fm === null ? {} : (parse(fm) ?? {});
     if (typeof data !== "object" || Array.isArray(data)) throw new Error("frontmatter must be a mapping");

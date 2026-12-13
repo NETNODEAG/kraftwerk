@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Paired devices: other machines — a phone's browser, a native app, a
@@ -87,11 +88,8 @@ async function write(store: Store): Promise<void> {
   const file = storeFile();
   const now = Date.now();
   store.codes = store.codes.filter((c) => Date.parse(c.expiresAt) > now);
-  // Write-then-rename, owner-only: hashes grant nothing, but names and times are nobody else's business.
-  // A temp name per write: two writes in flight must not rename each other's file.
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
-  await fs.rename(tmp, file);
+  // Owner-only: hashes grant nothing, but names and times are nobody else's business.
+  await replaceFile(file, JSON.stringify(store, null, 2), { mode: 0o600 });
   cached = null;
 }
 

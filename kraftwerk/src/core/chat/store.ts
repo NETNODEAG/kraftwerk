@@ -3,6 +3,7 @@ import path from "node:path";
 import { getOutputDir } from "../context.js";
 import { readParsed } from "../file-cache.js";
 import type { ChatMeta, StoredChatEvent } from "./types.js";
+import { replaceFile } from "../replace-file.js";
 
 /**
  * Chats live on disk under <output>/chats/<chat-id>/ as meta.json plus an
@@ -28,7 +29,6 @@ export function newChatId(): string {
 
 /** The write of a chat's meta.json that is under way, per file: the next one waits for it. */
 const metaWrites = new Map<string, Promise<void>>();
-let metaWriteSeq = 0;
 
 /**
  * Write a chat's meta.json. The file is replaced whole (written beside it, then renamed) and a chat's writes go one
@@ -40,17 +40,7 @@ export function writeMeta(meta: ChatMeta): Promise<void> {
   const dir = safeChatDir(meta.id);
   const file = path.join(dir, "meta.json");
   const body = JSON.stringify(meta, null, 2);
-  const write = async (): Promise<void> => {
-    await fs.mkdir(dir, { recursive: true });
-    const tmp = `${file}.${process.pid}.${++metaWriteSeq}.tmp`;
-    try {
-      await fs.writeFile(tmp, body);
-      await fs.rename(tmp, file);
-    } catch (e) {
-      await fs.rm(tmp, { force: true }).catch(() => {});
-      throw e;
-    }
-  };
+  const write = (): Promise<void> => replaceFile(file, body);
   const next = (metaWrites.get(file) ?? Promise.resolve()).then(write, write);
   metaWrites.set(file, next);
   const done = (): void => void (metaWrites.get(file) === next && metaWrites.delete(file));

@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml, parseDocument } from "yaml";
+import { splitFrontmatter } from "./core/frontmatter.js";
 
 /**
  * OKF (Open Knowledge Format) core — kraftwerk's "Knowledge"
@@ -121,18 +122,6 @@ export function conceptFile(root: string, bundle: string, id: string): string {
 
 /* ---------- frontmatter ---------- */
 
-interface Split {
-  fmText: string | null;
-  body: string;
-}
-
-function splitFrontmatter(raw: string): Split {
-  if (!raw.startsWith("---")) return { fmText: null, body: raw };
-  const m = raw.match(/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
-  if (!m) return { fmText: null, body: raw };
-  return { fmText: m[1], body: raw.slice(m[0].length) };
-}
-
 /** Bare `verified: { by, at }` mapping counts as a one-element list (§5.2). */
 function normalizeVerified(v: unknown): VerifiedEntry[] {
   if (v == null) return [];
@@ -157,7 +146,7 @@ const asTimestamp = (v: unknown): string | undefined =>
   v instanceof Date ? v.toISOString() : typeof v === "string" ? v : undefined;
 
 function parseConceptContent(bundle: string, id: string, raw: string): ConceptDetail {
-  const { fmText, body } = splitFrontmatter(raw);
+  const { fm: fmText, body } = splitFrontmatter(raw);
   const base: ConceptDetail = {
     id,
     bundle,
@@ -266,7 +255,7 @@ export async function listBundles(root: string): Promise<BundleInfo[]> {
 async function bundleOkfVersion(bundleDir: string): Promise<string | undefined> {
   const raw = await fs.readFile(path.join(bundleDir, "index.md"), "utf8").catch(() => null);
   if (!raw) return undefined;
-  const { fmText } = splitFrontmatter(raw);
+  const { fm: fmText } = splitFrontmatter(raw);
   if (!fmText) return undefined;
   try {
     const fm = parseYaml(fmText);
@@ -317,14 +306,14 @@ const nowIso = (): string => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
  * frontmatter either, a minimal one is synthesized.
  */
 function ensureFrontmatter(content: string, existingRaw: string | null): string {
-  if (splitFrontmatter(content).fmText !== null) return content;
-  const existingFm = existingRaw === null ? null : splitFrontmatter(existingRaw).fmText;
+  if (splitFrontmatter(content).fm !== null) return content;
+  const existingFm = existingRaw === null ? null : splitFrontmatter(existingRaw).fm;
   const fm = existingFm ?? "type: Note";
   return `---\n${fm}\n---\n\n${content.replace(/^\n+/, "")}`;
 }
 
 function stampGenerated(raw: string, actor: string): string {
-  const { fmText, body } = splitFrontmatter(raw);
+  const { fm: fmText, body } = splitFrontmatter(raw);
   if (fmText === null) throw new Error("concept needs a YAML frontmatter block (--- ... ---)");
   const doc = parseDocument(fmText);
   if (doc.errors.length > 0) {
@@ -387,7 +376,7 @@ export async function verifyConcept(
   const file = conceptFile(root, bundle, cleanId);
   const raw = await fs.readFile(file, "utf8").catch(() => null);
   if (raw === null) throw new Error(`concept ${bundle}/${cleanId} not found`);
-  const { fmText, body } = splitFrontmatter(raw);
+  const { fm: fmText, body } = splitFrontmatter(raw);
   if (fmText === null) throw new Error("concept has no frontmatter to verify");
   const doc = parseDocument(fmText);
   if (doc.errors.length > 0) throw new Error(`unparseable frontmatter: ${doc.errors[0].message}`);

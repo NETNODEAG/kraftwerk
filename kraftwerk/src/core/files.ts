@@ -7,6 +7,7 @@ import { workspaceRoot } from "./context.js";
 import { findTask, noteTaskFile, TASK_FILE, TASK_LOG } from "./boards.js";
 import { listProjects, openProjects, safeProjectSlug } from "./projects.js";
 import { moveToTrash } from "./trash.js";
+import { reallyInside, resolveInside } from "./inside.js";
 
 /**
  * Files: the material of the work, any format, as plain folders. Two
@@ -126,12 +127,10 @@ export async function scopeRoot(scope: FilesScope): Promise<{ abs: string; rel: 
   return { abs, rel: path.relative(workspace, abs).split(path.sep).join("/"), label: title, workspace };
 }
 
-/** A path inside a root: no escaping it, no hidden segments (.gitignore and friends are kraftwerk's). */
-function inside(root: string, rel: string): string {
-  const clean = rel.replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-  if (clean.split("/").some((s) => s === ".." || (s.startsWith(".") && s !== ""))) throw new Error("invalid path");
-  const abs = path.resolve(root, clean);
-  if (abs !== root && !abs.startsWith(root + path.sep)) throw new Error("invalid path");
+/** A path inside a root: no escaping it — by its text or through a link — and no hidden segments (.gitignore and friends are kraftwerk's). */
+async function inside(root: string, rel: string): Promise<string> {
+  const abs = await resolveInside(root, rel, { hidden: false });
+  if (!abs) throw new Error("invalid path");
   return abs;
 }
 
@@ -189,7 +188,7 @@ export async function listScopes(): Promise<FilesScopeInfo[]> {
 
 export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListing> {
   const root = await scopeRoot(scope);
-  const dir = inside(root.abs, rel);
+  const dir = await inside(root.abs, rel);
   const st = await fs.stat(dir).catch(() => null);
   if (rel && !st?.isDirectory()) throw new Error(`no folder "${rel}"`);
   const local = new Set(await readIgnore(root.abs));
@@ -201,6 +200,8 @@ export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListi
     // A task's own markdown and log are the task, not its files.
     if (taskScope && dir === root.abs && (k.name === TASK_FILE || k.name === TASK_LOG)) continue;
     const abs = path.join(dir, k.name);
+    // A link that leads out of the folder is not one of its files.
+    if (k.isSymbolicLink() && !(await reallyInside(root.abs, abs))) continue;
     const s = await fs.stat(abs).catch(() => null);
     if (!s) continue;
     const p = toPosix(path.relative(root.abs, abs));
@@ -220,7 +221,7 @@ export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListi
 /** A file to stream to the browser. */
 export async function openFile(scope: FilesScope, rel: string): Promise<{ stream: Readable; size: number; mime: string; name: string }> {
   const root = await scopeRoot(scope);
-  const abs = inside(root.abs, rel);
+  const abs = await inside(root.abs, rel);
   const st = await fs.stat(abs).catch(() => null);
   if (!st?.isFile()) throw new Error(`no file "${rel}"`);
   return { stream: createReadStream(abs), size: st.size, mime: mimeOf(abs), name: path.basename(abs) };
@@ -247,7 +248,7 @@ async function freeName(dir: string, name: string): Promise<string> {
 /** Stream an upload into a folder; a name already taken gets " (2)". */
 export async function saveUpload(scope: FilesScope, dirRel: string, name: string, body: Readable): Promise<FileEntry> {
   const root = await scopeRoot(scope);
-  const dir = inside(root.abs, dirRel);
+  const dir = await inside(root.abs, dirRel);
   await fs.mkdir(dir, { recursive: true });
   const final = await freeName(dir, cleanName(name));
   const abs = path.join(dir, final);
@@ -273,7 +274,7 @@ export async function saveUpload(scope: FilesScope, dirRel: string, name: string
 
 export async function makeFolder(scope: FilesScope, rel: string): Promise<FileEntry> {
   const root = await scopeRoot(scope);
-  const abs = inside(root.abs, rel);
+  const abs = await inside(root.abs, rel);
   if (abs === root.abs) throw new Error("folder name is required");
   if (await fs.stat(abs).catch(() => null)) throw new Error(`"${path.basename(abs)}" already exists`);
   await fs.mkdir(abs, { recursive: true });
@@ -283,8 +284,8 @@ export async function makeFolder(scope: FilesScope, rel: string): Promise<FileEn
 /** Rename or move inside the scope. Refused when the target exists. */
 export async function moveFile(scope: FilesScope, fromRel: string, toRel: string): Promise<void> {
   const root = await scopeRoot(scope);
-  const from = inside(root.abs, fromRel);
-  const to = inside(root.abs, toRel);
+  const from = await inside(root.abs, fromRel);
+  const to = await inside(root.abs, toRel);
   if (from === root.abs || to === root.abs) throw new Error("invalid path");
   const st = await fs.stat(from).catch(() => null);
   if (!st) throw new Error(`no file "${fromRel}"`);
@@ -301,7 +302,7 @@ export async function moveFile(scope: FilesScope, fromRel: string, toRel: string
 /** Move a file or folder to the trash (trash/files/<workspace | projects/slug>/<path>). */
 export async function deleteFile(scope: FilesScope, rel: string): Promise<void> {
   const root = await scopeRoot(scope);
-  const abs = inside(root.abs, rel);
+  const abs = await inside(root.abs, rel);
   if (abs === root.abs) throw new Error("invalid path");
   const st = await fs.stat(abs).catch(() => null);
   if (!st) throw new Error(`no file "${rel}"`);

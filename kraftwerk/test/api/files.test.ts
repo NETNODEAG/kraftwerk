@@ -1,7 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { FilesListing, FilesScopeInfo } from "../../src/core/files.js";
@@ -89,6 +89,39 @@ describe("files API", () => {
     assert.equal((await upload("workspace", "../..", "evil.txt", "x")).status, 400);
     assert.equal((await fetch(`${srv.url}/api/files/list?scope=project:nope`)).status, 404);
     assert.equal((await fetch(`${srv.url}/api/files/list?scope=bogus`)).status, 400);
+  });
+
+  /** A link inside the folder that leads out of it (a clone's committed link to ~/.ssh) is not one of its files. */
+  it("does not follow a link out of the root: not to read, not to list, not to write", async () => {
+    const outside = path.join(fx.root, "outside");
+    await mkdir(outside, { recursive: true });
+    await writeFile(path.join(outside, "private.txt"), "secret\n");
+    await mkdir(ws(), { recursive: true });
+    await writeFile(ws("plain.txt"), "plain\n");
+    await symlink(path.join(outside, "private.txt"), ws("link.txt"));
+    await symlink(outside, ws("linked"));
+    await symlink(ws("plain.txt"), ws("alias.txt"));
+    await symlink(path.join(outside, "not-there-yet.txt"), ws("dangling.txt"));
+    const raw = (p: string) => fetch(`${srv.url}/api/files/raw?scope=workspace&path=${encodeURIComponent(p)}`);
+    try {
+      for (const p of ["link.txt", "linked/private.txt", "dangling.txt"]) {
+        const r = await raw(p);
+        assert.ok(r.status === 400 || r.status === 404, `${p}: ${r.status}`);
+        assert.doesNotMatch(await r.text(), /secret/);
+      }
+      const names = (await list("workspace")).entries.map((e) => e.name);
+      assert.ok(!names.includes("link.txt") && !names.includes("linked") && !names.includes("dangling.txt"), names.join(", "));
+      assert.equal((await fetch(`${srv.url}/api/files/list?scope=workspace&path=linked`)).status, 400);
+      assert.equal((await upload("workspace", "linked", "new.txt", "x")).status, 400);
+      assert.ok(!existsSync(path.join(outside, "new.txt")), "nothing was written outside");
+      assert.equal((await send("/api/files/move", "POST", { scope: "workspace", from: "plain.txt", to: "linked/moved.txt" })).status, 400);
+      assert.ok(existsSync(ws("plain.txt")) && !existsSync(path.join(outside, "moved.txt")));
+      // A link that stays inside the root is an ordinary file.
+      assert.ok(names.includes("alias.txt"));
+      assert.equal(await (await raw("alias.txt")).text(), "plain\n");
+    } finally {
+      for (const n of ["link.txt", "linked", "alias.txt", "dangling.txt", "plain.txt"]) await rm(ws(n), { force: true });
+    }
   });
 
   it("a project's files live in its own folder; moves stay inside the scope", async () => {

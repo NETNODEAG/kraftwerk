@@ -5,6 +5,7 @@ import { getOutputDir } from "./context.js";
 import { perWorkspace } from "./workspace.js";
 import { changed } from "./changes.js";
 import type { ChatMeta } from "./chat/types.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Attention items: things that happened while nobody was looking and that
@@ -75,17 +76,12 @@ async function load(): Promise<Notification[]> {
 
 function persist(items: Notification[]): void {
   const st = store();
-  const [dir, target] = [getOutputDir(), file()];
+  const target = file();
   st.cache = items;
   changed();
   st.writeChain = st.writeChain
-    .then(async () => {
-      await fs.mkdir(dir, { recursive: true });
-      // Write-then-rename: a reader (the UI, a test) never sees a half-written file.
-      const tmp = `${target}.${process.pid}.tmp`;
-      await fs.writeFile(tmp, JSON.stringify(items, null, 2));
-      await fs.rename(tmp, target);
-    })
+    // Replaced whole: a reader (the UI, a test) never sees a half-written file.
+    .then(() => replaceFile(target, JSON.stringify(items, null, 2)))
     .catch(() => {});
 }
 

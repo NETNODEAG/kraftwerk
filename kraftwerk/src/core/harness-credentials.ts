@@ -1,7 +1,8 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { HarnessId } from "../harness.js";
+import { replaceFileSync } from "./replace-file.js";
 
 /**
  * What a harness signs in with, when it is not the CLI login of whoever
@@ -98,12 +99,7 @@ function read(): Store {
 }
 
 function write(store: Store): void {
-  const file = storeFile();
-  mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
-  chmodSync(tmp, 0o600);
-  renameSync(tmp, file);
+  replaceFileSync(storeFile(), `${JSON.stringify(store, null, 2)}\n`, { mode: 0o600 });
   cache = undefined;
 }
 

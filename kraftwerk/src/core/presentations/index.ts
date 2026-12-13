@@ -19,6 +19,7 @@ import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import { CANVAS, DEFAULT_CSS, DEFAULT_TEMPLATE, defaultSlotOf, templateColors, defaultTemplateYaml, loadWorkspaceTemplates, templateSummary, TEMPLATES_DIR, TEMPLATE_FILE, type SlotKind, type Template, type TemplateSummary } from "./template.js";
+import { resolveInside } from "../inside.js";
 
 export { parseDeck, serializeDeck, type DeckDoc, type SlideDef } from "./deck.js";
 export { slotsOf, joinSlots, getSlot, setSlot, DEFAULT_SLOT } from "./slots.js";
@@ -246,8 +247,8 @@ export const mimeOf = (file: string): string => MIME[path.extname(file).toLowerC
 async function fileInside(dir: string, rel: string): Promise<string | null> {
   const clean = rel.replace(/^\.\//, "").split("?")[0];
   if (!clean || /^[a-z]+:/i.test(clean) || clean.startsWith("/") || clean.split(/[\\/]/).some((p) => p === ".." || p.startsWith("."))) return null;
-  const abs = path.resolve(dir, clean);
-  if (!abs.startsWith(dir + path.sep)) return null;
+  const abs = await resolveInside(dir, clean);
+  if (!abs || abs === path.resolve(dir)) return null;
   const st = await fs.stat(abs).catch(() => null);
   return st?.isFile() ? abs : null;
 }
@@ -507,8 +508,8 @@ const assetsOf = (dir: string) => ({
   read: async (src: string): Promise<Uint8Array | null> => {
     const clean = src.replace(/^\.\//, "").split("?")[0];
     if (/^[a-z]+:/i.test(clean) || clean.startsWith("/") || clean.split(/[\\/]/).includes("..")) return null;
-    const abs = path.resolve(dir, clean);
-    if (!abs.startsWith(dir + path.sep)) return null;
+    const abs = await resolveInside(dir, clean);
+    if (!abs) return null;
     const bytes = await fs.readFile(abs).catch(() => null);
     return bytes ? new Uint8Array(bytes) : null;
   },

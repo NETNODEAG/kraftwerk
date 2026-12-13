@@ -6,6 +6,7 @@ import { workspaceRoot } from "./context.js";
 import { moveToTrash } from "./trash.js";
 import { newestMtime } from "./mtime.js";
 import { authorEnv, commitLog, commitPatch, DENY, diffAgainstHead, git, gitNet, label, literal, NET_TIMEOUT, parseStatus, sshCommandFor, type GitCommit, type GitDiff } from "./git.js";
+import { reallyInside } from "./inside.js";
 
 /**
  * Repositories: the git clones an agent works on, kept under one root
@@ -316,16 +317,8 @@ function repoPath(file: string): string | null {
  * folder it would be in.
  */
 async function inClone(dir: string, file: string): Promise<string | null> {
-  const real = await fs.realpath(dir);
-  const abs = path.join(real, ...file.split("/"));
-  let at = abs;
-  for (;;) {
-    const there = await fs.realpath(at).catch(() => null);
-    if (there) return there === real || there.startsWith(real + path.sep) ? abs : null;
-    const up = path.dirname(at);
-    if (up === at) return null;
-    at = up;
-  }
+  const abs = path.join(await fs.realpath(dir), ...file.split("/"));
+  return (await reallyInside(dir, abs)) ? abs : null;
 }
 
 /** The files of a clone: what git tracks plus what is new and not ignored. */

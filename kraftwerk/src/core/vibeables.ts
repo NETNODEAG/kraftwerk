@@ -10,6 +10,7 @@ import { perWorkspace, workspaceOpen } from "./workspace.js";
 import { moveToTrash } from "./trash.js";
 import { newestMtime } from "./mtime.js";
 import { workspaceEnv } from "./env.js";
+import { below } from "./inside.js";
 
 /**
  * Vibeables: small applications built live in a chat. The agent edits the
@@ -188,8 +189,7 @@ async function readConfig(dir: string): Promise<{ config: VibeableConfig; error?
     }
     if (data.dir !== undefined) {
       if (typeof data.dir !== "string" || !data.dir.trim()) throw new Error("dir must be a folder path");
-      const abs = path.resolve(dir, data.dir);
-      if (abs !== dir && !abs.startsWith(dir + path.sep)) throw new Error("dir must be inside the vibeable");
+      if (!below(dir, data.dir)) throw new Error("dir must be inside the vibeable");
       config.dir = data.dir.trim();
     }
     return { config };

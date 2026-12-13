@@ -13,7 +13,6 @@ import {
   toBase64,
   fromBase64,
   fromBase64Url,
-  toBase64Url,
   type Channel,
   type Hello,
   type KeyPair,
@@ -25,6 +24,7 @@ import { machineCloud } from "../core/cloud.js";
 import { dropPushToken } from "../core/devices.js";
 import { checkMemberSession, closeMemberSession, MEMBER_HEADER, openMemberSession } from "./members.js";
 import type { PushMessage } from "./push.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * The daemon's end of the relay (see src/client/relay.ts for the protocol):
@@ -92,11 +92,7 @@ export async function readRelaySettings(): Promise<RelaySettings | null> {
 }
 
 async function writeRelaySettings(s: RelaySettings): Promise<void> {
-  const file = settingsFile();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  await fs.rename(tmp, file);
+  await replaceFile(settingsFile(), JSON.stringify(s, null, 2), { mode: 0o600 });
 }
 
 /**

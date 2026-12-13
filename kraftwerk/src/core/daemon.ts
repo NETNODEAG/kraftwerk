@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The machine's kraftwerk daemon: one process (`kraftwerk daemon`) serving
@@ -41,11 +42,8 @@ export const setDaemonVersion = (v: string): void => {
 export const daemonLogPath = (): string => path.join(os.homedir(), ".kraftwerk", "logs", "daemon.log");
 
 export async function writeDaemonFile(port: number, open: string[]): Promise<void> {
-  await fs.mkdir(path.dirname(daemonFile()), { recursive: true });
-  const tmp = `${daemonFile()}.${process.pid}.tmp`;
   const supervisor = Number(process.env.KRAFTWERK_SUPERVISOR_PID) || undefined;
-  await fs.writeFile(tmp, JSON.stringify({ pid: process.pid, port, startedAt, open, ...(supervisor ? { supervisor } : {}), ...(version ? { version } : {}) } satisfies DaemonFile));
-  await fs.rename(tmp, daemonFile());
+  await replaceFile(daemonFile(), JSON.stringify({ pid: process.pid, port, startedAt, open, ...(supervisor ? { supervisor } : {}), ...(version ? { version } : {}) } satisfies DaemonFile));
 }
 
 /** What the last daemon served, to open again; [] without a file. */

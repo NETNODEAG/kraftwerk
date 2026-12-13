@@ -5,6 +5,7 @@ import net from "node:net";
 import type { Duplex } from "node:stream";
 import path from "node:path";
 import { escapeHtml, resolveVibeable, runningDevPort, safeVibeableSlug, type Resolved } from "../core/vibeables.js";
+import { reallyInside } from "../core/inside.js";
 
 /**
  * An app's preview over HTTP: /vibeables/<slug>/… serves its files, or
@@ -158,6 +159,8 @@ export async function serveVibeable(req: http.IncomingMessage, res: http.ServerR
   if (rest.some((s) => s.startsWith(".") || s.includes("\0") || s.includes("/") || s.includes("\\"))) return fail(404, "not found");
   let abs = path.resolve(r.servedDir, ...rest);
   if (abs !== r.servedDir && !abs.startsWith(r.servedDir + path.sep)) return fail(404, "not found");
+  // On disk too: neither the served folder nor a file in it may be a link out of the app's own folder.
+  if (!(await reallyInside(r.dir, abs))) return fail(404, "not found");
   let st = await fs.stat(abs).catch(() => null);
   if (st?.isDirectory()) {
     if (!url.pathname.endsWith("/")) {

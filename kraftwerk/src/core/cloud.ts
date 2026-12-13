@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CLOUD_DEFAULT_URL } from "../config.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The kraftwerk cloud, machine side: the settings and the wire contract the
@@ -180,11 +180,7 @@ export async function readCloudFile(): Promise<CloudFile> {
 export async function writeCloudFile(change: CloudFile): Promise<CloudFile> {
   const cur = await readCloudFile();
   const next: CloudFile = { ...cur, ...(change.enabled !== undefined ? { enabled: change.enabled } : {}), ...(change.url ? { url: change.url.replace(/\/+$/, "") } : {}) };
-  const file = cloudFilePath();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(next, null, 2) + "\n");
-  await fs.rename(tmp, file);
+  await replaceFile(cloudFilePath(), JSON.stringify(next, null, 2) + "\n");
   return next;
 }
 
@@ -312,8 +308,5 @@ export async function writeAccountFile(user: CloudUser | null): Promise<void> {
   if (!user) return void (await fs.rm(file, { force: true }).catch(() => {}));
   const next = JSON.stringify({ id: user.id, email: user.email, handle: user.handle }, null, 2) + "\n";
   if ((await fs.readFile(file, "utf8").catch(() => "")) === next) return;
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await fs.writeFile(tmp, next);
-  await fs.rename(tmp, file);
+  await replaceFile(file, next);
 }

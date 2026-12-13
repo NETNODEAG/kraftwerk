@@ -12,6 +12,7 @@ import { SLUG_RE, slugify } from "./slug.js";
 import { moveToTrash } from "./trash.js";
 import { IDENTITY_PART_RE } from "./identity.js";
 import { actorFor } from "./person.js";
+import { splitFrontmatter } from "./frontmatter.js";
 
 /**
  * Boards and tasks: the work of a project (or of the whole workspace) as
@@ -327,14 +328,6 @@ const cleanAssignee = (v: unknown): string | undefined => {
   }
 };
 
-/** Split a Markdown file into its frontmatter text and body (same rule as entities.ts). */
-function splitFrontmatter(raw: string): { fm: string | null; body: string } {
-  if (!raw.startsWith("---")) return { fm: null, body: raw };
-  const m = /^---[ \t]*\r?\n---[ \t]*(\r?\n|$)/.exec(raw) ?? /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/.exec(raw);
-  if (!m) return { fm: null, body: raw };
-  return { fm: m[1] ?? "", body: raw.slice(m[0].length).replace(/^\r?\n/, "") };
-}
-
 const toFile = (doc: Record<string, unknown>, body: string): string => `---\n${stringify(doc)}---\n${body.trim() ? `\n${body.replace(/\s+$/, "")}\n` : ""}`;
 
 const fmData = (fm: string | null): Record<string, unknown> => {
@@ -410,7 +403,7 @@ async function readBoard(ref: BoardRef, dir: string, fallback: Column[]): Promis
   }
   const newest = await newestMtime(dir).catch(() => 0);
   const updatedAt = newest ? new Date(newest).toISOString() : undefined;
-  const { fm, body } = splitFrontmatter(raw);
+  const { fm, body } = splitFrontmatter(raw, { separator: true });
   try {
     return { summary: { ...parseBoard(ref, fmData(fm), fallback), path: dir, ...(updatedAt ? { updatedAt } : {}) }, notes: body };
   } catch (err) {
@@ -523,7 +516,7 @@ async function readTask(ref: BoardRef, board: BoardDef, slug: string): Promise<{
   }
   const [log, files] = await Promise.all([fs.readFile(path.join(dir, TASK_LOG), "utf8").catch(() => ""), taskFiles(dir)]);
   const updatedAt = new Date(st.mtimeMs).toISOString();
-  const { fm, body } = splitFrontmatter(raw);
+  const { fm, body } = splitFrontmatter(raw, { separator: true });
   const base = { ref: taskRef(ref, slug), path: dir, updatedAt, files: files.length };
   const last = lastLogLine(log);
   try {
@@ -706,7 +699,7 @@ export async function saveBoard(ref: BoardRef, input: SaveBoardInput): Promise<B
   const current = await requireBoard(ref);
   if (current.configError) throw new Error(`board "${boardKey(ref)}" cannot be saved until its file is fixed by hand (${current.configError}): ${current.path}`);
   const raw = await fs.readFile(path.join(current.path, BOARD_FILE), "utf8");
-  const { fm } = splitFrontmatter(raw);
+  const { fm } = splitFrontmatter(raw, { separator: true });
   const data = fmData(fm);
   const explicit = input.columns !== undefined ? cleanColumns(input.columns).length > 0 : data.columns !== undefined && data.columns !== null;
   const next: BoardDef = {
@@ -1007,7 +1000,7 @@ export async function moveTask(ref: BoardRef, idOrNumber: string, status: string
 async function rewriteOrder(dir: string, order: number): Promise<void> {
   const file = path.join(dir, TASK_FILE);
   const raw = await fs.readFile(file, "utf8");
-  const { fm, body } = splitFrontmatter(raw);
+  const { fm, body } = splitFrontmatter(raw, { separator: true });
   const data = fmData(fm);
   data.order = order;
   await fs.writeFile(file, toFile(data, body));

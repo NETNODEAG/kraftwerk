@@ -1,5 +1,5 @@
 import { parse, stringify } from "yaml";
-import { DEFAULT_SLOT, NOTES_SLOT, joinSlots, slotsOf, trimBlank } from "./slots.js";
+import { NOTES_SLOT, joinSlots, slotsOf, trimBlank } from "./slots.js";
 
 export { DEFAULT_SLOT, NOTES_SLOT, joinSlots, slotsOf } from "./slots.js";
 

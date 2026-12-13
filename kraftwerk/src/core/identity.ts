@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Who and where this kraftwerk is: ~/.kraftwerk/identity.json, one per
@@ -80,12 +80,7 @@ export function isIdentityString(value: string): boolean {
 export const identityString = (id: Pick<Identity, "handle" | "machine">): string => `${id.handle}@${id.machine}`;
 
 async function write(id: Identity): Promise<void> {
-  const file = identityFile();
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  // A temp name per write: two writers in flight must not rename each other's file.
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(id, null, 2) + "\n");
-  await fs.rename(tmp, file);
+  await replaceFile(identityFile(), JSON.stringify(id, null, 2) + "\n");
 }
 
 /**

@@ -12,7 +12,6 @@ import {
   listAgentSessionsFor,
   startOptionsFor,
   listChats,
-  localPerson,
   postMessage,
   renameChat,
   resetSession,
