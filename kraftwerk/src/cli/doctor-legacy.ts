@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, promises as fs, realpathSync } from "node:fs";
-import path from "node:path";
 import type { ResolvedWorkspace } from "../config.js";
 import { discoverInstances, tildify } from "../core/instances.js";
 
@@ -60,22 +59,6 @@ function installsOnPath(): Finding[] {
   ];
 }
 
-/** Chats saved before 0.36 scope agent sessions as {kind: "team", member}: read fine, rewritten when next saved. */
-async function oldChatScopes(outputDir: string): Promise<Finding[]> {
-  const chats = path.join(outputDir, "chats");
-  const ids = await fs.readdir(chats).catch(() => [] as string[]);
-  let count = 0;
-  await Promise.all(
-    ids.map(async (id) => {
-      try {
-        const meta = JSON.parse(await fs.readFile(path.join(chats, id, "meta.json"), "utf8")) as { scope?: { kind?: string } };
-        if (meta.scope?.kind === "team") count++;
-      } catch {}
-    }),
-  );
-  return count ? [{ level: "info", label: `${count} chat(s) in the pre-0.36 format`, detail: "agent sessions saved as {kind: \"team\"} — they load as before and are rewritten when next saved" }] : [];
-}
-
 /** Workflow runs from before runs/ existed sit at the output root as run-*. */
 async function oldRunFolders(outputDir: string): Promise<Finding[]> {
   const old = (await fs.readdir(outputDir).catch(() => [] as string[])).filter((e) => e.startsWith("run-"));
@@ -89,7 +72,6 @@ export async function legacyFindings(ws: ResolvedWorkspace, version: string): Pr
   const found = [
     ...(await olderInstances(version)),
     ...installsOnPath(),
-    ...(output ? await oldChatScopes(output) : []),
     ...(output ? await oldRunFolders(output) : []),
   ];
   return found.length ? found : [{ level: "ok", label: "no legacy leftovers", detail: "no older servers, installs or data formats" }];

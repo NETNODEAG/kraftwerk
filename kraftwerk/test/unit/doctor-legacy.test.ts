@@ -11,7 +11,7 @@ import type { ResolvedWorkspace } from "../../src/config.js";
 /**
  * `kraftwerk doctor`'s legacy checks, each from a real leftover in a temp
  * home: a server answering with an older version, two installs on PATH at
- * different versions, a pre-0.36 chat and a run in the old location — and a
+ * different versions, a run in the old location — and a
  * clean setup that reports nothing.
  */
 describe("doctor legacy checks", () => {
@@ -45,7 +45,7 @@ describe("doctor legacy checks", () => {
     assert.deepEqual((await legacy()).map((f) => f.label), ["no legacy leftovers"]);
   });
 
-  it("finds an older running server, mixed installs, old chats and old runs", async () => {
+  it("finds an older running server, mixed installs and old runs", async () => {
     old = http.createServer((_, res) => res.end(JSON.stringify({ version: "0.61.0", projectName: "Old Hub" })));
     await new Promise<void>((r) => old.listen(0, "127.0.0.1", r));
     const port = (old.address() as AddressInfo).port;
@@ -59,15 +59,12 @@ describe("doctor legacy checks", () => {
     }
     process.env.PATH = `${path.join(base, "a")}:${path.join(base, "b")}:/usr/bin:/bin`;
 
-    await mkdir(path.join(output, "chats", "chat-old"), { recursive: true });
-    await writeFile(path.join(output, "chats", "chat-old", "meta.json"), JSON.stringify({ id: "chat-old", scope: { kind: "team", member: "dhh" } }));
     await mkdir(path.join(output, "run-20250101-000000-demo"));
 
     const found = await legacy();
     const byLabel = (re: RegExp) => found.find((f) => re.test(f.label));
     assert.equal(byLabel(/localhost:\d+ runs kraftwerk 0\.61\.0/)?.level, "warn", "an older server: its pre-0.64 name is no longer read, its address stands in");
     assert.match(byLabel(/2 kraftwerk installs on PATH/)?.detail ?? "", /0\.64\.0.*0\.60\.1/);
-    assert.ok(byLabel(/1 chat\(s\) in the pre-0\.36 format/));
     assert.ok(byLabel(/1 run\(s\) in the old location/));
     assert.ok(!found.some((f) => f.label === "no legacy leftovers"));
   });

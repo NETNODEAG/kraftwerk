@@ -59,20 +59,7 @@ export async function readMeta(id: string): Promise<ChatMeta | null> {
 /** meta.json of a chat folder wherever it is (also one in the trash); throws when unreadable. */
 export async function readMetaAt(dir: string): Promise<ChatMeta> {
   // From the file cache while unchanged: the chat lists re-read every meta.json on each live update. Callers may change their copy.
-  return readParsed(path.join(dir, "meta.json"), (text) => upgradeMeta(JSON.parse(text)), (m) => structuredClone(m));
-}
-
-/**
- * Chats written before 0.36 scoped agent sessions as
- * { kind: "team", member } — read them as { kind: "agent", slug } so the
- * folders on disk never need rewriting.
- */
-function upgradeMeta(meta: ChatMeta): ChatMeta {
-  const legacy = meta.scope as unknown as { kind: string; member?: string; routine?: string };
-  if (legacy?.kind === "team" && typeof legacy.member === "string") {
-    meta.scope = { kind: "agent", slug: legacy.member, ...(legacy.routine ? { routine: legacy.routine } : {}) };
-  }
-  return meta;
+  return readParsed(path.join(dir, "meta.json"), (text) => JSON.parse(text) as ChatMeta, (m) => structuredClone(m));
 }
 
 /** Where a chat keeps the files dropped into it. */
