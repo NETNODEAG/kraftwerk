@@ -3,6 +3,7 @@ import { deleteFile, filesSummary, listFiles, listScopes, makeFolder, moveFile, 
 import { cleanTemp, listTemp } from "../../core/temp.js";
 import { tildify } from "../../core/instances.js";
 import { reply, route, type Ctx } from "./router.js";
+import { inert } from "./mime.js";
 
 const errors = (message: string): number => (/^no (file|folder|project)/.test(message) ? 404 : 400);
 /** The scope (workspace, or a project's folder) and the path inside it, from the query. */
@@ -27,9 +28,7 @@ export const fileRoutes = [
       "content-length": f.size,
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
-      // Anything in here may come from outside: a page, an SVG or XML renders without scripts, in an origin of its own.
-      // (Not on PDFs and media: a sandboxed document cannot show the browser's PDF viewer.)
-      ...(/^(text\/html|image\/svg|text\/xml|application\/xml)/.test(f.mime) ? { "content-security-policy": "sandbox" } : {}),
+      ...inert(f.mime),
       "content-disposition": `${c.query.get("download") ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(f.name)}`,
     });
     f.stream.pipe(c.res);

@@ -294,6 +294,7 @@ function tidyForPrint(
   return { html: doc.body.innerHTML, title };
 }
 
+/** Text for an element or an attribute value: the quotes too, so a value never closes its attribute. */
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }

@@ -16,3 +16,11 @@ export const MIME: Record<string, string> = {
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
 };
+
+/**
+ * Headers for a file from outside that is served as itself: a page, an SVG or XML renders without scripts,
+ * in an origin of its own, so nothing in it can call the API as the person looking at it.
+ * (Not on PDFs and media: a sandboxed document cannot show the browser's PDF viewer.)
+ */
+export const inert = (mime: string): Record<string, string> =>
+  /^(text\/html|image\/svg|text\/xml|application\/xml)/.test(mime) ? { "content-security-policy": "sandbox" } : {};

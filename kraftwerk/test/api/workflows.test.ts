@@ -2,6 +2,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { WorkflowDetail, WorkflowSummary } from "../../src/core/workflows.js";
+import { runArgs } from "../../src/core/runner.js";
 
 /**
  * Workflows over the HTTP API: the listing says whether a workflow reads
@@ -76,6 +77,13 @@ describe("workflows API", () => {
     });
     assert.equal(r.status, 400);
     assert.match(((await r.json()) as { error: string }).error, /needs a request/);
+  });
+
+  /** Starting a run would spawn the runner; what it is handed is checked here, what the CLI makes of it in test/cli/run.test.ts. */
+  it("hands the runner the request after --, so it is never read as an option", () => {
+    const args = runArgs("2026-01-01-0000-00-ask", { workflowName: "ask", request: "--from=github:someone/else", sandbox: true, ssh: false });
+    assert.deepEqual(args.slice(-3), ["--", "ask", "--from=github:someone/else"]);
+    assert.ok(args.indexOf("--sandbox") < args.indexOf("--"), "the options stand before the separator");
   });
 
   it("refuses a broken or unknown workflow", async () => {

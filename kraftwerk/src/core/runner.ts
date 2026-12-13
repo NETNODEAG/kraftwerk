@@ -35,6 +35,19 @@ export function dockerStatus(): { available: boolean; image: boolean } {
 /** Launchers this inspector started and that have not exited yet, by run id. */
 const launchers = perWorkspace(() => new Map<string, ChildProcess>());
 
+/**
+ * What `npx` is handed to start a run. After "--" everything is the workflow and its request, whatever it
+ * starts with: a request of "--from=github:…" used to be read as the option and ran that repository's
+ * workflow instead of the workspace's.
+ */
+export function runArgs(runId: string, opts: { workflowName: string; request: string; sandbox: boolean; ssh: boolean }): string[] {
+  const args = ["kraftwerk", "run", "--yes", "--run-id", runId];
+  if (opts.sandbox) args.push("--sandbox");
+  if (opts.ssh) args.push("--ssh");
+  args.push("--", opts.workflowName, opts.request);
+  return args;
+}
+
 export function triggerRun(opts: {
   workflowName: string;
   request: string;
@@ -53,12 +66,7 @@ export function triggerRun(opts: {
   mkdirSync(runDir, { recursive: true });
   const log = openSync(path.join(runDir, "trigger.log"), "a");
 
-  const args = ["kraftwerk", "run", "--yes", "--run-id", runId];
-  if (opts.sandbox) args.push("--sandbox");
-  if (opts.ssh) args.push("--ssh");
-  args.push(opts.workflowName, opts.request);
-
-  const child = spawn("npx", args, {
+  const child = spawn("npx", runArgs(runId, opts), {
     cwd: workspaceRoot(),
     detached: true,
     stdio: ["ignore", log, log],

@@ -164,14 +164,35 @@ export function json(res: http.ServerResponse, body: unknown, status = 200, head
   res.end(JSON.stringify(body));
 }
 
+/** The largest JSON body a route reads, in bytes. */
+const MAX_BODY = 1_000_000;
+
+/**
+ * A request's JSON body as text, at most MAX_BODY bytes. A larger one is answered with 413 and not kept: its
+ * announced length is refused before a byte is read, and one that grows past the limit is dropped where it
+ * stands — the connection closes a moment later, once the answer had time to leave. (It used to go on being
+ * collected after the refusal, so a public route such as pairing could be made to hold any amount of memory.)
+ */
 export function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
-    let data = "";
-    req.on("data", (c) => {
-      data += c;
-      if (data.length > 1_000_000) reject(new ApiError(413, "body too large"));
-    });
-    req.on("end", () => resolve(data));
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const refuse = (): void => {
+      chunks.length = 0;
+      req.off("data", onData);
+      req.resume();
+      setTimeout(() => req.destroy(), 1000).unref();
+      reject(new ApiError(413, "body too large"));
+    };
+    const onData = (c: Buffer): void => {
+      size += c.length;
+      if (size > MAX_BODY) refuse();
+      else chunks.push(c);
+    };
+    if (Number(req.headers["content-length"]) > MAX_BODY) return refuse();
+    req.on("data", onData);
+    // Decoded once, whole: a character split across two chunks stays one character.
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
 }

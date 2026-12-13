@@ -171,6 +171,31 @@ describe("chats API: approval state", () => {
     assert.equal((await fetch(`${srv.url}/api/chats/${meta.id}/attachments/nope.png`)).status, 404);
   });
 
+  /** Whoever may write to a chat may attach a page or an SVG; opened in a tab it must not run as the inspector. */
+  it("serves an attached page or SVG without scripts, in an origin of its own", async () => {
+    const meta = (await (await post("/api/chats", { agent: "claude", scope: { kind: "general" } })).json()) as ChatMeta;
+    const attach = async (name: string, type: string, body: string) => {
+      const up = await fetch(`${srv.url}/api/chats/${meta.id}/attachments`, {
+        method: "POST",
+        headers: { "content-type": type, "x-file-name": encodeURIComponent(name), origin: new URL(srv.url).origin },
+        body,
+      });
+      assert.equal(up.status, 200, name);
+      const a = (await up.json()) as { name: string };
+      return fetch(`${srv.url}/api/chats/${meta.id}/attachments/${a.name}`);
+    };
+    const svg = await attach("logo.svg", "image/svg+xml", `<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/chats")</script></svg>`);
+    assert.equal(svg.headers.get("content-type"), "image/svg+xml");
+    assert.equal(svg.headers.get("content-security-policy"), "sandbox");
+    const page = await attach("report.html", "text/html", "<script>fetch('/api/chats')</script>");
+    assert.match(page.headers.get("content-type") ?? "", /^text\/html/);
+    assert.equal(page.headers.get("content-security-policy"), "sandbox");
+    assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+    // A picture is shown as it is.
+    const png = await attach("shot.png", "image/png", "\x89PNG");
+    assert.equal(png.headers.get("content-security-policy"), null);
+  });
+
   /** A fork carries the attachments along, so the copy survives the original's deletion. */
   it("copies attachments into a forked chat", async () => {
     const created = await post("/api/chats", { agent: "claude", scope: { kind: "general" } });

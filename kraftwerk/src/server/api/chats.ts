@@ -31,7 +31,7 @@ import { remoteCaller, type Trust } from "../trust.js";
 import { personOf } from "../person.js";
 import { findTask } from "../../core/boards.js";
 import { getProject } from "../../core/projects.js";
-import { MIME } from "./mime.js";
+import { inert, MIME } from "./mime.js";
 import { projectErrors } from "./projects.js";
 import { ApiError, fail, readRawBody, reply, route, type Ctx } from "./router.js";
 
@@ -276,11 +276,14 @@ export const chatRoutes = [
     } catch {
       return fail(404, "not found");
     }
+    const mime = MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
     res.writeHead(200, {
-      "content-type": MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream",
+      "content-type": mime,
       "content-length": data.length,
       "cache-control": "private, max-age=86400",
       "x-content-type-options": "nosniff",
+      // Whoever may write to the chat may attach a page or an SVG, and the thread links it to open in a tab.
+      ...inert(mime),
     });
     res.end(data);
   }),

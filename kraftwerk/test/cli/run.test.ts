@@ -58,6 +58,18 @@ describe("kraftwerk run without a request", () => {
     const runs = await readdir(path.join(dir.root, "output", "runs"));
     assert.ok(runs.some((id) => id.endsWith("-tick")), "run folder named after the workflow");
   });
+  /** The inspector starts a run with the request after "--" (core/runner.ts): there it is a request and nothing else. */
+  it("takes what follows -- as the request, even when it reads like an option", async () => {
+    const r = await cli(dir.root, dir.home, ["run", "--yes", "--json", "--", "tick", "--from=/no/such/repository"]);
+    assert.equal(r.code, 0, r.all);
+    const out = JSON.parse(r.stdout) as { ok: boolean; request: string; runDir: string };
+    assert.equal(out.request, "--from=/no/such/repository");
+    assert.ok(existsSync(path.join(out.runDir, "stamp.txt")), "the workspace's own workflow ran");
+    // Without the separator the same words are the option: the workflow would come from elsewhere.
+    const bare = await cli(dir.root, dir.home, ["run", "--yes", "--json", "tick", "--from=/no/such/repository"]);
+    assert.notEqual(bare.code, 0, bare.all);
+  });
+
   it("--detach returns at once with the run's id; `runs wait` says when it ended", async () => {
     const r = await cli(dir.root, dir.home, ["run", "slow", "--detach", "--json"]);
     assert.equal(r.code, 0, r.all);

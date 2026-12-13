@@ -51,7 +51,8 @@ export function PlacesMap({ places, selected, onPick }: { places: MapPlace[]; se
     for (const p of places) {
       const on = p.slug === selected;
       L.circleMarker([p.lat, p.lng], { radius: on ? 10 : 7, weight: 2, color: "#fff", fillColor: on ? accent : "#be123c", fillOpacity: 1 })
-        .bindTooltip(p.title, { direction: "top", offset: [0, -8], permanent: on })
+        // As an element: Leaflet sets a string as HTML, and a title is whatever the place's file says.
+        .bindTooltip(Object.assign(document.createElement("span"), { textContent: p.title }), { direction: "top", offset: [0, -8], permanent: on })
         .on("click", () => pick.current(p.slug))
         .addTo(g)
         .getElement()

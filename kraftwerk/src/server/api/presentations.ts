@@ -29,6 +29,7 @@ import { personOf } from "../person.js";
 import { tasksReferencing } from "../../core/boards.js";
 import { leavePresence, touchPresence } from "../../core/presentations/presence.js";
 import type { Trust } from "../trust.js";
+import { inert } from "./mime.js";
 
 /**
  * Presentations over the API. A deck is addressed by its name and, for a
@@ -89,7 +90,7 @@ async function sendFile(c: Ctx<any>, f: { path: string; mime: string }): Promise
     "cache-control": "private, max-age=0, must-revalidate",
     "last-modified": st.mtime.toUTCString(),
     "x-content-type-options": "nosniff",
-    ...(f.mime === "image/svg+xml" ? { "content-security-policy": "sandbox" } : {}),
+    ...inert(f.mime),
   });
   createReadStream(f.path).pipe(c.res);
 }
