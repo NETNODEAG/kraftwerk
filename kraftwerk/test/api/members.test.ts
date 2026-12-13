@@ -212,13 +212,30 @@ describe("members: a remote member reaches one workspace through the relay", { t
       await pushNotification({ kind: "routine_failed", title: "Secret digest failed", body: "the secret figures: 42", href: `/agents/lisa/chat/${privateChat}` });
       await pushNotification({ kind: "routine_failed", title: "Daily digest failed", body: "nothing secret", href: `/agents/lisa/chat/${publicChat}` });
     });
-    type Bell = { items: Array<{ title: string; body?: string }>; unread: number };
-    const bellHere = (await (await local("/w/alpha/api/notifications")).json()) as Bell;
+    type Bell = { items: Array<{ title: string; body?: string; href: string; readAt?: string }>; unread: number };
+    // The two runs, and the chats before them, ask for approval in the background and ring the bell when they do: the two
+    // bells are compared only when nothing arrived between reading them (this machine's read before and after says so).
+    const bell = async (r: Promise<Response>): Promise<Bell> => (await (await r).json()) as Bell;
+    let bellHere = await bell(local("/w/alpha/api/notifications"));
+    let bellMia = bellHere;
+    for (let tries = 0; ; tries++) {
+      assert.ok(tries < 100, "the bell never came to rest");
+      bellMia = await bell(mia.fetch("/w/alpha/api/notifications"));
+      const again = await bell(local("/w/alpha/api/notifications"));
+      const same = again.items.length === bellHere.items.length && again.unread === bellHere.unread;
+      bellHere = again;
+      if (same) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     assert.ok(bellHere.items.some((n) => n.title === "Secret digest failed"), "this machine's bell has it");
-    const bellMia = (await (await mia.fetch("/w/alpha/api/notifications")).json()) as Bell;
     assert.ok(bellMia.items.some((n) => n.title === "Daily digest failed"));
     assert.doesNotMatch(JSON.stringify(bellMia), /Secret digest|secret figures/, "a member's bell leaves the private run out");
-    assert.equal(bellMia.unread, bellHere.unread - 1, "and does not count it");
+    // By now the private run may have asked for approval too: whatever points at its chat is left out, and not counted.
+    const ofPrivate = bellHere.items.filter((n) => n.href.includes(privateChat));
+    assert.ok(ofPrivate.length >= 1);
+    assert.ok(!bellMia.items.some((n) => n.href.includes(privateChat)), "nothing of the private run's chat is on a member's bell");
+    assert.equal(bellMia.items.length, bellHere.items.length - ofPrivate.length, "everything else is");
+    assert.equal(bellMia.unread, bellHere.unread - ofPrivate.filter((n) => !n.readAt).length, "and does not count it");
     const waitingHere = JSON.stringify(await (await local("/w/alpha/api/attention")).json());
     assert.match(waitingHere, /Secret digest failed/);
     const waitingMia = JSON.stringify(await (await mia.fetch("/w/alpha/api/attention")).json());
