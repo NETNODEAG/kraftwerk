@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import type http from "node:http";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import * as z from "zod";
 import { touch } from "../live.js";
 import { runAs } from "../../core/person.js";
@@ -189,11 +191,60 @@ function failure(route: Route, err: unknown): { status: number; data: unknown } 
   return { status: typeof route.errors === "function" ? route.errors(message) : (route.errors ?? 500), data: { error: message } };
 }
 
-export function json(res: http.ServerResponse, body: unknown, status = 200, headers: Record<string, string> = {}): void {
+/** What the caller takes packed, the better one first; undefined for neither. */
+export function encodingFor(req: http.IncomingMessage): "br" | "gzip" | undefined {
+  const accepts = String(req.headers["accept-encoding"] ?? "")
+    .split(",")
+    .map((s) => s.trim().split(";"))
+    .filter(([, q]) => !/^q=0(\.0*)?$/.test((q ?? "").trim()))
+    .map(([name]) => name.trim().toLowerCase());
+  return accepts.includes("br") ? "br" : accepts.includes("gzip") ? "gzip" : undefined;
+}
+
+/** Below this a packed answer saves nothing worth the header. */
+const PACK_MIN = 1024;
+/**
+ * An answer is packed as it is made, so the fastest level: measured on a list of 370 chats (182 KB), brotli 1
+ * takes 0.3 ms for 30 KB, gzip 1 0.8 ms for 34 KB — a higher level buys a tenth less for several times the time.
+ */
+const packJson = {
+  br: (text: string): Buffer => brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 1, [constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(text) } }),
+  gzip: (text: string): Buffer => gzipSync(text, { level: 1 }),
+};
+
+/**
+ * A JSON answer, packed where the caller takes it (a list of chats is a sixth of its size packed). `tagged`:
+ * the answer carries a tag of its content (`etag`), and a caller that asks again with that tag
+ * (`if-none-match`) while nothing changed is told 304 and sent no body — what a client without a socket
+ * (through the relay) polls for costs it a list only when the list changed. The tag is weak: the same
+ * content, whichever way it is packed.
+ */
+export function json(res: http.ServerResponse, body: unknown, status = 200, headers: Record<string, string> = {}, tagged = false): void {
   // A late error on an SSE response must not try to write headers again.
   if (res.headersSent) return void res.end();
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
-  res.end(JSON.stringify(body));
+  const text = JSON.stringify(body) ?? "";
+  const head: Record<string, string | number> = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers };
+  const req = res.req as http.IncomingMessage | undefined;
+  if (tagged && req) {
+    const etag = `W/"${createHash("sha1").update(text).digest("base64url")}"`;
+    const known = String(req.headers["if-none-match"] ?? "")
+      .split(",")
+      .map((t) => t.trim());
+    if (known.includes(etag)) {
+      res.writeHead(304, { etag, "cache-control": "no-store" });
+      return void res.end();
+    }
+    head.etag = etag;
+  }
+  const encoding = req && text.length >= PACK_MIN ? encodingFor(req) : undefined;
+  if (text.length >= PACK_MIN) head.vary = "accept-encoding";
+  if (!encoding) {
+    res.writeHead(status, head);
+    return void res.end(text);
+  }
+  const packed = packJson[encoding](text);
+  res.writeHead(status, { ...head, "content-encoding": encoding, "content-length": packed.length });
+  res.end(packed);
 }
 
 /** The largest JSON body a route reads, in bytes — over HTTP and over the socket (socket.ts). */
@@ -318,7 +369,8 @@ export function createRouter(routes: readonly Route[]): Router {
         if (route.method !== "GET") touch();
         if (route.raw) return;
         if (result instanceof Reply) return json(res, result.body, result.status, result.headers);
-        return json(res, result);
+        // What a GET answers can be asked for again: tagged, so an unchanged one is not sent twice.
+        return json(res, result, 200, {}, route.method === "GET");
       } catch (err) {
         const f = failure(route, err);
         return json(res, f.data, f.status);

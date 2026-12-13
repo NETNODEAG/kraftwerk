@@ -58,7 +58,7 @@ export class ApiRequestError extends Error {
  * whole error body — some refusals carry a result (a 409 git commit).
  */
 export type ApiResponse<T> =
-  | { ok: true; status: number; data: T; error?: undefined }
+  | { ok: true; status: number; data: T; error?: undefined; /** A GET result's tag: ask again with `headers: {"if-none-match": etag}` and an unchanged result is a 304 without a body. */ etag?: string }
   | { ok: false; status: number; data: unknown; error: string | undefined };
 
 /** The `error` string of an error body, if it has one. */
@@ -144,7 +144,8 @@ export function createClient(opts: ClientOptions = {}): Client {
     if (res.status === 401 && (data as { pair?: unknown } | undefined)?.pair === true) opts.onUnauthorized?.();
     const signin = (data as { signin?: unknown } | undefined)?.signin;
     if (res.status === 401 && typeof signin === "string") opts.onSignin?.(signin);
-    return res.ok ? { ok: true, status: res.status, data } : { ok: false, status: res.status, data, error: errorOf(data) };
+    const etag = res.headers.get("etag");
+    return res.ok ? { ok: true, status: res.status, data, ...(etag ? { etag } : {}) } : { ok: false, status: res.status, data, error: errorOf(data) };
   };
 
   return {

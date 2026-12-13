@@ -23,7 +23,9 @@ import type { ApiName, ApiResult, CallInput, Client } from "./index.js";
  * Without a socket — none in this runtime, or the connection is down — a
  * watch polls over HTTP at its interval and a stream uses the server-sent
  * events route where the runtime has EventSource, so callers never notice
- * which one they got. One-off calls stay on the HTTP client.
+ * which one they got. A poll names the result it has (`if-none-match`), and
+ * the server sends a result only when it is another one. One-off calls stay
+ * on the HTTP client.
  *
  * The server says hello first on every connection: its protocol and its
  * version (`onHello`). That is how a client learns the server was replaced
@@ -76,6 +78,8 @@ interface WatchEntry {
   listeners: Map<(data: never) => void, { got: boolean }>;
   /** The last result, as JSON. */
   last?: string;
+  /** The server's tag of `last` when it came from a poll: the next poll asks only for something else. */
+  etag?: string;
   /** The server is asked when this turn of the event loop ends. */
   asking?: boolean;
   timer?: ReturnType<typeof setTimeout>;
@@ -119,11 +123,12 @@ export function createLive(opts: LiveOptions): Live {
     if (connected) socket?.send(JSON.stringify(msg));
   };
 
-  /** A watch's result: to every listener for whom it is news, each a copy of its own. */
-  const arrived = (w: WatchEntry, data: unknown) => {
+  /** A watch's result: to every listener for whom it is news, each a copy of its own. `etag`: the server's tag of it (a poll's answer). */
+  const arrived = (w: WatchEntry, data: unknown, etag?: string) => {
     const json = JSON.stringify(data) ?? "null";
     const changed = json !== w.last;
     w.last = json;
+    w.etag = etag;
     for (const [fn, l] of [...w.listeners]) {
       if (!w.listeners.has(fn) || (l.got && !changed)) continue;
       l.got = true;
@@ -154,8 +159,15 @@ export function createLive(opts: LiveOptions): Live {
     const w = watches.get(key);
     if (!w || connected) return;
     clearTimeout(w.timer);
-    void (client.request as (n: ApiName, i: unknown) => Promise<{ ok: boolean; data: unknown }>)(w.name, w.input)
-      .then((r) => r.ok && watches.get(key) === w && !connected && arrived(w, r.data))
+    // Asked with the tag of what is kept: the server answers 304 and sends nothing while that is still the result.
+    const input = w.etag ? { ...w.input, headers: { ...(w.input.headers as Record<string, string> | undefined), "if-none-match": w.etag } } : w.input;
+    void (client.request as (n: ApiName, i: unknown) => Promise<{ ok: boolean; status: number; data: unknown; etag?: string }>)(w.name, input)
+      .then((r) => {
+        if (watches.get(key) !== w || connected) return;
+        if (r.ok) arrived(w, r.data, r.etag);
+        // Still what is kept — news only to a listener that joined since.
+        else if (r.status === 304 && w.last !== undefined) arrived(w, JSON.parse(w.last), w.etag);
+      })
       .catch(() => {})
       .finally(() => {
         if (watches.get(key) === w && !connected) w.timer = setTimeout(() => poll(key), w.interval);

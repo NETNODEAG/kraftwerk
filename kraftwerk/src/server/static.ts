@@ -4,7 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { MIME } from "./api/mime.js";
-import { json } from "./api/router.js";
+import { encodingFor, json } from "./api/router.js";
 
 /**
  * The inspector's own files (the built web UI). Text is sent compressed where the browser takes it: the
@@ -28,16 +28,6 @@ type Encoding = keyof typeof pack;
 
 /** By file and encoding: the packed bytes of the file as it was (`key`: size and time of change). */
 const kept = new Map<string, { key: string; body: Promise<Buffer> }>();
-
-/** What the browser takes, the better one first; undefined for neither. */
-function encodingFor(req: http.IncomingMessage): Encoding | undefined {
-  const accepts = String(req.headers["accept-encoding"] ?? "")
-    .split(",")
-    .map((s) => s.trim().split(";"))
-    .filter(([, q]) => !/^q=0(\.0*)?$/.test((q ?? "").trim()))
-    .map(([name]) => name.trim().toLowerCase());
-  return accepts.includes("br") ? "br" : accepts.includes("gzip") ? "gzip" : undefined;
-}
 
 async function packed(abs: string, key: string, encoding: Encoding): Promise<Buffer> {
   const id = `${encoding} ${abs}`;

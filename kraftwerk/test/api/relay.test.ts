@@ -150,6 +150,15 @@ describe("relay: a device reaches the daemon from anywhere", { timeout: 60_000 }
     assert.equal(self.trust, "device");
     const meta = (await api.call("meta.get")) as { workspaceRoot?: string };
     assert.equal(meta.workspaceRoot, fx.root, "the workspace answers");
+    // What a phone's page polls through the tunnel: asked again with its tag, an unchanged list comes back as a 304 without a body.
+    const list = await api.request("knowledge.list");
+    assert.ok(list.ok && list.etag, "a result through the tunnel carries its tag");
+    const again = await api.request("knowledge.list", { headers: { "if-none-match": list.ok ? (list.etag ?? "") : "" } });
+    assert.deepEqual([again.ok, again.status, again.data], [false, 304, undefined]);
+    // The tunnel asks for nothing packed (the daemon's side drops accept-encoding): bytes arrive as they are.
+    const protocol = await tunnel.fetch("/api/protocol", { headers: { "accept-encoding": "br" } });
+    assert.equal(protocol.headers.get("content-encoding"), null);
+    assert.ok(((await protocol.json()) as { routes: unknown[] }).routes.length > 200);
     token_ = token;
   });
 

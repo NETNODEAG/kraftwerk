@@ -158,6 +158,51 @@ describe("client", () => {
     }
   });
 
+  it("live: a poll that finds nothing new is answered 304 and carries no result; a listener that joins is served all the same", async () => {
+    const answers: Array<{ status: number; bytes: number; asked?: string }> = [];
+    const counting = createClient({
+      baseUrl: srv.url,
+      fetch: async (...args) => {
+        const res = await fetch(...args);
+        const sent = new Headers((args[1] as RequestInit | undefined)?.headers).get("if-none-match") ?? undefined;
+        if (String(args[0]).includes("/api/knowledge")) answers.push({ status: res.status, bytes: (await res.clone().arrayBuffer()).byteLength, asked: sent });
+        return res;
+      },
+    });
+    const none = createLive({ client: counting, WebSocket: class { constructor() { throw new Error("no socket here"); } } as never });
+    try {
+      const a: string[] = [];
+      const stopA = none.watch("knowledge.list", undefined, { interval: 40 }, (d) => a.push(JSON.stringify(d)));
+      await waitFor(() => answers.length >= 5);
+      assert.equal(a.length, 1);
+      assert.equal(answers[0].status, 200);
+      assert.equal(answers[0].asked, undefined, "the first poll has nothing to name");
+      // Two polls go out at the start (the watch's own, and the one after the socket failed): both before any answer.
+      const firstTagged = answers.findIndex((r) => r.asked !== undefined);
+      assert.ok(firstTagged === 1 || firstTagged === 2, `tagged from poll ${firstTagged}`);
+      for (const r of answers.slice(firstTagged)) assert.deepEqual([r.status, r.bytes, typeof r.asked], [304, 0, "string"], "every later one names what it has and gets nothing back");
+      const untagged = firstTagged;
+      // Joining asks again; the 304 says the kept result is the current one, and the joiner gets it.
+      const b: string[] = [];
+      const stopB = none.watch("knowledge.list", undefined, { interval: 40 }, (d) => b.push(JSON.stringify(d)));
+      await waitFor(() => b.length === 1);
+      assert.equal(b[0], a[0]);
+      assert.equal(a.length, 1, "no news for the one who had it");
+      // A change is a result again, with a new tag that the next poll names.
+      const before = answers.length;
+      await api.call("knowledge.create", { body: { name: "poll-tagged" } });
+      await waitFor(() => a.length === 2 && b.length === 2);
+      assert.match(a[1], /poll-tagged/);
+      await waitFor(() => answers.length >= before + 3);
+      assert.equal(answers.at(-1)?.status, 304);
+      assert.equal(answers.filter((r) => r.status === 200).length, untagged + 1, "results in all: the untagged first ones and the changed one");
+      stopA();
+      stopB();
+    } finally {
+      none.close();
+    }
+  });
+
   it("live: the server says hello on every connection — the protocol this client was generated for, and its version", async () => {
     const hellos: ServerHello[] = [];
     const sockets: WebSocket[] = [];
