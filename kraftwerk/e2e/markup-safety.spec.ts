@@ -1,4 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
@@ -177,6 +179,100 @@ test.describe("markup from a file never runs in the inspector", () => {
       }
     } finally {
       rmSync(path.join(files, name), { force: true });
+      await request.delete(`/api/contacts/${slug}`);
+      await request.put("/api/settings", { data: { contacts: { enabled: false } } });
+    }
+  });
+
+  /**
+   * A picture from another site is a request to that site, sent when the text is merely read — with an address
+   * the agent wrote: `![](https://elsewhere/p.png?what-it-just-read)`. Text shows such a picture when asked.
+   */
+  test("text asks before it loads a picture from another site, and nothing else in it fetches from there", async ({ page, request }) => {
+    const hits: string[] = [];
+    const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+    // Another site, on this machine so the browser lets the page reach it: the inspector is at 127.0.0.1, this at localhost.
+    const elsewhere = http.createServer((req, res) => {
+      hits.push(req.url ?? "");
+      res.writeHead(200, { "content-type": "image/png", "access-control-allow-origin": "*" });
+      res.end(PIXEL);
+    });
+    await new Promise<void>((r) => elsewhere.listen(0, "127.0.0.1", r));
+    const there = `http://localhost:${(elsewhere.address() as AddressInfo).port}`;
+    const text = (tag: string) =>
+      [
+        "A note with pictures.",
+        "",
+        `![tracker](${there}/pixel.png?seen=${tag}-secret)`,
+        "",
+        `<img src="${there}/raw.png?${tag}" alt="raw" width="20">`,
+        "",
+        `[![badge](${there}/badge.png?${tag})](https://example.com/)`,
+        "",
+        `<video poster="${there}/poster.png?${tag}" src="${there}/film.mp4?${tag}"></video> <audio src="${there}/sound.mp3?${tag}"></audio>`,
+        "",
+        `<table background="${there}/bg.png?${tag}"><tr><td background="${there}/cell.png?${tag}">cell</td></tr></table>`,
+        "",
+        `<svg width="10" height="10"><image href="${there}/svg.png?${tag}" width="10" height="10"/></svg>`,
+        "",
+        "![own](/api/no-such-own-picture.png)",
+        "",
+        `![inline](data:image/png;base64,${PIXEL.toString("base64")})`,
+        "",
+      ].join("\n");
+    expect((await request.put("/api/settings", { data: { contacts: { enabled: true } } })).ok()).toBeTruthy();
+    const made = await request.post("/api/contacts", { data: { title: "Picture Probe", notes: text("contact") } });
+    expect(made.ok()).toBeTruthy();
+    const { slug } = (await made.json()) as { slug: string };
+    const files = path.join(fixture(), "kraftwerk-data/files");
+    mkdirSync(files, { recursive: true });
+    writeFileSync(path.join(files, "picture-probe.md"), `# Pictures\n\n${text("file")}`);
+    // The bundle may be there from the test above.
+    await request.post("/api/knowledge", { data: { name: NAME } });
+    expect((await request.post(`/api/knowledge/${NAME}/concept?id=pictures`, { data: { id: "pictures", content: `---\ntype: Note\ntitle: Pictures\n---\n\n# Pictures\n\n${text("page")}` } })).ok()).toBeTruthy();
+    try {
+      for (const [tag, open] of [
+        ["contact", async () => (await page.goto(`/#/contacts/${slug}`), page.locator(".md-body").filter({ hasText: "A note with pictures." }).first())],
+        ["file", async () => (await page.goto("/#/files/workspace?file=picture-probe.md"), page.locator(".files-md").first())],
+      ] as const) {
+        const shown = await open();
+        await expect(shown).toBeVisible();
+        const asks = shown.locator("button.remote-image");
+        await expect(asks).toHaveCount(3);
+        await expect(asks.nth(0)).toHaveText(`tracker — load picture from ${new URL(there).host}`);
+        // The workspace's own pictures show as before.
+        await expect(shown.locator("img")).toHaveCount(2);
+        await settled(page);
+        await page.waitForTimeout(300);
+        expect(hits, `${tag}: nothing was asked of the other site`).toEqual([]);
+
+        // Asked for: that one address is loaded, the others still wait.
+        await asks.nth(0).click();
+        await expect(shown.locator("img[alt='tracker']")).toBeVisible();
+        await expect.poll(() => hits).toEqual([`/pixel.png?seen=${tag}-secret`]);
+        // A picture that is a link: the click loads the picture and goes nowhere.
+        const before = page.url();
+        await shown.locator("a button.remote-image").click();
+        await expect(shown.locator("a img[alt='badge']")).toBeVisible();
+        expect(page.url()).toBe(before);
+        await expect(shown.locator("button.remote-image")).toHaveCount(1);
+        await expect.poll(() => hits.length).toBe(2);
+        hits.length = 0;
+      }
+      // A knowledge page is shown by the editor: as a document or as its source, it asks the other site nothing either.
+      const one = `---\ntype: Note\ntitle: One picture\n---\n\n# One picture\n\nBefore.\n\n![tracker](${there}/pixel.png?seen=page-secret)\n\nAfter.\n`;
+      expect((await request.post(`/api/knowledge/${NAME}/concept?id=one-picture`, { data: { id: "one-picture", content: one } })).ok()).toBeTruthy();
+      for (const id of ["pictures", "one-picture"]) {
+        await page.goto(`/#/knowledge/${NAME}/${id}`);
+        await expect(page.getByRole("heading", { level: 1, name: id === "pictures" ? "Pictures" : "One picture" }).first()).toBeVisible();
+        await expect(page.getByRole("button", { name: "verify (human)" })).toBeVisible();
+        await settled(page);
+        await page.waitForTimeout(400);
+        expect(hits, `knowledge page ${id}`).toEqual([]);
+      }
+    } finally {
+      await new Promise((r) => elsewhere.close(r));
+      rmSync(path.join(files, "picture-probe.md"), { force: true });
       await request.delete(`/api/contacts/${slug}`);
       await request.put("/api/settings", { data: { contacts: { enabled: false } } });
     }
