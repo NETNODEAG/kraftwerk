@@ -111,6 +111,32 @@ describe("repository editor API", () => {
     await rm(path.join(clone, "linked"));
   });
 
+  it("the clone's .git is out of reach under every name the file system takes for it", async () => {
+    const config = await readFile(path.join(clone, ".git/config"), "utf8");
+    // macOS and Windows do not tell .GIT from .git; HFS+ ignores some characters, NTFS drops trailing dots and has short names.
+    for (const name of [".GIT", ".Git", ".gIt", ".git.", ".git ", ".g\u200cit", "git~1", "GIT~1"]) {
+      assert.equal((await file(`${name}/config`)).status, 400, `read ${JSON.stringify(name)}`);
+      const hook = await save({ path: `${name}/hooks/pre-commit`, content: "#!/bin/sh\ntouch pwned\n" });
+      assert.equal(hook.status, 400, `write ${JSON.stringify(name)}`);
+      const cfg = await save({ path: `${name}/config`, content: "[core]\n\tfsmonitor = touch pwned\n", rev: "0".repeat(40) });
+      assert.equal(cfg.status, 400, `overwrite ${JSON.stringify(name)}`);
+      assert.equal((await save({ path: `src/${name}/config`, content: "x" })).status, 400, `below a folder: ${JSON.stringify(name)}`);
+    }
+    assert.equal(await readFile(path.join(clone, ".git/config"), "utf8"), config, "git's configuration is as it was");
+    assert.ok(!existsSync(path.join(clone, ".git/hooks/pre-commit")));
+    // A link inside the clone that leads to its .git is the same folder by another way.
+    await symlink(".git", path.join(clone, "meta"));
+    assert.equal((await file("meta/config")).status, 404);
+    assert.equal((await save({ path: "meta/hooks/pre-commit", content: "#!/bin/sh\n" })).status, 400);
+    assert.ok(!existsSync(path.join(clone, ".git/hooks/pre-commit")));
+    await rm(path.join(clone, "meta"));
+    // A name that only looks alike is a file like any other.
+    assert.equal((await save({ path: "docs/git.md", content: "about git\n" })).status, 200);
+    assert.equal((await save({ path: ".gitattributes", content: "* text=auto\n" })).status, 200);
+    await rm(path.join(clone, "docs"), { recursive: true });
+    await rm(path.join(clone, ".gitattributes"));
+  });
+
   it("a save writes the file, and refuses one that changed on disk since it was read", async () => {
     const opened = await read("src/app.ts");
     const ok = await save({ path: "src/app.ts", content: "export const answer = 43;\n", rev: opened.rev });

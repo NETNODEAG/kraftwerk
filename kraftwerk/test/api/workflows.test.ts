@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { WorkflowDetail, WorkflowSummary } from "../../src/core/workflows.js";
 import { runArgs } from "../../src/core/runner.js";
+import { containerCommand } from "../../src/runner/docker.js";
 
 /**
  * Workflows over the HTTP API: the listing says whether a workflow reads
@@ -84,6 +85,11 @@ describe("workflows API", () => {
     const args = runArgs("2026-01-01-0000-00-ask", { workflowName: "ask", request: "--from=github:someone/else", sandbox: true, ssh: false });
     assert.deepEqual(args.slice(-3), ["--", "ask", "--from=github:someone/else"]);
     assert.ok(args.indexOf("--sandbox") < args.indexOf("--"), "the options stand before the separator");
+  });
+
+  /** The same inside the sandbox: the container starts kraftwerk again, and the request must not become its option there either. */
+  it("hands the sandboxed run the request after --, too", () => {
+    assert.deepEqual(containerCommand("ask", "--from=github:someone/else"), ["kraftwerk", "run", "--yes", "--", "ask", "--from=github:someone/else"]);
   });
 
   it("refuses a broken or unknown workflow", async () => {

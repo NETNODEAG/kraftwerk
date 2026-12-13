@@ -300,13 +300,25 @@ const MAX_FILE = 2 * 1024 * 1024;
 const revOf = (data: Buffer | string): string => createHash("sha1").update(data).digest("hex");
 
 /**
+ * Whether a file system may take a path segment for `.git`: in another case (macOS and Windows do not tell
+ * `.GIT` from `.git`), with characters HFS+ ignores, with the dots and blanks NTFS drops at the end, or by
+ * its short name there (`git~1`). The same names git itself refuses to check out.
+ */
+const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+export function namesDotGit(segment: string): boolean {
+  const s = segment.normalize("NFKC").replace(HFS_IGNORED, "").replace(/[. ]+$/, "").toLowerCase();
+  return s === ".git" || s === "git~1";
+}
+
+/**
  * A path inside a clone, as the API takes it: relative, forward slashes, no
- * way up and nothing inside .git. Null for anything else.
+ * way up and nothing inside .git — under any name that reaches it. Null for
+ * anything else.
  */
 function repoPath(file: string): string | null {
   if (!file || file.includes("\0") || file.includes("\\") || path.isAbsolute(file)) return null;
   const parts = file.split("/");
-  if (parts.some((s) => !s || s === "." || s === ".." || s === ".git")) return null;
+  if (parts.some((s) => !s || s === "." || s === ".." || namesDotGit(s))) return null;
   return parts.join("/");
 }
 
@@ -317,8 +329,17 @@ function repoPath(file: string): string | null {
  * folder it would be in.
  */
 async function inClone(dir: string, file: string): Promise<string | null> {
-  const abs = path.join(await fs.realpath(dir), ...file.split("/"));
-  return (await reallyInside(dir, abs)) ? abs : null;
+  const root = await fs.realpath(dir);
+  const abs = path.join(root, ...file.split("/"));
+  if (!(await reallyInside(dir, abs))) return null;
+  // Whatever the path is called: what it is, or lies in, on disk must not be the clone's .git. A file written
+  // there is git's own configuration, and git runs what that names (core.fsmonitor, a hook) on its next call.
+  const dotGit = await fs.stat(path.join(root, ".git")).catch(() => null);
+  for (let at = abs; dotGit && at.length > root.length; at = path.dirname(at)) {
+    const st = await fs.stat(at).catch(() => null);
+    if (st && st.dev === dotGit.dev && st.ino === dotGit.ino) return null;
+  }
+  return abs;
 }
 
 /** The files of a clone: what git tracks plus what is new and not ignored. */

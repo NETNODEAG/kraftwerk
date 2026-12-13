@@ -92,6 +92,16 @@ export async function buildImage(): Promise<void> {
   });
 }
 
+/**
+ * What runs inside the container. After "--" everything is the workflow and its request, whatever it starts
+ * with: a request of "--from=github:…" was read as the option in here (the host's side already had the
+ * separator, core/runner.ts) and ran that repository's workflow — with the model keys, runner.env and the
+ * run's folder the container is given.
+ */
+export function containerCommand(workflowName: string, request: string): string[] {
+  return ["kraftwerk", "run", "--yes", "--", workflowName, request];
+}
+
 export async function runSandboxed(opts: SandboxOptions): Promise<SandboxHandle> {
   if (!dockerAvailable()) {
     throw new Error("Docker daemon not reachable — is Docker running?");
@@ -145,7 +155,7 @@ export async function runSandboxed(opts: SandboxOptions): Promise<SandboxHandle>
     }
   }
 
-  args.push(IMAGE, "kraftwerk", "run", "--yes", opts.workflowName, opts.request);
+  args.push(IMAGE, ...containerCommand(opts.workflowName, opts.request));
 
   await writeFile(
     path.join(runDir, "runner.json"),
