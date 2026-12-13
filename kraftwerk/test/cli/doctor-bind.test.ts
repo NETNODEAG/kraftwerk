@@ -24,7 +24,7 @@ describe("kraftwerk doctor: KRAFTWERK_UI_HOST", { skip: IN_CONTAINER && "inside 
 
   it("warns when it puts this machine on the network", async () => {
     const r = await doctor({ KRAFTWERK_UI_HOST: "0.0.0.0" });
-    assert.match(r.stdout, /⚠ KRAFTWERK_UI_HOST=0\.0\.0\.0 — puts plain http on the network.*meant for a container or a reverse proxy/);
+    assert.match(r.stdout, /⚠ KRAFTWERK_UI_HOST=0\.0\.0\.0 in this shell — a kraftwerk started from here puts plain http on the network.*meant for a container or a reverse proxy/);
     assert.match(r.stdout, /`kraftwerk remote on`/);
   });
 

@@ -177,6 +177,8 @@ export function serveSocket(
     let ended = false;
     const tick = async () => {
       const r = await apiRouter.invoke(name, input, trust).catch((err: Error) => ({ status: 500, data: { error: err.message } }));
+      // A failed call is not a result: the page keeps the last one, as a workspace's watch does (live.ts).
+      if (r.status >= 300) return;
       const json = JSON.stringify(r.data);
       if (ended || stops.get(key) !== end || json === last) return;
       last = json;
@@ -272,7 +274,12 @@ export function serveSocket(
     const slug = typeof msg.ws === "string" ? msg.ws : undefined;
     const ws = workspaceOf(slug);
     if (msg.ws !== undefined && !ws) return refuse(msg, 404, `no workspace "${String(msg.ws)}" here`);
-    const machine = (typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call)) || (typeof msg.watch === "string" && MACHINE_ROUTES.test(String(msg.name ?? "")));
+    // Letting go of a key the connection holds needs no workspace: on the daemon's own page there is none to name.
+    const machine =
+      (typeof msg.call === "string" && MACHINE_ROUTES.test(msg.call)) ||
+      (typeof msg.watch === "string" && MACHINE_ROUTES.test(String(msg.name ?? ""))) ||
+      typeof msg.unwatch === "string" ||
+      typeof msg.unsub === "string";
     if (!ws && !machine) return refuse(msg, 404, "name a workspace: `ws` on the message");
     const run = (fn: () => Promise<void>) => runInHub(hub, () => (ws ? ws.run(fn) : fn()));
     const failed = (err: Error) => send({ id: msg.id, error: err.message });

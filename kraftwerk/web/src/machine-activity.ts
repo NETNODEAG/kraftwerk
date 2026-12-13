@@ -166,15 +166,16 @@ export function digest(A: Activity, known: Set<string>, mem: Memory, away: boole
         needs.push({ ws: c.ws, cls: "waiting", kind: "chat", title: c.title, owner: c.owner, path: c.path, at: c.updatedAt, n: 1, first: true, hid, old: false, members: [{ k, since: c.updatedAt }], notes: [] });
       continue;
     }
-    const key = [c.ws, c.owner, c.title].join("|");
-    // The chats come newest first: the row is the latest run, the others are counted.
-    const run = c.state === "idle" ? runs.get(key) : undefined;
+    // Idle chats of one owner and title are runs of the same thing; the chats come newest first, so the row is the latest
+    // and the others are counted. A row is still one chat: two at work under one title are two rows with keys of their own.
+    const fold = [c.ws, c.owner, c.title].join("|");
+    const run = c.state === "idle" ? runs.get(fold) : undefined;
     if (run) {
       run.n++;
       continue;
     }
-    const it: Item = { ws: c.ws, cls: c.state, kind: "chat", key, title: c.title, owner: c.owner, path: c.path, at: c.updatedAt, n: 1, result: c.result };
-    if (c.state === "idle") runs.set(key, it);
+    const it: Item = { ws: c.ws, cls: c.state, kind: "chat", key: `${c.ws}|chat|${c.id}`, title: c.title, owner: c.owner, path: c.path, at: c.updatedAt, n: 1, result: c.result };
+    if (c.state === "idle") runs.set(fold, it);
     items.push(it);
   }
   // The runs and the projects: with the chats, the recent work.

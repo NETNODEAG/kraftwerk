@@ -31,6 +31,26 @@ test.describe("agents landing", () => {
 });
 
 /**
+ * A link from before channels went (an old notification's #/channels/<slug>) lands on the workspace's home, never on
+ * an agent that happens to have the channel's name.
+ */
+test.describe("old channel links", () => {
+  const SLUG = "crew";
+  test.afterAll(() => rmSync(path.join(fixture(), "agents", SLUG), { recursive: true, force: true }));
+
+  test("#/channels/<slug> lands on home, not the agent <slug>", async ({ page }) => {
+    const dir = path.join(fixture(), "agents", SLUG);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "agent.yml"), "name: Crew\nemoji: 🧭\nharness: claude\n");
+    await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
+    await page.goto(`/#/channels/${SLUG}`);
+    await expect(page.locator(".rail")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Crew" })).toHaveCount(0);
+    await expect(page.locator(`.rail a[aria-current='page'][href='#/agents/${SLUG}']`)).toHaveCount(0);
+  });
+});
+
+/**
  * The "Ralv" entry (general chats): with no chats it shows the new-chat pane; once
  * chats exist it opens the most recent one, and /chats/new is the way to a
  * fresh pane. Chats are created over the API and never get a message, so

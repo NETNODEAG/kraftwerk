@@ -339,6 +339,39 @@ describe("hub: one kraftwerk, several workspaces", () => {
     assert.ok(pushed.chats.some((c) => c.title === "Plan the offsite"), "a machine route is watched without a workspace");
   });
 
+  it("its own page lets go of a machine watch, and a failed call is not pushed as a result", async () => {
+    const { createChat } = await import("../../src/core/chat/sessions.js");
+    const { apiRouter } = await import("../../src/server/api/index.js");
+    const ws = new WebSocket(`ws://127.0.0.1:${hub.port}/api/ws`);
+    const msgs: Array<{ watch?: string; data?: unknown; error?: string }> = [];
+    ws.onmessage = (m) => msgs.push(JSON.parse(String(m.data)));
+    await new Promise<void>((resolve) => (ws.onopen = () => resolve()));
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 2500));
+    try {
+      ws.send(JSON.stringify({ watch: "a", name: "hub.activity", interval: 1000 }));
+      await waitFor(() => msgs.some((m) => m.watch === "a" && m.data));
+      // The page stops what it watched (a tab switch re-subscribes): no workspace to name, nothing refused, nothing pushed after.
+      ws.send(JSON.stringify({ unwatch: "a" }));
+      await alpha.ws.run(() => createChat({ agent: "claude", scope: { kind: "kraftwerk" }, title: "After the unwatch" }));
+      await settle();
+      assert.deepEqual(msgs.filter((m) => m.error), [], "an unwatch needs no workspace");
+      assert.ok(!msgs.some((m) => m.watch === "a" && JSON.stringify(m.data).includes("After the unwatch")), "a stopped watch is pushed no more");
+      // A call that fails keeps the page's last result: its error body is not data.
+      const invoke = apiRouter.invoke.bind(apiRouter);
+      apiRouter.invoke = (async (name: string, ...rest: unknown[]) =>
+        name === "hub.activity" ? { status: 500, data: { error: "a chat file could not be read" } } : (invoke as (...a: unknown[]) => unknown)(name, ...rest)) as typeof apiRouter.invoke;
+      try {
+        ws.send(JSON.stringify({ watch: "b", name: "hub.activity", interval: 1000 }));
+        await settle();
+      } finally {
+        apiRouter.invoke = invoke;
+      }
+      assert.deepEqual(msgs.filter((m) => m.watch === "b"), [], "a failed machine call pushes nothing");
+    } finally {
+      ws.close();
+    }
+  });
+
   it("a finished chat says what came of it: the first line of the agent's closing message", async () => {
     const { createChat } = await import("../../src/core/chat/sessions.js");
     const { appendEvent } = await import("../../src/core/chat/store.js");

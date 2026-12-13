@@ -29,7 +29,8 @@ import { workspaceRoutes } from "./workspace.js";
 /* 2: the `remoteBoards.*` / `remoteTasks.*` routes are gone (cloud boards are `@<slug>` boards of `boards.*` / `tasks.*`),
  *    and so are meta.get's `project*` fields (the pre-0.64 names of `workspace*`) and its `publicUrl`.
  * 3: channels are gone — the `channels.*` routes, the chat scope `{kind: "channel"}`, `from` on chat events and on
- *    `chats.message`, `agent` on `chats.cancel`, `channels` in `search.agents`, `owner.channel` in `attention.list`. */
+ *    `chats.message`, `agent` on `chats.cancel`, `channels` in `search.agents`, `owner.channel` in `attention.list`;
+ *    and with LAN mode `urls` on `devices.code` (a device pairs through the relay). */
 export const PROTOCOL_VERSION = 3;
 
 const domainRoutes = [

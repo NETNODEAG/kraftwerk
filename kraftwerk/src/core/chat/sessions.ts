@@ -15,6 +15,7 @@ import { expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
 import { MAIN, chatLabel, chatStates, dropBackend, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, newState, ownerLabel, routineRef, titleFromMessage } from "./state.js";
 import { currentPerson } from "../person.js";
+import { getAgent } from "../agents.js";
 import { changed } from "../changes.js";
 export { agentFilesContext, agentJournalContext, agentVibeablesContext, vibeableContext } from "./context.js";
 export { disposeAllBackends, disposeWorkspaceBackends } from "./state.js";
@@ -553,8 +554,12 @@ export async function deleteChat(id: string): Promise<{ error?: string }> {
 /** The agents' own transcripts of a chat folder (one in the trash), deleted for good. Best effort. */
 export async function purgeChatTranscripts(dir: string): Promise<void> {
   const meta = await readMetaAt(dir);
-  const sessionId = meta.sessions?.[MAIN];
-  if (sessionId && meta.agent !== "pi") await deleteAgentSession(meta.agent, await effectiveCwd(meta), sessionId).catch(() => {});
+  const cwd = await effectiveCwd(meta);
+  // A chat has one session; one of a channel put in the trash before channels went has one per agent, keyed by its slug.
+  for (const [key, sessionId] of Object.entries(meta.sessions ?? {})) {
+    const harness = key === MAIN ? meta.agent : (await getAgent(key).catch(() => null))?.harness;
+    if (harness && harness !== "pi") await deleteAgentSession(harness, cwd, sessionId).catch(() => {});
+  }
 }
 
 /** Interrupt the agent's turn. Whatever the agent was waiting on from a human is dismissed. */
