@@ -477,12 +477,11 @@ To put it on a hostname, a reverse proxy with a login in front is mandatory,
 not optional hardening. In a container the UI has no login of its own, and
 the chat runs coding agents with full access to the workspace.
 
-Without a server, a Cloudflare Tunnel makes the inspector on your own
-machine reachable from anywhere: no open port, no certificate, the login
-handled by Cloudflare Access in front of the hostname. `kraftwerk tunnel
-setup kw.example.com` creates the tunnel and writes the config, `kraftwerk
-ui` then runs it alongside the inspector. The steps are in
-[Inspector through a Cloudflare Tunnel](kraftwerk/README.md#inspector-through-a-cloudflare-tunnel).
+Without a server, the relay makes kraftwerk on your own machine reachable
+from your phone or another computer, anywhere: no open port, no
+certificate, end to end encrypted. `kraftwerk remote on` connects it,
+`kraftwerk remote pair` pairs a device. The steps are in
+[From anywhere: the relay](kraftwerk/README.md#from-anywhere-the-relay).
 
 Every `kraftwerk ui` also registers with the **kraftwerk cloud** on start
 and heartbeats while it runs, so you can see from anywhere which of your
@@ -491,7 +490,7 @@ claim a workspace with the code it shows under Settings → Cloud. This is
 on by default. To keep a workspace out, set `cloud: { enabled: false }` in
 its kraftwerk.yml; to turn it off for a whole machine, set
 `KRAFTWERK_CLOUD_URL=off`. Details in
-[Inspector in the kraftwerk cloud](kraftwerk/README.md#inspector-in-the-kraftwerk-cloud).
+[This machine in the kraftwerk cloud](kraftwerk/README.md#this-machine-in-the-kraftwerk-cloud).
 
 ## Go deeper
 
