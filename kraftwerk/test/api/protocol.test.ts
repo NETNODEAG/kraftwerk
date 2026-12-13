@@ -31,8 +31,6 @@ const ROUTES = [
   "DELETE /api/presentations/:name presentations.delete",
   "DELETE /api/presentations/:name/comments/:id presentations.commentDelete",
   "DELETE /api/projects/:slug projects.delete",
-  "DELETE /api/remote-boards/:board remoteBoards.delete",
-  "DELETE /api/remote-boards/:board/tasks/:task remoteTasks.delete",
   "DELETE /api/repos/:slug repos.remove",
   "DELETE /api/routines/:id routines.delete",
   "DELETE /api/runs/:id runs.delete",
@@ -102,10 +100,6 @@ const ROUTES = [
   "GET /api/projects projects.list",
   "GET /api/projects/:slug projects.get",
   "GET /api/protocol protocol.get",
-  "GET /api/remote-boards remoteBoards.list",
-  "GET /api/remote-boards/:board remoteBoards.get",
-  "GET /api/remote-boards/:board/tasks/:task remoteTasks.get",
-  "GET /api/remote-boards/people remoteBoards.people",
   "GET /api/repos repos.list",
   "GET /api/repos/:slug repos.get",
   "GET /api/repos/:slug/commits/:hash repos.commit",
@@ -203,9 +197,6 @@ const ROUTES = [
   "POST /api/projects/:slug/links projects.link",
   "POST /api/projects/:slug/log projects.log",
   "POST /api/refs/resolve refs.resolve",
-  "POST /api/remote-boards remoteBoards.create",
-  "POST /api/remote-boards/:board/tasks remoteTasks.create",
-  "POST /api/remote-boards/:board/tasks/:task/log remoteTasks.log",
   "POST /api/repos repos.add",
   "POST /api/repos/:slug/commits repos.commitFiles",
   "POST /api/repos/:slug/discard repos.discard",
@@ -240,8 +231,6 @@ const ROUTES = [
   "PUT /api/presentations/:name/comments/:id presentations.commentSave",
   "PUT /api/projects projects.saveLayout",
   "PUT /api/projects/:slug projects.save",
-  "PUT /api/remote-boards/:board remoteBoards.save",
-  "PUT /api/remote-boards/:board/tasks/:task remoteTasks.save",
   "PUT /api/repos/:slug/file repos.save",
   "PUT /api/settings settings.save",
 ];
@@ -263,7 +252,7 @@ describe("protocol", () => {
     const r = await fetch(srv.url + "/api/protocol");
     assert.equal(r.status, 200);
     const body = (await r.json()) as ApiResult<"protocol.get">;
-    assert.equal(body.version, 1);
+    assert.equal(body.version, 2);
     assert.deepEqual(body.routes.map((x) => `${x.method} ${x.path} ${x.name}`).sort(), ROUTES);
     assert.ok(body.routes.every((x) => x.summary), "every route has a summary");
     assert.deepEqual(

@@ -109,13 +109,6 @@ export const workspaceRoutes = [
       diskVersion: await getDiskVersion(),
       restartable: supervised(),
       ...identity,
-      /** @deprecated The pre-0.64 names of the workspace* fields; older instances probing this one read them. Removed with protocol 2. */
-      projectName: identity.workspaceName,
-      projectIcon: identity.workspaceIcon,
-      projectColor: identity.workspaceColor,
-      projectNamed: identity.workspaceNamed,
-      projectRoot: identity.workspaceRoot,
-      projectRootLabel: identity.workspaceRootLabel,
       git: (ws?.config.git && ws.config.git.enabled !== false) === true,
       repos: (ws?.config.repos && ws.config.repos.enabled !== false) === true,
       vibeables: (ws?.config.vibeables && ws.config.vibeables.enabled !== false) === true,
@@ -125,8 +118,6 @@ export const workspaceRoutes = [
       events: (ws?.config.events && ws.config.events.enabled !== false) === true,
       boards: (ws?.config.boards && ws.config.boards.enabled !== false) === true,
       presentations: (ws?.config.presentations && ws.config.presentations.enabled !== false) === true,
-      /** @deprecated Always "": the Cloudflare Tunnel that set it was removed in 0.65. Removed with protocol 2. */
-      publicUrl: "",
       // The machine's cloud record (only the daemon registers one); `included`: this workspace rides along (no cloud.enabled: false veto).
       cloud: { ...cloudStatus(), included: ws ? cloudIncluded(ws.config) : true },
       switcher,

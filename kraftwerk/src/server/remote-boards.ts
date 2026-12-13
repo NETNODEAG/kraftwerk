@@ -11,6 +11,9 @@ import type { Trust } from "./trust.js";
  * boards.ts), multiplayer, beside the local boards (core/boards.ts, files in
  * the repo, single player). They never sync with each other.
  *
+ * They are served as boards like the local ones (`@<slug>`, cloud-boards.ts behind api/boards.ts); there are
+ * no routes of their own (the `remoteBoards.*` / `remoteTasks.*` ones went with protocol 2).
+ *
  * The daemon is the way there from this machine's UI, CLI and agents: it
  * calls the cloud with the machine's id + secret and says who it acts for —
  *
@@ -31,6 +34,53 @@ import type { Trust } from "./trust.js";
  * not claimed, the workspace without a ws_ id) or the cloud not answering,
  * calls fail 503 with `offline: true` and the UI marks remote boards offline.
  */
+
+/* The cloud's shapes (kraftwerk-cloud src/boards.ts). */
+
+export interface RemoteColumn {
+  slug: string;
+  title: string;
+}
+
+export interface RemoteBoardSummary {
+  slug: string;
+  title: string;
+  columns: RemoteColumn[];
+  counts: Record<string, number>;
+  taskCount: number;
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface RemoteTaskSummary {
+  number: number;
+  title: string;
+  status: string;
+  position: number;
+  /** human:<handle> or an agent slug. */
+  assignee: string | null;
+  assigneeId?: string;
+  due: string | null;
+  tags: string[];
+  createdBy: string;
+  createdAt: number;
+  updatedAt: number;
+  last: string | null;
+}
+
+export interface RemoteTaskDetail extends RemoteTaskSummary {
+  board: string;
+  notes: string;
+  log: { at: number; actor: string; entry: string }[];
+}
+
+export interface RemotePerson {
+  id: string;
+  handle: string;
+  email: string;
+  role: "owner" | "member";
+}
 
 export interface RemoteCall {
   method: "GET" | "POST" | "PUT" | "DELETE";
@@ -134,15 +184,7 @@ export async function remoteCall<T>(trust: Trust, call: RemoteCall): Promise<T> 
   return data as T;
 }
 
-/** The cloud's address for this workspace's page, for "open in cloud" links. */
 /** Forget that the cloud was down (tests; `kraftwerk cloud sync`). */
 export const resetRemoteDown = (): void => {
   down = null;
 };
-
-export async function remoteWorkspaceUrl(): Promise<string | null> {
-  const link = machineLink();
-  if (!link) return null;
-  const ws = await resolveWorkspace(workspaceRoot()).catch(() => null);
-  return ws?.config.id ? `${link.url}/w/${encodeURIComponent(ws.config.id)}` : null;
-}

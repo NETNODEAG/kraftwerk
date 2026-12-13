@@ -1,7 +1,6 @@
-import type { RemoteBoardSummary, RemotePerson, RemoteTaskDetail, RemoteTaskSummary } from "./api/remote-boards.js";
 import { ApiError } from "./api/router.js";
 import type { BoardDetail, BoardSummary, Column, ListedTask, TaskDetail, TaskSummary } from "../core/boards.js";
-import { inLocalMode, remoteCall, requireCloudMode } from "./remote-boards.js";
+import { inLocalMode, remoteCall, requireCloudMode, type RemoteBoardSummary, type RemotePerson, type RemoteTaskDetail, type RemoteTaskSummary } from "./remote-boards.js";
 import type { Trust } from "./trust.js";
 
 /**
@@ -108,8 +107,6 @@ export interface CloudList {
   offline?: boolean;
   /** The workspace is in local mode: no cloud boards until it is switched to cloud. */
   local?: boolean;
-  /** This workspace in the cloud's web app. */
-  url?: string | null;
 }
 
 /** The cloud boards beside the local ones; never throws — offline is reported, not raised. */

@@ -79,7 +79,7 @@ describe("socket", () => {
 
   it("says hello with the protocol version", async () => {
     const hello = await conn.next((m) => "hello" in m);
-    assert.equal((hello.hello as { protocol: number }).protocol, 1);
+    assert.equal((hello.hello as { protocol: number }).protocol, 2);
   });
 
   it("runs routes by name: results, refusals, HTTP-only routes", async () => {

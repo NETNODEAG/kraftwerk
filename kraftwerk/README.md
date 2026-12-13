@@ -816,8 +816,7 @@ you make a board (`kraftwerk boards create <title> --cloud`). A cloud board's sl
 (`/api/boards/@launch/tasks/3`) and the same commands
 (`kraftwerk tasks show 3 --board @launch`) work on it. A cloud task has no
 folder and no files; a cloud board has no default agent, rules or project
-links. `/api/remote-boards/…` speaks the cloud's own shapes. Calls go to
-the cloud as the caller:
+links. Calls go to the cloud as the caller:
 
 - A signed-in browser (`users: cloud`) acts as its person.
 - Everything else on the machine acts as the account that claimed it.

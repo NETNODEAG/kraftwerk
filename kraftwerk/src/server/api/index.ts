@@ -14,7 +14,6 @@ import { harnessRoutes } from "./harnesses.js";
 import { knowledgeRoutes } from "./knowledge.js";
 import { presentationRoutes } from "./presentations.js";
 import { projectRoutes } from "./projects.js";
-import { remoteBoardRoutes } from "./remote-boards.js";
 import { createRouter, route, type BodyInputOf, type PathOf, type ResultOf, type Route } from "./router.js";
 import { runRoutes } from "./runs.js";
 import { vibeableRoutes } from "./vibeables.js";
@@ -28,7 +27,9 @@ import { workspaceRoutes } from "./workspace.js";
  * a route is removed or its result changes incompatibly; adding routes or
  * fields is not a bump.
  */
-export const PROTOCOL_VERSION = 1;
+/* 2: the `remoteBoards.*` / `remoteTasks.*` routes are gone (cloud boards are `@<slug>` boards of `boards.*` / `tasks.*`),
+ *    and so are meta.get's `project*` fields (the pre-0.64 names of `workspace*`) and its `publicUrl`. */
+export const PROTOCOL_VERSION = 2;
 
 const domainRoutes = [
   ...workspaceRoutes,
@@ -38,7 +39,6 @@ const domainRoutes = [
   ...channelRoutes,
   ...projectRoutes,
   ...boardRoutes,
-  ...remoteBoardRoutes,
   ...presentationRoutes,
   ...contactRoutes,
   ...placeRoutes,

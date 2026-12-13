@@ -244,19 +244,22 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     assert.equal((await browser("/w/team/api/meta", { cookie: session })).status, 401);
   });
 
-  it("remote boards go to the cloud as the caller: a signed-in browser as its person, the shell as the account, an agent as itself", async () => {
+  it("cloud boards go to the cloud as the caller: a signed-in browser as its person, the shell as the account, an agent as itself", async () => {
     const mia = cookieFrom(await signIn("mia@example.com"), "kw_user");
-    const made = await browser("/w/team/api/remote-boards", { cookie: mia, origin: true, body: { title: "Launch" } });
+    const from = cloud.boardCalls.length;
+    const made = await browser("/w/team/api/boards", { cookie: mia, origin: true, body: { title: "Launch", cloud: true } });
     assert.equal(made.status, 201, await made.clone().text());
-    assert.equal(((await made.json()) as { board: { createdBy: string } }).board.createdBy, "mia");
-    const listed = (await (await script("/w/team/api/remote-boards")).json()) as { boards: unknown[]; actor: string; cloudUrl: string };
-    assert.deepEqual([listed.boards.length, listed.actor, listed.cloudUrl], [1, "human:lukas", `${cloud.url}/w/${WS}`]);
+    assert.equal(((await made.json()) as { board: string }).board, "@launch");
+    const listed = (await (await script("/w/team/api/boards")).json()) as { boards: { board: string; cloud?: boolean }[] };
+    assert.deepEqual(listed.boards.filter((x) => x.cloud).map((x) => x.board), ["@launch"]);
     // An agent names itself; a human actor in a body is never passed on.
-    await script("/w/team/api/remote-boards/launch/tasks/1/log", { entry: "draft ready", actor: "lisa/claude" });
-    await browser("/w/team/api/remote-boards/launch/tasks/1/log", { cookie: mia, origin: true, body: { entry: "looks good", actor: "human:mallory" } });
-    const calls = cloud.boardCalls.slice(-4).map((c) => `${c.method} ${c.user ? "mia" : "account"} ${c.actor}`);
-    assert.deepEqual(calls, ["POST mia human:mia", "GET account human:lukas", "POST account lisa/claude", "POST mia human:mia"]);
-    assert.equal(cloud.boardCalls.at(-4)!.user, cloud.accounts.get("mia@example.com")!.id);
+    const task = await script("/w/team/api/boards/@launch/tasks", { title: "Write the post", actor: "lisa/claude" });
+    assert.equal(task.status, 201, await task.clone().text());
+    const logged = await browser("/w/team/api/boards/@launch/tasks/1/log", { cookie: mia, origin: true, body: { entry: "looks good", actor: "human:mallory" } });
+    assert.equal(logged.status, 200, await logged.clone().text());
+    const calls = cloud.boardCalls.slice(from).map((c) => `${c.method} ${c.path.replace(/^.*?\/boards/, "boards")} ${c.user ? "mia" : "account"} ${c.actor}`);
+    assert.deepEqual(calls, ["POST boards mia human:mia", "GET boards account human:lukas", "POST boards/launch/tasks account lisa/claude", "POST boards/launch/tasks/1/log mia human:mia"]);
+    assert.equal(cloud.boardCalls[from].user, cloud.accounts.get("mia@example.com")!.id);
   });
 
   it("cloud boards are boards: the boards API lists, shows and edits them as @<slug>, beside the local ones", async () => {
@@ -290,10 +293,10 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     assert.equal((await script("/w/team/api/boards/@ops-board?project=x")).status !== 200, true);
   });
 
-  it("offline is offline: remote boards answer 503 offline while the cloud does not", async () => {
+  it("offline is offline: a cloud board answers 503 offline while the cloud does not", async () => {
     cloud.down = true;
     try {
-      const r = await script("/w/team/api/remote-boards");
+      const r = await script("/w/team/api/boards/@launch");
       assert.equal(r.status, 503);
       assert.equal(((await r.json()) as { offline: boolean }).offline, true);
       // The boards list still answers, its local boards in it, the cloud marked offline.
@@ -323,7 +326,9 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     const before = (await (await script("/w/solo/api/workspace/cloud")).json()) as { mode: string; next: string | null; steps: Record<string, boolean> };
     assert.deepEqual([before.mode, before.steps], ["local", { machine: true, claim: true, workspace: false, signin: false }]);
     // Local is local: no cloud boards, and the boards list says why.
-    assert.equal((await script("/w/solo/api/remote-boards")).status, 409);
+    const noCloudBoard = await script("/w/solo/api/boards", { title: "Not here", cloud: true });
+    assert.equal(noCloudBoard.status, 409, await noCloudBoard.clone().text());
+    assert.equal(((await noCloudBoard.json()) as { local?: boolean }).local, true);
     const listed = (await (await script("/w/solo/api/boards")).json()) as { cloud?: { local?: boolean } };
     assert.equal(listed.cloud?.local, true);
 
@@ -414,8 +419,10 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     const yml = path.join(b.root, "kraftwerk.yml");
     // A fresh id the machine has never reported (as right after cloning and opening a workspace).
     await writeFile(yml, "id: ws_fresh00001\nname: Solo\nslug: solo\nboards: {}\nusers:\n  mode: cloud\ngit:\n  interval: 0\n");
-    const r = await script("/w/solo/api/remote-boards");
+    // The boards list never fails for the cloud's sake; it says how the cloud is doing: here, fine.
+    const r = await script("/w/solo/api/boards");
     assert.equal(r.status, 200, await r.clone().text());
+    assert.deepEqual(((await r.json()) as { cloud?: Record<string, unknown> }).cloud, {});
     await writeFile(yml, "name: Solo\nslug: solo\nboards: {}\ngit:\n  interval: 0\n");
     await cloudMod.syncMachineCloud();
   });
