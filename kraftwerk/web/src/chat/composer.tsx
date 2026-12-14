@@ -11,6 +11,9 @@ import { Icon, useFeatures } from "../shared";
 import { Button, cn, IconButton, Notice } from "../ui";
 import { useSpeaker } from "./helpers";
 
+/** How long after asking for the chat's agent the composer asks again (chats.warm). */
+const WARM_AGAIN_MS = 5 * 60_000;
+
 export function Composer({
   id,
   busy,
@@ -34,6 +37,14 @@ export function Composer({
 }) {
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // The agent starts while the message is written, so the message does not wait a second or two for it. Asked
+  // again after a while: an agent that sat idle is stopped, and the server does nothing while one is there.
+  const warmed = useRef({ id: "", at: 0 });
+  function warm() {
+    if (busy || (warmed.current.id === id && Date.now() - warmed.current.at < WARM_AGAIN_MS)) return;
+    warmed.current = { id, at: Date.now() };
+    void api.request("chats.warm", { id }).catch(() => {});
+  }
   // "Max", "Ralv", "the assistant": the name without its emoji, for the placeholder.
   const name = useSpeaker()().replace(/^\S+\s(?=\S)/u, (m) => (/\p{Extended_Pictographic}/u.test(m) ? "" : m)).replace(/^The /, "the ");
   // Files dropped or pasted into the composer: uploaded right away (so a
@@ -260,6 +271,7 @@ export function Composer({
             setText(e.target.value);
             setSel(0);
             setDismissed(false);
+            if (e.target.value.trim()) warm();
           }}
           onPaste={(e) => {
             // A screenshot from the clipboard arrives as a file item.

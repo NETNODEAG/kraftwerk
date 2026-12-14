@@ -10,6 +10,7 @@ import {
   forkChat,
   getChat,
   listAgentSessionsFor,
+  warmChat,
   startOptionsFor,
   listChats,
   postMessage,
@@ -309,6 +310,7 @@ export const chatRoutes = [
     (c, body) => resolvePermission(c.params.id, body.requestId, body.optionId),
   ),
   act("chats.cancel", "/api/chats/:id/cancel", "stop the running turn", z.object({}), (c) => cancelChat(c.params.id)),
+  act("chats.warm", "/api/chats/:id/warm", "start the chat's agent ahead of a message (someone is writing one)", z.object({}), (c) => warmChat(c.params.id)),
   act(
     "chats.elicitation",
     "/api/chats/:id/elicitation",

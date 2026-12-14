@@ -9,12 +9,14 @@ import { listVibeables, vibeableStatus, VIBEABLE_CONFIG_FILE } from "../vibeable
 import { projectContext } from "../projects.js";
 import { entitiesContext } from "../entities.js";
 import { boardsContext, taskContext } from "../boards.js";
-import { presentationsContext } from "../presentations/index.js";
 import { unattendedTimeoutLabel } from "./permissions.js";
 import type { ChatAgentId, ChatMeta, ChatScope, StoredChatEvent } from "./types.js";
 import { JOURNAL_FILE, journalExcerpt, readJournal } from "../journal.js";
 import { filesSummary } from "../files.js";
 import { sessionTemp, tempContext } from "../temp.js";
+
+/** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
+const presentationsContext = async (project: string | undefined): Promise<string> => (await import("../presentations/index.js")).presentationsContext(project);
 
 /**
  * What an agent is told about where it works: the skills it may use and

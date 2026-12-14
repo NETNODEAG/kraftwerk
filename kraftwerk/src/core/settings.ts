@@ -3,7 +3,6 @@ import path from "node:path";
 import { parseDocument } from "yaml";
 import { BOARDS_DEFAULT_ROOT, PRESENTATIONS_DEFAULT_ROOT, ENTITY_KINDS, entityDefaultRoot, ignoreEntryFor, PROJECTS_DEFAULT_ROOT, REPOS_DEFAULT_ROOT, resolveWorkspace, VIBEABLES_DEFAULT_ROOT, type EntitiesConfig, type GitConfig, type WorkspaceConfig, type ProjectsConfig, type ReposConfig, type SwitcherEntry, type VibeablesConfig, isSafeGitName } from "../config.js";
 import { ensureBoardsRoot } from "./boards.js";
-import { ensurePresentationsRoot } from "./presentations/index.js";
 import { ensureEntitiesRoot } from "./entities.js";
 import { ensureProjectsRoot } from "./projects.js";
 import { disposeAllDevs, ensureVibeablesRoot } from "./vibeables.js";
@@ -235,6 +234,6 @@ export async function saveSettings(input: SaveSettingsInput): Promise<SettingsVi
   if (input.projects?.enabled) await ensureProjectsRoot().catch(() => {});
   for (const kind of ENTITY_KINDS) if (input[kind]?.enabled) await ensureEntitiesRoot(kind).catch(() => {});
   if (input.boards?.enabled) await ensureBoardsRoot().catch(() => {});
-  if (input.presentations?.enabled) await ensurePresentationsRoot().catch(() => {});
+  if (input.presentations?.enabled) await (await import("./presentations/index.js")).ensurePresentationsRoot().catch(() => {});
   return getSettings();
 }

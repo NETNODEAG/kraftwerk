@@ -156,6 +156,7 @@ const ROUTES = [
   "POST /api/chats/:id/task-stop chats.stopTask",
   "POST /api/chats/:id/things chats.link",
   "POST /api/chats/:id/vibeable chats.setVibeable",
+  "POST /api/chats/:id/warm chats.warm",
   "POST /api/cloud cloud.set",
   "POST /api/cloud/invite cloud.invite",
   "POST /api/cloud/join cloud.join",

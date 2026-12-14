@@ -24,6 +24,12 @@ export interface Seat {
   origin?: TurnOrigin;
   /** True right after a backend spawn: the next prompt must carry scope context. */
   needsContext: boolean;
+  /** The agent process that is starting (seats.ts ensureBackend): whoever asks meanwhile waits for it instead of starting a second one. */
+  starting?: Promise<ChatBackend>;
+  /** How often the backend was dropped: a start that ends after a drop is not this chat's agent any more. */
+  drops: number;
+  /** When the backend started (ms): an agent warmed up for a message gets its idle time before the reaper takes it. */
+  startedAt?: number;
 }
 
 export interface ChatState {
@@ -55,7 +61,7 @@ export const newState = (meta: ChatMeta, events: StoredChatEvent[] = []): ChatSt
   meta,
   events,
   subscribers: new Set(),
-  seat: { backend: null, busy: false, needsContext: true },
+  seat: { backend: null, busy: false, needsContext: true, drops: 0 },
   pendingPermissions: new Map(),
   pendingElicitations: new Map(),
   pendingInfo: new Map(),
@@ -129,6 +135,9 @@ export function forgetFailedResume(state: ChatState): void {
 export function dropBackend(state: ChatState): void {
   state.seat.backend?.dispose();
   state.seat.backend = null;
+  // An agent that is still starting was started for what the chat was before: it ends itself when it is up (seats.ts).
+  state.seat.drops++;
+  state.seat.starting = undefined;
 }
 
 // Idle reaper: a finished chat must not keep its agent subprocess alive
@@ -143,7 +152,7 @@ const reaper = setInterval(() => {
   for (const [ws, states] of chatStates.entries()) {
     ws.run(() => {
       for (const state of states.values()) {
-        if (state.seat.backend && !isBusy(state) && Date.parse(state.meta.updatedAt) < cutoff) {
+        if (state.seat.backend && !isBusy(state) && Math.max(Date.parse(state.meta.updatedAt), state.seat.startedAt ?? 0) < cutoff) {
           dropBackend(state);
         }
       }

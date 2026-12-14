@@ -2,7 +2,6 @@ import { promises as fs } from "node:fs";
 import { workspaceRoot } from "../context.js";
 import { safeRunDir } from "../runs.js";
 import { resolveVibeable } from "../vibeables.js";
-import { announcedOptions, deleteAgentSession, listAgentSessions } from "./acp.js";
 import { listPiModels, piOptions } from "./pi.js";
 import { chatHref, pushNotification } from "../notifications.js";
 import type { Attachment, ChatActivity, ChatAgentId, ChatMeta, ConfigOption, ChatPerson, ChatScope, ElicitationAnswer, StoredChatEvent, TurnOrigin } from "./types.js";
@@ -38,6 +37,9 @@ export async function localPerson(): Promise<ChatPerson> {
   const p = await currentPerson();
   return { handle: p.handle, ...(p.id ? { id: p.id } : {}), ...(p.email ? { email: p.email } : {}) };
 }
+
+/** The ACP side of the chats, and the protocol SDK with it: loaded when an agent is first asked something, not by every command that lists chats. */
+const acp = () => import("./acp.js");
 
 /** Where a chat's agent runs when no vibeable is open: the run folder for run chats, else the project root. */
 const defaultCwd = (scope: ChatScope): string => (scope.kind === "run" ? safeRunDir(scope.runId) : workspaceRoot());
@@ -497,7 +499,7 @@ async function pendConfig(state: NonNullable<Awaited<ReturnType<typeof loadState
 /** The agent's own sessions in the project root (Claude Code / Codex transcripts), to continue one as a chat. */
 export async function listAgentSessionsFor(agent: ChatAgentId): Promise<Array<{ sessionId: string; title?: string; updatedAt?: string; cwd: string }>> {
   if (agent === "pi") return [];
-  return listAgentSessions(agent, workspaceRoot());
+  return (await acp()).listAgentSessions(agent, workspaceRoot());
 }
 
 // What each agent offers, per workspace: asking means starting the agent (a second or two), and it changes only with its login or version.
@@ -515,7 +517,7 @@ export async function startOptionsFor(agent: ChatAgentId): Promise<ConfigOption[
   const key = `${cwd}\0${agent}`;
   let hit = offered.get(key);
   if (!hit || Date.now() - hit.at > OFFERED_TTL_MS) {
-    hit = { at: Date.now(), options: announcedOptions(agent, cwd).then((all) => all.filter((o) => o.category === "model" || o.category === "thought_level")) };
+    hit = { at: Date.now(), options: acp().then((m) => m.announcedOptions(agent, cwd)).then((all) => all.filter((o) => o.category === "model" || o.category === "thought_level")) };
     offered.set(key, hit);
     // A failed ask (agent not installed, logged out) is asked again next time.
     hit.options.catch(() => offered.delete(key));
@@ -590,7 +592,7 @@ export async function purgeChatTranscripts(dir: string): Promise<void> {
   // A chat has one session; one of a channel put in the trash before channels went has one per agent, keyed by its slug.
   for (const [key, sessionId] of Object.entries(meta.sessions ?? {})) {
     const harness = key === MAIN ? meta.agent : (await getAgent(key).catch(() => null))?.harness;
-    if (harness && harness !== "pi") await deleteAgentSession(harness, cwd, sessionId).catch(() => {});
+    if (harness && harness !== "pi") await (await acp()).deleteAgentSession(harness, cwd, sessionId).catch(() => {});
   }
 }
 
@@ -601,6 +603,25 @@ export async function cancelChat(id: string): Promise<{ error?: string }> {
   for (const resolve of state.pendingPermissions.values()) resolve(null);
   for (const resolve of state.pendingElicitations.values()) resolve({ action: "cancel" });
   state.seat.backend?.cancel();
+  return {};
+}
+
+/**
+ * Start the chat's agent ahead of a message: someone is writing one. An
+ * agent takes a second or two to start (its own start, then its session
+ * with the settings, plugins and skills it loads), which the first message
+ * of a chat and every message after an idle spell used to wait for; started
+ * while the message is typed, that time is gone by the time it is sent.
+ * Nothing happens while an agent is there or on its way, and never for a
+ * routine's run (nobody types there). A start that fails says so in the
+ * thread as it would on a message, and the message tries again.
+ */
+export async function warmChat(id: string): Promise<{ error?: string }> {
+  const state = await loadState(id);
+  if (!state) return { error: "not found" };
+  const { seat } = state;
+  if (seat.busy || seat.backend || seat.starting || isUnattended(state.meta.scope)) return {};
+  void ensureBackend(state).catch(() => {});
   return {};
 }
 

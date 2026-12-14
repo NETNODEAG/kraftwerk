@@ -1,12 +1,15 @@
 import { listAgents } from "./agents.js";
 import { CONTACTS, EVENTS, listEntities, PLACES } from "./entities.js";
 import { boardKey, listAllBoards, type BoardSummary } from "./boards.js";
-import { listAllDecks, type PresentationSummary } from "./presentations/index.js";
+import type { PresentationSummary } from "./presentations/index.js";
 import { knowledgeIndex } from "./knowledge.js";
 import { listProjects } from "./projects.js";
 import { listRepos } from "./repos.js";
 import { listVibeables } from "./vibeables.js";
 import { listWorkflows } from "./workflows.js";
+
+/** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
+const listAllDecks = async (): Promise<PresentationSummary[]> => (await import("./presentations/index.js")).listAllDecks();
 
 /**
  * The reference registry: everything in a workspace that can be pointed

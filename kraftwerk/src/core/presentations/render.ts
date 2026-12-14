@@ -2,7 +2,7 @@ import * as ok from "@office-kit/pptx";
 import { parse } from "yaml";
 import { chartPalette } from "./chart.js";
 import { type DeckDoc, type SlideDef } from "./deck.js";
-import { DEFAULT_SLOT, slotsOf, splitDefault } from "./slots.js";
+import { DEFAULT_SLOT, hasHtml, slotsOf, splitDefault } from "./slots.js";
 import { inlineRuns, parseMarkdown, plain, type Block, type Run } from "./markdown.js";
 import { CANVAS, PPI, defaultSlotOf, layoutFor, slideSlots, resolveColor, resolveFont, type LayoutDef, type SlotDef, type Template } from "./template.js";
 
@@ -32,9 +32,6 @@ export interface RenderOptions {
   /** Pictures of the slots a PowerPoint shape cannot carry (HTML, embeds), keyed "<slide>:<slot>" (1-based slide), as the browser drew them. */
   images?: Map<string, Uint8Array>;
 }
-
-/** A slot whose markdown carries raw HTML: PowerPoint gets it as a picture when there is one. */
-export const hasHtml = (md: string): boolean => /<(div|span|section|svg|table|img|figure|ol|ul|p|h[1-6]|br|strong|em|a)\b[^>]*>/i.test(md);
 
 export interface Rendered {
   pres: ok.PresentationData;

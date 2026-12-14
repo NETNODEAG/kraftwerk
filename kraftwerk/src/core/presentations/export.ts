@@ -12,8 +12,6 @@ import { CANVAS } from "./template.js";
  * same picture.
  */
 
-export const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-
 export const toPptx = (pres: PresentationData): Promise<Uint8Array> => savePresentation(pres);
 
 /** One slide as PNG, `width` pixels wide (16:9 → width × width·9/16). */

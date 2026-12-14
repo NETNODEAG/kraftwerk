@@ -6,6 +6,9 @@
  * layout's default slot. A fence hides markers inside it.
  */
 
+/** A slot whose markdown carries raw HTML: PowerPoint gets it as a picture when there is one. */
+export const hasHtml = (md: string): boolean => /<(div|span|section|svg|table|img|figure|ol|ul|p|h[1-6]|br|strong|em|a)\b[^>]*>/i.test(md);
+
 export const NOTES_SLOT = "notes";
 /** The default content of a slide: what comes before the first `::slot::` marker. */
 export const DEFAULT_SLOT = "_";

@@ -1,10 +1,10 @@
 import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { Ajv, type ErrorObject } from "ajv";
+import type { ErrorObject } from "ajv";
 import { parse } from "yaml";
 import type { AgentDefinition } from "./agent.js";
 import type { AgentProtocol, McpServerConfig } from "./harness.js";
-import { disposeAcpSessions } from "./harnesses/acp.js";
+import { disposeAcpSessions } from "./harnesses/registry.js";
 import { envelopeContract } from "./envelope.js";
 import { checkScript, containsText, fileNonEmpty, slotsFilled, type Gate } from "./gates.js";
 import { Run } from "./run.js";
@@ -54,6 +54,8 @@ let compiledSchema: ((data: unknown) => boolean) & { errors?: ErrorObject[] | nu
 
 async function schemaValidator() {
   if (!compiledSchema) {
+    // Loaded with the first workflow that is validated: most commands never read one.
+    const { Ajv } = await import("ajv");
     const schema = JSON.parse(
       await readFile(new URL("../schema/workflow.schema.json", import.meta.url), "utf8")
     );
@@ -417,7 +419,7 @@ export async function loadWorkflow(givenPath: string): Promise<LoadedWorkflow> {
 
       await run.printSummary();
       } finally {
-        disposeAcpSessions(runDir);
+        await disposeAcpSessions(runDir);
       }
       console.log(`\nArtifacts: ${runDir}`);
       return { runDir, phases: run.stats, total: summaryTable(run.stats).total };

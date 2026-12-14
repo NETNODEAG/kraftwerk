@@ -108,8 +108,9 @@ export interface Template extends TemplateDef {
 
 export { DEFAULT_TEMPLATE, DEFAULT_CSS } from "./builtin.js";
 import { DEFAULT_TEMPLATE } from "./builtin.js";
+import { TEMPLATES_DIR } from "./names.js";
 
-export const TEMPLATES_DIR = "templates";
+export { TEMPLATES_DIR };
 export const TEMPLATE_FILE = "template.yml";
 
 /** Parse a template.yml's text. Throws with the field that is wrong. */

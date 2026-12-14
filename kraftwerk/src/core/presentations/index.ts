@@ -8,10 +8,9 @@ import { openProjects, safeProjectSlug } from "../projects.js";
 import { SLUG_RE, slugify } from "../slug.js";
 import { moveToTrash } from "../trash.js";
 import { parseDeck, serializeDeck, starterDeck, type DeckDoc, type SlideDef } from "./deck.js";
-import { setSlot } from "./slots.js";
+import { hasHtml, setSlot } from "./slots.js";
 import { listVersions, readVersion, snapshot, type DeckVersion } from "./versions.js";
-import { PPTX_MIME, slidePng, slidePngs, toPdf, toPptx } from "./export.js";
-import { hasHtml, renderDeck, type RenderWarning, type Rendered } from "./render.js";
+import type { RenderWarning, Rendered } from "./render.js";
 import { slideView, standaloneHtml, stageHeight, type StageTemplate } from "./html.js";
 import { browserProblem, withDeckPage } from "./browser.js";
 import { STAGE_W } from "./layout.js";
@@ -20,14 +19,24 @@ import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import { CANVAS, DEFAULT_CSS, DEFAULT_TEMPLATE, defaultSlotOf, templateColors, defaultTemplateYaml, loadWorkspaceTemplates, templateSummary, TEMPLATES_DIR, TEMPLATE_FILE, type SlotKind, type Template, type TemplateSummary } from "./template.js";
 import { resolveInside } from "../inside.js";
+import { DECK_FILE, PRESENTATIONS_DIR } from "./names.js";
 
 export { parseDeck, serializeDeck, type DeckDoc, type SlideDef } from "./deck.js";
 export { slotsOf, joinSlots, getSlot, setSlot, DEFAULT_SLOT } from "./slots.js";
 export { parseMarkdown, type Block, type Run } from "./markdown.js";
-export { renderDeck, type RenderWarning } from "./render.js";
+export type { RenderWarning } from "./render.js";
 export { DEFAULT_TEMPLATE, parseTemplate, defaultTemplateYaml, CANVAS, type Template, type TemplateSummary, type LayoutDef, type SlotDef } from "./template.js";
-export { PPTX_MIME, toPdf, toPptx } from "./export.js";
 export { slideView, stageCss, slideHtml, standaloneHtml, type StageTemplate, type SlideView, type SlotView } from "./html.js";
+
+export const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+/**
+ * The PowerPoint model and the slide rasteriser are several hundred modules
+ * (fonts, resvg, compression): loaded when a deck is first rendered or
+ * exported, not by every command and route that knows what a deck is.
+ */
+const renderer = () => import("./render.js");
+const exporter = () => import("./export.js");
 
 /**
  * Presentations: slide decks as folders, one per deck — deck.md (the
@@ -42,11 +51,10 @@ export { slideView, stageCss, slideHtml, standaloneHtml, type StageTemplate, typ
  * Agents write deck.md and look at `render --png`.
  */
 
-export const DECK_FILE = "deck.md";
+export { DECK_FILE, PRESENTATIONS_DIR };
 export const ASSETS_DIR = "assets";
 export const EXPORTS_DIR = "exports";
 export const COMMENTS_FILE = "comments.json";
-export const PRESENTATIONS_DIR = "presentations";
 
 export interface PresentationRef {
   project?: string;
@@ -511,7 +519,7 @@ export async function render(ref: PresentationRef): Promise<RenderEntry> {
   const key = `${dir}`;
   const hit = cache.get(key);
   if (hit && hit.stamp === stamp) return hit;
-  const rendered = await renderDeck(deck, template, assetsOf(dir));
+  const rendered = await (await renderer()).renderDeck(deck, template, assetsOf(dir));
   if (warning) rendered.warnings.unshift({ slide: 0, level: "error", message: warning });
   const entry: RenderEntry = { ...rendered, stamp, deck, template };
   cache.set(key, entry);
@@ -522,12 +530,13 @@ export async function render(ref: PresentationRef): Promise<RenderEntry> {
 export async function deckSlidePng(ref: PresentationRef, n: number, width = 1280, hide?: string): Promise<Uint8Array> {
   const r = await render(ref);
   if (!Number.isInteger(n) || n < 1 || n > r.deck.slides.length) throw new Error(`no slide ${n} (the deck has ${r.deck.slides.length})`);
+  const { slidePng } = await exporter();
   if (!hide) return slidePng(r.pres, n - 1, width);
   // The slide without one slot's content: what the editor shows under the text being typed in place. Rendered alone, not cached.
   const slide = r.deck.slides[n - 1];
   const layout = r.template.layouts[slide.layout ?? ""] ?? r.template.layouts[r.template.default ?? "content"] ?? Object.values(r.template.layouts)[0];
   const bare = { ...slide, content: setSlot(slide.content, hide, "", layout ? defaultSlotOf(layout) : undefined) };
-  const one = await renderDeck({ ...r.deck, slides: [bare] }, r.template, assetsOf(await deckDir(ref)));
+  const one = await (await renderer()).renderDeck({ ...r.deck, slides: [bare] }, r.template, assetsOf(await deckDir(ref)));
   return slidePng(one.pres, 0, width);
 }
 
@@ -608,8 +617,9 @@ async function pptxBytes(ref: PresentationRef): Promise<{ bytes: Uint8Array; war
   const pictures = await htmlSlotPictures(ref);
   const warnings = [...r.warnings];
   if (pictures === null) warnings.unshift({ slide: 0, level: "warning", message: `HTML pieces are placeholders in the PowerPoint file: ${browserProblem()}` });
+  const { toPptx } = await exporter();
   if (!pictures?.size) return { bytes: await toPptx(r.pres), warnings };
-  const fresh = await renderDeck(r.deck, r.template, assetsOf(await deckDir(ref)), { images: pictures });
+  const fresh = await (await renderer()).renderDeck(r.deck, r.template, assetsOf(await deckDir(ref)), { images: pictures });
   return { bytes: await toPptx(fresh.pres), warnings };
 }
 
@@ -636,7 +646,7 @@ export async function exportDeck(ref: PresentationRef, format: ExportFormat, opt
     const file = path.join(out, `${ref.name}.pdf`);
     const pdf = await browserPdf(ref);
     if (!pdf) warnings = [fallback("PDF"), ...warnings];
-    await fs.writeFile(file, pdf ?? toPdf(r.pres, r.deck.size ?? r.template.size, opts.width));
+    await fs.writeFile(file, pdf ?? (await exporter()).toPdf(r.pres, r.deck.size ?? r.template.size, opts.width));
     files.push(file);
   } else {
     const slides = path.join(out, "slides");
@@ -644,7 +654,7 @@ export async function exportDeck(ref: PresentationRef, format: ExportFormat, opt
     await fs.mkdir(slides, { recursive: true });
     const shots = await browserPngs(ref);
     if (!shots) warnings = [fallback("slide images"), ...warnings];
-    const pngs = shots ?? slidePngs(r.pres, opts.width ?? 1280);
+    const pngs = shots ?? (await exporter()).slidePngs(r.pres, opts.width ?? 1280);
     for (const [i, png] of pngs.entries()) {
       const file = path.join(slides, `${String(i + 1).padStart(2, "0")}.png`);
       await fs.writeFile(file, png);
@@ -660,7 +670,7 @@ export async function exportBytes(ref: PresentationRef, format: "pptx" | "pdf" |
   if (format === "pptx") return { bytes: (await pptxBytes(ref)).bytes, mime: PPTX_MIME, filename: `${ref.name}.pptx` };
   if (format === "html") return { bytes: new TextEncoder().encode((await deckHtml(ref)).html), mime: "text/html; charset=utf-8", filename: `${ref.name}.html` };
   const r = await render(ref);
-  return { bytes: (await browserPdf(ref)) ?? toPdf(r.pres, r.deck.size ?? r.template.size), mime: "application/pdf", filename: `${ref.name}.pdf` };
+  return { bytes: (await browserPdf(ref)) ?? (await exporter()).toPdf(r.pres, r.deck.size ?? r.template.size), mime: "application/pdf", filename: `${ref.name}.pdf` };
 }
 
 /* ---------- writes ---------- */

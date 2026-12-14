@@ -50,6 +50,7 @@ export const ROUTES = {
   "chats.steer": ["POST", "/api/chats/:id/steer"],
   "chats.stopTask": ["POST", "/api/chats/:id/task-stop"],
   "chats.unlink": ["DELETE", "/api/chats/:id/things/:thing"],
+  "chats.warm": ["POST", "/api/chats/:id/warm"],
   "cloud.invite": ["POST", "/api/cloud/invite"],
   "cloud.join": ["POST", "/api/cloud/join"],
   "cloud.set": ["POST", "/api/cloud"],

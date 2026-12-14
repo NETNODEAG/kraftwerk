@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { workspaceRoot } from "../context.js";
 import { getAgent } from "../agents.js";
 import { getProject } from "../projects.js";
-import { startAcpBackend } from "./acp.js";
 import { startPiBackend } from "./pi.js";
 import { UNATTENDED_PERMISSION_TIMEOUT_MS, declineOption, unattendedTimeoutLabel } from "./permissions.js";
 import { chatHref, dismissKey, pushNotification } from "../notifications.js";
@@ -59,12 +58,30 @@ async function backendTuning(meta: ChatMeta): Promise<BackendTuning> {
   return tuning;
 }
 
-export async function ensureBackend(state: ChatState): Promise<ChatBackend> {
+/**
+ * The chat's agent process, started when there is none. One start at a
+ * time: a message that arrives while the agent warms up (sessions.ts
+ * warmChat) waits for that start instead of spawning a second agent.
+ */
+export function ensureBackend(state: ChatState): Promise<ChatBackend> {
   const { seat } = state;
-  if (seat.backend) return seat.backend;
+  // A start is over once the settings picked meanwhile are applied too, so it is asked first.
+  if (seat.starting) return seat.starting;
+  if (seat.backend) return Promise.resolve(seat.backend);
+  const starting = startBackend(state).finally(() => {
+    if (seat.starting === starting) seat.starting = undefined;
+  });
+  return (seat.starting = starting);
+}
+
+async function startBackend(state: ChatState): Promise<ChatBackend> {
+  const { seat } = state;
+  // The backend was dropped while this one started (another harness, a reset, the chat deleted): what it says is not the chat's any more.
+  const drops = seat.drops;
+  const stale = (): boolean => seat.drops !== drops;
   const hooks = {
-    emit: (ev: ChatEvent) => void emit(state, ev),
-    titled: (title: string) => agentTitled(state, title),
+    emit: (ev: ChatEvent) => void (stale() || emit(state, ev)),
+    titled: (title: string) => void (stale() || agentTitled(state, title)),
     askPermission: (
       title: string,
       options: Array<{ optionId: string; name: string; kind?: string }>
@@ -165,20 +182,27 @@ export async function ensureBackend(state: ChatState): Promise<ChatBackend> {
   const agent = state.meta.agent;
   const cwd = await effectiveCwd(state.meta);
   const tuning = await backendTuning(state.meta);
-  seat.backend =
+  const backend =
     agent === "pi"
       ? startPiBackend(cwd, hooks, tuning)
-      : await startAcpBackend(agent, cwd, hooks, tuning);
-  if (seat.backend.sessionId) {
-    state.meta.sessions = { ...state.meta.sessions, [MAIN]: seat.backend.sessionId };
+      : // The ACP side (and the protocol SDK with it) loads with the first agent that is started.
+        await (await import("./acp.js")).startAcpBackend(agent, cwd, hooks, tuning);
+  if (stale()) {
+    backend.dispose();
+    throw new Error("the agent was restarted while it started");
+  }
+  seat.backend = backend;
+  seat.startedAt = Date.now();
+  if (backend.sessionId) {
+    state.meta.sessions = { ...state.meta.sessions, [MAIN]: backend.sessionId };
     void writeMeta(state.meta).catch(() => {});
   }
   // A resumed session still has the conversation (and the scope context)
   // in its window. A fresh process is a fresh context window: re-send the
   // scope context with the next prompt.
-  seat.needsContext = !seat.backend.resumed;
+  seat.needsContext = !backend.resumed;
   await applyPendingConfig(state);
-  return seat.backend;
+  return backend;
 }
 
 /**

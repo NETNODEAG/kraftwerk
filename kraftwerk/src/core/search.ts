@@ -6,7 +6,9 @@ import { currentInstanceUrl, discoverWorkspaces, listWorkspaceRecords } from "./
 import { CONTACTS, EVENTS, listEntities, PLACES, type EntityKindDef } from "./entities.js";
 import { listProjects, toProjectHit, type ProjectHit } from "./projects.js";
 import { getBoard, listAllBoards } from "./boards.js";
-import { listAllDecks } from "./presentations/index.js";
+
+/** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
+const listAllDecks = async () => (await import("./presentations/index.js")).listAllDecks();
 
 /**
  * The ⌘K palette: every active agent and project in every workspace
