@@ -10,7 +10,8 @@ import type { liveState } from "./helpers";
 export function AgentStatus({ id, live }: { id: string; live: ReturnType<typeof liveState> }) {
   const expert = useExpertMode();
   const [busyId, setBusyId] = useState<string | null>(null);
-  const shown = live.config.filter((o) => o.category === "model" || o.category === "thought_level");
+  // The model is everyone's to pick; how deep it thinks is a setting for experts.
+  const shown = live.config.filter((o) => o.category === "model" || (expert && o.category === "thought_level"));
   async function change(o: ConfigOption, value: string | boolean) {
     setBusyId(o.id);
     const r = await api.request("chats.config", { id, body: { configId: o.id, value } }).catch(() => null);
@@ -35,30 +36,29 @@ export function AgentStatus({ id, live }: { id: string; live: ReturnType<typeof 
           </Tag>
         </span>
       )}
-      {expert &&
-        shown.map((o) =>
-          o.type === "select" ? (
-            <Select
-              key={o.id}
-              className="h-7 w-auto max-w-[22ch] rounded-full border-transparent bg-transparent px-2 pr-6 text-xs text-fg-2 shadow-none hover:bg-surface-2"
-              value={o.value}
-              disabled={busyId === o.id}
-              title={o.description ?? o.name}
-              aria-label={o.name}
-              onChange={(e) => change(o, e.target.value)}
-            >
-              {o.choices.map((c) => (
-                <option key={c.value} value={c.value} title={c.description}>
-                  {c.group ? `${c.group} · ` : ""}{c.name}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <label key={o.id} className="inline-flex cursor-pointer items-center gap-1 text-xs text-fg-2" title={o.description ?? o.name}>
-              <input type="checkbox" className="accent-accent" checked={o.value} disabled={busyId === o.id} onChange={(e) => change(o, e.target.checked)} /> {o.name}
-            </label>
-          )
-        )}
+      {shown.map((o) =>
+        o.type === "select" ? (
+          <Select
+            key={o.id}
+            className="h-7 w-auto max-w-[22ch] rounded-full border-transparent bg-transparent px-2 pr-6 text-xs text-fg-2 shadow-none hover:bg-surface-2"
+            value={o.value}
+            disabled={busyId === o.id}
+            title={o.description ?? o.name}
+            aria-label={o.name}
+            onChange={(e) => change(o, e.target.value)}
+          >
+            {o.choices.map((c) => (
+              <option key={c.value} value={c.value} title={c.description}>
+                {c.group ? `${c.group} · ` : ""}{c.name}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <label key={o.id} className="inline-flex cursor-pointer items-center gap-1 text-xs text-fg-2" title={o.description ?? o.name}>
+            <input type="checkbox" className="accent-accent" checked={o.value} disabled={busyId === o.id} onChange={(e) => change(o, e.target.checked)} /> {o.name}
+          </label>
+        )
+      )}
     </>
   );
 }

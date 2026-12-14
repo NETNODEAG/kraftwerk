@@ -112,11 +112,12 @@ export function ChatThread({
   if (!meta) return <EmptyState>loading…</EmptyState>;
 
   // The chat names itself in its tab, and the tab's dot says whether it works or waits: no header of
-  // its own. Expert detail keeps a quiet line here.
+  // its own. Expert detail keeps a quiet line here; the model to pick is there for everyone.
   const signedOut = live.auth?.kind === "none";
+  const models = live.config.some((o) => o.category === "model");
   const noFork = meta.agent === "codex" || meta.agent === "antigravity";
   // What the chat runs on and with (fork, harness, context use, model, thinking, scope, folder): the bottom line of the input box, not a row above the conversation.
-  const details = (expert || signedOut) && (
+  const details = (expert || signedOut || models) && (
     <>
         {expert && meta.agent !== "pi" && meta.sessions?.main && (
           <Button

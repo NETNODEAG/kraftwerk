@@ -130,6 +130,27 @@ test.describe("general chats landing", () => {
     await expect(card.getByRole("combobox", { name: "model" })).toHaveValue("");
   });
 
+  test("a chat's model can be switched without expert mode; its context use stays expert's", async ({ page, request }) => {
+    await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
+    const id = ((await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "kraftwerk" } } })).json()) as { id: string }).id;
+    ids.push(id);
+    await page.goto(`/#/agents/chats/${id}`);
+    const chat = page.getByRole("region", { name: "Conversation" });
+    const box = chat.getByRole("textbox").last();
+    await box.fill("which model are you on?");
+    await box.press("Enter");
+    await expect(chat.getByText("model: fast")).toBeVisible();
+    // The agent announces its models once its session is up: the choice is in the composer's bottom line.
+    const model = page.getByRole("combobox", { name: "Model" });
+    await expect(model).toHaveValue("fast");
+    await model.selectOption("smart");
+    await expect(model).toHaveValue("smart");
+    await box.fill("which model now?");
+    await box.press("Enter");
+    await expect(chat.getByText("model: smart")).toBeVisible();
+    await expect(page.getByText(/% ctx/)).toHaveCount(0);
+  });
+
   test("project chats are listed too and open in their project", async ({ page, request }) => {
     const PROJECT = "chats-probe";
     expect((await request.put("/api/settings", { data: { projects: { enabled: true } } })).ok()).toBeTruthy();
