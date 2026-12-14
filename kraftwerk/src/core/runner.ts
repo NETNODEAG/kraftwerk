@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, openSync, closeSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { workspaceRoot } from "./context.js";
@@ -19,17 +19,17 @@ import { workspaceEnv } from "./env.js";
  * kraftwerk/src/runner/docker.ts).
  */
 
-export function dockerStatus(): { available: boolean; image: boolean } {
-  const daemon = spawnSync("docker", ["version", "--format", "ok"], {
-    stdio: "ignore",
-    timeout: 8000,
+/** Whether `docker <args>` exits 0 within `timeout` ms. Never blocks: a server asks this while it serves every workspace and streams every chat. */
+const dockerOk = (args: string[], timeout = 8000): Promise<boolean> =>
+  new Promise((resolve) => {
+    const child = spawn("docker", args, { stdio: "ignore", timeout, env: workspaceEnv() });
+    child.on("error", () => resolve(false));
+    child.on("close", (code) => resolve(code === 0));
   });
-  if (daemon.status !== 0) return { available: false, image: false };
-  const image = spawnSync("docker", ["image", "inspect", "kraftwerk-runner"], {
-    stdio: "ignore",
-    timeout: 8000,
-  });
-  return { available: true, image: image.status === 0 };
+
+export async function dockerStatus(): Promise<{ available: boolean; image: boolean }> {
+  if (!(await dockerOk(["version", "--format", "ok"]))) return { available: false, image: false };
+  return { available: true, image: await dockerOk(["image", "inspect", "kraftwerk-runner"]) };
 }
 
 /** Launchers this inspector started and that have not exited yet, by run id. */
@@ -48,14 +48,14 @@ export function runArgs(runId: string, opts: { workflowName: string; request: st
   return args;
 }
 
-export function triggerRun(opts: {
+export async function triggerRun(opts: {
   workflowName: string;
   request: string;
   sandbox: boolean;
   ssh: boolean;
-}): { runId: string } {
+}): Promise<{ runId: string }> {
   if (opts.sandbox) {
-    const docker = dockerStatus();
+    const docker = await dockerStatus();
     if (!docker.available) throw new Error("Docker daemon not reachable — start Docker first.");
     if (!docker.image) throw new Error('Image "kraftwerk-runner" missing — run `kraftwerk runner build`.');
   }
@@ -110,7 +110,7 @@ export function triggerRun(opts: {
   return { runId };
 }
 
-export function stopRun(runId: string): boolean {
+export async function stopRun(runId: string): Promise<boolean> {
   if (!RUN_ID_RE.test(runId)) return false;
   // A local run this inspector launched: the launcher is detached into its
   // own process group, so the negative pid ends npx and the framework under it.
@@ -124,7 +124,5 @@ export function stopRun(runId: string): boolean {
     }
   }
   // Sandboxed runs run in container kw-<runId>; docker stop ends them.
-  return (
-    spawnSync("docker", ["stop", `kw-${runId}`], { stdio: "ignore", timeout: 30_000 }).status === 0
-  );
+  return dockerOk(["stop", `kw-${runId}`], 30_000);
 }

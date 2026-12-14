@@ -72,7 +72,7 @@ export const runRoutes = [
     const request = body.request.trim();
     if (!request && wf.usesRequest) fail(400, "this workflow needs a request");
     try {
-      return { runId: triggerRun({ workflowName: wf.name, request, sandbox: body.sandbox, ssh: body.ssh }).runId };
+      return { runId: (await triggerRun({ workflowName: wf.name, request, sandbox: body.sandbox, ssh: body.ssh })).runId };
     } catch (err) {
       throw new ApiError(503, (err as Error).message);
     }
@@ -165,7 +165,7 @@ export const runRoutes = [
     return r.ok ? r.answer : fail(r.status, r.error);
   }),
   route({ name: "runs.stop", method: "POST", path: "/api/runs/:id/stop", summary: "stop a running run" }, async (c) =>
-    stopRun(c.params.id) ? { stopped: true } : fail(404, "nothing to stop: no launcher of this inspector and no sandbox container for this run"),
+    (await stopRun(c.params.id)) ? { stopped: true } : fail(404, "nothing to stop: no launcher of this inspector and no sandbox container for this run"),
   ),
   route({ name: "runs.delete", method: "DELETE", path: "/api/runs/:id", summary: "delete a run; refused while it is live" }, async (c) => {
     const outcome = await validRun(deleteRun(c.params.id));
