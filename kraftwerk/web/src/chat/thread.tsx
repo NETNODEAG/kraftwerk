@@ -250,6 +250,14 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       );
     case "failure":
       return <FailureCard b={b} chatId={chatId} />;
+    case "switch":
+      return (
+        <div className="flex items-center gap-2 self-stretch text-2xs text-fg-2" title={`the chat went on with ${b.agent} instead of ${b.from}`}>
+          <span className="h-px flex-1 bg-line" />
+          <Icon name="swap_horiz" className="ms-sm" /> now on {b.agent} · it reads the conversation so far
+          <span className="h-px flex-1 bg-line" />
+        </div>
+      );
   }
 }
 

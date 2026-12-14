@@ -247,6 +247,8 @@ export type ChatEvent =
     }
   | { type: "permission_resolved"; requestId: string; optionId: string | null }
   | { type: "turn_end"; stopReason: string }
+  /** The chat goes on with another harness from here (chats.setAgent); it read the conversation so far. */
+  | { type: "agent_switched"; agent: ChatAgentId; from: ChatAgentId }
   | { type: "error"; message: string };
 
 export type StoredChatEvent = ChatEvent & { seq: number; ts: string };

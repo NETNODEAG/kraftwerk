@@ -44,6 +44,11 @@ agent({ name: "fake-acp-agent" })
     if (/(handed to you|created for you|moved to \S+ for you) by /.test(text)) {
       // A board woke this agent for a task (core/board-wake.ts): acknowledge, ask nothing.
       said = `on it: ${/Task (\S+) \(/.exec(text)?.[1] ?? "?"}`;
+    } else if (/what did we talk about/i.test(text)) {
+      // The earlier turns a fresh session in an ongoing chat is handed (core/chat/context.ts conversationContext): their first message.
+      said = `earlier: ${/<conversation>\n(?:\(.*\)\n\n)?Person: ([^\n]*)/.exec(text)?.[1] ?? "none"}`;
+    } else if (/remember the word /i.test(text)) {
+      said = "noted";
     } else if (/who am i/i.test(text)) {
       // The identity the process was handed (chat/backend.ts identityEnv) and whether a task block briefed it (core/boards.ts).
       said = `agent: ${process.env.KRAFTWERK_AGENT ?? ""}|${process.env.KRAFTWERK_ACTOR ?? ""}|${/## Your task: /.test(text) ? "task" : "no-task"}`;

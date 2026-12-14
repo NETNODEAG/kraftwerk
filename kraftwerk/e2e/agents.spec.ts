@@ -151,6 +151,30 @@ test.describe("general chats landing", () => {
     await expect(page.getByText(/% ctx/)).toHaveCount(0);
   });
 
+  test("a started chat goes on with another agent, which reads the conversation so far", async ({ page, request }) => {
+    await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
+    const id = ((await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "kraftwerk" } } })).json()) as { id: string }).id;
+    ids.push(id);
+    await page.goto(`/#/agents/chats/${id}`);
+    const chat = page.getByRole("region", { name: "Conversation" });
+    const box = chat.getByRole("textbox").last();
+    await box.fill("remember the word pelican");
+    await box.press("Enter");
+    await expect(chat.getByText("noted", { exact: true })).toBeVisible();
+    // Every harness, in the composer's bottom line, without expert mode.
+    const agent = page.getByRole("combobox", { name: "Agent" });
+    await expect(agent).toHaveValue("claude");
+    await expect(agent.locator("option")).toHaveText(["claude", "codex", "antigravity", "pi"]);
+    await agent.selectOption("codex");
+    await expect(chat.getByText("now on codex")).toBeVisible();
+    await expect(agent).toHaveValue("codex");
+    // The new agent's models are there before it answers.
+    await expect(page.getByRole("combobox", { name: "Model" })).toBeVisible();
+    await box.fill("what did we talk about?");
+    await box.press("Enter");
+    await expect(chat.getByText("earlier: remember the word pelican")).toBeVisible();
+  });
+
   test("project chats are listed too and open in their project", async ({ page, request }) => {
     const PROJECT = "chats-probe";
     expect((await request.put("/api/settings", { data: { projects: { enabled: true } } })).ok()).toBeTruthy();

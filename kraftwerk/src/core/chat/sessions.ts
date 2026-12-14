@@ -11,7 +11,7 @@ import { moveToTrash } from "../trash.js";
 import { removeSessionTemp } from "../temp.js";
 import { attachmentPath, copyChatFiles, listChatMetas, newChatId, readMetaAt, safeChatDir, writeMeta } from "./store.js";
 import { watchTurn } from "./things.js";
-import { expandSkillInvocation, scopeContext } from "./context.js";
+import { conversationContext, expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
 import { MAIN, chatLabel, chatStates, dropBackend, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, newState, ownerLabel, routineRef, titleFromMessage } from "./state.js";
 import { currentPerson } from "../person.js";
@@ -231,7 +231,10 @@ export async function postMessage(
         changed();
       }
       const backend = await ensureBackend(state);
-      const context = seat.needsContext ? await scopeContext(state.meta) : "";
+      // A fresh session in a chat that had turns before (another harness, a reset, pi after a restart) reads them too.
+      const context = seat.needsContext
+        ? [await scopeContext(state.meta), conversationContext(state.events.filter((e) => e.seq < turnStart))].filter(Boolean).join("\n\n")
+        : "";
       seat.needsContext = false;
       const promptText = context ? `<context>\n${context}\n</context>\n\n${body}` : body;
       const { stopReason, failure } = await backend.prompt(promptText, promptFiles(id, attachments));
@@ -379,6 +382,35 @@ export async function resetSession(id: string): Promise<{ error?: string; status
   state.meta.updatedAt = new Date().toISOString();
   await writeMeta(state.meta);
   emit(state, { type: "error", message: "session reset — the next message starts a fresh one, with the conversation so far as context" });
+  return { meta: state.meta };
+}
+
+/**
+ * Go on with another harness (claude, codex, pi, antigravity) in the same
+ * chat. The old agent's process and session are dropped; the new one starts
+ * fresh with the conversation so far as context (`conversationContext`).
+ * The thread marks where it took over, and the settings it offers replace
+ * the old agent's, so a model can be picked before the next message.
+ * Refused while a turn runs.
+ */
+export async function switchChatAgent(id: string, agent: ChatAgentId): Promise<{ error?: string; status?: number; meta?: ChatMeta }> {
+  const state = await loadState(id);
+  if (!state) return { error: "not found", status: 404 };
+  const from = state.meta.agent;
+  if (agent === from) return { meta: state.meta };
+  if (isBusy(state)) return { error: "agent is still working — wait for the turn to finish", status: 409 };
+  dropBackend(state);
+  state.meta.agent = agent;
+  delete state.meta.sessions;
+  delete state.meta.pendingConfig;
+  state.seat.needsContext = true;
+  state.meta.updatedAt = new Date().toISOString();
+  await writeMeta(state.meta);
+  emit(state, { type: "agent_switched", agent, from });
+  // What the new agent offers (cached per workspace); none if it cannot be asked, so the old agent's models are gone either way.
+  const options = await startOptionsFor(agent).catch(() => []);
+  if (state.meta.agent === agent) emit(state, { type: "config", options });
+  changed();
   return { meta: state.meta };
 }
 

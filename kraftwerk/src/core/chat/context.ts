@@ -11,7 +11,7 @@ import { entitiesContext } from "../entities.js";
 import { boardsContext, taskContext } from "../boards.js";
 import { presentationsContext } from "../presentations/index.js";
 import { unattendedTimeoutLabel } from "./permissions.js";
-import type { ChatAgentId, ChatMeta, ChatScope } from "./types.js";
+import type { ChatAgentId, ChatMeta, ChatScope, StoredChatEvent } from "./types.js";
 import { JOURNAL_FILE, journalExcerpt, readJournal } from "../journal.js";
 import { filesSummary } from "../files.js";
 import { sessionTemp, tempContext } from "../temp.js";
@@ -467,4 +467,47 @@ export async function scopeContext(meta: ChatMeta): Promise<string> {
   // "Work on this" from a task page: the chat is tagged with the task (meta.task) and reads it like the agent's own task session would.
   const task = meta.task && !(scope.kind === "agent" && scope.task === meta.task) ? await taskContext(meta.task).catch(() => "") : "";
   return [base, boards, task, decks, repos, entities, vibe, temp ? tempContext(temp.abs) : "", RENDERING_BLOCK, skillsBlock(skills)].filter(Boolean).join("\n\n");
+}
+
+/* ---------- the conversation so far ---------- */
+
+/** How much of an earlier conversation a fresh session reads: the newest part, about 15k tokens. */
+const CONVERSATION_BUDGET = 60_000;
+
+/**
+ * The thread so far, for an agent that joins it without a session of its
+ * own: after a switch to another harness (chats.setAgent), a session reset,
+ * or pi, which keeps none across a restart. The person's messages and the
+ * main agent's answers, oldest first; thoughts, tool calls and subagents are
+ * left out, and a long thread keeps its newest part. Empty for a chat
+ * without earlier turns.
+ */
+export function conversationContext(events: StoredChatEvent[]): string {
+  const turns: Array<{ who: "person" | "agent"; text: string }> = [];
+  for (const e of events) {
+    if (e.type === "user_message") turns.push({ who: "person", text: e.text + (e.attachments?.length ? `\n(attached: ${e.attachments.map((a) => a.name).join(", ")})` : "") });
+    else if (e.type === "text" && !e.subagent) {
+      const last = turns[turns.length - 1];
+      if (last?.who === "agent") last.text += e.text;
+      else turns.push({ who: "agent", text: e.text });
+    } else if (e.type === "agent_switched") turns.push({ who: "agent", text: `(the chat moved from ${e.from} to ${e.agent} here)` });
+  }
+  if (!turns.some((t) => t.who === "person")) return "";
+  const lines = turns.map((t) => `${t.who === "person" ? "Person" : "Agent"}: ${t.text.trim()}`);
+  let kept = 0;
+  let size = 0;
+  for (let i = lines.length - 1; i >= 0 && size + lines[i].length <= CONVERSATION_BUDGET; i--) {
+    size += lines[i].length + 2;
+    kept++;
+  }
+  // One message larger than the whole budget: its end.
+  const shown = kept > 0 ? lines.slice(lines.length - kept) : [`…${lines[lines.length - 1].slice(-CONVERSATION_BUDGET)}`];
+  const left = lines.length - shown.length;
+  const cut = left > 0 ? `(${left} earlier messages left out)\n\n` : "";
+  return (
+    `## This conversation so far\n\n` +
+    `You are joining a chat that was already going on: an earlier session (possibly another agent) answered the messages below, ` +
+    `and you do not remember them on your own. Go on from here; the files it made or changed are in the workspace.\n\n` +
+    `<conversation>\n${cut}${shown.join("\n\n")}\n</conversation>`
+  );
 }

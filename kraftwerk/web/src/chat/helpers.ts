@@ -28,6 +28,14 @@ export function liveState(events: StoredChatEvent[]) {
     else if (e.type === "commands") commands = e.commands;
     else if (e.type === "config") config = e.options;
     else if (e.type === "auth") auth = e;
+    // Another harness took over: what the old one said about itself no longer holds (its settings follow in a config event).
+    else if (e.type === "agent_switched") {
+      plan = null;
+      usage = undefined;
+      commands = [];
+      config = [];
+      auth = undefined;
+    }
   }
   return { plan, usage, commands, config, auth };
 }

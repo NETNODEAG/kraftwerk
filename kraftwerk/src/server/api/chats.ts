@@ -15,6 +15,7 @@ import {
   postMessage,
   renameChat,
   resetSession,
+  switchChatAgent,
   resolvePermission,
   setChatConfig,
   setChatProject,
@@ -255,6 +256,14 @@ export const chatRoutes = [
   route({ name: "chats.fork", method: "POST", path: "/api/chats/:id/fork", summary: "a new chat continuing a copy of this one's session", errors: 400 }, async (c) => metaOf(await forkChat(c.params.id, await chatPersonOf(c.trust)))),
   route({ name: "chats.resetSession", method: "POST", path: "/api/chats/:id/reset-session", summary: "forget the agent's session; the next message starts fresh", errors: 400 }, async (c) =>
     metaOf(await resetSession(c.params.id)),
+  ),
+  route(
+    { name: "chats.setAgent", method: "POST", path: "/api/chats/:id/agent", summary: "go on with another harness {agent}; it reads the conversation so far", errors: 400, body: z.object({ agent: z.string().default("") }) },
+    async (c) => {
+      const { agent } = await c.body<{ agent: string }>();
+      if (!AGENTS.includes(agent)) fail(400, "agent must be claude, codex, pi, or antigravity");
+      return metaOf(await switchChatAgent(c.params.id, agent as ChatAgentId));
+    },
   ),
   // The body is the file itself; x-file-name names it, content-type types it.
   route({ name: "chats.attach", method: "POST", path: "/api/chats/:id/attachments", summary: "upload an attachment for the next message", errors: 400, upload: true }, async (c) => {

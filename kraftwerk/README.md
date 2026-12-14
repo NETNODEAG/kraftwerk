@@ -1555,6 +1555,16 @@ as prose: a card names the category and the action the harness recommends,
 retry, sign in again, or start a fresh session
 (`POST /api/chats/:id/reset-session` forgets the stored session id).
 
+A started chat can go on with another harness: the agent pill in the
+input's bottom line switches between claude, codex, antigravity and pi
+between turns (`POST /api/chats/:id/agent {agent}`). The old agent's
+process and session are dropped, the thread marks where the new one took
+over, and its models can be picked before the next message. A fresh
+session in a chat that had turns before — after a switch, a reset, or pi
+after a restart — reads the conversation so far (the person's messages
+and the agent's answers, the newest ~60k characters) along with its
+context.
+
 The rest of what the adapters announce is in the chat too. The agent's
 plan is a checklist card that updates in place. Its questions (Claude's
 AskUserQuestion, MCP elicitations) are form cards answered in the thread —

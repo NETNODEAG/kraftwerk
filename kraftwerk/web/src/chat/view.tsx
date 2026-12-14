@@ -1,7 +1,7 @@
 /** The chat view: loads a chat, follows its live events, and wires the thread and composer. */
 import { useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ChatMeta, StoredChatEvent } from "../types";
+import type { ChatAgentId, ChatMeta, StoredChatEvent } from "../types";
 import { api, live as socket, useApi } from "../api";
 import { Icon, Link, navigate, setPageTitle, useExpertMode, useFeatures } from "../shared";
 import { announceTouched } from "../about";
@@ -67,6 +67,8 @@ export function ChatThread({
             newest = ev.seq;
             if (ev.type === "touched") announceTouched({ chatId: id, things: ev.things });
           }
+          // Switched to another harness (here or on another device): the chat runs on it from now on, without a session yet.
+          if (ev.type === "agent_switched") setMeta((m) => (m && m.agent !== ev.agent ? { ...m, agent: ev.agent, sessions: undefined } : m));
           setEvents((prev) =>
             prev.some((p) => p.seq === ev.seq) ? prev : [...prev, ev]
           );
@@ -112,12 +114,10 @@ export function ChatThread({
   if (!meta) return <EmptyState>loading…</EmptyState>;
 
   // The chat names itself in its tab, and the tab's dot says whether it works or waits: no header of
-  // its own. Expert detail keeps a quiet line here; the model to pick is there for everyone.
-  const signedOut = live.auth?.kind === "none";
-  const models = live.config.some((o) => o.category === "model");
+  // its own. Expert detail keeps a quiet line here; the agent and model to pick are there for everyone.
   const noFork = meta.agent === "codex" || meta.agent === "antigravity";
   // What the chat runs on and with (fork, harness, context use, model, thinking, scope, folder): the bottom line of the input box, not a row above the conversation.
-  const details = (expert || signedOut || models) && (
+  const details = (
     <>
         {expert && meta.agent !== "pi" && meta.sessions?.main && (
           <Button
@@ -143,8 +143,8 @@ export function ChatThread({
           </Button>
         )}
         {expert && forkNote && <span className="text-2xs text-fg-2">{forkNote}</span>}
-        {/* A phone keeps fork, the status and the model: the rest is detail for a wider screen. */}
-        {expert && <span className="max-[800px]:hidden"><Tag>{meta.agent}</Tag></span>}
+        {/* A phone keeps fork, the agent, the status and the model: the rest is detail for a wider screen. */}
+        <AgentSwitch id={id} agent={meta.agent} busy={busy} onSwitched={setMeta} />
         <AgentStatus id={id} live={live} />
         {expert && meta.scope.kind === "run" && <TagLink href={`/runs/${meta.scope.runId}`}>{meta.scope.runId}</TagLink>}
         {expert && meta.scope.kind === "kraftwerk" && <Tag>kraftwerk-aware</Tag>}
@@ -176,11 +176,44 @@ export function ChatThread({
       {meta.vibeable && !features.vibeables && <VibeOffNote chatId={id} slug={meta.vibeable} onClosed={setMeta} />}
       <SpeakerContext.Provider value={() => mainSpeaker(meta.scope, allAgents, agentName)}>
         <Thread id={id} events={events} busy={busy} />
-        <Composer id={id} busy={busy} scope={meta.scope} footer={details || undefined} commands={live.commands} canSteer={meta.agent !== "pi"} account={live.auth && live.auth.kind !== "none" ? live.auth.email ?? live.auth.label : undefined} />
+        <Composer id={id} busy={busy} scope={meta.scope} footer={details} commands={live.commands} canSteer={meta.agent !== "pi"} account={live.auth && live.auth.kind !== "none" ? live.auth.email ?? live.auth.label : undefined} />
       </SpeakerContext.Provider>
     </div>
     {attachedSlug && vibeSlot && createPortal(<VibePane key={attachedSlug} chatId={id} slug={attachedSlug} agentBusy={busy} onClosed={setMeta} />, vibeSlot)}
     </>
+  );
+}
+
+const HARNESSES: ChatAgentId[] = ["claude", "codex", "antigravity", "pi"];
+
+/**
+ * Which harness the chat runs on, switchable between turns: the next
+ * message starts the picked one fresh, with the conversation so far as
+ * context (chats.setAgent).
+ */
+function AgentSwitch({ id, agent, busy, onSwitched }: { id: string; agent: ChatAgentId; busy: boolean; onSwitched: (meta: ChatMeta) => void }) {
+  const [switching, setSwitching] = useState(false);
+  return (
+    <Select
+      className="h-7 w-auto rounded-full border-transparent bg-transparent px-2 pr-6 text-xs text-fg-2 shadow-none hover:bg-surface-2"
+      value={agent}
+      disabled={busy || switching}
+      aria-label="Agent"
+      title={busy ? "wait for the turn to finish to switch the agent" : "Go on with another agent: it starts fresh and reads the conversation so far"}
+      onChange={async (e) => {
+        setSwitching(true);
+        const r = await api.request("chats.setAgent", { id, body: { agent: e.target.value } }).catch(() => null);
+        setSwitching(false);
+        if (r?.ok) onSwitched(r.data);
+        else alert(r?.error ?? "could not switch the agent");
+      }}
+    >
+      {HARNESSES.map((a) => (
+        <option key={a} value={a}>
+          {a}
+        </option>
+      ))}
+    </Select>
   );
 }
 

@@ -142,6 +142,7 @@ const ROUTES = [
   "POST /api/boards/:board/tasks/:task/move tasks.move",
   "POST /api/boards/default boards.ensure",
   "POST /api/chats chats.create",
+  "POST /api/chats/:id/agent chats.setAgent",
   "POST /api/chats/:id/attachments chats.attach",
   "POST /api/chats/:id/cancel chats.cancel",
   "POST /api/chats/:id/config chats.config",

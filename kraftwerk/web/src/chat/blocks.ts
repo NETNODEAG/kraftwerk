@@ -29,6 +29,8 @@ export type Block =
       key: string;
     }
   | { kind: "error"; text: string; key: string }
+  /** The chat went on with another harness from here. */
+  | { kind: "switch"; agent: string; from: string; key: string }
   /** A session failure the harness reported; `resolved` once a later turn ended, `retryText` is the message to send again. */
   | { kind: "failure"; failure: SessionFailure; resolved: boolean; retryText?: string; key: string }
   /** The agent's plan, updated in place; `removed` once the agent dropped it. */
@@ -155,6 +157,12 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
       }
       case "error":
         blocks.push({ kind: "error", text: ev.message, key: `e${ev.seq}` });
+        break;
+      case "agent_switched":
+        // The old agent's plan card ends here; the new one starts its own.
+        if (plan) plan.removed = true;
+        plan = undefined;
+        root.push({ kind: "switch", agent: ev.agent, from: ev.from, key: `e${ev.seq}` });
         break;
       case "failure": {
         const { type: _t, seq: _s, ts: _ts, ...failure } = ev;
