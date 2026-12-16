@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { agents } from "./nav.js";
 
 /**
  * The page talks to the server over one socket: the rail's lists arrive as
@@ -10,15 +11,15 @@ test.describe("socket", () => {
     await request.delete("/api/agents/sock-new");
   });
 
-  test("the rail is fed over /api/ws and shows an agent created elsewhere at once", async ({ page, request }) => {
+  test("the agents are fed over /api/ws and shows an agent created elsewhere at once", async ({ page, request }) => {
     const opened = page.waitForEvent("websocket", (ws) => ws.url().endsWith("/api/ws"));
     await page.goto("/#/agents/chats");
     const ws = await opened;
     await ws.waitForEvent("framereceived", (f) => String(f.payload).includes('"watch"'));
-    await expect(page.locator(".rail [aria-label='Agents']")).toBeVisible();
+    await expect((await agents(page)).locator("[aria-label='Agents']")).toBeVisible();
 
     expect((await request.put("/api/agents/sock-new", { data: { name: "Socket Newcomer", harness: "claude" } })).ok()).toBeTruthy();
-    // The rail's agent list polls every 15 s; the push makes it near-instant.
-    await expect(page.locator(".rail [aria-label='Agents'] a", { hasText: "Socket Newcomer" })).toBeVisible({ timeout: 3000 });
+    // The agents' list polls every 15 s; the push makes it near-instant.
+    await expect(page.locator(".places-view [aria-label='Agents'] a", { hasText: "Socket Newcomer" })).toBeVisible({ timeout: 3000 });
   });
 });

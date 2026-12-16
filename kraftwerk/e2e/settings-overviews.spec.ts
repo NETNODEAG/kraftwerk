@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { projects } from "./nav.js";
 
 /**
  * The admin overviews under the settings: every agent (#/settings/agents),
@@ -81,8 +82,8 @@ test.describe("settings overviews", () => {
       await page.getByRole("textbox", { name: "filter knowledge" }).fill("overview");
       await bundle.getByRole("link", { name: /overview-notes/ }).click();
       await expect(page).toHaveURL(/#\/knowledge\/overview-notes$/);
-      // The bundle's own page is its focus mode: the focus bar above it, not the settings navigation.
-      await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("overview-notes");
+      // The bundle's own page is it at full width: its bar above it, not the settings navigation.
+      await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("overview-notes");
       await expect(nav).toHaveCount(0);
 
       await page.goto("/#/settings/knowledge");
@@ -108,20 +109,19 @@ test.describe("settings overviews", () => {
       await expect(row).toContainText("be listed");
       await expect(row.getByRole("combobox", { name: "status of Overview Owl" })).toHaveValue("active");
 
-      // Archived: off the rail (back on Home, where the rail shows), still listed here.
+      // Archived: off the places (back on Home, under its name), still listed here.
       await row.getByRole("button", { name: "archive" }).click();
       await expect(row.getByRole("combobox", { name: "status of Overview Owl" })).toHaveValue("archived");
       expect(((await (await request.get("/api/projects/overview-owl")).json()) as { status: string }).status).toBe("archived");
       await page.goto("/#/");
-      await expect(page.locator(".rail")).toBeVisible();
-      await expect(page.locator(".rail [data-project='overview-owl']")).toHaveCount(0);
+      await expect((await projects(page)).locator("[data-project='overview-owl']")).toHaveCount(0);
 
-      // Active again through the status select: back in the rail.
+      // Active again through the status select: back among the projects.
       await page.goto("/#/settings/projects");
       await page.locator(".projects-admin tr[data-project='overview-owl']").getByRole("combobox", { name: "status of Overview Owl" }).selectOption("active");
       await expect(page.locator(".projects-admin tr[data-project='overview-owl']").getByRole("button", { name: "archive" })).toBeVisible();
       await page.goto("/#/");
-      await expect(page.locator(".rail [data-project='overview-owl']")).toBeVisible();
+      await expect((await projects(page)).locator("[data-project='overview-owl']")).toBeVisible();
     } finally {
       await request.delete("/api/projects/overview-owl");
       if (!before.config.projects?.enabled) await request.put("/api/settings", { data: { projects: { enabled: false } } });

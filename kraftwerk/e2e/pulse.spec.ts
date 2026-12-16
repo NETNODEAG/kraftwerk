@@ -46,7 +46,15 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(k).toHaveAttribute("href", "#/workspaces");
     const more = page.locator(".topbar .pulse-more");
 
-    // The workspace's name is in the middle of the bar; the quiet default chips are icons until the bar is very wide.
+    // The space says which one it is at the head of the sidebar, under the K, not in the bar beside it: the bar's
+    // middle is empty there. A page with no sidebar beside it (the settings) names the space in the middle of the
+    // bar instead, as the way back Home. The quiet default chips are icons until the bar is very wide.
+    await expect(page.locator(".place-name")).toContainText("fixture");
+    await expect(page.locator(".topbar-place")).toHaveText("");
+    expect((await page.locator(".place-name").boundingBox())!.y).toBeGreaterThan((await k.boundingBox())!.y + (await k.boundingBox())!.height);
+    await page.goto("/#/settings");
+    await expect(page.locator(".topbar-place .space-home")).toHaveAttribute("href", "#/");
+    await expect(page.locator(".topbar-place")).toContainText("fixture");
     const off = () =>
       page.evaluate(() => {
         const bar = document.querySelector("header.topbar")!.getBoundingClientRect();
@@ -60,6 +68,7 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(runsOn).toBeVisible();
     expect(await off()).toBeLessThanOrEqual(2);
     await page.setViewportSize({ width: 1728, height: 900 });
+    await page.goto("/#/");
 
     // Nothing at work: the panel says so, and holds the expert switch, which is no longer in the bar.
     await expect(page.locator(".expert-toggle")).toHaveCount(0);
@@ -84,8 +93,10 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(panel).toContainText("At work · 1");
     const row = panel.getByRole("link", { name: /pulse-probe/ });
     await expect(row.locator(".kw-signal")).toHaveAttribute("data-glyph", "runs");
+    // The run opens where every thing opens: in the workpane, as its row of the list would.
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`#/runs/${ids[0]}`));
+    await expect(page).toHaveURL(new RegExp(`#/\\?open=runs%3A${ids[0]}$`));
+    await expect(page.getByRole("complementary", { name: "Preview" })).toHaveAttribute("data-open", `runs:${ids[0]}`);
     await expect(panel).toHaveCount(0);
 
     // It ends: a check for a moment, then the K at rest.

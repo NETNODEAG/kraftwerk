@@ -73,6 +73,11 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : `on ${dayOf(at)}`);
 /** A day as a stage of the task's way names it: "6 Dec". */
 const dayOf = (at: number): string => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+/** What a chat that is to work on a task is told first: which task, and how to read it; then what the user added. */
+const workText = (t: { number: number; title: string; slug: string }, at: BoardAt, extra = ""): string => {
+  const show = `npx kraftwerk tasks show ${t.number}${at.project ? ` --project ${at.project}` : ""} --board ${at.board}`;
+  return `Work on task ${t.number} ${t.title} (task:${t.slug} on board ${at.board}): read it with \`${show}\`${extra ? `\n\n${extra}` : ""}`;
+};
 /** The first finished column — the same rule as the server's. */
 const doneColumn = (columns: Column[]): Column | undefined => columns.find((c) => c.done);
 
@@ -82,13 +87,13 @@ const doneColumn = (columns: Column[]): Column | undefined => columns.find((c) =
 type Over = { status: string; before: string | null };
 
 /**
- * A board as a place: its columns where the list and the chat are, and the task that is open on it (`task`,
+ * A board in the workpane: its columns where the chat is, and the task that is open on it (`task`,
  * the last part of the address) in a panel beside them — the board stays, a task never replaces it. With a task
  * open J and K (and the arrows, while the panel is not what is used) go down and up its column, so a column is
- * read through without going back to the board; Escape closes the task. `lead` is what folds the lists away
- * (the shell's buttons): a board has no title row above it, its head is the row.
+ * read through without going back to the board; Escape closes the task. The sidebar stays beside it, under the
+ * place's name (the shell's title row).
  */
-export function BoardPlace({ project, board, task, lead }: BoardUp & { lead?: ReactNode }) {
+export function BoardPlace({ project, board, task }: BoardUp) {
   const at: BoardAt = { project, board };
   const query = queryOf(project);
   const data = useApi("boards.get", { board, query }, { interval: 5000 });
@@ -268,7 +273,6 @@ export function BoardPlace({ project, board, task, lead }: BoardUp & { lead?: Re
     return (
       <section className="col-board" aria-label="Board">
         <div className="board-main">
-          <div className="flex flex-none items-center gap-2">{lead}</div>
           <Loading />
         </div>
       </section>
@@ -278,7 +282,6 @@ export function BoardPlace({ project, board, task, lead }: BoardUp & { lead?: Re
     <section className="col-board" aria-label={`Board ${data.title}`} data-board={board}>
     <div className="board-main">
       <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2">
-        {lead}
         <Icon name="view_kanban" className="text-[26px] text-fg-2" />
         <Title>{data.title}</Title>
         <Tag title="tasks on the board">{data.tasks} {data.tasks === 1 ? "task" : "tasks"}</Tag>
@@ -483,7 +486,7 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
 const assigneeLabel = (a: string): string => (a.startsWith("human:") ? a.slice("human:".length) : a);
 
 /** One card of the board: the title (a link to the task), its number, who (always: an unassigned task says so), when, files, tags and the last line of its log. */
-function TaskCard({ at, task: t, agent, dragging, current, ...drag }: { at: BoardAt; task: TaskSummary; agent?: { name: string; emoji: string }; dragging: boolean; /** Open in the panel beside the board. */ current?: boolean } & Record<string, unknown>) {
+function TaskCard({ at, task: t, agent, dragging, current, actions, ...drag }: { at: BoardAt; task: TaskSummary; agent?: { name: string; emoji: string }; dragging: boolean; /** Open in the panel beside the board. */ current?: boolean; /** What can be done with it right here (the project's home). */ actions?: ReactNode } & Record<string, unknown>) {
   const overdue = !!t.due && t.due.slice(0, 10) < today();
   return (
     <article
@@ -534,6 +537,7 @@ function TaskCard({ at, task: t, agent, dragging, current, ...drag }: { at: Boar
           {t.lastLog}
         </div>
       )}
+      {actions && <div className="task-actions flex flex-wrap items-center gap-1 pt-0.5">{actions}</div>}
     </article>
   );
 }
@@ -780,7 +784,6 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
     if (!detail || busy) return;
     setBusy(true);
     setError("");
-    const show = `npx kraftwerk tasks show ${detail.number}${project ? ` --project ${project}` : ""} --board ${board}`;
     const extra = ask.trim();
     // Tagged with the task: the chat gets the task block in its context and shows up in the task's sessions.
     const r = await startChat({
@@ -788,7 +791,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
       project,
       scope: who ? undefined : project ? undefined : { kind: "general" },
       task: detail.ref,
-      text: `Work on task ${detail.number} ${detail.title} (task:${detail.slug} on board ${board}): read it with \`${show}\`${extra ? `\n\n${extra}` : ""}`,
+      text: workText(detail, at, extra),
       files,
     });
     if ("error" in r) {
@@ -1858,6 +1861,206 @@ export function BoardGlance({ project, board }: BoardAt) {
                   {tasks.length - max} more
                 </Link>
               )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- a project's boards on its home ---------- */
+
+/** A column of a board on a project's home shows this many cards; a finished one this many titles. */
+const HOME_CARDS = 6;
+const HOME_DONE = 5;
+
+/**
+ * The boards of a project on its home, under the composer: its own, and the workspace boards linked to it. Each
+ * is the board itself, to act on without going there (Lukas, 2026-12-16): its columns with their cards, a card
+ * dragged from one to the next, and on every card the one thing that moves it on — approve what waits for your
+ * review, start an agent on what nobody works on, open the chat of what is worked on — and the step to the next
+ * column. A task is added in the first column, or with all its fields from the head. The card's title opens the
+ * task on its board. What is finished needs nothing: its column is a narrow list of titles, and still takes a drop.
+ */
+export function ProjectBoards({ slug }: { slug: string }) {
+  const features = useFeatures();
+  const list = useApi("boards.list", features.boards ? { query: { all: "1" } } : null, { interval: 30_000 });
+  const mine = (list?.boards ?? []).filter((b) => b.project === slug || (!b.project && !b.cloud && b.projects?.includes(slug)));
+  if (mine.length === 0) return null;
+  return (
+    <>
+      {mine.map((b) => (
+        <HomeBoard key={`${b.project ?? ""}/${b.board}`} at={{ project: b.project, board: b.board }} home={slug} />
+      ))}
+    </>
+  );
+}
+
+function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this is: a chat started here is filed in it. */ home: string }) {
+  const query = queryOf(at.project);
+  const data = useApi("boards.get", { board: at.board, query }, { interval: 5000 });
+  const agents = useApi("agents.list", {}, { interval: 60_000 })?.agents ?? [];
+  const chats = useApi("chats.list", {}, { interval: 15_000 })?.chats ?? [];
+  const open = useOpen();
+  // The server's items, with a move shown at once; the next push takes over.
+  const [local, setLocal] = useState<TaskSummary[] | null>(null);
+  const serverKey = JSON.stringify(data?.items ?? null);
+  useEffect(() => setLocal(null), [serverKey]);
+  const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  if (!data) return null;
+  const items = local ?? data.items;
+  const columns = data.columns;
+  const done = doneColumn(columns);
+  const who = (a?: string) => (a ? agents.find((x) => x.slug === a) : undefined);
+  /** The chat that works on a task, the one active last. */
+  const chatOf = (t: TaskSummary) => chats.find((c) => (c.task ?? (c.scope.kind === "agent" ? c.scope.task : undefined)) === t.ref);
+  const chatHref = (c: (typeof chats)[number]): string =>
+    c.scope.kind === "project" ? `/projects/${enc(c.scope.slug)}/chat/${c.id}` : c.scope.kind === "agent" ? `/agents/${enc(c.scope.slug)}/chat/${c.id}` : `/agents/chats/${c.id}`;
+
+  const move = async (t: TaskSummary, status: string) => {
+    if (!status || t.status === status) return;
+    // At the end of its new column, as the server puts it.
+    setLocal(items.map((x) => (x.slug === t.slug ? { ...x, status, order: Number.MAX_SAFE_INTEGER } : x)));
+    setError("");
+    const r = await api.request("tasks.move", { board: at.board, task: t.slug, query, body: { status } });
+    if (!r.ok) {
+      setError(failure(r));
+      setLocal(null);
+    }
+  };
+  /** A chat that works on the task, in this project: with the agent the task is assigned to, else the project's assistant. */
+  const start = async (t: TaskSummary) => {
+    if (busy) return;
+    setBusy(t.slug);
+    setError("");
+    const r = await startChat({ who: who(t.assignee)?.slug, project: home, task: t.ref, text: workText(t, at) });
+    setBusy(null);
+    if ("error" in r) return setError(r.error);
+    open(r.href);
+  };
+
+  const n = data.tasks;
+  return (
+    // project-board: the tests act on a project's board on its home by it.
+    <section className="project-board flex flex-col gap-2" aria-label={`board ${data.title}`} data-board={at.board}>
+      {adding && <NewTaskModal at={at} columns={columns} agents={agents} onClose={() => setAdding(false)} />}
+      <header className="flex flex-wrap items-center gap-2 px-3">
+        <Link href={boardHref(at)} className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg-2 no-underline hover:text-fg" title="the board: its columns, with room">
+          <Icon name="view_kanban" className="ms-sm" />
+          <span className="truncate">{data.title}</span>
+        </Link>
+        <Badge n={data.review} title="waiting for your review" />
+        <span className="text-xs tabular-nums text-fg-2">{n === 0 ? "empty" : `${n} task${n === 1 ? "" : "s"}`}</span>
+        <span className="flex-1" />
+        <Button size="sm" variant="quiet" icon="add" onClick={() => setAdding(true)}>
+          new task
+        </Button>
+        <Button size="sm" variant="quiet" icon="open_in_full" href={boardHref(at)}>
+          open board
+        </Button>
+      </header>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <div className="flex gap-2 overflow-x-auto px-1 pb-1" aria-label="columns">
+        {columns.map((col, i) => {
+          const tasks = items.filter((t) => t.status === col.slug).sort(byOrder);
+          const max = col.done ? HOME_DONE : HOME_CARDS;
+          // The step on: not out of a review (that is approving it) and not out of what is finished.
+          const next = !col.done && !col.review ? columns[i + 1] : undefined;
+          return (
+            <div
+              key={col.slug}
+              role="group"
+              aria-label={col.label}
+              data-column={col.slug}
+              onDragOver={(e: DragEvent) => {
+                if (!drag) return;
+                e.preventDefault();
+                setOver(col.slug);
+              }}
+              onDragLeave={() => setOver((o) => (o === col.slug ? null : o))}
+              onDrop={(e: DragEvent) => {
+                e.preventDefault();
+                const t = items.find((x) => x.slug === drag);
+                setDrag(null);
+                setOver(null);
+                if (t) void move(t, col.slug);
+              }}
+              className={cn(
+                "flex flex-col gap-1.5 self-start rounded-card bg-surface-2 p-1.5 transition-shadow",
+                col.done ? "w-[136px] flex-none" : "min-w-[176px] flex-1 basis-0",
+                col.review && tasks.length > 0 && "bg-ask-soft",
+                over === col.slug && "ring-2 ring-accent",
+              )}
+            >
+              <div className="flex items-baseline gap-1.5 px-1 pt-0.5">
+                <Eyebrow className={cn("truncate", col.review && tasks.length > 0 && "text-on-ask-soft")}>{col.label}</Eyebrow>
+                <span className="text-2xs tabular-nums text-fg-2">
+                  {tasks.length}
+                  {col.limit !== undefined ? `/${col.limit}` : ""}
+                </span>
+              </div>
+              {col.done &&
+                tasks.slice(0, max).map((t) => (
+                  <Link key={t.slug} href={taskHref(at, t.slug)} data-task={t.slug} title={t.title} className="flex items-center gap-1 rounded-control px-1 py-0.5 text-xs text-fg-2 no-underline hover:bg-surface hover:text-fg">
+                    <Icon name="check" className="ms-sm flex-none text-[13px] text-ok" />
+                    <span className="truncate">{t.title}</span>
+                  </Link>
+                ))}
+              {!col.done && tasks.slice(0, max).map((t) => {
+                const chat = chatOf(t);
+                const agent = who(t.assignee);
+                return (
+                    <TaskCard
+                      key={t.slug}
+                      at={at}
+                      task={t}
+                      agent={agent ? { name: agent.name, emoji: agent.emoji ?? "" } : undefined}
+                      dragging={drag === t.slug}
+                      draggable
+                      onDragStart={(e: DragEvent) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", t.slug);
+                        setDrag(t.slug);
+                      }}
+                      onDragEnd={() => {
+                        setDrag(null);
+                        setOver(null);
+                      }}
+                      actions={
+                          <>
+                            {col.review && done && (
+                              <Button size="sm" variant="primary" icon="check" onClick={() => void move(t, done.slug)} title={`approve: move to ${done.label}`}>
+                                approve
+                              </Button>
+                            )}
+                            {chat ? (
+                              <Button size="sm" icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? "an agent is working on it: open its chat" : "open the chat that works on it"}>
+                                {chat.busy ? "watch" : "open chat"}
+                              </Button>
+                            ) : (
+                              !col.review && (
+                                <Button size="sm" icon="play_arrow" disabled={busy === t.slug} onClick={() => void start(t)} title={`start a chat that works on it, with ${agent ? agent.name : "the project's assistant"}`}>
+                                  start
+                                </Button>
+                              )
+                            )}
+                            {next && <IconButton size="sm" icon="arrow_forward" label={`move to ${next.label}`} className="ml-auto" onClick={() => void move(t, next.slug)} />}
+                          </>
+                      }
+                    />
+                );
+              })}
+              {tasks.length > max && (
+                <Link href={boardHref(at)} className="px-1 text-2xs text-fg-2 no-underline hover:text-fg">
+                  {tasks.length - max} more
+                </Link>
+              )}
+              {i === 0 && <AddTask at={at} status={col.slug} onError={setError} />}
             </div>
           );
         })}

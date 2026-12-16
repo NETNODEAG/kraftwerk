@@ -1,27 +1,32 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useApi } from "./api";
 import { Icon, focusOf, navigate } from "./shared";
 import { parsePlace } from "./place";
 import { VIBE_VIEW, openOf } from "./about";
 import { chatHref } from "./dashboard";
 import { FOCUS_TOOLS, useFocusShown } from "./focus-page";
-import { Button, Kbd } from "./ui";
+import { Button, IconButton } from "./ui";
 
 const enc = encodeURIComponent;
 
 /**
- * Focus mode, named: the bar above a page that gives one thing the whole
- * window (`focusOf` in shared.tsx: every thing's own address). It says which
- * mode this is and where you are, carries the page's switches (the chat
- * beside the thing: `FOCUS_TOOLS`, filled by `FocusFrame`), and "Exit focus"
- * (or Escape, while nothing else wants the key) leads back to the columns
- * with the thing open in the workpane: beside the chat the page's panel
- * shows, in that chat's place — the same conversation in both layouts.
- * With no chat in the panel (none yet, or the panel hidden) the columns
- * come back as they were: a project's thing in its project; anything else
- * belongs to no place and comes back in the place the columns are in.
+ * The bar above a thing at full width: the thing at its own address
+ * (`focusOf` in shared.tsx), where it has the workpane's room, all its
+ * tools and its chat narrow beside it. It is the head the thing has in the
+ * workpane, one step wider: what it is, the page's switches (the chat
+ * beside the thing: `FOCUS_TOOLS`, filled by `FocusFrame`), "full width"
+ * — on here; pressing it (or Escape, while nothing else wants the key)
+ * narrows the thing again: back to the columns with it in the workpane,
+ * beside the chat the page's panel shows, in that chat's place, the same
+ * conversation at both widths — and a close, which leaves the columns as
+ * they were without it. The thing has the window: `nav` opens the sidebar
+ * over the page from here.
+ * With no chat in the panel (none yet, or the panel hidden) "full width"
+ * leads back to the columns as they were: a project's thing in its project;
+ * anything else belongs to no place and comes back in the place the columns
+ * are in.
  */
-export function FocusBar({ path, columns }: { path: string; /** Where the columns are (they keep their place under a page). */ columns: string }) {
+export function FocusBar({ path, columns, nav }: { path: string; /** Where the columns are (they keep their place under a page). */ columns: string; /** What opens the sidebar over the page. */ nav?: ReactNode }) {
   const cols = parsePlace(columns);
   const thing = focusOf(path) ?? { kind: "", what: "", name: "" };
   const project = thing.project;
@@ -40,6 +45,8 @@ export function FocusBar({ path, columns }: { path: string; /** Where the column
   const shown = useFocusShown();
   const beside = useApi("chats.list", shown?.chat ? {} : null)?.chats.find((c) => c.id === shown?.chat && shown.thing === thing.key);
   if (beside && thing.key) exit = `${chatHref(beside)}?open=${enc(openOf(beside, thing.key))}`;
+  // Closed: the columns as they were, without the thing if they had it open.
+  const shut = cols.open === thing.key ? cols.href({ kind: cols.kind }) : cols.location;
   const what = thing.what;
   const where = project ? `📁 ${projectTitle}` : thing.name;
 
@@ -59,14 +66,9 @@ export function FocusBar({ path, columns }: { path: string; /** Where the column
   }, [exit]);
 
   return (
-    // focus-bar: the tests find the mode by it.
-    <nav className="focus-bar sticky top-[var(--topbar-h)] z-[9] flex h-11 items-center gap-3 bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] max-[800px]:gap-2 max-[800px]:px-3" aria-label="Focus mode">
-      <Button variant="secondary" size="sm" icon="close_fullscreen" href={exit} title={`Exit focus: back to ${project ? projectTitle : "the columns"}, with this in the workpane (Esc)`}>
-        Exit focus
-      </Button>
-      <span className="inline-flex flex-none items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-on-accent-soft" title="One thing with the window to itself; the lists are one step back">
-        <Icon name="center_focus_strong" className="ms-sm" /> Focus mode
-      </span>
+    // thing-bar: the tests find a thing at full width by it.
+    <nav className="thing-bar sticky top-[var(--topbar-h)] z-[9] flex h-11 items-center gap-3 bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] max-[800px]:gap-2 max-[800px]:px-3" aria-label="Full width">
+      {nav}
       <span className="flex min-w-0 items-center gap-1 text-sm text-fg-2">
         <span className="truncate">{where}</span>
         <Icon name="chevron_right" className="ms-sm flex-none" />
@@ -75,9 +77,11 @@ export function FocusBar({ path, columns }: { path: string; /** Where the column
       <span className="flex-1" />
       {/* What the page switches: its chat panel (focus-page.tsx renders into it). */}
       <span id={FOCUS_TOOLS} className="flex flex-none items-center gap-1" />
-      <span className="flex flex-none items-center gap-1.5 text-xs text-fg-2 max-[800px]:hidden">
-        <Kbd>esc</Kbd> exits
-      </span>
+      {/* On: the same button the thing has in the workpane, and the way back to it. */}
+      <Button variant="secondary" size="sm" icon="close_fullscreen" href={exit} className="text-accent" title={`Full width is on. Back to ${project ? projectTitle : "the workpane"}, with this beside its chat (Esc)`}>
+        full width
+      </Button>
+      <IconButton size="sm" icon="close" label="close" href={shut} />
     </nav>
   );
 }

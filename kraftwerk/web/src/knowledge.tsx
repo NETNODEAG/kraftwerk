@@ -242,7 +242,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
         <div
           className={cn(
             "grid items-start",
-            embedded ? "grid-cols-[170px_minmax(0,1fr)] gap-3.5 @max-[560px]:grid-cols-1" : "grid-cols-[260px_minmax(0,1fr)] gap-6 max-[1100px]:grid-cols-1"
+            embedded ? "grid-cols-[170px_minmax(0,1fr)] gap-3.5 @max-[560px]:grid-cols-1" : "grid-cols-[260px_minmax(0,1fr)] gap-6 @max-[760px]:grid-cols-1"
           )}
         >
           <aside
@@ -250,7 +250,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
               "flex flex-col gap-0.5 overflow-y-auto border-r border-line",
               embedded
                 ? "sticky top-0 max-h-[calc(100vh-var(--topbar-h)-160px)] pr-2 pb-1.5 @max-[560px]:static @max-[560px]:max-h-[200px] @max-[560px]:border-r-0 @max-[560px]:pr-0"
-                : "sticky top-[calc(var(--topbar-h)+18px)] max-h-[calc(100vh-var(--topbar-h)-36px)] py-1.5 pr-3 max-[1100px]:static max-[1100px]:max-h-none max-[1100px]:border-r-0 max-[1100px]:pr-0"
+                : "sticky top-[calc(var(--topbar-h)+18px)] max-h-[calc(100vh-var(--topbar-h)-36px)] py-1.5 pr-3 @max-[760px]:static @max-[760px]:max-h-none @max-[760px]:border-r-0 @max-[760px]:pr-0"
             )}
           >
             <PageTree concepts={concepts} base={base} selected={selected} />

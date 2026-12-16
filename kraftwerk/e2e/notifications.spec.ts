@@ -39,7 +39,8 @@ test.describe("notifications bell", () => {
     await expect(next.locator(".next-n")).toHaveText("1", { timeout: 12_000 });
     await expect(page).toHaveTitle(/^\(1\) /);
 
-    await bell.click();
+    // It is in the queue the count opens, not under the bell.
+    await next.getByRole("button", { name: "1 waiting for you: show them" }).click();
     const row = page.locator(".notif-row");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("morning digest could not start");
@@ -57,7 +58,6 @@ test.describe("notifications bell", () => {
     await bell.click();
     await page.getByRole("button", { name: "clear" }).click();
     await expect(page.locator(".notif-row")).toHaveCount(0);
-    await expect(page.getByText("nothing is waiting for you")).toBeVisible();
     await expect(page.getByText("no updates")).toBeVisible();
   });
 });

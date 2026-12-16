@@ -10,19 +10,20 @@ import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 
 /**
- * Focus mode's one layout: the thing with the window to itself and the chat
- * about it beside it. Every focus page (`focusOf` in shared.tsx) is this
- * frame around the thing's own view — an app, a deck, a
- * workflow, a run, a knowledge bundle, a skill, a repository, a contact —
- * under `FocusBar`, which leads back to the workpane and carries the frame's
- * "chat" switch (`FOCUS_TOOLS`).
+ * A thing at full width ("focus" in the code): the thing with the room and
+ * the chat about it narrow beside it, on the side the chat has in the
+ * workpane. Every thing's own address (`focusOf` in shared.tsx) is this
+ * frame around the thing's own view — an app, a deck, a workflow, a run, a
+ * knowledge bundle, a skill, a repository, a contact — under `FocusBar`,
+ * which leads back to the workpane and carries the frame's "chat" switch
+ * (`FOCUS_TOOLS`).
  *
  * The chat is the one that works on the thing (`about.ts`: its app, task,
  * run or bundle, or a thing linked to it): the chat open in the columns if
- * it is one of them, else the one used last — so the workpane and focus
- * mode show the same conversation, and "Exit focus" lands on it with the
- * thing beside it (`useFocusShown`). With none yet, the panel is a composer
- * that starts one and links it to the thing; a page with a chat
+ * it is one of them, else the one used last — so the workpane and the full
+ * width show the same conversation, and "full width" in the bar lands on it
+ * with the thing beside it (`useFocusShown`). With none yet, the panel is a
+ * composer that starts one and links it to the thing; a page with a chat
  * window of its own (a task's "work on this", a bundle's "ask") shows that
  * window there instead (`FocusComposer`). A chat started anywhere on the
  * page (`useOpen`) opens in the panel too. Whether the panel shows is
@@ -83,13 +84,27 @@ export function useFocusShown(): { thing: string; chat?: string } | null {
   );
 }
 
+/**
+ * The thing that was widened from the workpane, and the chat that was beside it there: at full width it has that
+ * chat beside it — or none, if it was alone, until its chat is asked for. Widening a thing changes its width and
+ * nothing else.
+ */
+let widened: { thing: string; chat?: string } | undefined;
+export function widenFrom(thing: string | undefined, chat?: string): void {
+  widened = thing ? { thing, chat } : undefined;
+}
+
 /** The chat that works on `thing` (its list key) and the panel's fold, remembered per kind. */
 export function useFocusChat(thing: string): FocusChat {
   const kind = thing.slice(0, thing.indexOf(":"));
   const chats = useApi("chats.list", {}, { interval: 15_000 });
   // undefined: the thing's own chat; null: a new one is being written; an id: the one started or picked here.
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const [open, setOpenState] = useState(() => folds()[kind] !== false);
+  const [picked, setPicked] = useState<string | null | undefined>(() => (widened?.thing === thing ? widened.chat : undefined));
+  const [open, setOpenState] = useState(() => (widened?.thing === thing ? !!widened.chat : folds()[kind] !== false));
+  // Read once: the next way in (a link, a bookmark) has the thing's own chat, and the panel as it is remembered.
+  useEffect(() => {
+    if (widened?.thing === thing) widened = undefined;
+  }, [thing]);
   const latest = chatAbout(thing, chats?.chats ?? []);
   return {
     id: picked === undefined ? latest : (picked ?? undefined),
@@ -110,21 +125,21 @@ export function useFocusChat(thing: string): FocusChat {
   };
 }
 
-/** Where the page's own chat window goes while the panel is on its composer; absent outside focus mode. */
-const Composer = createContext<{ slot: HTMLElement | null } | null>(null);
+/** Where the page's own chat window goes while the panel is on its composer, and whether the panel shows; absent outside a thing at full width. */
+const Composer = createContext<{ slot: HTMLElement | null; open: boolean } | null>(null);
 
 /** Whether this renders inside a focus page. */
 export const useFocused = (): boolean => useContext(Composer) !== null;
 
 /**
  * A page's own "start a chat" window (a task's "work on this", a bundle's
- * "ask this bundle"): in focus mode it is the chat panel's composer, shown
- * there while the panel has no chat up; anywhere else it stays where the
- * page put it.
+ * "ask this bundle"): at full width it is the chat panel's composer, shown
+ * there while the panel has no chat up; with the panel hidden, and anywhere
+ * else, it stays where the page put it.
  */
 export function FocusComposer({ children }: { children: ReactNode }) {
   const focus = useContext(Composer);
-  if (!focus) return <>{children}</>;
+  if (!focus || !focus.open) return <>{children}</>;
   return focus.slot ? createPortal(children, focus.slot) : null;
 }
 
@@ -299,7 +314,7 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
   }, [thing, chat.id, chat.open]);
 
   return (
-    <Composer.Provider value={{ slot }}>
+    <Composer.Provider value={{ slot, open: chat.open }}>
       <OpenHere.Provider value={take}>
         {/* runs-screen: the page under the bars at full width; focus-page: its two columns (shell.css). */}
         <div className="runs-screen focus-page" data-thing={thing} data-chat={chat.open ? "open" : "closed"}>

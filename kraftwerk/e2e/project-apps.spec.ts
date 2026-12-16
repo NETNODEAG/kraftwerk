@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { placeStart } from "./nav.js";
 
 /**
  * Apps in a project: a vibeable pinned to the project (its links, edited
  * from the pencil) shows under the project's new-session composer, opens
- * from there by itself in the workpane (and from there in focus mode), and
+ * from there by itself in the workpane (and from there at full width), and
  * leaves when unpinned. The rail has no rows under a project. No message is sent,
  * so no agent spawns.
  */
@@ -46,7 +47,7 @@ test.describe("project apps", () => {
     await setPinned(true);
     await expect(card).toBeVisible();
     await expect(card).toContainText("kanban");
-    await expect(page.locator(".rail [data-nested]")).toHaveCount(0);
+    await expect(page.locator(".side-nav [data-nested]")).toHaveCount(0);
     expect(((await (await request.get(`/api/projects/${PROJECT}`)).json()) as { vibeables: string[] }).vibeables).toEqual(["kanban"]);
     // It is a row of the project's list too.
     await expect(page.locator(".artifact-row[data-artifact='vibeables']", { hasText: "kanban" })).toBeVisible();
@@ -59,31 +60,32 @@ test.describe("project apps", () => {
     await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "thing");
     await expect(page.locator(".col-chat")).toHaveCount(0);
     await expect(page.locator(".space-title")).toContainText("Apps probe");
-    // Focus mode is the one way to more room: the app at full width with its chat; exit leads back to where it was opened.
+    // "full width" is the one way to more room: the app with the window and its chat, the sidebar a click away from its bar; the same button in the bar leads back to where it was opened.
     await expect(ctx.getByRole("button", { name: /full size|beside the chat/ })).toHaveCount(0);
-    await ctx.getByRole("link", { name: "focus", exact: true }).click();
+    await ctx.getByRole("link", { name: "full width", exact: true }).click();
     await expect(page).toHaveURL(/#\/vibeables\/kanban$/);
-    const bar = page.getByRole("navigation", { name: "Focus mode" });
+    const bar = page.getByRole("navigation", { name: "Full width" });
     await expect(bar).toContainText("kanban");
     await expect(bar).toContainText("App");
     await expect(page.getByRole("region", { name: "App kanban" })).toBeVisible();
     await expect(page.getByRole("region", { name: "agent chat" })).toBeVisible();
     await expect(page.locator(".settings-nav")).toHaveCount(0);
-    await expect(page.locator(".rail")).toBeHidden();
-    await bar.getByRole("link", { name: "Exit focus" }).click();
+    await expect(page.getByRole("region", { name: "Contents" })).toBeHidden();
+    await expect(bar.getByRole("button", { name: "open the list" })).toBeVisible();
+    await bar.getByRole("link", { name: "full width" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?app=kanban$`));
     await expect(page.locator(".ctx-embed-vibe:not([hidden])")).toBeVisible();
     // The same from its row of the list, and Escape is the same step back.
     await page.locator(".artifact-row[data-artifact='vibeables']", { hasText: "kanban" }).click();
     const preview = page.getByRole("complementary", { name: "Preview" });
-    await preview.getByRole("link", { name: "focus", exact: true }).click();
+    await preview.getByRole("link", { name: "full width", exact: true }).click();
     await expect(page).toHaveURL(/#\/vibeables\/kanban$/);
     await expect(bar).toBeVisible();
     await page.locator("body").press("Escape");
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=vibeables%3Akanban$`));
     await expect(preview.getByRole("heading", { level: 2, name: "kanban" })).toBeVisible();
     // The project with nothing open: the card is under the composer that heads its info.
-    await page.locator(".space-title .project-home-link").click();
+    await placeStart(page);
     await ctx.locator("a.pinned-app[data-app='kanban']").click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?app=kanban$`));
 

@@ -40,7 +40,7 @@ test.describe("the machine's page", () => {
     await row.click();
     const tab = await opened;
     await expect(tab).toHaveURL(`http://project.localhost:${port + 2}/`);
-    await expect(tab.locator(".topbar-place")).toContainText("fixture");
+    await expect(tab.locator(".place-name")).toContainText("fixture");
     await tab.close();
     // The page stays, under the logo — the K of Kraftwerk AI, leading here — with this machine's tools: the doctor, a new workspace.
     await expect(page.getByRole("link", { name: /^Kraftwerk AI/ })).toHaveAttribute("href", "/");
@@ -58,7 +58,7 @@ test.describe("the machine's page", () => {
     await dialog.getByRole("textbox", { name: "Folder" }).fill(made());
     await dialog.getByRole("button", { name: "create and start" }).click();
     await expect(page).toHaveURL(`http://${SLUG}.localhost:${port + 2}/`);
-    await expect(page.locator(".topbar-place")).toContainText(NAME);
+    await expect(page.locator(".place-name")).toContainText(NAME);
   });
 
   test("its search finds an agent in any workspace and opens it there", async ({ page, context }) => {
@@ -114,7 +114,7 @@ test.describe("the machine's page", () => {
     await expect(page.getByRole("link", { name: "all workspaces" })).toHaveAttribute("href", `http://localhost:${port + 2}/`);
     await page.getByRole("button", { name: "start it" }).click();
     // Loaded again: the workspace's own UI, where it was asked for.
-    await expect(page.locator(".topbar-place")).toContainText(NAME);
+    await expect(page.locator(".place-name")).toContainText(NAME);
     await expect(page).toHaveURL(`http://${SLUG}.localhost:${port + 2}/#/agents/max`);
   });
 

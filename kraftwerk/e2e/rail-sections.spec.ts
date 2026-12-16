@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { projects } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -25,11 +26,12 @@ test.describe("rail sections", () => {
   });
 
   test("create a section, drag a project into it, move it out, fold and remove it", async ({ page }) => {
-    const rail = page.locator(".rail");
+    const rail = page.locator(".places-view");
     const order = async () => rail.locator("[data-sort], [data-section]").evaluateAll((els) => els.map((e) => e.getAttribute("data-sort") ?? `#${e.getAttribute("data-section")}`));
     const orderYml = () => readFileSync(path.join(fixture(), "kraftwerk-data", "projects", "order.yml"), "utf8");
 
     await page.goto("/#/agents/chats");
+    await projects(page);
     await expect(rail.locator("[data-sort='sort-gamma']")).toBeVisible();
 
     await rail.getByRole("button", { name: "new section" }).click();
@@ -47,6 +49,7 @@ test.describe("rail sections", () => {
 
     // Survives a reload: the layout is the workspace's.
     await page.reload();
+    await projects(page);
     await expect.poll(async () => (await order()).slice(-2)).toEqual(["#Clients", "sort-alpha"]);
 
     // Alt+↑ moves it a step: above the heading, out of the section.

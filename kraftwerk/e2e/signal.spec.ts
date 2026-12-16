@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { closeMenu, goHome, kinds, navButton, projects, showOnly } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -102,12 +103,12 @@ test.describe("the signal", () => {
       await expect(page.locator(".artifact-row[data-key*='stray-probe']")).toHaveCount(13);
       await expect(page.locator(".list-day").last()).toHaveText("Older");
 
-      // The filter is a strip of the glyphs the rows carry; filtered to runs, every run has its row again.
-      const strip = page.getByRole("region", { name: "kinds" });
+      // The filter's menu names each kind beside the glyph its rows carry, and counts it; filtered to runs, every run has its row again.
+      const strip = await kinds(page);
       const runs = strip.getByRole("button", { name: "show only workflow runs" });
       await expect(runs.locator(".kw-signal")).toHaveAttribute("data-glyph", "runs");
-      await runs.hover();
-      await expect(page.locator(".kind-hint")).toHaveText(/^→ Workflow runs · \d+$/);
+      await expect(runs).toContainText("Workflow runs");
+      await expect(runs.locator(".section-count")).toHaveText(/^\d+$/);
       await expect(runs).toHaveAttribute("title", /^\d+ workflow runs in this workspace — click to show only them$/);
       await runs.click();
       const run = page.locator(`.artifact-row[data-key='runs:${earlier}']`);
@@ -115,7 +116,7 @@ test.describe("the signal", () => {
       // An earlier run, opened: back in the whole list, the newest run's row stands for it.
       await run.click();
       await expect(run).toHaveAttribute("aria-current", "true");
-      await runs.click();
+      await showOnly(page, "workflow runs");
       await expect(run).toHaveCount(0);
       await expect(newest).toHaveAttribute("aria-current", "true");
     } finally {
@@ -130,38 +131,40 @@ test.describe("the signal", () => {
     const chat = ((await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "project", slug } } })).json()) as { id: string }).id;
     try {
       await page.goto(`/#/projects/${slug}`);
-      const strip = page.getByRole("region", { name: "kinds" });
+      const strip = await kinds(page);
       // The kinds the workspace has switched on and a project can hold are all there, whether the project has any of them or not.
       await expect(strip.locator("button[aria-pressed]").nth(1)).toBeVisible();
       const none = strip.locator("button[data-empty]");
       const first = none.first();
       await expect(first).toHaveAttribute("title", /^No .+ in this project yet\. Press \+ \(.+\) to add the first\.$/);
-      // (It fades there: read it once the fade is through.)
-      await expect.poll(async () => Number(await first.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(0.5);
-      await first.focus();
-      await expect(page.locator(".kind-hint")).toHaveText(/^→ .+ · none yet$/);
+      // Greyed, and it counts nothing.
+      await expect.poll(async () => Number(await first.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
+      await expect(first.locator(".section-count")).toHaveText("");
       // The one kind it has something of is not grey, and counts it.
       const chats = strip.getByRole("button", { name: "show only chats" });
       await expect(chats).not.toHaveAttribute("data-empty", "");
+      await expect(chats.locator(".section-count")).toHaveText("1");
       await expect(chats).toHaveAttribute("title", "1 chat in this project — click to show only it");
       await expect.poll(async () => Number(await chats.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
+      await closeMenu(page);
       // Made a moment ago: under Recent, not under a day.
       await expect(page.locator(`.artifact-row[data-key='chats:${chat}']`)).toBeVisible();
       await expect(page.locator(".list-day").first()).toHaveText("Recent");
 
-      // A kind picked here stays picked from place to place: the rail's rows carry it.
-      await chats.click();
+      // A kind picked here stays picked from place to place: the sidebar's buttons and the projects' rows carry it.
+      await showOnly(page, "chats");
       await expect(page).toHaveURL(new RegExp(`#/projects/${slug}\\?kind=chats$`));
       // The browser tab names what it shows, the most specific first: the kind, the project, then the workspace.
       await expect(page).toHaveTitle(/^(\(\d+\) )?Chats · Strip probe — /);
-      const rail = page.locator(".rail");
-      await expect(rail.locator(`a[data-project='${slug}']`)).toHaveAttribute("href", `#/projects/${slug}?kind=chats`);
-      await rail.getByRole("link", { name: "Home", exact: true }).click();
+      await expect(navButton(page, "home")).toHaveAttribute("href", "#/?kind=chats");
+      await goHome(page);
       await expect(page).toHaveURL(/#\/\?kind=chats$/);
-      await expect(strip.getByRole("button", { name: "show only chats" })).toHaveAttribute("aria-pressed", "true");
-      await rail.locator(`a[data-project='${slug}']`).click();
+      await expect(page.locator(".kind-filter")).toContainText("Chats");
+      const row = (await projects(page)).locator(`a[data-project='${slug}']`);
+      await expect(row).toHaveAttribute("href", `#/projects/${slug}?kind=chats`);
+      await row.click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${slug}\\?kind=chats$`));
-      await expect(strip.getByRole("button", { name: "show only chats" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".kind-filter")).toContainText("Chats");
     } finally {
       await request.delete(`/api/chats/${chat}`);
       await request.delete(`/api/projects/${slug}`);

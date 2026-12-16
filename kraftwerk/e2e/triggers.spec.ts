@@ -1,16 +1,22 @@
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { closeMenu, kinds, showOnly } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
 /**
- * Routines, workflows and skills are triggers (web/src/artifacts.tsx `TRIGGER_KINDS`, rail.tsx `Triggers`): they start
- * something and hold no work, and stand in the rail; the list keeps to the work they start.
+ * Routines, workflows and skills are triggers (web/src/artifacts.tsx `TRIGGER_KINDS`): they start something and
+ * hold no work. They are kinds of the list's filter; unfiltered, the list keeps to the work they start.
  */
-test.describe("triggers in the rail", () => {
+/** Looks at a trigger's row in the filter's menu: the menu is opened for it and closed again. */
+const onTrigger = async (page: Page, kind: string, check: (row: Locator) => Promise<void>): Promise<void> => {
+  await check((await kinds(page)).locator(`[data-triggers='${kind}']`).getByRole("button", { name: `show only ${kind}`, exact: true }));
+  await closeMenu(page);
+};
+test.describe("triggers in the list's filter", () => {
   const FLOW = "trigger-flow";
   const runs = [`2025-04-04-1000-00-${FLOW}`, `2025-04-04-1100-00-${FLOW}`];
   test.beforeAll(async ({ request }) => {
@@ -39,32 +45,58 @@ test.describe("triggers in the rail", () => {
     await request.delete("/api/agents/trigger-owner");
   });
 
-  test("routines, workflows and skills are rows of the rail that show their kind in the list column; the list by itself shows the newest run of a workflow, not the workflow", async ({ page }) => {
+  test("Home starts work: under the composer a line per kind of trigger, a button opens the thing where it is started", async ({ page }) => {
     await page.goto("/#/");
-    const rail = page.locator(".rail");
-    const group = rail.getByRole("group", { name: "Triggers" });
-    await expect(group.locator("[data-triggers]")).toHaveCount(3);
-    await expect(group.locator("[data-triggers]").evaluateAll((els) => els.map((e) => e.getAttribute("data-triggers")))).resolves.toEqual(["routines", "workflows", "skills"]);
+    const start = page.locator(".start-section");
+    await expect(start).toBeVisible();
+    // Before what happened: above the activity.
+    expect((await start.boundingBox())!.y).toBeLessThan((await page.locator(".activity-feed").boundingBox())!.y);
+    const flow = start.locator("[data-start='workflows']").getByRole("link", { name: FLOW, exact: true });
+    const routine = start.locator("[data-start='routines']").getByRole("link", { name: "Nightly probe", exact: true });
+    await expect(flow).toBeVisible();
+    await expect(routine).toBeVisible();
+
+    // A workflow: it opens in the workpane with its form to run it (not run here: the click on Home starts nothing by itself).
+    await flow.click();
+    await expect(page).toHaveURL(new RegExp(`#/\\?open=workflows%3A${FLOW}$`));
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await expect(preview.getByRole("heading", { level: 2, name: FLOW })).toBeVisible();
+    await expect(preview.locator(".run-form")).toBeVisible();
+
+    // A routine: its form, with "run now".
+    await page.goto("/#/");
+    await routine.click();
+    await expect(page).toHaveURL(/#\/\?open=routines%3Atrigger-owner%3A/);
+    await expect(preview.getByRole("button", { name: "run now" })).toBeVisible();
+
+    // The line's label shows all of the kind in the list.
+    await page.goto("/#/");
+    await start.getByRole("link", { name: /Run a workflow/ }).click();
+    await expect(page).toHaveURL(/#\/\?kind=workflows$/);
+    await expect(page.locator(".kind-filter")).toContainText("Workflows");
+    await expect(page.locator(`.artifact-row[data-key='workflows:${FLOW}']`)).toBeVisible();
+  });
+
+  test("routines, workflows and skills are kinds of the list's filter; the list by itself shows the newest run of a workflow, not the workflow", async ({ page }) => {
+    await page.goto("/#/");
+    const menu = await kinds(page);
+    await expect(menu.locator("[data-triggers]")).toHaveCount(3);
+    await expect(menu.locator("[data-triggers]").evaluateAll((els) => els.map((e) => e.getAttribute("data-triggers")))).resolves.toEqual(["routines", "skills", "workflows"]);
+    await closeMenu(page);
 
     // A row counts what the place has, in the glyph the list uses for the kind; it holds no rows of its own.
-    const flows = group.locator("[data-triggers='workflows']");
-    const link = flows.getByRole("link", { name: /Workflows/ });
-    await expect(link.locator(".kw-signal")).toHaveAttribute("data-glyph", "workflows");
-    await expect(link.locator(".section-count")).toHaveText(/^[1-9]\d*$/);
-    await expect(rail.locator(`[data-key='workflows:${FLOW}']`)).toHaveCount(0);
+    await onTrigger(page, "workflows", (link) => expect(link.locator(".kw-signal")).toHaveAttribute("data-glyph", "workflows"));
+    await onTrigger(page, "workflows", (link) => expect(link.locator(".section-count")).toHaveText(/^[1-9]\d*$/));
 
-    // The list keeps to the work: no button and no row for a trigger; of the workflow's two runs, the newer has the row.
-    const strip = page.getByRole("region", { name: "kinds" });
-    for (const kind of ["routines", "workflows", "skills"]) await expect(strip.getByRole("button", { name: `show only ${kind}` })).toHaveCount(0);
-    await expect(strip.getByRole("button", { name: "show only workflow runs" })).toBeVisible();
+    // Unfiltered, the list keeps to the work: no row for a trigger; of the workflow's two runs, the newer has the row.
     await expect(page.locator(".artifact-row[data-artifact='workflows'], .artifact-row[data-artifact='routines'], .artifact-row[data-artifact='skills']")).toHaveCount(0);
     await expect(page.locator(`.artifact-row[data-key='runs:${runs[1]}']`)).toBeVisible();
     await expect(page.locator(`.artifact-row[data-key='runs:${runs[0]}']`)).toHaveCount(0);
 
-    // Workflows in the rail: the list column shows the workflows, and only them.
-    await link.click();
+    // Filtered to workflows: the list shows the workflows, and only them, and the filter says so.
+    await showOnly(page, "workflows");
     await expect(page).toHaveURL(/kind=workflows/);
-    await expect(link).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".kind-filter")).toContainText("Workflows");
     const row = page.locator(`.artifact-row[data-key='workflows:${FLOW}']`);
     await expect(row).toBeVisible();
     await expect(page.locator(".artifact-row:not([data-artifact='workflows'])")).toHaveCount(0);
@@ -74,20 +106,20 @@ test.describe("triggers in the rail", () => {
     await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("button", { name: "Run", exact: true })).toBeVisible();
 
     // Routines: each says when it fires next.
-    await group.getByRole("link", { name: /Routines/ }).click();
+    await showOnly(page, "routines");
     await expect(page).toHaveURL(/kind=routines/);
     await expect(page.locator(".artifact-row[data-artifact='routines']", { hasText: "Nightly probe" })).toContainText(/in \d+[mhd]|now/);
-    // Pressed again, or "show everything" in the list: the list is back to everything.
-    await group.getByRole("link", { name: /Routines/ }).click();
+    // Picked again, or "show everything" beside the filter: the list is back to everything.
+    await showOnly(page, "routines");
     await expect(page).not.toHaveURL(/kind=/);
-    await group.getByRole("link", { name: /Skills/ }).click();
+    await showOnly(page, "skills");
     await expect(page).toHaveURL(/kind=skills/);
     await page.getByRole("button", { name: "show everything" }).click();
     await expect(page).not.toHaveURL(/kind=/);
     await expect(page.locator(`.artifact-row[data-key='runs:${runs[1]}']`)).toBeVisible();
   });
 
-  test("while a run is under way the rail's row says so, and the list it shows leads with the run", async ({ page }) => {
+  test("while a run is under way the filter's row says so, and the list it shows leads with the run", async ({ page }) => {
     // Lukas, 2026-12-13: the lit glyph led to a list of workflows in which the run was nowhere.
     const live = `2025-04-04-1200-00-${FLOW}`;
     const dir = path.join(fixture(), "output", "runs", live);
@@ -98,15 +130,13 @@ test.describe("triggers in the rail", () => {
     writeFileSync(path.join(dir, "trace.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
     try {
       await page.goto("/#/");
-      const flows = page.locator(".rail").getByRole("group", { name: "Triggers" }).locator("[data-triggers='workflows']");
-      const link = flows.getByRole("link", { name: /Workflows/ });
       // In words, in place of how many workflows there are; the tooltip names the one.
-      await expect(link.locator(".trigger-live")).toHaveText("1 running");
-      await expect(link.locator(".section-count")).toHaveCount(0);
-      await expect(link).toHaveAttribute("title", new RegExp(`^${FLOW}: 1 running — show it and the workflows in the list$`));
+      await onTrigger(page, "workflows", (link) => expect(link.locator(".trigger-live")).toHaveText("1 running"));
+      await onTrigger(page, "workflows", (link) => expect(link.locator(".section-count")).toHaveCount(0));
+      await onTrigger(page, "workflows", (link) => expect(link).toHaveAttribute("title", new RegExp(`^${FLOW}: 1 running — show it and the workflows in the list$`)));
 
       // The list the row shows: the run first, under "Now", then the workflows — the one that runs says so.
-      await link.click();
+      await showOnly(page, "workflows");
       await expect(page).toHaveURL(/kind=workflows/);
       const rows = page.locator(".artifact-row");
       await expect(rows.first()).toHaveAttribute("data-key", `runs:${live}`);
@@ -127,8 +157,8 @@ test.describe("triggers in the rail", () => {
       // It ends: the row says how many workflows there are again; the run, still open, keeps its row and is no longer under "Now".
       const end = new Date().toISOString();
       appendFileSync(path.join(dir, "trace.jsonl"), [{ event: "phase_end", ts: end, phase: "go", status: "ok", stats: { durationMs: 10, attempts: 1 } }, { event: "run_summary", ts: end, total: { durationMs: 10 } }].map((e) => JSON.stringify(e)).join("\n") + "\n");
-      await expect(link.locator(".trigger-live")).toHaveCount(0);
-      await expect(link.locator(".section-count")).toHaveText(/^[1-9]\d*$/);
+      await onTrigger(page, "workflows", (link) => expect(link.locator(".trigger-live")).toHaveCount(0));
+      await onTrigger(page, "workflows", (link) => expect(link.locator(".section-count")).toHaveText(/^[1-9]\d*$/));
       await expect(flow).not.toHaveText(/running\s*$/);
       const run = page.locator(`.artifact-row[data-key='runs:${live}']`);
       await expect(run).toBeVisible();
@@ -148,11 +178,9 @@ test.describe("triggers in the rail", () => {
     try {
       await request.patch(`/api/chats/${id}`, { data: { title: "skill chat" } });
       await page.goto(`/#/agents/chats/${id}`);
-      const skills = page.locator(".rail").getByRole("group", { name: "Triggers" }).locator("[data-triggers='skills']");
-      const link = skills.getByRole("link", { name: /Skills/ });
-      await expect(link).toBeVisible();
+      await onTrigger(page, "skills", (link) => expect(link).toBeVisible());
       // Nothing of this skill is going on. (By its name, not by the row at rest: the fixture is every spec's.)
-      await expect(link).not.toHaveAttribute("title", /trigger-skill/);
+      await onTrigger(page, "skills", (link) => expect(link).not.toHaveAttribute("title", /trigger-skill/));
 
       // The fake agent asks before it runs something: the chat waits for you, and so does the skill it runs.
       const box = page.getByRole("region", { name: "Conversation" }).getByRole("textbox").last();
@@ -160,11 +188,11 @@ test.describe("triggers in the rail", () => {
       await box.press("Enter");
       const perm = page.locator(".perm-card.pending", { hasText: "Run npm install" });
       await expect(perm).toBeVisible();
-      await expect(link.locator(".trigger-live")).toHaveText("needs you");
-      await expect(link).toHaveAttribute("title", /^\/trigger-skill: needs you — /);
+      await onTrigger(page, "skills", (link) => expect(link.locator(".trigger-live")).toHaveText("needs you"));
+      await onTrigger(page, "skills", (link) => expect(link).toHaveAttribute("title", /^\/trigger-skill: needs you — /));
 
       // The list the row shows: the chat first, then the skills — the one that is run says what it waits for.
-      await link.click();
+      await showOnly(page, "skills");
       await expect(page).toHaveURL(/kind=skills/);
       const rows = page.locator(".artifact-row");
       const chat = page.locator(`.artifact-row[data-key='chats:${id}']`);
@@ -178,7 +206,7 @@ test.describe("triggers in the rail", () => {
       await perm.getByRole("button", { name: "Allow", exact: true }).click();
       await expect(chat).toHaveCount(0);
       await expect(skill).not.toHaveText(/needs approval\s*$/);
-      await expect(link).not.toHaveAttribute("title", /trigger-skill/);
+      await onTrigger(page, "skills", (link) => expect(link).not.toHaveAttribute("title", /trigger-skill/));
 
       // The conversation goes on with a message that is no command: the chat waits again, the skill does not run.
       await box.fill("think, run and ask again");
@@ -187,7 +215,7 @@ test.describe("triggers in the rail", () => {
       await expect(skill.locator(".kw-signal")).not.toHaveAttribute("data-state", "waiting");
       await expect(skill).not.toHaveText(/needs approval\s*$/);
       await expect(chat).toHaveCount(0);
-      await expect(link).not.toHaveAttribute("title", /trigger-skill/);
+      await onTrigger(page, "skills", (link) => expect(link).not.toHaveAttribute("title", /trigger-skill/));
     } finally {
       await request.delete(`/api/chats/${id}`);
       rmSync(dir, { recursive: true, force: true });
@@ -207,12 +235,11 @@ test.describe("triggers in the rail", () => {
     try {
       await expect.poll(waits).toBe(true);
       await page.goto("/#/");
-      const link = page.locator(".rail").getByRole("group", { name: "Triggers" }).locator("[data-triggers='routines']").getByRole("link", { name: /Routines/ });
-      await expect(link.locator(".trigger-live")).toHaveText("needs you");
-      await expect(link).toHaveAttribute("title", /Nightly probe.*: needs you — /);
+      await onTrigger(page, "routines", (link) => expect(link.locator(".trigger-live")).toHaveText("needs you"));
+      await onTrigger(page, "routines", (link) => expect(link).toHaveAttribute("title", /Nightly probe.*: needs you — /));
 
       // The list the row shows: the run's chat first, then the routines — the one that runs says what it waits for.
-      await link.click();
+      await showOnly(page, "routines");
       await expect(page).toHaveURL(/kind=routines/);
       const chat = page.locator(`.artifact-row[data-key='chats:${chatId}']`);
       await expect(chat).toHaveAttribute("data-live", "waiting");
@@ -224,7 +251,7 @@ test.describe("triggers in the rail", () => {
       await allow();
       await expect(row).not.toHaveText(/needs approval\s*$/);
       await expect(chat).toHaveCount(0);
-      await expect(link).not.toHaveAttribute("title", /Nightly probe/);
+      await onTrigger(page, "routines", (link) => expect(link).not.toHaveAttribute("title", /Nightly probe/));
 
       // Somebody goes on in that chat: it waits for an answer again — a conversation, which the routine is not running.
       expect((await request.post(`/api/chats/${chatId}/message`, { data: { text: "think, run and ask again" } })).ok()).toBeTruthy();
@@ -233,12 +260,12 @@ test.describe("triggers in the rail", () => {
       await expect(row.locator(".kw-signal")).not.toHaveAttribute("data-state", "waiting");
       await expect(row).not.toHaveText(/needs approval\s*$/);
       await expect(chat).toHaveCount(0);
-      await expect(link).not.toHaveAttribute("title", /Nightly probe/);
-      await link.click();
+      await onTrigger(page, "routines", (link) => expect(link).not.toHaveAttribute("title", /Nightly probe/));
+      await showOnly(page, "routines");
       await expect(page).not.toHaveURL(/kind=/);
       await expect(chat).toHaveAttribute("data-live", "waiting");
-      await expect(link).not.toHaveAttribute("title", /Nightly probe/);
-      await link.click();
+      await onTrigger(page, "routines", (link) => expect(link).not.toHaveAttribute("title", /Nightly probe/));
+      await showOnly(page, "routines");
       await expect(row).toBeVisible();
       await expect(row).not.toHaveText(/needs approval\s*$/);
       await expect(chat).toHaveCount(0);

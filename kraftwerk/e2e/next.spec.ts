@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { agents, projects } from "./nav.js";
 
 /**
  * Working through what needs you: real waiting requests from the scripted
  * fake agent (e2e/serve.ts sets KRAFTWERK_ACP_ADAPTER): an approval in an
  * agent's chat and a question in a project's chat. The rail counts them
- * where they lead, the bell lists them by owner, and "next" opens each one
+ * where they lead, the queue lists them by owner, and "next" opens each one
  * with its card in view; answering takes it off the list.
  */
 test.describe("next: what needs you", () => {
@@ -39,34 +40,47 @@ test.describe("next: what needs you", () => {
     await expect(rows.nth(0)).toContainText("🦊 Nx Lisa");
     await expect(rows.nth(1)).toContainText("📁 Nx Relaunch");
     await expect(rows.nth(0)).toContainText("needs approval");
+    // Only what is open has a card: what got done is in the activity below.
+    await expect(today).not.toContainText(/done today/i);
     await today.locator(".today-section").first().getByRole("button", { name: /^start/ }).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/nx-lisa/chat/${agentChat}\\?focus=`));
   });
 
-  test("counts in the rail, the bell by owner, next lands on each card", async ({ page }) => {
+  test("counts beside the places, the queue by owner, next lands on each card", async ({ page }) => {
     await page.goto("/#/agents/chats");
     const next = page.locator(".next-btn");
     await expect(next.locator(".next-n")).toHaveText("2");
     await expect(page).toHaveTitle(/^\(2\) /);
 
-    // The rail: the agent has one, its project two (its own question and its agent's approval).
-    const agentRow = page.locator(".rail [aria-label='Agents'] a", { hasText: "Nx Lisa" });
+    // The places: the agent has one, its project two (its own question and its agent's approval).
+    const agentRow = (await agents(page)).locator("[aria-label='Agents'] a", { hasText: "Nx Lisa" });
     await expect(agentRow.locator("[data-ui=badge]")).toHaveText("1");
-    await expect(page.locator(".rail a[data-project='nx-relaunch'] [data-ui=badge]")).toHaveText("2");
+    await expect((await projects(page)).locator("a[data-project='nx-relaunch'] [data-ui=badge]")).toHaveText("2");
 
-    // The bell: "needs you" grouped by whose it is, owner first.
-    await page.getByRole("button", { name: "Notifications" }).click();
+    // The queue: the count opens everything that waits, in every place, grouped by whose it is, owner first.
+    const queue = next.getByRole("button", { name: "2 waiting for you: show them" });
+    await queue.click();
     await expect(page.locator(".notif-owner")).toHaveText(["🦊 Nx Lisa", "📁 Nx Relaunch"]);
     const needRows = page.locator(".notif-row.need");
     await expect(needRows).toHaveCount(2);
     await expect(needRows.nth(0)).toContainText("Run npm install");
     await expect(needRows.nth(0)).toContainText("needs approval · in install the deps");
     await expect(needRows.nth(1)).toContainText("Which environment should I deploy to?");
-    await page.keyboard.press("Escape");
+    // A pick opens it where it lives, from any place; the queue closes.
+    await needRows.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/nx-relaunch/chat/${projectChat}\\?focus=`));
+    await expect(needRows).toHaveCount(0);
+    // It is the one list of what waits: the bell beside it keeps the updates.
+    await page.getByRole("button", { name: "Notifications" }).click();
+    await expect(page.locator(".notif-pop")).toContainText("updates");
+    await expect(page.locator(".notif-pop .notif-row.need")).toHaveCount(0);
+    await expect(page.locator(".notif-pop")).not.toContainText("needs you");
     await page.mouse.click(5, 300);
+    await page.goto("/#/agents/chats");
 
     // next: the oldest first — the approval, in the agent's chat, its card in view and lit.
-    await next.click();
+    const go = next.getByRole("button", { name: "next", exact: true });
+    await go.click();
     await expect(page).toHaveURL(new RegExp(`#/agents/nx-lisa/chat/${agentChat}\\?focus=`));
     const perm = page.locator(".perm-card.pending", { hasText: "Run npm install" });
     await expect(perm).toBeInViewport();
@@ -84,9 +98,11 @@ test.describe("next: what needs you", () => {
     await expect(page.locator(".question-card .perm-who")).toHaveText("🧭 Assistant asks");
 
     // Back to the approval, answer it: one left.
-    await next.click();
+    await go.click();
     await perm.getByRole("button", { name: "Allow", exact: true }).click();
     await expect(next.locator(".next-n")).toHaveText("1");
+    await agents(page);
+    await expect(agentRow).toBeVisible();
     await expect(agentRow.locator("[data-ui=badge]")).toHaveCount(0);
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { placeStart } from "./nav.js";
 
 /**
  * An agent's chat filed under a project, in the browser: the project's
@@ -37,7 +38,7 @@ test.describe("agents' chats in projects", () => {
     const meta = (await (await request.get(`/api/chats/${id}`)).json()) as { meta: { scope: { kind: string; slug: string }; project?: string } };
     expect(meta.meta.scope).toMatchObject({ kind: "agent", slug: "desk-scout" });
     expect(meta.meta.project).toBe("moon-base");
-    await page.locator(".space-title .project-home-link").click();
+    await placeStart(page);
     await expect(page.locator(`.artifact-row[data-key='chats:${id}']`)).toContainText("🔭 Desk Scout");
   });
 
@@ -52,7 +53,7 @@ test.describe("agents' chats in projects", () => {
     await expect.poll(async () => ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { project?: string } }).meta.project).toBe("moon-base");
     await expect(page.locator(".space-title .session-crumb")).toBeVisible();
     // The agent's place (its title in the title row) lists the session with its project.
-    await page.locator(".space-title .project-home-link").click();
+    await placeStart(page);
     await expect(page).toHaveURL(/#\/agents\/desk-scout$/);
     // Like a project: the agent's info takes the workpane; "+" is a composer with the agent, no session tabs.
     await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);

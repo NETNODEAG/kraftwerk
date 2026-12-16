@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { kinds } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -25,7 +26,7 @@ test.describe("presentations", () => {
     await request.delete(`/api/projects/${project}`);
     await request.put("/api/settings", { data: { projects: { enabled: false }, presentations: { enabled: false } } });
   });
-  // These tests measure the slide: the editor has the page's width here (focus mode's chat panel starts hidden, as after
+  // These tests measure the slide: the editor has the page's width here (the chat panel at full width starts hidden, as after
   // "chat" in the bar; asking the agent opens it, and that is remembered).
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -36,9 +37,9 @@ test.describe("presentations", () => {
   test("the project's list and the settings navigation have no presentations until settings turn the feature on", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
     const decksTile = page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only presentations" });
-    await expect(page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only chats" })).toBeVisible();
+    await expect((await kinds(page)).getByRole("button", { name: "show only chats" })).toBeVisible();
     await expect(decksTile).toHaveCount(0);
-    await expect(page.locator(".rail a[href='#/presentations']")).toHaveCount(0);
+    await expect(page.locator(".side-nav a[href='#/presentations']")).toHaveCount(0);
 
     await page.goto("/#/settings");
     await expect(page.locator(".settings-nav a", { hasText: "files" })).toBeVisible();
@@ -49,10 +50,10 @@ test.describe("presentations", () => {
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^presentations: \{\}$/m);
 
     await page.goto(`/#/projects/${project}`);
-    // A project's decks are a kind of its list; the rail has neither a presentations group nor rows under a project.
-    await expect(page.locator(".rail a[href='#/presentations']")).toHaveCount(0);
+    // A project's decks are a kind of its list; the places have neither a presentations group nor rows under a project.
+    await kinds(page);
     await expect(decksTile).toBeVisible();
-    await expect(page.locator(".rail [data-nested]")).toHaveCount(0);
+    await expect(page.locator(".side-nav a[href='#/presentations']")).toHaveCount(0);
     // The settings navigation gets the page too.
     await page.goto("/#/settings");
     await page.locator(".settings-nav a[href='#/presentations']").click();
@@ -63,7 +64,7 @@ test.describe("presentations", () => {
   test("a deck is created from the project's list and is a folder; the editor shows its slides", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
     await expect(page.locator(".artifact-row[data-artifact='presentations']")).toHaveCount(0);
-    await page.getByRole("region", { name: "kinds" }).getByRole("link", { name: "new slides" }).click();
+    await (await kinds(page)).getByRole("link", { name: "new slides" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/new$`));
     await page.getByRole("textbox", { name: "presentation title" }).fill("Town hall");
     await page.getByRole("button", { name: "create presentation" }).click();
@@ -336,7 +337,7 @@ test.describe("presentations", () => {
     await expect(chat).toContainText("Build this presentation from my brief");
     await expect(chat).toContainText("revenue up 12 %");
     await expect(chat).toContainText("churn 2 %");
-    // A reload does not send the brief again: the deck's chat is beside the slide again (focus mode is the editor with its chat), with the brief once.
+    // A reload does not send the brief again: the deck's chat is beside the slide again (full width is the editor with its chat), with the brief once.
     await page.reload();
     await expect(page.getByRole("button", { name: "chat", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(chat).toContainText("revenue up 12 %");
@@ -501,8 +502,12 @@ test.describe("presentations", () => {
     await page.getByRole("textbox", { name: "search" }).fill("town hall");
     // The deck leads; a chat about it (the palette finds chats too) may follow.
     await expect(dialog.getByRole("option").first()).toContainText("presentation");
+    // It opens in the workpane, as its row of the list would; "full width" there is the editor.
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/town-hall`));
+    await expect(page).toHaveURL(new RegExp(`#/\\?open=presentations%3A${project}%3Atown-hall$`));
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await expect(preview).toHaveAttribute("data-open", `presentations:${project}:town-hall`);
+    await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", `#/projects/${project}/presentations/town-hall`);
   });
 
   test("remove moves the deck folder to the trash", async ({ page }) => {

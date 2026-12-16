@@ -87,9 +87,9 @@ export function DashboardScreen() {
 
   return (
     <div className="w-full px-7 pt-6 pb-10 max-[800px]:px-3 max-[800px]:pt-3">
-      <Today runs={runs} chats={chats} bundles={bundles} agents={agentsData?.agents ?? []} workflows={wfData?.workflows ?? []} projectTitle={projectTitle} loaded={!!runsData && !!chatsData} />
-      {/* The inventory and the whole activity, filterable, below today. */}
-      <div className="mx-0.5 mt-3.5 mb-3 flex flex-wrap justify-end gap-x-[18px] gap-y-1 text-xs text-fg-2 max-[800px]:justify-start max-[800px]:gap-x-3.5">
+      <Today runs={runs} chats={chats} agents={agentsData?.agents ?? []} workflows={wfData?.workflows ?? []} projectTitle={projectTitle} />
+      {/* The inventory and the whole activity, filterable, below what is open. */}
+      <div className="mx-0.5 mb-3 flex flex-wrap justify-end gap-x-[18px] gap-y-1 text-xs text-fg-2 max-[800px]:justify-start max-[800px]:gap-x-3.5">
         {mini.map(([count, label, href]) => (
           <Link key={label} href={href} className="group/mini text-inherit no-underline hover:text-accent hover:underline">
             <b className="font-semibold tabular-nums text-fg group-hover/mini:text-accent">{count ?? "…"}</b> {label}
@@ -255,7 +255,7 @@ function ActivityFeed({
 
   return (
     <Panel
-      className="animate-rise"
+      className="activity-feed animate-rise"
       title="all activity"
       actions={
         <span className="flex flex-wrap gap-1.5">
@@ -335,8 +335,6 @@ function since(iso?: string): string {
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
-const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
-
 interface TodayRow {
   key: string;
   owner: string;
@@ -347,27 +345,24 @@ interface TodayRow {
 }
 
 /**
- * Home, in three plain sections: what needs you (the attention list, with
- * "next"), what is in progress (agents mid-turn, running workflows), and
- * what got done today (chats with new answers, finished runs, knowledge
- * that changed). Every row says whose it is first.
+ * What is open right now, and only while something is: what needs you (the
+ * attention list, with "next") and what is in progress (agents mid-turn,
+ * running workflows). Every row says whose it is first. With nothing
+ * waiting and nothing running there is nothing here: an empty card told
+ * nobody anything, and what got done is the activity below.
  */
 function Today({
   runs,
   chats,
-  bundles,
   agents,
   workflows,
   projectTitle,
-  loaded,
 }: {
   runs: RunListItem[];
   chats: BusyChat[];
-  bundles: BundleInfo[];
   agents: Agent[];
   workflows: WorkflowSummary[];
   projectTitle: (slug: string) => string;
-  loaded: boolean;
 }) {
   const waiting = useAttention() ?? [];
   const hash = useHashPath();
@@ -400,47 +395,24 @@ function Today({
       })),
   ];
 
-  const done: TodayRow[] = [
-    ...chats
-      .filter((c) => !c.busy && !c.awaitingApproval && isToday(c.updatedAt) && c.title)
-      .map((c) => ({ key: `c:${c.id}`, at: c.updatedAt, owner: chatOwner(c, agents, projectTitle), title: trimTitle(c.title), meta: fmtAgo(c.updatedAt), href: chatHref(c) })),
-    ...runs
-      .filter((r) => r.status !== "running" && isToday(r.updatedAt))
-      .map((r) => ({
-        key: `r:${r.id}`,
-        at: r.updatedAt,
-        owner: `⚙️ ${wfName(r.workflow)}`,
-        title: trimTitle(r.request ?? ""),
-        meta: `${r.status === "ok" ? "done" : r.status === "aborted" ? "stopped" : "failed"} · ${fmtAgo(r.updatedAt)}`,
-        href: `/runs/${r.id}`,
-      })),
-    ...bundles
-      .filter((b) => b.updatedAt && isToday(b.updatedAt))
-      .map((b) => ({ key: `k:${b.name}`, at: b.updatedAt!, owner: `📚 ${b.name}`, title: "knowledge updated", meta: fmtAgo(b.updatedAt!), href: `/knowledge/${encodeURIComponent(b.name)}` })),
-  ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 12);
-
   const next = nextItem(waiting, hash);
-  const quiet = loaded && waiting.length === 0 && progress.length === 0;
+  if (waiting.length === 0 && progress.length === 0) return null;
 
   return (
-    <div className="today flex flex-col gap-3.5">
-      <Panel
-        className="today-section"
-        title="needs you"
-        count={waiting.length}
-        actions={
-          next && (
-            <Button variant="primary" size="sm" onClick={() => openAttention(next)} className="bg-bad text-on-bad hover:bg-bad">
-              start <Icon name="arrow_forward" className="ms-sm" />
-            </Button>
-          )
-        }
-      >
-        {waiting.length === 0 ? (
-          <p className="m-0 px-[18px] py-4 text-sm text-fg-2">{quiet ? "Nothing waiting, nothing running." : "Nothing is waiting for you."}</p>
-        ) : (
+    <div className="today mb-3.5 flex flex-col gap-3.5">
+      {waiting.length > 0 && (
+        <Panel
+          className="today-section"
+          title="needs you"
+          count={waiting.length}
+          actions={
+            next && (
+              <Button variant="primary" size="sm" onClick={() => openAttention(next)} className="bg-bad text-on-bad hover:bg-bad">
+                start <Icon name="arrow_forward" className="ms-sm" />
+              </Button>
+            )
+          }
+        >
           <div className="p-1.5">
             {waiting.map((i) => (
               <ListRow
@@ -453,27 +425,14 @@ function Today({
               />
             ))}
           </div>
-        )}
-        {quiet && (
-          <div className="px-[18px] pb-4">
-            <Button variant="primary" icon="chat" href="/agents/chats">chat with Ralv</Button>
-          </div>
-        )}
-      </Panel>
+        </Panel>
+      )}
 
       {progress.length > 0 && (
         <Panel className="today-section" title="in progress">
           <div className="p-1.5">{progress.map((r) => <Row key={r.key} r={r} />)}</div>
         </Panel>
       )}
-
-      <Panel className="today-section" title="done today">
-        {done.length === 0 ? (
-          <p className="m-0 px-[18px] py-4 text-sm text-fg-2">Nothing finished yet today.</p>
-        ) : (
-          <div className="p-1.5">{done.map((r) => <Row key={r.key} r={r} />)}</div>
-        )}
-      </Panel>
     </div>
   );
 }

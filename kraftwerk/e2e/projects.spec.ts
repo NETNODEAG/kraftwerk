@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { kinds, navButton, placeStart, projects } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -35,9 +36,9 @@ test.describe("projects", () => {
     await page.getByRole("button", { name: "save changes" }).click();
     await expect(page.getByText("saved")).toBeVisible();
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^projects: \{\}$/m);
-    // Settings is a page of its own; the rail shows the new group once the columns are back.
+    // Settings is a page of its own; the sidebar has the Projects button once the columns are back.
     await page.goto("/#/agents/chats");
-    await expect(page.locator("nav a[href='#/projects']")).toBeVisible();
+    await expect(navButton(page, "projects")).toBeVisible();
   });
 
   test("a project is created from the form, lands on its page, and the goal can be set", async ({ page }) => {
@@ -68,15 +69,17 @@ test.describe("projects", () => {
     await goalField.blur();
     await expect.poll(() => readFileSync(path.join(dir, "project.yml"), "utf8")).toMatch(/^goal: Ship the new site by November$/m);
 
-    // The sidebar lists it with its goal.
-    await expect(page.locator(".rail [data-project='relaunch-the-website']")).toContainText("Relaunch the website");
+    // The projects' view lists it.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "edit" })).toHaveCount(0);
+    await expect((await projects(page)).locator("[data-project='relaunch-the-website']")).toContainText("Relaunch the website");
   });
 
   test("a chat opened in the project lists under it and not under the general chats", async ({ page, request }) => {
     // The project is a place: its name heads the list of everything in it — nothing yet; the + on chats opens a chat window.
     await page.goto("/#/projects/relaunch-the-website");
     await expect(page.getByRole("heading", { level: 1, name: "Relaunch the website" })).toBeVisible();
-    await page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "new chat" }).click();
+    await (await kinds(page)).getByRole("button", { name: "new chat" }).click();
     // A chat window over the columns: the project's assistant by default.
     const making = page.getByRole("dialog", { name: "new chat" });
     await expect(making.getByLabel("chat with").locator("option").first()).toHaveText("🧭 Assistant (default)");
@@ -104,12 +107,12 @@ test.describe("projects", () => {
     // "Project info" in the title row shows the project in place of the chat: where it stands (state.md) and lately (log.md).
     const ctx = page.locator(".ctx");
     await expect(ctx).toBeHidden();
-    const views = page.locator(".space-title").getByRole("navigation", { name: "views of this place" });
+    const views = page.locator(".space-title").getByRole("navigation", { name: "what the workpane shows" });
     await views.getByRole("link", { name: "Project info" }).click();
     await expect(ctx.locator("section", { hasText: "where it stands" })).toContainText("Nothing recorded yet");
     await expect(ctx.locator("section", { hasText: "lately" })).toContainText("Created");
-    // "Workpane" is the chat again.
-    await views.getByRole("link", { name: "Workpane" }).click();
+    // The chat's tab is the chat again.
+    await views.getByRole("link", { name: "Chat", exact: true }).click();
 
     // Renamed from the session menu; the title row and the list show the new name.
     await page.getByRole("button", { name: "session menu" }).click();
@@ -124,7 +127,7 @@ test.describe("projects", () => {
 
     // The project's title leads back to the project with no chat open; the list has the session.
     await page.goto(`/#/projects/relaunch-the-website/chat/${chatId}`);
-    await page.locator(".space-title .project-home-link").click();
+    await placeStart(page);
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website$/);
     const recent = page.locator(`.artifact-row[data-key='chats:${chatId}']`);
     await expect(recent).toContainText("Kickoff");
@@ -154,7 +157,7 @@ test.describe("projects", () => {
     try {
       // Home's chat window: no project picked; picking one makes its assistant the default.
       await page.goto("/#/");
-      await page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "new chat" }).click();
+      await (await kinds(page)).getByRole("button", { name: "new chat" }).click();
       const making = page.getByRole("dialog", { name: "new chat" });
       await expect(making.getByLabel("in project")).toHaveValue("");
       await making.getByLabel("in project").selectOption("relaunch-the-website");
@@ -182,11 +185,11 @@ test.describe("projects", () => {
     expect((await request.post("/api/projects", { data: { title: "Scrap project", slug: "scrap-project" } })).status()).toBe(201);
     await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
     await page.goto("/#/projects/scrap-project/info");
-    await expect(page.locator(".rail [data-project='scrap-project']")).toBeVisible();
     await page.getByRole("button", { name: "delete project" }).click();
     await page.getByRole("button", { name: "confirm delete" }).click();
     await expect(page).not.toHaveURL(/scrap-project/);
-    await expect(page.locator(".rail [data-project='scrap-project']")).toHaveCount(0);
+    await expect(navButton(page, "home")).toBeVisible();
+    await expect((await projects(page)).locator("[data-project='scrap-project']")).toHaveCount(0);
     expect(existsSync(path.join(fixture(), "kraftwerk-data", "projects", "scrap-project"))).toBe(false);
     const trash = (await (await request.get("/api/trash")).json()) as { entries: { kind: string; name: string }[] };
     expect(trash.entries.some((e) => e.kind === "projects" && e.name === "scrap-project")).toBe(true);

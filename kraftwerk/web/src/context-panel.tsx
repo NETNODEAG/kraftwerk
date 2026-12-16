@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useApi } from "./api";
-import { isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
-import { FILES_KEY, OVERVIEW_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
+import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
+import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
 import { DashboardScreen } from "./dashboard";
+import { StartPanel } from "./start";
+import { AgentsView, ProjectsView } from "./rail";
+import { ArtifactsView } from "./artifacts-view";
+import { bringsAlong } from "./workpane-tabs";
 import { FileBrowser } from "./files";
 import { Overview } from "./overview";
 import { ProjectHome } from "./projects";
@@ -107,7 +111,8 @@ export function ContextPanel({ chatPath, hidden, compose }: {
       attachedRef.current = detail;
       setAttached(detail);
       if (detail) {
-        frontTab("vibeables");
+        // Side by side the app shows beside its chat at once; with tabs the chat stays in front and the app is its tab.
+        if (bringsAlong()) frontTab("vibeables");
         setOpen((o) => ({ ...o, vibeables: `/vibeables/${encodeURIComponent(detail.slug)}` }));
       } else setOpen((o) => (o.vibeables?.startsWith("/vibeables/") ? { ...o, vibeables: null } : o));
     };
@@ -176,10 +181,12 @@ export function ContextPanel({ chatPath, hidden, compose }: {
           <div className="flex items-center gap-2 px-3 pb-1 pt-2">
             <span className="min-w-0 truncate text-sm font-medium text-fg">{decodeURIComponent(appPath.split("/").filter(Boolean)[1] ?? "")}</span>
             <span className="flex-1" />
-            {/* More room and everything that runs the app is one step: its focus page. */}
-            <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title="focus mode: the app at full width, its chat and what runs it">
-              focus
-            </Button>
+            {/* More room and everything that runs the app is one step: the app at full width. */}
+            <AsIs>
+              <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title="full width: the app takes the room, with its chat and what runs it">
+                full width
+              </Button>
+            </AsIs>
             <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label="close the app" title={attached ? "close the pane; the app stays with the chat" : "close the app"} />
           </div>
         )}
@@ -205,6 +212,12 @@ export function ContextPanel({ chatPath, hidden, compose }: {
                   {ctx.kind === "agent" && links?.agent && <AgentHome slug={ctx.slug} />}
                 </div>
               )}
+              {/* What starts work that is already defined (start.tsx): right under the composer, before what happened. */}
+              {ctx.kind === "general" && (
+                <div className="px-7 pt-6 max-[800px]:px-3 max-[800px]:pt-3">
+                  <StartPanel />
+                </div>
+              )}
               {ctx.kind === "general" && <DashboardScreen />}
               {links && (
                 <Overview
@@ -220,6 +233,11 @@ export function ContextPanel({ chatPath, hidden, compose }: {
               )}
             </div>
           )}
+
+          {/* Every project, every agent: asked for by the sidebar's buttons, with the room of the main content (rail.tsx). */}
+          {current === PROJECTS_KEY && <ProjectsView />}
+          {current === AGENTS_KEY && <AgentsView />}
+          {current === ARTIFACTS_KEY && <ArtifactsView />}
 
           {current === "files" && (
             <FileBrowser

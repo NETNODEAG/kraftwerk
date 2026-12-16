@@ -1,15 +1,17 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api } from "./api";
-import { Icon, navigate, useHashPath } from "./shared";
+import { api, useApi } from "./api";
+import { Icon, fmtAgo, navigate, useHashPath } from "./shared";
 import type { AttentionItem, AttentionOwner } from "./types";
-import { Kbd } from "./ui";
+import { Button, Kbd, ListRow, Popover, Section } from "./ui";
 
 /**
  * What needs you (GET /api/attention), polled once for the whole page and
- * shared: the rail's counts, the bell's "needs you", the tab title and
- * "next" all read the same list. "next" is the way through it: each press
- * opens the next item where it lives, with its context around it, and the
- * chat scrolls to the waiting card and lights it up.
+ * shared: the counts beside the places, the tab title and "next" all read
+ * the same list. "next" in the top bar is the one queue: its count opens
+ * the list of everything waiting, in every place, grouped by whose it is;
+ * "next" itself is the way through it: each press opens the next item
+ * where it lives, with its context around it, and the chat scrolls to the
+ * waiting card and lights it up. The bell beside it keeps the updates.
  */
 
 let items: AttentionItem[] | null = null;
@@ -93,9 +95,85 @@ export function openAttention(item: AttentionItem): void {
 
 const REFOCUS_EVENT = "kw-refocus";
 
+/** "Needs you" items grouped by whose they are, the group waiting longest first. */
+export function groupByOwner(xs: AttentionItem[]): Array<[string, AttentionItem[]]> {
+  const groups = new Map<string, AttentionItem[]>();
+  for (const i of xs) {
+    const k = ownerText(i.owner);
+    groups.set(k, [...(groups.get(k) ?? []), i]);
+  }
+  return [...groups.entries()];
+}
+
+/** A failure's way out: a chat that finds the cause and proposes the fix. */
+export function DiagnoseButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      icon="troubleshoot"
+      busy={busy}
+      title="Open a chat that finds the cause and proposes the fix"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {busy ? "starting…" : "diagnose"}
+    </Button>
+  );
+}
+
+/** The queue: everything waiting for you, whose it is first. A pick opens it where it lives. */
+function Queue({ list, close }: { list: AttentionItem[]; close: () => void }) {
+  // A failure that waits is a notification too: that is where its diagnosis comes from.
+  const notes = useApi("notifications.list", {})?.items ?? [];
+  const [diagnosing, setDiagnosing] = useState<string | null>(null);
+  async function diagnose(id: string): Promise<void> {
+    setDiagnosing(id);
+    try {
+      const r = await api.request("notifications.diagnose", { id });
+      if (r.ok) {
+        close();
+        navigate(r.data.href);
+      } else if (r.error) alert(r.error);
+    } catch {}
+    setDiagnosing(null);
+  }
+  return (
+    <Section title="needs you" count={list.length} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
+      {groupByOwner(list).map(([owner, group]) => (
+        <div key={owner}>
+          <div className="notif-owner px-2.5 pb-0.5 pt-2 text-xs font-semibold text-fg">{owner}</div>
+          {group.map((i) => {
+            const n = i.notificationId ? notes.find((x) => x.id === i.notificationId) : undefined;
+            return (
+              <ListRow
+                key={i.id}
+                className="notif-row need"
+                onClick={() => {
+                  close();
+                  openAttention(i);
+                }}
+                leading={<Icon name={attentionIcon(i.kind)} className="ms-sm text-bad" />}
+                title={i.title}
+                sub={`${attentionLabel(i.kind)}${i.chatTitle ? ` · in ${i.chatTitle}` : ""}`}
+                meta={fmtAgo(i.since)}
+                actionsAlways
+                actions={n?.diagnose ? <DiagnoseButton busy={diagnosing === n.id} onClick={() => void diagnose(n.id)} /> : undefined}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </Section>
+  );
+}
+
 /**
- * The top bar's way through the work: "next" opens the next thing waiting
- * for you (⌥N from anywhere). Hidden when nothing waits.
+ * The top bar's queue and the way through it: the count opens everything
+ * that waits for you, wherever it lives; "next" opens the next of them
+ * (⌥N from anywhere). Hidden when nothing waits.
  */
 export function NextButton() {
   const list = useAttention() ?? [];
@@ -114,19 +192,39 @@ export function NextButton() {
   }, []);
   if (!target) return null;
   return (
-    <button
-      type="button"
-      className="next-btn inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border-0 bg-bad/12 px-1.5 font-[inherit] text-sm text-fg hover:bg-bad/18"
-      onClick={() => openAttention(target)}
-      title={`next: ${ownerText(target.owner)} — ${target.title} (⌥N)`}
-    >
-      <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-2xs font-bold tabular-nums text-on-bad">{list.length}</span>
-      <span className="text-fg-2 max-[640px]:hidden">waiting</span>
-      <span className="inline-flex h-6 items-center gap-0.5 rounded-md bg-bad pl-2.5 pr-2 font-semibold text-on-bad">
+    // next-btn: the tests find the queue by it.
+    <span className="next-btn inline-flex h-8 items-center gap-1 rounded-control bg-bad/12 px-1 text-sm text-fg">
+      <Popover
+        align="end"
+        className="queue-pop flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col p-0"
+        trigger={({ open, toggle }) => (
+          <button
+            type="button"
+            className="next-queue inline-flex h-6 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent pr-1.5 pl-0.5 font-[inherit] text-fg hover:bg-bad/12 aria-expanded:bg-bad/12"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-label={`${list.length} waiting for you: show them`}
+            title="everything that waits for you, in every place"
+            onClick={toggle}
+          >
+            <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-2xs font-bold tabular-nums text-on-bad">{list.length}</span>
+            <span className="text-fg-2 max-[640px]:hidden">waiting</span>
+            <Icon name="expand_more" className="ms-sm text-fg-2 max-[640px]:hidden" />
+          </button>
+        )}
+      >
+        {(close) => <Queue list={list} close={close} />}
+      </Popover>
+      <button
+        type="button"
+        className="next-go inline-flex h-6 cursor-pointer items-center gap-0.5 rounded-md border-0 bg-bad pl-2.5 pr-2 font-[inherit] font-semibold text-on-bad hover:brightness-110"
+        onClick={() => openAttention(target)}
+        title={`next: ${ownerText(target.owner)} — ${target.title} (⌥N)`}
+      >
         next <Icon name="arrow_forward" className="ms-sm" />
-      </span>
+      </button>
       <Kbd className="mr-1 max-[800px]:hidden" aria-hidden>⌥N</Kbd>
-    </button>
+    </span>
   );
 }
 

@@ -910,12 +910,13 @@ directory stays the workspace root, so linked repositories and knowledge
 are reachable by path; opening a vibeable moves it into the app folder as
 in any chat.
 
-**Artifacts.** The rail's third row, under Chats, lists everything made in the
-workspace and its projects — chats (the first tile; for now also still in the rail), workflows, routines, knowledge bundles, skills, apps,
+**Artifacts.** The sidebar lists everything made in the place you are in —
+on Home the workspace and its projects: chats, workflows, routines, knowledge bundles, skills, apps,
 presentations, boards, repositories,
-contacts, places and events — newest first, with the project each belongs to. A tile per
-enabled kind filters the list to that kind (click again for everything),
-and the + beside its label makes a new one; the search matches titles.
+contacts, places and events — newest first, with the project each belongs to. The filter
+above the list ("Everything") names every enabled kind with how many there are: one
+filters the list to that kind (again, or "Everything", for all of it),
+and the + on its row makes a new one; the search matches titles.
 Selecting a row shows the thing in the right column — a chat's conversation to
 continue, a workflow's own
 view (run it from there), a routine to edit and run, a knowledge bundle with its concepts, a skill's
@@ -934,72 +935,116 @@ chat in a project, tagged with the project. A project's chat opens in the
 project, with its context beside it. An open chat is named next to the
 workspace's title; there are no tabs.
 
-**An agent** works the same way: clicking it in the rail shows a composer
+**An agent** works the same way: picking it among the places shows a composer
 that starts a session with that agent and its recent sessions, each with
 the project it is filed under. An open session is named next to the
-agent's name, which leads back; there are no tabs.
+agent's name; there are no tabs.
 
-**In the rail.** Home, the projects and the agents — nothing else. Home is
-the workspace's one row: its chats are the same list filtered, so they have
-no row of their own, and what waits in them is counted on Home. A project's
-row is its name on one line, as tall as a row of the list, with no mark in
-front of it (only a paused, done or archived one says so, after the name);
-a section counts its projects only while it is folded. The boards are a group of the rail (below); presentations are in the list (and in a
+**Start.** Home answers "how do I start work": the composer starts a chat,
+and right under it "Start" has one line per kind of thing that starts
+something — run a workflow, run a routine now, use a skill — and one for the
+boards, each with a button for the ones used last ("all 14" and the line's
+label show every one of the kind in the list). A button opens the thing in
+the workpane, where it is started: a workflow with its request and "Run", a
+routine with "run now", a skill with its command in a composer; a board
+opens as its columns. Nothing runs by the click on Home itself.
+
+**One sidebar.** There is one sidebar: at its head the workspace's logo and
+the name of the place you are in — the workspace's own name on Home, a
+project's or an agent's in theirs, with the workspace's name small above
+it. The name says where you are and leads to that place's start; it is
+not a menu. Under it are four buttons, each one click from anywhere:
+**Home** (the workspace itself), **Projects**, **Agents** and
+**Artifacts**; the first three have a red count where something waits for
+you. Projects, Agents and Artifacts open in the main content, where there is
+room: a row per project with what it is about, who works on it, what waits
+there and when it last changed; a row per agent with its status line. A
+click on a row enters the project or the agent, and the sidebar then lists
+what that place holds. Artifacts is what was made, in the workspace and its
+projects: presentations, apps, boards and knowledge, a section per kind,
+newest first, each row with its project and each section with "new"; a row
+opens the thing in the workpane. Chats, runs, tasks and what starts work
+are not there: the list and Home's "Start" have them. The sidebar itself
+stays lean: the four buttons, then the list. Another workspace is the
+K's to lead to: the arrow beside the logo lists what is at work, then the
+workspaces — this one and the others to switch to, "manage workspaces" —
+and the theme and expert mode. The top bar keeps the K and the tools; only
+a page with no sidebar beside it (the settings, a thing's page) names the
+workspace there, as the way back Home. Home is
+the workspace's one button: its chats are the same list filtered, so they have
+no button of their own, and what waits in them is counted on Home. A project's
+row has no mark in
+front of its name (only a paused or done one says so, after the name; an
+archived one is under Settings);
+a section counts its projects only while it is folded. Projects are sorted
+and grouped in their view by dragging. A button at the end of the sidebar's
+head, shown when the head is pointed at,
+folds the sidebar away and the browser remembers; in a narrow window it
+waits in a drawer. Boards and presentations are in the list (and in a
 project's context column). A project is one row, with nothing under it. Its agents
 are in the overview's session picker, and every recent session names who it
 is with (the assistant or an agent). Its apps (the linked
 vibeables) are cards on the overview, between the composer and the recents:
 pin an app from the apps tab of the project's context column, or unpin it
 there; a card opens the app in the project's workpane
-(`#/projects/<slug>?app=<vibeable>`), and "focus" there gives it the window:
+(`#/projects/<slug>?app=<vibeable>`), and "full width" there gives it the room:
 the app at full width with its chat and what runs it (`#/vibeables/<slug>`).
 
-**What a chat works on.** A chat keeps the things it works on with it, and
-they show as chips at the head of the chat. A thing is linked when the agent
-makes or changes it in the chat (a workflow, a deck, an app, a knowledge
-bundle, a skill) — it then opens beside the chat by itself —, when the chat
-is started from it, and when you pin it: with a chat open, a row of the list
-opens its thing beside the chat for a look, and the pin on the row or in the
-thing's head links it. A chip shows its thing beside the chat; the chip of
-the one that shows closes the side again. Closing never unlinks: the × on a
-chip does. A reference in a message (`workflow:deploy`) opens beside the
-chat as well. The links are stored with the chat (`POST` and `DELETE
+**The workpane has tabs.** What the workpane can show is one strip of tabs
+at the end of the title row: the place's info and its files, the chat, and
+one tab per thing the chat works on. One of them is in front and has the
+whole width; the others wait as they are (the chat keeps its draft, a deck
+its place). The address says which: `view=` a view of the place, `open=`
+the thing, and `front=chat` the chat while a thing stays open behind it.
+The strip's last button puts the chat and the open thing **side by side**
+instead, as the workpane was before; the browser remembers it. Then both
+tabs are lit, the chat's tab closes the side and a thing's tab opens it.
+
+**What a chat works on.** A chat keeps the things it works on with it:
+they are its tabs. A thing is linked when the agent makes or changes it in
+the chat (a workflow, a deck, an app, a knowledge bundle, a skill), when
+the chat is started from it, and when you pin it: with a chat open, a row
+of the list opens its thing as a tab for a look (its name in italics), and
+the pin on the row or in the thing's head links it. When the agent makes or
+changes a thing while the chat is in front, nothing moves: the thing's tab
+gets a dot until you look at it (side by side it shows beside the chat at
+once). A chat opened by itself is the chat; side by side it brings the
+thing it worked on last. Closing a thing never unlinks it: the × on its tab
+does. A reference in a message (`workflow:deploy`) opens its thing in
+front as well. The links are stored with the chat (`POST` and `DELETE
 /api/chats/<id>/things`), so they are the same in every browser.
 
 **The list shows the work, not every trace of it.** A board task stands
 for the sessions its agents opened: such a trace has a row of its own only
 while it is going on (it then leads the list, under Now), when the list is
-filtered to its kind (the strip of glyphs above it: one per kind, pressed
-again for everything) or searched. Unfiltered, the list ends after
-yesterday; "show older" brings the rest. The strip shows every kind the
-place can hold, also one it has none of: that one is grey, and hovering it
+filtered to its kind or searched. Unfiltered, the list ends after
+yesterday; "show older" brings the rest. The filter shows every kind the
+place can hold, also one it has none of: that one is grey, and its tooltip
 says so and how to add the first ("No presentations in this project yet.
 Press + (new presentation) to add the first."); the others say how many
 there are.
 
-**Triggers are in the rail.** Routines, workflows and skills start
-something and hold no work themselves, so they are not in the list's strip
-or its stream: they are three rows under "Triggers" in the rail, each with
-how many the place has. A row shows them in the list column — a routine
+**Triggers are kinds of the filter.** Routines, workflows and skills start
+something and hold no work themselves, so they are not in the unfiltered
+stream: they are three rows of the filter, each with
+how many the place has — or, while something a trigger started runs or
+waits for you, with that. A row shows them in the list — a routine
 with when it fires next, a workflow with its runs and a red mark when the
-newest failed — and, pressed again (or with "show everything" above the
-list), gives the list back. The + on a row defines a new routine, or asks
+newest failed — and, picked again (or with "Everything", or the × beside
+the filter), gives the list back. The + on a row defines a new routine, or asks
 Ralv for a workflow or a skill. What a trigger started is in the list as
 work: the newest chat of a routine and the newest run of a workflow have a
 row, the earlier ones are under the chats and runs filters. In a project
 the rows show the project's routines and workflows; skills are the
 workspace's, usable by every session in it. A kind you picked stays
-picked when you go from Home to a project and back: the rail's rows carry
-it. The title above the list is the place's name alone; its pencil shows
+picked when you go from Home to a project and back: the places' rows carry
+it. The pencil beside the place's name shows
 when you point at the row.
 
-**Boards are in the rail.** A board is a place you go to, like a project,
-not a row of the list: the rail's "Boards" group lists the boards that have
-open tasks — those with something waiting for your review first, with that
-number in red; the others with how many tasks are open — five at most, the
-rest behind "more" (the list filtered to boards, where every board is,
-also the finished and the empty ones). A row opens the board itself: its
-columns where the list and the chat are, the rail still beside them, and
+**A board takes the workpane.** A board is a row of the list like any
+other thing (the filter's "Boards" shows every board, also the finished and
+the empty ones; "Tasks" the tasks board by board). A row opens the board itself: its
+columns where the chat and what is beside it are, the sidebar still beside them, and
 the column where something waits for you in view. A card opens its task
 in a panel beside the columns — never a page instead of the board — with
 the task's chat as the panel's second view ("task | chat"); "work on this"
@@ -1017,6 +1062,19 @@ opened there has "board" in its head. The browser tab names the task and
 its board. The + on the group's heading makes a new board (in the project
 you are in); a board's settings and the form for a new one are pages with
 their own way back.
+
+**A project's home shows its boards.** Under the composer of a project's
+home are its boards — its own, and the workspace boards linked to it — as
+the boards themselves, to act on without going there. Every card has the
+one thing that moves it on: "approve" on what waits for your review (it
+goes to the finished column), "start" on what nobody works on (a chat in
+the project that works on the task, with the agent it is assigned to, else
+the project's assistant), "open chat" or "watch" on what a chat already
+works on; the arrow steps it to the next column, and a card is dragged to
+any column. "+ task" under the first column adds one with a title and
+Enter, "new task" in the head with all its fields. The card's title opens
+the task on its board, "open board" the board with room. What is finished
+is a short list of titles at the end.
 
 **A task says where it stands.** Under its title a task shows its way
 through the board — the columns as steps, the one it is in marked (amber in
@@ -1093,24 +1151,34 @@ tile appears only while something is going on in the thing, and shows what:
 | light sweeping across | the thing was just made or changed, by you or an agent |
 
 The open chat has the same signal in its title and on its "working…" line,
-and in the rail an agent or a project has it beside its name while an agent
+and among the places an agent or a project has it beside its name while an agent
 is at work there.
 `GET /api/chats` says what an agent is doing in `activity` (`thinking`,
 `working` or `writing`) while the chat is busy. The K is the logo's glyph
 (Kraftwerk AI). Every glyph and state at every size is on `#/signal`.
 
-**Focus mode.** Every thing has one page of its own, and that page is its
-focus mode: the thing with the window to itself and the chat about it beside
-it. That goes for an app, a deck, a workflow
+**One way to open a thing, and full width.** A thing opens in the workpane,
+whatever led to it: its row in the sidebar, a chip under "start", a run in
+the K's list, the search, a reference in a chat. It opens as a tab with the
+chat that is open (or beside it, side by side), or alone. "full width" on it there gives it the room: the
+thing at its own address — an app, a deck, a workflow
 (`#/workflows/<slug>`), a run (`#/runs/<id>`), a knowledge bundle, a skill,
-a repository and a contact, place or event — not for a board, which is a
-place of the rail, nor for a task, which opens on its board. "focus" on a thing in the
-workpane leads there; "Exit focus" (or Esc) in the bar above leads back to
-the chat in the panel with the thing beside it. The chat panel shows the
+a repository and a contact, place or event — with all its tools and the
+chat narrow beside it, on the side the chat has in the workpane, so the two
+widths differ by where the line between them is. The same button in the bar
+above (or Esc) narrows it again: back to the chat in the panel with the
+thing beside it; the × closes it and leaves the columns as they were. A
+thing widened while it was alone is alone at full width too, until "chat"
+in the bar brings its chat. Full width is the window: the button at the
+start of the bar opens the sidebar over the page, with the thing's row
+marked, and a thing picked from it has the full width too. A link that names a thing's address from outside — a new
+tab, a bookmark, a list under the gear — opens it at full width. Not a
+board, which takes the workpane with the sidebar beside it, nor a task,
+which opens on its board. The chat panel shows the
 chat that works on the thing — the one open in the columns, else the one
 used last —, or a composer that starts one; "chat" in the bar
-hides and shows it, remembered per kind. The lists are elsewhere: a place's
-list, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
+hides and shows it, remembered per kind. The lists are elsewhere: the
+sidebar, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
 `…/skills`, `…/apps`). Beside a chat that works on a board, the board
 shows as its columns at a glance.
 
@@ -1290,7 +1358,7 @@ itself, live, and works like ChatGPT's presentation editor:
   slide in each and takes CSS for this deck; slides carry their number
   (`data-n`, `data-nn`, `data-of`) for the theme to show.
 - **Agent.** "Ask an agent" under the slide opens the deck's chat beside the
-  editor (the focus page's chat panel) with the deck and the slide named; the agent edits `deck.md` and the
+  editor (the chat panel beside the deck at full width) with the deck and the slide named; the agent edits `deck.md` and the
   slide changes in front of you (the server watches an open deck's folder,
   so an agent's save shows at once). "ask" on a box has one-click
   requests: shorten, rewrite clearer, bullet points, make it a chart,
@@ -1428,7 +1496,7 @@ Over the API each kind is its own route family — `contacts.list|get|create|sav
 `places.*`, `events.*` (`GET /api/events?from=&to=`) — and `refs.resolve`
 resolves tokens or every reference found in a text. In the inspector each
 kind has a list page (`#/contacts`, `#/places`, `#/events`) and an entry's
-own page is its focus mode (`#/contacts/<slug>`), with the chat about it
+own page is the entry at full width (`#/contacts/<slug>`), with the chat about it
 beside it; a place's list shows its contacts, places and events.
 
 ## Files
@@ -1524,15 +1592,20 @@ same colleague next week, whichever chat you open.
 **What needs you.** Everything that blocks an agent, an approval or a
 question it asked, plus failures nobody has opened yet, is one list
 (`GET /api/attention`), oldest first, each item with its owner: the agent
-or the project. The rail puts a red count on every row that
-leads there: the agent, the project (its own chats and its agents'), Ralv, and the projects header while folded. The bell lists these
-items under "needs you", grouped by owner, with finished runs and routines
-below as "updates". **next** in the top bar (⌥N) opens the next waiting
+or the project. The top bar has the one queue for it: the red count
+("2 waiting") opens these items from every place, grouped by owner, and a
+pick opens one where it lives. The bell beside it keeps the updates —
+finished runs and routines, failures already seen. The sidebar's
+buttons carry a red count for what waits behind them (Home for Ralv,
+Projects, Agents), and so does every row in the Projects and Agents views:
+the agent, the project (its own chats and its agents'). Home lists the
+waiting items in a card of their own, and what is in progress in a second
+one, only while there are any. **next** in the top bar (⌥N) opens the next waiting
 item where it lives: the chat, scrolled to the card, which lights up, with
 the project's or agent's context beside it. Answer, press next again.
 Notification titles name the owner first ("🦊 Lisa needs approval").
 
-Under each agent's name the rail shows what it is doing now: waiting for
+Under each agent's name the places show what it is doing now: waiting for
 you (an approval or a question, with a red light), working (in which chat,
 for how long, with a pulsing light), the next routine due within a day and
 a half, or when it was last active (`GET /api/agent-status`).
@@ -1739,11 +1812,12 @@ remembered by the harness so the same routine stops asking. A request nobody
 answers within 30 minutes is declined and the routine ends with a summary of
 what it could not do.
 
-The bell in the top bar collects what happened while you were away: a
-session waiting for approval, a routine that finished (with the first lines
+The top bar collects what happened while you were away. What waits for you —
+a session waiting for approval, a question, a failure nobody opened — is in
+the queue ("waiting", beside **next**), and counted in front of the tab title, so a
+background tab reads "(2) …". The bell keeps the updates: a routine that finished (with the first lines
 of its summary) or failed, a workflow run started from the inspector that
-ended. The unread count sits on the bell and in front of the tab title, so a
-background tab reads "(2) …"; click an item to jump there. Failure items
+ended; a dot marks unread ones. Click an item to jump there. Failure items
 carry a "diagnose" button: it opens a chat where the failure is best
 understood — the run folder for a failed workflow run, a fresh session of the
 same agent for a routine that died mid-run, the kraftwerk-aware chat for a

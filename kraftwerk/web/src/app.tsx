@@ -2,17 +2,17 @@ import { ChatAsideHost } from "./chat-aside";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AttentionItem, Notification, NotificationKind, NotificationsView, RunListItem } from "./types";
 import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
-import { attentionIcon, attentionLabel, NextButton, openAttention, ownerText, useAttention, useFocusRequest } from "./attention";
+import { DiagnoseButton, NextButton, useAttention, useFocusRequest } from "./attention";
 import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, boardOfPath, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
+import { COLUMN_PATH_EVENT, boardOfPath, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, thingAt, workpane, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
 import { ArtifactPreview, ArtifactsList } from "./artifacts";
-import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, parsePlace, placeOf, placeViewOf, samePlace } from "./place";
+import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, paneOf, parsePlace, placeHome, placeOf, placeViewOf, samePlace } from "./place";
 import { aboutOf, link, migratePairs, openOf } from "./about";
 import { refKey } from "./refs";
-import { ChatThings } from "./chat-things";
+import { ChatWatch, bringsAlong, useSplit } from "./workpane-tabs";
 import { OpenHere } from "./chat-card";
 import { NavButtons, PlaceTitle } from "./place-title";
 import { FocusBar } from "./focus-bar";
@@ -33,11 +33,11 @@ import { ReposScreen } from "./repos";
 import { VibeablesScreen } from "./vibeables";
 import { AppFocus } from "./app-focus";
 import { ProjectsScreen } from "./projects";
+import { SideNav } from "./rail";
 import { EntitiesScreen } from "./entities";
 import { BoardPlace, BoardsScreen } from "./boards";
 import { PresentationsScreen } from "./presentations";
 import { SearchPalette } from "./search";
-import { ConversationsRail } from "./rail";
 import { AgentsAdmin } from "./agents/admin";
 import { RoutinesAdmin } from "./routines-admin";
 import { WorkflowsAdmin } from "./workflows-admin";
@@ -116,8 +116,7 @@ const remember = (key: string, value: string): void => {
   }
 };
 
-/** Below these widths there is no room for the places, then none for the contents either: they wait in the drawer. */
-const NO_RAIL = "(max-width: 1319px)";
+/** Below this width there is no room for the sidebar: it waits in the drawer. */
 const NO_LIST = "(max-width: 1099px)";
 /** A phone: one column at a time (shell.css has the same number). */
 const PHONE = "(max-width: 800px)";
@@ -137,12 +136,14 @@ function useMedia(query: string): boolean {
 }
 
 /**
- * Shell + hash router. Four columns, each with one job: the places (the
- * workspace, the projects, the agents: `rail.tsx`), what the place you are
- * in holds (`ArtifactsList`), the chat, and what is beside the chat — the
- * thing picked from the list, or the place's own overview and files
- * (`ContextPanel`). The place and the chat are the path, the list's filter
- * and the pick its query (`place.tsx`).
+ * Shell + hash router. One sidebar and the workpane: the sidebar is the
+ * place you are in — its name heads it, and three buttons under it lead
+ * to another (Home, Projects, Agents: `SideNav` in rail.tsx; the projects
+ * and the agents open in the workpane) — and what
+ * it holds (`ArtifactsList`); the workpane is the chat and what is beside
+ * it — the thing picked from the list, or the place's own overview and
+ * files (`ContextPanel`). The place and the chat are the path, the list's
+ * filter and the pick its query (`place.tsx`).
  * Routes: #/ (the workspace: its overview and everything in it; #/today is an older name for it), #/runs (redirect to latest
  * run), #/runs/<id>, #/workflows, #/workflows/<slug>[/details | /runs],
  * #/knowledge[/<bundle>[/<concept-path>]], #/skills[/<name>],
@@ -169,8 +170,8 @@ export function App() {
   // settings, …) under the top bar. The columns keep their last location meanwhile and come back with the next link into them.
   // A project's decks (#/projects/<slug>/presentations/…) are pages: they need the width. That is focus mode,
   // and the bar above them says so and leads back (focus-bar.tsx); a deck being presented has the screen to itself.
-  // A board is a place of the rail (Lukas, 2026-12-10): it shows in this shell with the rail beside it — its columns
-  // where the list and the chat are, the task open on it beside them (boards.tsx). What else lives under a board's
+  // A board shows in this shell with the sidebar beside it (Lukas, 2026-12-10: one click to its columns) — its columns
+  // where the chat is, the task open on it beside them (boards.tsx). What else lives under a board's
   // address (its settings, the form for a new one) is a page.
   const boardUp = boardOfPath(path);
   const isBoardPage = isBoardPath(path);
@@ -187,16 +188,20 @@ export function App() {
   const effLoc = isColumns && !editScreen ? hash : colsAt;
   const [effPath] = effLoc.split("?");
   const at = parsePlace(effLoc);
-  // The workpane shows what is open and nothing else: the chat alone, the thing alone, or both where they belong
-  // together (place.tsx, about.ts). A place with nothing open starts on its composer and its overview. A phone
-  // shows one column at a time anyway, so there every column stays reachable from the bar.
+  // The workpane shows what is open and nothing else, one in front at a time: the chat or the thing, as tabs in
+  // the title row (workpane-tabs.tsx) — or both side by side where this browser is set to that. What is behind
+  // waits as it is: the chat keeps its draft and its app, the thing its state. A place with nothing open starts
+  // on its composer and its overview. A phone shows one column at a time anyway, so there every column stays
+  // reachable from the bar.
   const phone = useMedia(PHONE);
   const beside = besideOf(at);
   const chatIn = phone || chatShows(at);
-  const pane = boardUp ? "board" : phone ? undefined : !chatIn ? "thing" : beside === "none" ? "chat" : "both";
+  const split = useSplit();
+  const pane = focusPage ? "page" : boardUp ? "board" : phone ? undefined : paneOf(at, split);
   // Things put beside a chat were remembered per browser before the server kept them: handed over once.
   useEffect(() => void migratePairs(), []);
-  // A chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it worked on last, once.
+  // Side by side, a chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it
+  // worked on last, once. With tabs it opens as the chat: its things are the tabs beside its own.
   const openChats = useApi("chats.list", at.chatId ? {} : null, { interval: 30_000 });
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -207,19 +212,31 @@ export function App() {
     landed.current = at.chatId;
     const about = aboutOf(meta);
     // Appended, not rebuilt: the link's own parameters (?focus=) stay.
-    if (about && at.open === undefined) navigate(`${effLoc}${effLoc.includes("?") ? "&" : "?"}open=${encodeURIComponent(about)}`, { replace: true });
+    if (about && at.open === undefined && bringsAlong()) navigate(`${effLoc}${effLoc.includes("?") ? "&" : "?"}open=${encodeURIComponent(about)}`, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at.chatId, openChats]);
-  // A chat started from the composer while a thing is open works on that thing: it opens beside it, linked to it.
+  // A chat started from the composer while a thing is open works on that thing: it opens with it, linked to it — the chat in front, as its composer was.
   const openBeside = (href: string): boolean => {
     const [to] = href.split("?");
     const id = chatOfPath(to);
     const thing = at.open && !isContextView(at.open) ? at.open : undefined;
     if (!id || !thing || at.talking) return false;
     void link(id, thing);
-    navigate(samePlace(placeOf(to), at.place) ? at.href({ kind: at.kind, open: thing, path: to }) : `${to}?open=${encodeURIComponent(thing)}`);
+    navigate(samePlace(placeOf(to), at.place) ? at.href({ kind: at.kind, open: thing, path: to, front: true }) : `${to}?open=${encodeURIComponent(thing)}&front=chat`);
     return true;
   };
+  // One way to open a thing: its own address, reached from the columns — a link in the top bar's panels, the
+  // overview, the list, a search — opens it in the workpane, beside the chat that is open, as a row of the list
+  // does; "full width" on it there leads on to the address itself. Not while a page is up: from a thing at full
+  // width the next one has the full width too, and a settings page leads to the thing it lists. `Link` and
+  // `navigate` ask here (`workpane` in shared.tsx).
+  const inPane = (to: string): string | undefined => {
+    const key = isColumns ? thingAt(to) : undefined;
+    if (!key) return undefined;
+    const meta = openChats?.chats.find((c) => c.id === at.chatId);
+    return at.talking ? at.href({ kind: at.kind, open: meta ? openOf(meta, key) : key }) : at.href({ kind: at.kind, open: key, path: placeHome(at.place) });
+  };
+  workpane.take = inPane;
   // A reference in the conversation (`workflow:deploy`, `presentation:kickoff`) opens its thing beside the chat instead of
   // leaving for the thing's page: a look, like a row of the list (a modified click still follows the link).
   const openRef = (e: React.MouseEvent) => {
@@ -230,7 +247,7 @@ export function App() {
     const meta = openChats?.chats.find((c) => c.id === at.chatId);
     navigate(at.href({ kind: at.kind, open: meta ? openOf(meta, key) : key }));
   };
-  // The two lists (places, contents) fold away: the chat and what is beside it take the window. Remembered per browser.
+  // The sidebar folds away: the chat and what is beside it take the window. Remembered per browser.
   const [navOpen, setNavOpen] = useState(() => {
     try {
       return localStorage.getItem(NAV_KEY) !== "closed";
@@ -238,12 +255,14 @@ export function App() {
       return true;
     }
   });
-  // A list is a column while it is unfolded and the window has room for it; otherwise it waits in the drawer, which
-  // the title row opens over the columns. shell.css lays the grid out by these two (data-rail, data-list).
-  const railIn = !useMedia(NO_RAIL) && navOpen;
+  // The sidebar is a column while it is unfolded and the window has room for it; otherwise it waits in the drawer,
+  // which the title row opens over the columns. shell.css lays the grid out by it (data-list).
   const canFold = !useMedia(NO_LIST);
   const listIn = canFold && navOpen;
+  // A thing at full width (its own address) has the window: that is what the width is. It is in the same shell all
+  // the same — its bar opens the sidebar over it as a drawer, with its row marked.
   const [drawer, setDrawer] = useState(false);
+  const sideOverPage = focusPage && drawer;
   const toggleNav = () => {
     setDrawer(false);
     setNavOpen((o) => {
@@ -255,12 +274,17 @@ export function App() {
   };
   useEffect(() => {
     if (!drawer) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Escape closes the drawer and nothing else: a page under it does not take the key as its way out (focus-bar.tsx).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setDrawer(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [drawer]);
   // Phones show one column at a time.
-  const [focus, setFocus] = useState<"side" | "list" | "chat" | "context">("chat");
+  const [focus, setFocus] = useState<"list" | "chat" | "context">("chat");
   const [ctxW, setCtxW] = useState<number | null>(readCtxW);
   const resizeCtx = (px: number | null) => {
     setCtxW(px);
@@ -279,8 +303,9 @@ export function App() {
     if (boardUp) setFocus(boardUp.task ? "context" : "chat");
     else if (prev.chatId !== at.chatId && at.chatId) setFocus("chat");
     else if (prev.view !== at.view) setFocus(at.view ? "context" : at.talking || at.composing ? "chat" : "context");
-    else if (prev.open !== at.open && at.open) setFocus("context");
-    else setFocus((f) => (f === "side" ? "list" : f));
+    else if ((prev.open !== at.open || prev.front !== at.front) && at.open) setFocus(at.front === "chat" ? "chat" : "context");
+    // The chat's tab, from a thing that was open: the conversation.
+    else if (prev.open && !at.open && (at.talking || at.composing)) setFocus("chat");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
   useEffect(() => {
@@ -296,7 +321,7 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
   // A run's page is #/runs/<id>; the list of runs is the workspace's list filtered to them, where a bare #/runs leads.
-  // The boards are in the rail; all of them are the list filtered to them, where a bare #/boards leads.
+  // All the boards are the list filtered to them, where a bare #/boards leads.
   useEffect(() => {
     if (seg[0] === "boards" && !seg[1]) window.location.replace("#/?kind=boards");
     if (seg[0] === "runs" && !seg[1]) window.location.replace("#/?kind=runs");
@@ -419,32 +444,24 @@ export function App() {
     <>
       <Topbar
         color={workspaceColor(configuredColor, workspaceRootAbs || workspaceName)}
-        logo={<Pulse />}
+        logo={
+          <Pulse
+            menu={
+              workspaceName
+                ? (close) => <SpaceMenu name={workspaceName} icon={workspaceIcon} color={configuredColor} named={workspaceNamed} root={workspaceRootLabel} seed={workspaceRootAbs || workspaceName} entries={switcher} close={close} />
+                : undefined
+            }
+          />
+        }
         place={
-          <>
-          <a
-            href="#/"
-            className="grid size-8 place-items-center rounded-full text-[15px] leading-none transition-shadow hover:shadow-[0_0_0_4px_color-mix(in_srgb,var(--ws-c,var(--text))_16%,transparent)]"
-            title="Home"
-          >
-            {workspaceName ? (
+          // The space says which one it is at the head of the sidebar (place-title.tsx); the other spaces are under the K. A page
+          // that has no sidebar beside it (the settings, a thing at full width) names it here instead: the way back Home.
+          globalScreen && workspaceName ? (
+            <a href="#/" className="space-home flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 text-[15px] font-bold tracking-[0.02em] text-fg no-underline hover:bg-surface-2 max-[800px]:gap-1.5" title={`${workspaceName}: Home`}>
               <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={workspaceRootAbs || workspaceName} />
-            ) : (
-              <Icon name="home" />
-            )}
-          </a>
-          {workspaceName && (
-            <WorkspaceSwitcher
-              name={workspaceName}
-              icon={workspaceIcon}
-              color={configuredColor}
-              named={workspaceNamed}
-              root={workspaceRootLabel}
-              seed={workspaceRootAbs || workspaceName}
-              entries={switcher}
-            />
-          )}
-          </>
+              <span className="min-w-0 max-w-[220px] truncate max-[800px]:hidden">{workspaceName}</span>
+            </a>
+          ) : null
         }
         tools={
           <>
@@ -461,40 +478,44 @@ export function App() {
       />
       {/* The settings section: its navigation under the top bar, and the page below counts both as the bar above it. */}
       {subnav && <SettingsNav path={path} />}
-      {focusPage && <FocusBar path={path} columns={colsAt} />}
-      {globalScreen && (
-        <main className="shell shell-global" style={subnav || focusPage ? ({ "--topbar-h": "108px" } as CSSProperties) : undefined}>
-          <ChatAsideHost>{globalScreen}</ChatAsideHost>
-        </main>
-      )}
+      {/* page-area: a page under the top bar — a thing at full width under its bar, the settings. */}
+      <div className="page-area">
+        {focusPage && <FocusBar path={path} columns={colsAt} nav={<NavButtons drawer={{ open: drawer, toggle: () => setDrawer((d) => !d) }} />} />}
+        {globalScreen && (
+          <main className="shell shell-global" style={subnav || focusPage ? ({ "--topbar-h": "108px" } as CSSProperties) : undefined}>
+            <ChatAsideHost>{globalScreen}</ChatAsideHost>
+          </main>
+        )}
+      </div>
+      {sideOverPage && <button type="button" className="page-scrim" aria-label="close the list" onClick={() => setDrawer(false)} />}
       <main
         className="shell cols"
         data-focus={focus}
         data-pane={pane}
-        data-rail={railIn ? undefined : "out"}
         data-list={listIn ? undefined : "out"}
-        data-drawer={drawer && !railIn ? "open" : undefined}
-        hidden={!!globalScreen}
+        data-drawer={drawer && !listIn && !focusPage ? "open" : undefined}
+        data-over={sideOverPage ? "" : undefined}
+        hidden={!!globalScreen && !sideOverPage}
         style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as React.CSSProperties) : undefined}
       >
         <PlaceLocation.Provider value={effLoc}>
-          <ConversationsRail chatPath={effPath} board={boardUp} />
-          <PlaceTitle workspace={{ name: workspaceName, icon: workspaceIcon }} fold={canFold ? { open: navOpen, toggle: toggleNav } : undefined} drawer={railIn ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />
-          {/* A board is up: its columns take the list's and the chat's room, the open task is beside them. The columns wait under it as they were. */}
-          {boardUp && (
-            <BoardPlace
-              key={`${boardUp.project ?? ""}/${boardUp.board}`}
-              {...boardUp}
-              lead={<NavButtons fold={canFold ? { open: navOpen, toggle: toggleNav } : undefined} drawer={railIn ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />}
-            />
-          )}
+          <PlaceTitle
+            bare={!!boardUp || focusPage}
+            workspace={{
+              name: workspaceName,
+              icon: workspaceIcon,
+              tile: workspaceName ? <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={workspaceRootAbs || workspaceName} /> : undefined,
+            }} fold={canFold && !focusPage ? { open: navOpen, toggle: toggleNav } : undefined} drawer={listIn || focusPage ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />
+          {/* A board is up: its columns take the workpane's room, the open task is beside them. The chat and what is beside it wait under it as they were. */}
+          {boardUp && <BoardPlace key={`${boardUp.project ?? ""}/${boardUp.board}`} {...boardUp} />}
           <section className="col-list" aria-label="Contents">
+            <SideNav />
             <ArtifactsList />
           </section>
           {chatIn && (
             <section className="col-chat" aria-label="Conversation" onClickCapture={openRef}>
-              {/* What the open chat works on: chips that show a thing beside it (chat-things.tsx). */}
-              {at.chatId && <ChatThings key={at.chatId} chatId={at.chatId} />}
+              {/* What the agent makes or changes in the open chat marks its tab, or shows beside the chat (workpane-tabs.tsx). */}
+              {at.chatId && <ChatWatch key={at.chatId} chatId={at.chatId} />}
               <OpenHere.Provider value={openBeside}>{chatScreen}</OpenHere.Provider>
               <SplitHandle onResize={resizeCtx} />
             </section>
@@ -503,22 +524,21 @@ export function App() {
           {/* A place with nothing open is on its info, and starts there: its composer heads the info (a phone has it in the chat column). */}
           <ContextPanel chatPath={effPath} hidden={beside === "thing" || (beside === "none" && !phone)} compose={!phone && !at.view && placeViewOf(at) === OVERVIEW_KEY} />
           {beside === "thing" && <ArtifactPreview />}
-          {drawer && !railIn && <button type="button" className="nav-scrim" aria-label="close the lists" onClick={() => setDrawer(false)} />}
+          {drawer && !listIn && !focusPage && <button type="button" className="nav-scrim" aria-label="close the list" onClick={() => setDrawer(false)} />}
           {editScreen && <EditModal back={effLoc}>{editScreen}</EditModal>}
         </PlaceLocation.Provider>
       </main>
       {/* Phones show one column at a time; this picks which. */}
       {!globalScreen && (
         <nav className="places" aria-label="Sections">
-          <button className={focus === "side" ? "active" : ""} onClick={() => setFocus("side")}><Icon name="menu" /> places</button>
+          <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
           {boardUp ? (
             <>
-              <button className={focus !== "side" && focus !== "context" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="view_kanban" /> board</button>
+              <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="view_kanban" /> board</button>
               {boardUp.task && <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="task_alt" /> task</button>}
             </>
           ) : (
             <>
-              <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
               <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="forum" /> chat</button>
               <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> beside</button>
             </>
@@ -789,7 +809,7 @@ export function LinkedWorkspace({
  * its workspace colour (rail + tile) and its root path, so which is
  * which is readable without memorising ports.
  */
-function WorkspaceSwitcher({
+function SpaceMenu({
   name,
   icon,
   color,
@@ -797,6 +817,7 @@ function WorkspaceSwitcher({
   root,
   seed,
   entries,
+  close,
 }: {
   name: string;
   icon: string;
@@ -807,17 +828,9 @@ function WorkspaceSwitcher({
   /** Absolute root: the colour seed, the same one other instances hash. */
   seed: string;
   entries: SwitcherEntry[];
+  /** Closes the menu it is in. */
+  close: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-switcher]")) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
-
   // An emoji shared by two listed workspaces (this one included) is no
   // identifier — those tiles get the monogram badge.
   const iconCount = new Map<string, number>();
@@ -832,65 +845,43 @@ function WorkspaceSwitcher({
   const selfSeed = seed || name;
 
   return (
-    <span className="relative inline-flex min-w-0" data-switcher="">
-      <button
-        type="button"
-        // env-switch: the tests open the workspace menu by it.
-        className="env-switch inline-flex max-w-[220px] min-w-0 cursor-pointer items-center gap-[5px] rounded-xl border-0 bg-transparent px-2 py-1 font-[inherit] text-[15px] font-bold tracking-[0.02em] whitespace-nowrap text-fg transition-colors hover:bg-surface-2 max-[1520px]:max-w-[250px]"
-        title={root ? `${root} — workspace menu` : "Workspace menu"}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="min-w-0 truncate">{name}</span>
-        <Icon name="expand_more" className="flex-none opacity-55" />
-      </button>
-      {open && (
-        <div
-          className="absolute top-[calc(100%+8px)] left-0 z-20 max-h-[calc(100dvh-120px)] max-w-[min(480px,92vw)] min-w-[360px] max-[800px]:fixed max-[800px]:inset-x-2 max-[800px]:top-[calc(var(--topbar-h)-4px)] max-[800px]:max-w-none max-[800px]:min-w-0 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface py-2 shadow-pop"
-          role="menu"
-        >
-          {entries.length > 0 && <Eyebrow className="block px-4 pt-1 pb-2">workspaces</Eyebrow>}
-          <span
-            className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")}
-            aria-current="true"
-            style={{ "--ws-c": workspaceColor(color, selfSeed) } as CSSProperties}
-          >
-            <WorkspaceTile icon={icon} name={name} color={color} seed={selfSeed} ambiguous={ambiguous(icon)} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <NameLine name={name} named={named} />
-              {root ? <RootLine label={root} /> : <span className={SUB}>this workspace</span>}
-            </span>
-            <span className="ml-auto inline-flex flex-none items-center gap-3">
-              <Icon name="check" className="text-[24px] text-on-accent-soft" />
-            </span>
-          </span>
-          {groups.map((g) => (
-            <div key={g.key} className="mt-2 border-t border-line pt-1" role="group" aria-label={g.label}>
-              <Eyebrow className="block px-4 pt-2 pb-1">{g.label}</Eyebrow>
-              {g.items.map((e) =>
-                e.live === false && e.root ? (
-                  <StoppedWorkspace key={e.root} entry={e} ambiguous={ambiguous(e.icon)} />
-                ) : (
-                  <LinkedWorkspace key={e.root ?? e.url} entry={e} ambiguous={ambiguous(e.icon)} />
-                )
-              )}
-            </div>
-          ))}
-          {entries.length > 0 && (
-            <a
-              className="mt-2 flex min-h-12 items-center gap-4 border-t border-line px-4 text-md text-fg no-underline transition-colors hover:bg-surface-2"
-              href="#/workspaces"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-            >
-              <Icon name="hub" className="text-[22px] text-fg-2" /> manage workspaces
-            </a>
+    // space-menu: the tests find the workspaces in the K's panel by it.
+    <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label="workspaces">
+      <Eyebrow className="block px-4 pt-1 pb-1.5">workspaces</Eyebrow>
+      <span className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")} aria-current="true" style={{ "--ws-c": workspaceColor(color, selfSeed) } as CSSProperties}>
+        <WorkspaceTile icon={icon} name={name} color={color} seed={selfSeed} ambiguous={ambiguous(icon)} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <NameLine name={name} named={named} />
+          {root ? <RootLine label={root} /> : <span className={SUB}>this workspace</span>}
+        </span>
+        <span className="ml-auto inline-flex flex-none items-center gap-3">
+          <Icon name="check" className="text-[24px] text-on-accent-soft" />
+        </span>
+      </span>
+      {groups.map((g) => (
+        <div key={g.key} className="mt-2 border-t border-line pt-1" role="group" aria-label={g.label}>
+          <Eyebrow className="block px-4 pt-2 pb-1">{g.label}</Eyebrow>
+          {g.items.map((e) =>
+            e.live === false && e.root ? (
+              <StoppedWorkspace key={e.root} entry={e} ambiguous={ambiguous(e.icon)} />
+            ) : (
+              <LinkedWorkspace key={e.root ?? e.url} entry={e} ambiguous={ambiguous(e.icon)} />
+            )
           )}
-          <WorkspaceMenu onClose={() => setOpen(false)} />
         </div>
+      ))}
+      {entries.length > 0 && (
+        <a
+          className="mt-2 flex min-h-12 items-center gap-4 border-t border-line px-4 text-md text-fg no-underline transition-colors hover:bg-surface-2"
+          href="#/workspaces"
+          role="menuitem"
+          onClick={close}
+        >
+          <Icon name="hub" className="text-[22px] text-fg-2" /> manage workspaces
+        </a>
       )}
-    </span>
+      <WorkspaceMenu onClose={close} />
+    </div>
   );
 }
 
@@ -1046,13 +1037,12 @@ function NotificationBell() {
   useEffect(() => setFresh(null), [data]);
   const view = fresh ?? data;
   const items = view?.items ?? [];
-  // Needs you: what blocks an agent (live requests) and failures nobody opened yet. The count and the title follow it.
+  // Needs you: what blocks an agent (live requests) and failures nobody opened yet. The tab's title counts it; the list is "next"'s.
   const needs = useAttention() ?? [];
   const needIds = new Set(needs.map((i) => i.notificationId).filter(Boolean));
-  // Updates: everything else the bell keeps — finished runs and routines, failures already seen. Approvals live in "needs you".
+  // Updates: what the bell keeps — finished runs and routines, failures already seen. Approvals and what else waits are in the queue.
   const updates = items.filter((n) => n.kind !== "approval" && !needIds.has(n.id));
   const unreadUpdates = updates.filter((n) => !n.readAt).length;
-  const unread = needs.length;
 
   useEffect(() => setAttentionCount(needs.length), [needs.length]);
 
@@ -1140,13 +1130,13 @@ function NotificationBell() {
         type="button"
         className={cn(
           "relative grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent transition-colors hover:bg-surface-2 hover:text-fg",
-          unread ? "text-fg" : "text-fg-2"
+          unreadUpdates ? "text-fg" : "text-fg-2"
         )}
-        title={unread ? `${unread} thing${unread === 1 ? "" : "s"} waiting for you` : unreadUpdates ? `${unreadUpdates} update${unreadUpdates === 1 ? "" : "s"}` : "Notifications"}
+        title={unreadUpdates ? `${unreadUpdates} update${unreadUpdates === 1 ? "" : "s"}` : "Notifications"}
         aria-label="Notifications"
         onClick={() => setOpen((v) => !v)}
       >
-        <Icon name={unread ? "notifications_active" : "notifications"} />
+        <Icon name="notifications" />
         {/* What waits is counted on "next"; the bell only marks unread updates. */}
         {unreadUpdates > 0 && <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-accent" />}
       </button>
@@ -1179,36 +1169,7 @@ function NotificationBell() {
             {perm === "denied" && (
               <p className="m-0 px-4 pt-2 text-xs text-fg-2">Browser notifications are blocked for this site — allow them in the address bar to get system alerts.</p>
             )}
-            <Section title="needs you" count={needs.length || undefined} className="px-1.5 pt-1.5">
-              {needs.length === 0 ? (
-                <p className="m-0 px-2.5 py-2 text-sm text-fg-2">nothing is waiting for you</p>
-              ) : (
-                groupByOwner(needs).map(([owner, group]) => (
-                  <div key={owner}>
-                    <div className="notif-owner px-2.5 pb-0.5 pt-2 text-xs font-semibold text-fg">{owner}</div>
-                    {group.map((i) => {
-                      const n = i.notificationId ? items.find((x) => x.id === i.notificationId) : undefined;
-                      return (
-                        <ListRow
-                          key={i.id}
-                          className="notif-row need"
-                          onClick={() => {
-                            setOpen(false);
-                            openAttention(i);
-                          }}
-                          leading={<Icon name={attentionIcon(i.kind)} className="ms-sm text-bad" />}
-                          title={i.title}
-                          sub={`${attentionLabel(i.kind)}${i.chatTitle ? ` · in ${i.chatTitle}` : ""}`}
-                          meta={fmtAgo(i.since)}
-                          actionsAlways
-                          actions={n?.diagnose ? <DiagnoseButton busy={diagnosing === n.id} onClick={() => void diagnose(n)} /> : undefined}
-                        />
-                      );
-                    })}
-                  </div>
-                ))
-              )}
-            </Section>
+            {/* What waits for you is the queue beside the bell ("next", attention.tsx): here are the updates. */}
             <Section title="updates" className="px-1.5 pt-1.5">
               {updates.length === 0 ? (
                 <p className="m-0 px-2.5 py-2 text-sm text-fg-2">no updates</p>
@@ -1235,38 +1196,9 @@ function NotificationBell() {
   );
 }
 
-/** A failure's way out: a chat that finds the cause and proposes the fix. */
-function DiagnoseButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
-  return (
-    <Button
-      variant="secondary"
-      size="sm"
-      icon="troubleshoot"
-      busy={busy}
-      title="Open a chat that finds the cause and proposes the fix"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-    >
-      {busy ? "starting…" : "diagnose"}
-    </Button>
-  );
-}
-
-/** "Needs you" items grouped by whose they are, the group waiting longest first. */
-function groupByOwner(xs: AttentionItem[]): Array<[string, AttentionItem[]]> {
-  const groups = new Map<string, AttentionItem[]>();
-  for (const i of xs) {
-    const k = ownerText(i.owner);
-    groups.set(k, [...(groups.get(k) ?? []), i]);
-  }
-  return [...groups.entries()];
-}
-
 /** Project facts behind an ⓘ icon: dirs, workflow + run counts. */
 /**
- * The workspace menu's own part (under the workspace switcher): the theme
+ * The workspace menu's own part (under the workspaces, in the K's panel): the theme
  * and which kraftwerk runs it. The trash sits beside the search. What sat in the top bar as the ⓘ
  * popover; the expert switch and settings sit beside the search.
  */

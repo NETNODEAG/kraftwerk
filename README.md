@@ -1,6 +1,6 @@
 # Kraftwerk
 
-<img src="assets/home-light.png" alt="The kraftwerk workspace home: triggers, boards, projects and agents in the rail, the list of everything that happened with a run that needs a decision on top, and beside it a new chat, the tasks that wait for your review, what is running and what was done today" width="100%"/>
+<img src="assets/home-light.png" alt="The kraftwerk workspace home: the list of everything that happened with a run that needs a decision on top, and beside it a new chat, the tasks that wait for your review, what is running and what was done today" width="100%"/>
 
 **Agentic workspace.** Kraftwerk is an open-source agentic workspace where
 humans and persistent AI coworkers work on real tasks together. Agents,
@@ -244,7 +244,7 @@ standard library, so there is nothing to install at startup.
 npx @netnodeag/kraftwerk ui        # http://localhost:1981
 ```
 
-<img src="assets/run-light.png" alt="A finished run in focus mode: the run's files, and the PDF it produced open in the viewer" width="100%"/>
+<img src="assets/run-light.png" alt="A finished run at full width: the run's files, and the PDF it produced open in the viewer" width="100%"/>
 
 ## How it works under the hood
 

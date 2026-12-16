@@ -4,18 +4,21 @@ import { cn } from "./cn";
 
 /**
  * A popover anchored to its trigger: opens on click, closes on a click
- * outside, on Escape, or when `close()` is called from inside.
+ * outside, on Escape, or when `close()` is called from inside — and, with
+ * `closeOnMove`, when the address changes: a menu of places to go to.
  */
 export function Popover({
   trigger,
   children,
   align = "start",
   className,
+  closeOnMove,
 }: {
   trigger: (p: { open: boolean; toggle: () => void }) => ReactNode;
   children: (close: () => void) => ReactNode;
   align?: "start" | "end";
   className?: string;
+  closeOnMove?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -25,19 +28,25 @@ export function Popover({
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onMove = () => closeOnMove && setOpen(false);
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("hashchange", onMove);
     return () => {
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("hashchange", onMove);
     };
-  }, [open]);
+  }, [open, closeOnMove]);
   return (
-    <span ref={ref} className="relative inline-flex">
+    // min-w-0: a trigger with a long name (a chat's, in the title row) gives way in a row that is full.
+    <span ref={ref} className="relative inline-flex min-w-0">
       {trigger({ open, toggle: () => setOpen((v) => !v) })}
       {open && (
         <div
           role="menu"
+          // A link picked in a menu of places closes it at once, with the click: the address follows a moment later.
+          onClick={closeOnMove ? (e) => (e.target as HTMLElement).closest?.("a[href]") && setOpen(false) : undefined}
           className={cn(
             "absolute top-[calc(100%+6px)] z-50 min-w-[260px] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-pop",
             align === "end" ? "right-0" : "left-0",

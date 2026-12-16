@@ -13,7 +13,7 @@ const MARK: Record<Status, string> = { active: "📁", paused: "⏸️", done: "
 /**
  * Every project of the workspace on one page (#/settings/projects): its
  * goal, status, team and last change — the admin's view. The status is set
- * here; an archived project leaves the rail (it stays on disk, in search
+ * here; an archived project leaves the projects' view (it stays on disk, in search
  * and here, and comes back by setting it active again).
  */
 export function ProjectsAdmin() {

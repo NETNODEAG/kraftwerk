@@ -56,8 +56,8 @@ test.describe("contacts, places and events", () => {
     const file = path.join(fixture(), "kraftwerk-data", "places", "netnode-office.md");
     expect(readFileSync(file, "utf8")).toMatch(/^address: Zentralstrasse 1, 6003 Luzern$/m);
     expect(readFileSync(file, "utf8")).not.toMatch(/mapsUrl/);
-    // The place's page is its focus mode; the list of places names it.
-    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Place");
+    // The place's page is it at full width; the list of places names it.
+    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Place");
     await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
     await page.goto("/#/places");
     await expect(page.locator(".runs-side").getByRole("link", { name: /NETNODE Office/ })).toBeVisible();
@@ -102,8 +102,12 @@ test.describe("contacts, places and events", () => {
     await page.getByRole("textbox", { name: "search" }).fill("anna");
     const hit = page.getByRole("option", { name: /Anna Meier/ });
     await expect(hit).toContainText("contact");
+    // It opens in the workpane, as its row of the list would; "full width" there is its own page.
     await hit.click();
-    await expect(page).toHaveURL(/#\/contacts\/anna-meier$/);
+    await expect(page).toHaveURL(/#\/\?open=contacts%3Aanna-meier$/);
+    const preview = page.getByRole("complementary", { name: "Preview" });
+    await expect(preview).toHaveAttribute("data-open", "contacts:anna-meier");
+    await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", "#/contacts/anna-meier");
   });
 
   test("remove moves the file to the trash and the list no longer shows it", async ({ page }) => {

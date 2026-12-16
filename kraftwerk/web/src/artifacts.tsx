@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { useApi } from "./api";
-import { Elapsed, Icon, Link, LocalNav, fmtAgo, isFocusPath, navigate, useFeatures, type Features } from "./shared";
+import { AsIs, Elapsed, Icon, Link, LocalNav, boardOfPath, fmtAgo, focusOf, isFocusPath, navigate, thingAt, useFeatures, useHashPath, type Features } from "./shared";
 import { chatOfPath, chatShows, isContextView, placeCompose, placeHome, placeNewChat, placeOf, samePlace, usePlace, type Place, type PlaceState } from "./place";
 import { VIBE_VIEW, aboutOf, closeBeside, isGiven, link, openOf, ownApp, thingsOf, unlink, useClosed, type ChatLike } from "./about";
 import { PlacesMap, type MapPlace } from "./places-map";
@@ -15,22 +15,23 @@ import { BundleView } from "./knowledge";
 import { RepoPage } from "./repos";
 import { SkillView } from "./skills";
 import { OpenHere, chatIdOf } from "./chat-card";
+import { widenFrom } from "./focus-page";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { chatHref, chatOwner } from "./dashboard";
 import { NEW_ROUTINE, RoutinePreview, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
-import { Button, cn, EmptyState, Eyebrow } from "./ui";
+import { Button, cn, EmptyState, Eyebrow, IconButton, ListRow, Popover } from "./ui";
 import { LiveSignal, Signal, type SignalState } from "./signal";
 import { chatSignal } from "./sessions";
 import type { ChatMeta, EntitiesView, EntityBase } from "./types";
 
 /**
- * What a place holds, in one stream (the shell's second column, `ArtifactsList`): for the workspace everything
+ * What a place holds, in one stream (the shell's sidebar, `ArtifactsList`): for the workspace everything
  * in it — chats, workflows, their runs, routines, knowledge, skills, apps (vibeables), presentations, boards,
  * repositories, contacts, places and events, its own and every project's — for a project or an agent what is
  * theirs, newest first. What is going on right now (a run under way or waiting for a decision, a chat whose
- * agent is working or asks for approval) is pinned on top under "Now". The tiles on top, in three groups (what
- * you work with, what came out, what the agents know), are the filter (one kind each, pressed again for
- * everything) and each has a + to make a new one; the filter field goes by title. A chat row opens the
+ * agent is working or asks for approval) is pinned on top under "Now". The menu on top, in three groups (what
+ * you work with, what came out, what the agents know), is the filter (one kind, or everything) and each kind
+ * has a + to make a new one; the filter field goes by title. A chat row opens the
  * conversation in the chat column; every other row selects the thing, which shows beside the chat
  * (`ArtifactPreview`, `?open=<key>`) with "open" leading to where it lives. Only the kinds whose feature is on show.
  */
@@ -72,21 +73,15 @@ const TODAY_0 = (() => {
 const atOf = (i: Item): string | undefined => i.sortAt ?? i.updatedAt;
 /**
  * Routines, workflows and skills are triggers (Lukas, 2026-12-09): they start something and hold no work themselves;
- * the work is in what they start (a routine's chats, a workflow's runs). As triggers they stand in the rail
- * (rail.tsx `Triggers`), whose rows show them here, in the list column. The list by itself keeps to the work: the
- * triggers have no button in its strip and no row in its stream, and what a trigger started is one row per trigger,
- * the newest.
+ * the work is in what they start (a routine's chats, a workflow's runs). They are kinds of the list's filter like
+ * any other (they were rows of a column of their own, the rail, beside a second filter in the list: one state,
+ * two controls). The list by itself keeps to the work: unfiltered, the triggers have no row in its stream, and
+ * what a trigger started is one row per trigger, the newest.
  */
 export const TRIGGER_KINDS: readonly Kind[] = ["routines", "workflows", "skills"];
 const ofTrigger = (key: string): boolean => TRIGGER_KINDS.some((k) => key.startsWith(`${k}:`));
-/** Whether a trigger of this kind started the row (`Item.started`): a workflow's run, a chat in which a routine's or a skill's turn runs. While it is live it lights the rail's row of the kind and leads the list filtered to it. */
+/** Whether a trigger of this kind started the row (`Item.started`): a workflow's run, a chat in which a routine's or a skill's turn runs. While it is live it lights the filter's row of the kind and leads the list filtered to it. */
 export const startedBy = (i: Pick<Item, "started">, kind: Kind): boolean => !!i.started?.some((k) => k.startsWith(`${kind}:`));
-/**
- * What the rail holds, and the list's strip and stream therefore do not: the triggers, and the boards — a board is
- * a place (Lukas, 2026-12-10: rail.tsx `Boards`, boards.tsx `BoardPlace`), gone to like a project; its tasks are
- * the work, and stay in the list. Filtered to (`?kind=boards`, the rail's "more"), the list shows every board.
- */
-export const RAIL_KINDS: readonly Kind[] = [...TRIGGER_KINDS, "boards"];
 /** The unfiltered list shows at least this many rows before it ends after yesterday. */
 const RECENT_MIN = 12;
 /** A bare "3h": that it is ago goes without saying in a list of what was. */
@@ -190,7 +185,7 @@ export const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
 /** The kind a list key names (`presentations:<project>:<name>`), if it is one the list knows. */
 export const kindOfKey = (key: string): (typeof KINDS)[number] | undefined => KINDS.find((x) => key.startsWith(`${x.id}:`));
 
-type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => string;
+type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string; front?: boolean }) => string;
 
 /**
  * The list's state in the location (`place.tsx`): the place it lists, the kind filtered to (`?kind=places`) and
@@ -499,8 +494,8 @@ export function ArtifactsList() {
   const features = useFeatures();
   const { kind: filter, open, place, project: only, state, href: artifactsHref } = useArtifactsQuery();
   const scope = kindsOf(place);
-  // The strip's kinds: the triggers and the boards are in the rail.
-  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)) && !RAIL_KINDS.includes(k.id));
+  // The filter's kinds: every kind the place can hold.
+  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)));
   // In a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
   const at = only ? `/projects/${enc(only)}` : "";
   const newHref = (k: (typeof KINDS)[number]): string => {
@@ -521,7 +516,8 @@ export function ArtifactsList() {
   const { items, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
 
   const needle = q.trim().toLowerCase();
-  // Unfiltered, the list shows the work. The triggers are in the rail; a trace (`Item.parent`) that is going on keeps
+  // Unfiltered, the list shows the work, and a board among it (one click to its columns: Lukas, 2026-12-10). The
+  // triggers are a filter away; a trace (`Item.parent`) that is going on keeps
   // its row; of what a trigger started the newest has the row (items are newest first) and stands for the earlier
   // ones; a thing's traces (a task's chats) are folded into the thing.
   const folding = filter === "all" && !needle;
@@ -530,8 +526,8 @@ export function ArtifactsList() {
   for (const i of items) if (i.parent && ofTrigger(i.parent) && !newest.has(i.parent)) newest.set(i.parent, i.key);
   /** The row that stands for a folded trace: the newest of its trigger, or its thing. */
   const standsFor = (i: Item): string | undefined => (!i.parent ? undefined : ofTrigger(i.parent) ? newest.get(i.parent) : keys.has(i.parent) ? i.parent : undefined);
-  const folded = (i: Item): boolean => folding && (RAIL_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
-  // Filtered to a trigger kind (the rail's row), the list leads with what those triggers started that is going on
+  const folded = (i: Item): boolean => folding && (TRIGGER_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
+  // Filtered to a trigger kind, the list leads with what those triggers started that is going on
   // right now — a workflow's run, a routine's chat, a chat that runs a skill: the row's signal is lit by them, and a list of definitions only
   // did not say which one, nor lead to it (Lukas, 2026-12-13: "I see all workflows, but not actually the runs").
   // A run that is open stays listed when it ends: a row does not vanish under the reader. (Not a chat: a routine's
@@ -547,8 +543,7 @@ export function ArtifactsList() {
   const boardOrder = [...new Set(ranked.map((i) => i.board?.key ?? ""))];
   const stream = byBoard ? [...ranked].sort((a, b) => boardOrder.indexOf(a.board?.key ?? "") - boardOrder.indexOf(b.board?.key ?? "")) : ranked;
   const [older, setOlder] = useState(false);
-  const [hint, setHint] = useState<Kind>();
-  // How many of each kind the place holds: a kind it has none of is still in the strip (the strip is the same in every
+  // How many of each kind the place holds: a kind it has none of is still in the filter (the menu is the same in every
   // place of a sort, and its + is how the first one is made), greyed, and says on hover that there is none and how to add one.
   const countOf = new Map<Kind, number>();
   for (const i of items) countOf.set(i.kind, (countOf.get(i.kind) ?? 0) + 1);
@@ -563,22 +558,32 @@ export function ArtifactsList() {
     const what = `${n} ${n === 1 ? single(k) : many(k)} ${where}`;
     return pressed ? `Showing only the ${what} — click to show everything` : `${what} — click to show only ${n === 1 ? "it" : "them"}`;
   };
+  // A thing's own address is up: the thing at full width.
+  const hashPath = useHashPath();
+  const wide = isFocusPath(hashPath.split("?")[0]);
   // Inside this place the filter stays; a chat that lives in another place opens there.
-  const to = (path: string, opens?: string): string => (samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path }) : opens ? `${path}?open=${enc(opens)}` : path);
+  const to = (path: string, opens?: string, front?: boolean): string =>
+    samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path, front }) : opens ? `${path}?open=${enc(opens)}${front ? "&front=chat" : ""}` : path;
   // The open chat: a thing opens beside it.
   const chatHere = state.chatId;
   const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
-  // A chat opens with what it worked on last, or alone; a thing beside the open chat, else with the chat that worked on it last, or alone.
+  // A chat opens with what it worked on last, or alone — the chat in front, the thing its tab (side by side: beside it); a thing
+  // with the open chat, else with the chat that worked on it last, or alone.
   const rowHref = (i: Item): string => {
-    if (i.kind === "chats" && i.href) return to(i.href, i.about);
+    if (i.kind === "chats" && i.href) return to(i.href, i.about, true);
     // A board is a place: its row goes there.
     if (i.kind === "boards" && i.href) return i.href;
+    // A thing is at full width: the next one picked has the full width too.
+    if (wide && i.href && thingAt(i.href)) return i.href;
     if (chatHere) return artifactsHref({ kind: filter, open: here ? openOf(here, i.key) : i.key });
     const chat = chatOf.get(i.key);
     return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
   };
+  // A thing's page or a board is up over the workpane: its row is the one that is current, whatever waits under it.
+  const up = upOf(hashPath);
   // The chat's own app is the context column's apps view, and still this row.
   const open1 = (i: Item): boolean =>
+    up ? i.key === up :
     i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key || (state.open === VIBE_VIEW && !!here && ownApp(here) === i.key);
   // What is open may be a trace folded into its thing: then the thing's row is the one that is current.
   const openItem = items.find(open1);
@@ -598,67 +603,104 @@ export function ArtifactsList() {
         </OpenHere.Provider>
       )}
 
-      {kinds.length > 1 && (
-        // The filter: one small button per kind, drawn with the glyph its rows carry (the strip is where a glyph is
-        // learnt: hover names it), pressed again to show everything; the + on its corner makes a new one. Fourteen
-        // coloured tiles with labels were as tall as ten rows, in icons the rows do not use (Lukas, 2026-12-08).
-        <section className="grid grid-cols-7 justify-items-center gap-y-0.5 px-0.5" aria-label="kinds" onMouseLeave={() => setHint(undefined)}>
-          {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
-            <div key={g.id} role="group" aria-label={g.label} className="contents">
-              {kinds.filter((k) => k.group === g.id).map((k) => {
-                const pressed = filter === k.id;
-                const empty = !none && !countOf.get(k.id);
-                const plus = "absolute -top-1 -right-1 grid size-4 place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 transition-opacity group-hover/kind:opacity-100 hover:text-accent focus-visible:opacity-100";
-                return (
-                  <div key={k.id} className="group/kind relative" onMouseEnter={() => setHint(k.id)}>
-                    <button
-                      type="button"
-                      aria-pressed={pressed}
-                      aria-label={`show only ${k.label.toLowerCase()}`}
-                      title={kindTitle(k, pressed)}
-                      data-empty={empty ? "" : undefined}
-                      className={cn(
-                        "grid size-8 cursor-pointer place-items-center rounded-lg outline-offset-2 transition-[background-color,opacity] hover:bg-surface-2",
-                        pressed && "bg-accent-soft hover:bg-accent-soft",
-                        // Nothing of this kind here: there, but grey. Another kind is picked: stepped back.
-                        empty && !pressed ? "opacity-35 hover:opacity-80" : filter !== "all" && !pressed && "opacity-55",
-                      )}
-                      onFocus={() => setHint(k.id)}
-                      onBlur={() => setHint(undefined)}
-                      onClick={() => setFilter(pressed ? "all" : k.id)}
-                    >
-                      <Signal glyph={k.id} state="idle" bare tone="ink" size={24} className={pressed ? "text-on-accent-soft" : "text-fg-2"} />
-                    </button>
-                    {NEW_KINDS.has(k.id) ? (
-                      // Made in a window over the columns: nothing to leave for.
-                      <button type="button" aria-label={`new ${k.one.toLowerCase()}`} title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`} className={cn(plus, "cursor-pointer")} onClick={() => setAdding(k.id as NewKind)}>
-                        <Icon name="add" className="text-[12px]" />
-                      </button>
-                    ) : (
-                      <Link href={newHref(k)} aria-label={`new ${k.one.toLowerCase()}`} title={k.newTitle ?? `new ${k.one.toLowerCase()}`} className={cn(plus, "no-underline")}>
-                        <Icon name="add" className="text-[12px]" />
-                      </Link>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </section>
-      )}
-
-      <div className="-mb-2 flex min-h-8 items-center gap-2 px-1.5">
-        <h2 className="m-0 text-xs font-normal text-fg-2">{filter === "all" ? "Everything" : specOf(filter).label}</h2>
-        {/* A kind that has no button in the strip (a trigger, reached from the rail or an address): the way back to everything. */}
-        {filter !== "all" && !kinds.some((k) => k.id === filter) && (
-          <button type="button" className="cursor-pointer rounded-full border-0 bg-transparent px-1.5 text-xs text-fg-2 hover:text-fg" onClick={() => setFilter("all")}>
-            show everything
-          </button>
-        )}
-        {/* The kind under the pointer, named: how a glyph is learnt. */}
-        <span className="kind-hint min-w-0 flex-1 truncate text-xs text-fg-2 opacity-70" aria-hidden>
-          {hint && hint !== filter ? `→ ${specOf(hint).label}${none ? "" : countOf.get(hint) ? ` · ${countOf.get(hint)}` : " · none yet"}` : ""}
-        </span>
+      {/*
+        The filter: one labelled control. It reads what the list shows ("Everything", or the kind), and opens the
+        kinds by name, each with how many the place holds — or, for a trigger, what it started that is going on
+        ("1 running", "needs you") — and a + to make one. It was a strip of glyphs learnt by hovering here, and
+        three rows of the rail besides.
+      */}
+      <div className="-mb-2 flex min-h-8 items-center gap-1 px-0.5">
+        <Popover
+          closeOnMove
+          className="kinds-menu max-h-[min(70vh,640px)] w-[284px] overflow-y-auto"
+          trigger={({ open: up, toggle }) => (
+            // kind-filter: the tests open the kinds by it.
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={up}
+              title={filter === "all" ? "Showing everything — pick a kind to show only it" : `Showing only ${specOf(filter).label.toLowerCase()} — pick another kind, or everything`}
+              className={cn(
+                "kind-filter flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-line py-1 pr-1.5 pl-2.5 font-[inherit] text-sm hover:bg-surface-2 aria-expanded:bg-surface-2",
+                filter === "all" ? "bg-transparent text-fg-2" : "bg-accent-soft text-on-accent-soft hover:bg-accent-soft",
+              )}
+              onClick={toggle}
+            >
+              {filter === "all" ? <Icon name="filter_list" className="ms-sm" /> : <Signal glyph={filter} state="idle" bare tone="ink" size={18} />}
+              <span className="min-w-0 truncate">{filter === "all" ? "Everything" : specOf(filter).label}</span>
+              {filter !== "all" && !none && <span className="text-2xs tabular-nums opacity-70">{countOf.get(filter) ?? 0}</span>}
+              <Icon name="expand_more" className="ms-sm flex-none" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <section className="flex flex-col gap-0.5" aria-label="kinds">
+              <ListRow
+                size="sm"
+                leading={<Icon name="filter_list" className="ms-sm" />}
+                title="Everything"
+                active={filter === "all"}
+                innerProps={{ "aria-pressed": filter === "all" ? "true" : "false", title: "show everything" }}
+                onClick={() => (setFilter("all"), close())}
+              />
+              {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
+                <div key={g.id} role="group" aria-label={g.label} className="flex flex-col gap-0.5">
+                  <Eyebrow className="block px-2.5 pt-2 pb-0.5">{g.label}</Eyebrow>
+                  {kinds.filter((k) => k.group === g.id).map((k) => {
+                    const pressed = filter === k.id;
+                    const rows = items.filter((i) => i.kind === k.id);
+                    const empty = !none && rows.length === 0;
+                    // A trigger says what it started that is going on right now instead of how many there are: a lit glyph beside a number did not say what it was lit by (Lukas, 2026-12-13).
+                    const trigger = TRIGGER_KINDS.includes(k.id);
+                    const going = trigger ? (rows.find((i) => i.signal === "waiting") ?? rows.find((i) => i.signal && i.signal !== "queued") ?? rows.find((i) => i.signal)) : undefined;
+                    const begun = trigger ? items.filter((i) => i.live && startedBy(i, k.id)) : [];
+                    const waits = going?.signal === "waiting" || begun.some((i) => i.live === "waiting");
+                    const runs = going?.signal && going.signal !== "queued" ? Math.max(begun.length, 1) : begun.length;
+                    const says = waits ? "needs you" : runs ? `${runs} running` : undefined;
+                    // Named by the triggers that are going (a chat that runs a skill has a title of its own).
+                    const lit = rows.filter((i) => i.signal && i.signal !== "queued");
+                    const names = [...new Set((lit.length ? lit : begun).map((i) => i.title))].join(", ");
+                    const title = says ? `${names}: ${says} — ${pressed ? "show everything again" : `show ${begun.length > 1 ? "them" : "it"} and the ${k.label.toLowerCase()} in the list`}` : kindTitle(k, pressed);
+                    return (
+                      // data-kind: the tests pick a kind by it; data-triggers: the same for the three triggers, as when they were rows of the rail.
+                      <div key={k.id} data-kind={k.id} data-triggers={trigger ? k.id : undefined}>
+                        <ListRow
+                          size="sm"
+                          dim={empty && !pressed}
+                          leading={<LiveSignal calm glyph={k.id} state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
+                          title={k.label}
+                          active={pressed}
+                          label={`show only ${k.label.toLowerCase()}`}
+                          innerProps={{ "aria-pressed": pressed ? "true" : "false", "data-empty": empty ? "" : undefined, title }}
+                          onClick={() => (setFilter(pressed ? "all" : k.id), close())}
+                          meta={
+                            none ? undefined : says ? (
+                              // trigger-live: the tests read what the row says is going on by it.
+                              <span className={cn("trigger-live text-2xs", waits ? "text-accent" : "text-fg-2")}>{says}</span>
+                            ) : (
+                              <span className="section-count">{rows.length || ""}</span>
+                            )
+                          }
+                          actionsAlways
+                          actions={
+                            NEW_KINDS.has(k.id) ? (
+                              // Made in a window over the columns: nothing to leave for.
+                              <IconButton size="sm" icon="add" label={`new ${k.one.toLowerCase()}`} title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`} onClick={() => (setAdding(k.id as NewKind), close())} />
+                            ) : (
+                              <IconButton size="sm" icon="add" label={`new ${k.one.toLowerCase()}`} href={newHref(k)} />
+                            )
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </section>
+          )}
+        </Popover>
+        {filter !== "all" && <IconButton size="sm" icon="close" label="show everything" title="show everything again" onClick={() => setFilter("all")} />}
+        <span className="flex-1" />
         {searching ? (
           <input
             autoFocus
@@ -668,7 +710,7 @@ export function ArtifactsList() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onBlur={() => !q && setSearching(false)}
-            className="w-40 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
+            className="w-32 min-w-0 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
           />
         ) : (
           <button type="button" aria-label="filter the list" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
@@ -798,6 +840,14 @@ export function ArtifactsList() {
   );
 }
 
+/** The list key of what is up over the workpane at `hash`: a thing's page (focus mode), a board, or the task open on it. */
+function upOf(hash: string): string | undefined {
+  const [path] = hash.split("?");
+  const board = boardOfPath(path);
+  if (board) return board.task ? `tasks:${board.project ?? ""}:${board.board}:${board.task}` : `boards:${board.project ?? ""}:${board.board}`;
+  return focusOf(path)?.key;
+}
+
 /** A run started from the list or from a thing shows in the thing's place. */
 const runOf = (href: string): string | undefined => {
   const run = /^\/runs\/([^/?]+)$/.exec(href)?.[1];
@@ -831,7 +881,8 @@ function useOpenHere(): (href: string) => boolean {
     const [to] = href.split("?");
     const id = chatOfPath(to);
     if (id && open) void link(id, open);
-    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, open, path: to }) : open ? `${to}?open=${enc(open)}` : to);
+    // The chat is in front (what was asked is answered there); the thing keeps its tab, or shows beside it.
+    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, open, path: to, front: true }) : open ? `${to}?open=${enc(open)}&front=chat` : to);
     return true;
   };
 }
@@ -839,8 +890,8 @@ function useOpenHere(): (href: string) => boolean {
 /**
  * The workpane's thing: what was opened from the list, alone or beside the chat it belongs with — the thing itself — a deck's
  * slides, an app running, a board's columns, a contact, place or event to
- * edit — under its name, with "focus" (a project's board, task or deck, an
- * app: its page with the window to itself) or "open" to where it lives, and a close back to
+ * edit — under its name, with "full width" (the thing at its own address, with the room and all its
+ * tools; a board or a task has its board instead), and a close back to
  * the list. Places (filtered to, or one selected) are on an OpenStreetMap
  * map, all of them; a selected one is zoomed to with its details under the
  * map, and a dot on the map selects its place. Events the same way on a
@@ -899,10 +950,21 @@ export function ArtifactPreview() {
             board
           </Button>
         ) : focusHref ? (
-          // Every thing's own page is its focus mode: the window to itself, its full tools and its chat beside it.
-          <Button variant="quiet" size="sm" icon="open_in_full" href={focusHref} title={`focus mode: the ${k.one.toLowerCase()} with the window to itself, its chat beside it`}>
-            focus
-          </Button>
+          // The thing at full width, at its own address: the room, its full tools, the chat narrow beside it. The same button there leads back.
+          // Beside this chat here, beside it there; alone here, alone there (`widenFrom`): the width changes and nothing else.
+          <AsIs>
+            <Button
+              variant="quiet"
+              size="sm"
+              icon="open_in_full"
+              href={focusHref}
+              // Beside a composer, the panel there is the composer too, as it is remembered.
+              onClick={() => (chatShows(state) && !state.chatId ? widenFrom(undefined) : widenFrom(item.key, state.chatId))}
+              title={`full width: the ${k.one.toLowerCase()} takes the window, with all its tools${chatShows(state) ? ", and the chat stays beside it" : ""}`}
+            >
+              full width
+            </Button>
+          </AsIs>
         ) : (
           // A routine has no page of its own (it is edited right here): an agent's own leads to its agent.
           <Button variant="quiet" size="sm" icon="smart_toy" href={item.href} title="this routine is the agent's own: open the agent's profile">
@@ -910,7 +972,7 @@ export function ArtifactPreview() {
           </Button>
         ))}
       {!chatShows(state) && (
-        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place) })} title="start a chat about this, beside it">
+        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place), front: true })} title="start a chat about this: it stays open with the chat">
           chat
         </Button>
       )}
@@ -935,7 +997,7 @@ export function ArtifactPreview() {
           {linked ? "linked" : "link"}
         </Button>
       )}
-      {/* Closed beside a chat, the thing stays the chat's: its chip brings it back (chat-things.tsx). */}
+      {/* Closed, the thing stays the chat's: its tab brings it back (workpane-tabs.tsx). */}
       <span className="contents" onClickCapture={() => state.chatId && closeBeside(state.chatId)}>
         <Button variant="quiet" size="sm" icon="close" href={close} aria-label="close the preview" />
       </span>

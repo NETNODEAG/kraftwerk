@@ -44,7 +44,7 @@ test.describe("vibeables", () => {
     await expect(page.locator(".settings-nav a[href='#/settings/apps']")).toBeVisible();
   });
 
-  test("an app's page is its focus mode: the app at full width, its chat beside it, what runs it, remove", async ({ page, request }) => {
+  test("an app's page is it at full width: the app at full width, its chat beside it, what runs it, remove", async ({ page, request }) => {
     expect((await request.post("/api/vibeables", { data: { name: "older" } })).status()).toBe(201);
     expect((await request.post("/api/vibeables", { data: { name: "newer" } })).status()).toBe(201);
     const appChats = async (slug: string) =>
@@ -55,10 +55,10 @@ test.describe("vibeables", () => {
     await expect(page).toHaveURL(/#\/settings\/apps$/);
     await expect(page.locator("[data-app]")).toHaveCount(2);
 
-    // An app's page: focus mode, named, with no list beside the app.
+    // An app's page: full width, named, with no list beside the app.
     await page.locator("[data-app=older]").getByRole("link", { name: "older" }).click();
     await expect(page).toHaveURL(/#\/vibeables\/older$/);
-    const bar = page.getByRole("navigation", { name: "Focus mode" });
+    const bar = page.getByRole("navigation", { name: "Full width" });
     await expect(bar).toContainText("older");
     await expect(bar).toContainText("App");
     await expect(page.locator(".settings-nav")).toHaveCount(0);
@@ -91,11 +91,11 @@ test.describe("vibeables", () => {
     for (const c of await appChats("older")) await request.delete(`/api/chats/${c.id}`);
 
     // Exit leads to the columns with the app in the workpane.
-    await bar.getByRole("link", { name: "Exit focus" }).click();
+    await bar.getByRole("link", { name: "full width" }).click();
     await expect(page).toHaveURL(/open=vibeables%3Aolder$/);
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.locator(".vibeable-pane[data-vibe=older]")).toBeVisible();
-    await preview.getByRole("link", { name: "focus", exact: true }).click();
+    await preview.getByRole("link", { name: "full width", exact: true }).click();
     await expect(page).toHaveURL(/#\/vibeables\/older$/);
 
     // Removed, the admin's list is what is left.
@@ -110,13 +110,16 @@ test.describe("vibeables", () => {
     await expect(page.getByRole("textbox", { name: "new app name" })).toBeVisible();
   });
 
-  test("an app attached to a chat shows in the context column and reloads the preview on a file change", async ({ page, request }) => {
+  test("an app attached to a chat is a tab of the workpane and reloads the preview on a file change", async ({ page, request }) => {
     expect((await request.post("/api/vibeables", { data: { name: "demo" } })).status()).toBe(201);
     // Attaching is what "open in chat" on the vibeables page does; the chat has no picker of its own.
     expect((await request.post(`/api/chats/${chatId}/vibeable`, { data: { slug: "demo" } })).ok()).toBe(true);
     await page.goto(`/#/agents/chats/${chatId}`);
 
+    // The chat opens as the chat; its app is the tab beside its own.
     const pane = page.locator(".ctx .vibeable-pane[data-vibe=demo]");
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
+    await page.locator(".place-views [data-thing='vibeables:demo']").getByRole("link").click();
     await expect(pane).toBeVisible();
     await expect(pane.locator(".vibeable-mode")).toContainText("static");
     const frame = page.frameLocator(".vibeable-frame");
@@ -134,12 +137,12 @@ test.describe("vibeables", () => {
     await expect(page.locator(".chat-thread .rid")).not.toContainText("vibeables/demo");
   });
 
-  test("a new app opens in focus mode, ready to be built in the chat beside it", async ({ page, request }) => {
+  test("a new app opens at full width, ready to be built in the chat beside it", async ({ page, request }) => {
     await page.goto("/#/vibeables/new");
     await page.getByRole("textbox", { name: "new app name" }).fill("fresh-one");
     await page.getByRole("button", { name: "new app" }).click();
     await expect(page).toHaveURL(/#\/vibeables\/fresh-one$/);
-    await expect(page.getByRole("navigation", { name: "Focus mode" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Full width" })).toBeVisible();
     await expect(page.frameLocator(".shell-global .vibeable-frame").getByRole("heading", { name: "fresh-one" })).toBeVisible();
     const view = (await (await page.request.get("/api/vibeables")).json()) as { vibeables: { slug: string }[] };
     expect(view.vibeables.map((v) => v.slug)).toContain("fresh-one");
@@ -149,8 +152,9 @@ test.describe("vibeables", () => {
     await expect(chat.locator(".chat-thread")).toBeVisible();
     const chats = ((await (await request.get("/api/chats")).json()) as { chats: { id: string; vibeable?: string }[] }).chats.filter((c) => c.vibeable === "fresh-one");
     expect(chats).toHaveLength(1);
-    // The chat opened in its own place has the app beside it, as before.
+    // The chat opened in its own place has the app as the tab beside its own.
     await page.goto(`/#/agents/chats/${chats[0].id}`);
+    await page.locator(".place-views [data-thing='vibeables:fresh-one']").getByRole("link").click();
     await expect(page.locator(".ctx .vibeable-pane[data-vibe=fresh-one]")).toBeVisible();
     await page.getByRole("button", { name: "close preview" }).click();
     await expect(page.locator(".ctx .vibeable-pane")).toHaveCount(0);

@@ -15,6 +15,7 @@ import { api, failure, useApi } from "./api";
 import { ChatThread } from "./chat";
 import { EFFORTS, Icon, Link, navigate, fmtAgo, PROJECT_ASSISTANT, useFeatures } from "./shared";
 import { SessionHome, createSession } from "./session-home";
+import { ProjectBoards } from "./boards";
 import { Button, Dot, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Notice, Panel, PanelRow, PanelRows, Select, SideHead, SideList, SideNote, Tag, TextArea, TextField, Title, type DotTone, Loading } from "./ui";
 
 /**
@@ -111,11 +112,11 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
   const projects = view?.projects ?? [];
   const current = slug ? projects.find((p) => p.slug === slug) : undefined;
 
-  // A bare #/projects lands on the project changed last.
-  const latest = [...projects].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0]?.slug;
+  // A bare #/projects is every project, in the main content of Home (`ProjectsView` in rail.tsx).
+  const any = projects.length > 0;
   useEffect(() => {
-    if (mode === "home" && latest) navigate(`/projects/${encodeURIComponent(latest)}`, { replace: true });
-  }, [mode, latest]);
+    if (mode === "home" && any) navigate("/?view=projects", { replace: true });
+  }, [mode, any]);
 
   let main: React.ReactNode;
   if (view && !view.enabled)
@@ -278,6 +279,8 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
         createSession(agent ? { agent: "claude", scope: { kind: "agent", slug: agent }, project: slug } : { agent: harness.id, scope: { kind: "project", slug } }, href)
       }
     >
+      {/* The project's boards, to act on right here (boards.tsx). */}
+      <ProjectBoards slug={slug} />
       {apps.length > 0 && (
         <section className="flex flex-col gap-1" aria-label="pinned apps">
           <h2 className="m-0 px-3 pb-1 text-sm font-medium text-fg-2">Apps</h2>

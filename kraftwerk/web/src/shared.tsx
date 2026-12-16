@@ -131,9 +131,10 @@ export const isAppFocusPath = (path: string): boolean => {
   return seg[0] === "vibeables" && !!seg[1] && seg[1] !== "new";
 };
 /**
- * Focus mode: one thing — a deck, an app, a workflow — with the window to itself and everything
- * it takes to work on it (the full editor, its chat, what runs it), the lists away. It is the one way to more
- * room: nothing else enlarges a thing (`focus-bar.tsx` names the mode above it and leads back to the workpane).
+ * A thing at full width — "focus" in the code, from when it was a mode of its own: one thing — a deck, an app, a
+ * workflow — at its own address, with the workpane's room and everything it takes to work on it (the full editor,
+ * its chat, what runs it). It is the workpane's thing one step wider, and the one way to more room: "full width"
+ * on a thing in the workpane leads here, the same button in the bar above leads back (`focus-bar.tsx`).
  */
 export const isFocusPath = (path: string): boolean => focusOf(path) !== undefined;
 
@@ -177,6 +178,25 @@ export function focusOf(path: string): FocusThing | undefined {
   return { key: `${kind}:${a}`, kind, what: FOCUS_KINDS[kind], name: a };
 }
 /**
+ * The list key of the thing whose own address `path` is — the address itself, not a part of the thing (a workflow's
+ * runs, a bundle's page, a deck being edited) —, if it is one. From the columns such an address opens the thing in
+ * the workpane (`workpane` below); a part of a thing has only the thing's full width to show in.
+ */
+export function thingAt(path: string): string | undefined {
+  const [p] = path.split("?");
+  const thing = focusOf(p);
+  if (!thing?.key) return undefined;
+  return p.split("/").filter(Boolean).length === (thing.project ? 4 : 2) ? thing.key : undefined;
+}
+
+/**
+ * Where a thing's own address leads while the columns are up: into the workpane, beside the chat that is open —
+ * the shell says where (app.tsx), for a link (`Link`) and for `navigate` alike. Nothing while a page is up:
+ * from a thing at full width the next thing has the full width too.
+ */
+export const workpane: { take?: (to: string) => string | undefined } = {};
+
+/**
  * Whether `path` shows the columns (places | contents | chat | context): the workspace itself (#/, and the
  * older #/today and #/artifacts, which lead there) and every conversation route; a project's deck is a page of
  * its own (focus mode), and a board is a place of its own in the same shell (`boardOfPath`).
@@ -203,6 +223,8 @@ export function isEditPath(path: string): boolean {
 }
 
 export function navigate(to: string, opts?: { replace?: boolean }): void {
+  // A thing opens in the workpane (see `workpane`); a redirect is not somebody opening a thing.
+  if (!opts?.replace) to = workpane.take?.(to) ?? to;
   // Two columns share one hash. A screen that redirects on landing (a bare
   // #/runs to the latest run, a bare #/agents/chats to the latest chat) may
   // be the column the hash is not about — another column, or the
@@ -273,20 +295,32 @@ export async function startWorkspace(root: string): Promise<string> {
  */
 export const LocalNav = createContext<((href: string) => boolean) | null>(null);
 
+/** Links in it lead where they say: "full width" on a thing in the workpane is the one link that means the thing's own address. */
+const Direct = createContext(false);
+export function AsIs({ children }: { children: React.ReactNode }) {
+  return <Direct.Provider value={true}>{children}</Direct.Provider>;
+}
+
 export function Link({
   href,
   onClick,
   ...rest
 }: { href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">) {
   const local = useContext(LocalNav);
+  const direct = useContext(Direct);
   return (
     <a
       href={`#${href}`}
       onClick={(e) => {
         onClick?.(e);
-        if (e.defaultPrevented || !local) return;
+        if (e.defaultPrevented) return;
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // a new tab still gets the real route
-        if (local(href)) e.preventDefault();
+        if (local?.(href)) return e.preventDefault();
+        // A thing's own address, from the columns: the thing opens in the workpane (`workpane`).
+        const pane = direct ? undefined : workpane.take?.(href);
+        if (!pane) return;
+        e.preventDefault();
+        navigate(pane);
       }}
       {...rest}
     />

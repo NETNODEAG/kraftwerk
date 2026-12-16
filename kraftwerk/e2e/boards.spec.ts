@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { closeMenu, kinds, showOnly } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -29,14 +30,12 @@ test.describe("boards", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false }, boards: { enabled: false } } });
   });
 
-  test("there are no boards and no tasks until settings turn the feature on; then the rail has the boards", async ({ page }) => {
+  test("there are no boards and no tasks until settings turn the feature on; then the filter has both", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
-    const strip = page.getByRole("region", { name: "kinds" });
-    const tasksTile = strip.getByRole("button", { name: "show only tasks" });
-    const boards = page.locator(".rail").getByRole("group", { name: "Boards" });
+    let strip = await kinds(page);
     await expect(strip.getByRole("button", { name: "show only chats" })).toBeVisible();
-    await expect(tasksTile).toHaveCount(0);
-    await expect(boards).toHaveCount(0);
+    await expect(strip.getByRole("button", { name: "show only tasks" })).toHaveCount(0);
+    await expect(strip.getByRole("button", { name: "show only boards" })).toHaveCount(0);
 
     await page.goto("/#/settings");
     await page.getByRole("checkbox", { name: /keep the work as boards of tasks/ }).check();
@@ -45,27 +44,28 @@ test.describe("boards", () => {
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^boards: \{\}$/m);
 
     await page.goto(`/#/projects/${project}`);
-    // The boards are a group of the rail, with a way to the first one; the list's strip has the tasks and no button for boards.
-    await expect(boards).toBeVisible();
-    await expect(boards.getByRole("link", { name: "new board" }).first()).toHaveAttribute("href", `#/projects/${project}/boards/new`);
-    await expect(boards.locator("[data-board]")).toHaveCount(0);
-    await expect(tasksTile).toBeVisible();
-    await expect(strip.getByRole("button", { name: "show only boards" })).toHaveCount(0);
-    await expect(page.locator(".rail [data-nested]")).toHaveCount(0);
+    // The boards and their tasks are kinds of the list's filter, with a way to the first board.
+    strip = await kinds(page);
+    await expect(strip.getByRole("button", { name: "show only boards" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "new board" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "show only tasks" })).toBeVisible();
+    await closeMenu(page);
+    await expect(page.locator(".artifact-row[data-artifact='boards']")).toHaveCount(0);
   });
 
   test("the project's default board is created on first use; a task added from a column is a folder", async ({ page }) => {
     // The list filtered to tasks has none yet, and says where the first board comes from.
     await page.goto(`/#/projects/${project}`);
-    await page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only tasks" }).click();
+    await showOnly(page, "tasks");
     await page.getByRole("region", { name: "Contents" }).getByRole("link", { name: "Open the tasks board" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks$`));
     expect(existsSync(path.join(boardDir(), "board.md"))).toBe(true);
-    // The board is a place: the rail is beside it, the list and the chat are not.
+    // The board has the workpane: the sidebar stays beside it under the place's name, the chat does not.
     await expect(page.locator("main.shell.cols")).toHaveAttribute("data-pane", "board");
-    await expect(page.locator(".rail")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Contents" })).toBeHidden();
-    await expect(page.locator(".focus-bar")).toHaveCount(0);
+    await expect(page.locator(".place-name")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Contents" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Conversation" })).toBeHidden();
+    await expect(page.locator(".thing-bar")).toHaveCount(0);
     for (const col of ["Draft", "Todo", "In progress", "Review", "Done"]) await expect(page.getByRole("region", { name: col })).toBeVisible();
 
     const todo = page.getByRole("region", { name: "Todo" });
@@ -79,20 +79,16 @@ test.describe("boards", () => {
     expect(readFileSync(path.join(dir, "log.md"), "utf8")).toMatch(/Created in Todo \(human:[a-z0-9._-]+\)/);
   });
 
-  test("the rail's row opens the board; a card opens the task beside the columns, J and K go through its column", async ({ page, request }) => {
+  test("the list's row opens the board; a card opens the task beside the columns, J and K go through its column", async ({ page, request }) => {
     for (const title of ["Book the hall", "Print the badges"]) expect((await request.post(`/api/boards/tasks/tasks?project=${project}`, { data: { title, status: "todo" } })).status()).toBe(201);
     try {
       await page.goto("/#/");
-      const row = page.locator(".rail").getByRole("group", { name: "Boards" }).locator(`[data-board="${project}:tasks"]`);
-      // Three open tasks, none waiting for a review: the count, not the red one.
+      // A board is a row of the stream, one click from its columns; while it is up, its row is the current one.
+      const row = page.locator(`.artifact-row[data-key="boards:${project}:tasks"]`);
       await expect(row).toContainText("Tasks");
-      await expect(row).toContainText("3");
       await row.click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks$`));
-      await expect(row).toHaveAttribute("aria-current", "page");
-      // Where you are is the board: neither Home nor its project is the place.
-      await expect(page.locator(".rail").getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current", "page");
-      await expect(page.locator(`.rail [data-project="${project}"]`)).not.toHaveAttribute("aria-current", "page");
+      await expect(row).toHaveAttribute("aria-current", "true");
       await expect(page).toHaveTitle(/^(\(\d+\) )?Tasks · Relaunch site — /);
 
       const todo = page.getByRole("region", { name: "Todo" });
@@ -184,13 +180,11 @@ test.describe("boards", () => {
     await history.getByRole("button", { name: "milestones" }).click();
     await expect(history.getByText("draft is on its way")).toHaveCount(0);
     await expect(history).toContainText("Created in Todo");
-    // The board is in the rail, now with what waits for a review; the stream of the list has no row for it.
+    // The board is a row of the project's stream; every board is the list filtered to boards, and a row there goes to the board.
     await page.goto(`/#/projects/${project}`);
-    await expect(page.locator(".artifact-row").first()).toBeVisible();
-    await expect(page.locator(".artifact-row[data-artifact='boards']")).toHaveCount(0);
-    await expect(page.locator(`.rail [data-board="${project}:tasks"] [data-ui='badge']`)).toHaveText("1");
-    // Every board is the list filtered to boards, where the rail's heading leads; a row there goes to the board.
-    await page.locator(".rail").getByRole("group", { name: "Boards" }).getByRole("link", { name: "boards", exact: true }).click();
+    await expect(page.locator(".artifact-row[data-artifact='boards']")).toHaveCount(1);
+    await page.goto("/#/");
+    await showOnly(page, "boards");
     await expect(page).toHaveURL(/#\/\?kind=boards$/);
     await page.locator(".artifact-row[data-artifact='boards']").click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks$`));
@@ -205,8 +199,7 @@ test.describe("boards", () => {
 
   test("Home lists the task under its board and shows it on the right; a card of the board's glance opens its task there too", async ({ page }) => {
     await page.goto("/#/");
-    const tiles = page.getByRole("region", { name: "kinds" });
-    await tiles.getByRole("button", { name: "show only tasks" }).click();
+    await showOnly(page, "tasks");
     // The tasks are listed board by board, under the board's name, which leads to its columns.
     await expect(page.locator(".list-board")).toHaveText(/Tasks/);
     await expect(page.locator(".list-board")).toHaveAttribute("href", `#/projects/${project}/boards/tasks`);
@@ -272,7 +265,7 @@ test.describe("boards", () => {
 
       // A board's settings are a page with its own way back to the board.
       await page.goto("/#/boards/ops-desk/settings");
-      await expect(page.locator(".focus-bar")).toHaveCount(0);
+      await expect(page.locator(".thing-bar")).toHaveCount(0);
       await page.getByRole("checkbox", { name: "Relaunch site" }).uncheck();
       await page.getByRole("button", { name: "save", exact: true }).click();
       await expect(page.getByText("saved", { exact: true })).toBeVisible();
@@ -316,17 +309,20 @@ test.describe("boards", () => {
     }
   });
 
-  test("a session working on a task opens with the task beside it; one without a task opens alone", async ({ page, request }) => {
+  test("a session working on a task has the task as a tab beside its own; one without a task opens alone", async ({ page, request }) => {
     const ref = `${project}/tasks/1-write-a-press-release`;
     const made = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project }, task: ref } })).json()) as { id: string };
     const plain = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project } } })).json()) as { id: string };
     try {
-      // A link that names only the chat: what the chat is about comes with it.
+      // A link that names only the chat: the chat, and what it is about is a tab of the workpane.
       await page.goto(`/#/projects/${project}/chat/${made.id}`);
+      await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
+      await page.locator(`.place-views [data-thing='tasks:${project}:tasks:1-write-a-press-release']`).getByRole("link").click();
+      await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "thing");
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/${made.id}\\?open=tasks%3A${project}%3Atasks%3A1-write-a-press-release$`));
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
-      // Beside its chat the task has no "work on this" window: the chat is that.
+      // With its chat the task has no "work on this" window: the chat is that.
       await expect(preview.getByRole("textbox", { name: "what to do on the task" })).toHaveCount(0);
       await expect(preview.getByRole("link", { name: "board", exact: true })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/1-write-a-press-release`);
       // The task's row leads to the same pair.
@@ -342,6 +338,71 @@ test.describe("boards", () => {
       await request.delete(`/api/chats/${made.id}`);
       await request.delete(`/api/chats/${plain.id}`);
     }
+  });
+
+  test("the project's home shows its boards to act on: a step on, a new task, the chat that works on one, approve; a linked workspace board too", async ({ page, request }) => {
+    const md = (task: string) => readFileSync(path.join(boardDir(), "tasks", task, "task.md"), "utf8");
+    const ref = `${project}/tasks/2-book-the-venue`;
+    expect((await request.post("/api/boards", { data: { title: "Ops desk", slug: "ops-desk" } })).status()).toBe(201);
+    expect((await request.put("/api/boards/ops-desk", { data: { projects: [project] } })).ok()).toBe(true);
+    let chat: { id: string } | undefined;
+    try {
+      await page.goto(`/#/projects/${project}`);
+      // Under the composer: the project's own board, and the workspace board linked to it.
+      const board = page.locator(".project-board[data-board='tasks']");
+      await expect(board).toBeVisible();
+      await expect(page.locator(".project-board[data-board='ops-desk']")).toContainText("Ops desk");
+      await expect(board.getByRole("link", { name: "open board" })).toHaveAttribute("href", `#/projects/${project}/boards/tasks`);
+      await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+
+      // What waits for review says so and is approved here; what nobody works on can be started or stepped on.
+      const review = board.locator("[data-column='review']");
+      const press = review.locator("[data-task='1-write-a-press-release']");
+      await expect(press.getByRole("button", { name: "approve" })).toBeVisible();
+      await expect(press.getByRole("button", { name: "start" })).toHaveCount(0);
+      const venue = board.locator("[data-task='2-book-the-venue']");
+      await expect(board.locator("[data-column='todo'] [data-task='2-book-the-venue']")).toBeVisible();
+      await expect(venue.getByRole("button", { name: "start" })).toBeVisible();
+      // The card's title opens the task on its board.
+      await expect(venue.getByRole("link", { name: "Book the venue" })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/2-book-the-venue`);
+
+      // One step on, without leaving the home.
+      await venue.getByRole("button", { name: /^move to / }).click();
+      await expect(board.locator("[data-column='todo'] [data-task='2-book-the-venue']")).toHaveCount(0);
+      await expect.poll(() => md("2-book-the-venue")).not.toMatch(/^status: todo$/m);
+      await expect(page).toHaveURL(new RegExp(`#/projects/${project}$`));
+
+      // A task is added in the first column: a title and Enter.
+      const first = board.locator("[data-column]").first();
+      await first.getByRole("button", { name: "task" }).click();
+      await first.getByRole("textbox", { name: /new task in/ }).fill("Call the printer");
+      await page.keyboard.press("Enter");
+      await expect(first.locator("[data-task='3-call-the-printer']")).toBeVisible();
+      await expect.poll(() => existsSync(path.join(boardDir(), "tasks", "3-call-the-printer", "task.md"))).toBe(true);
+
+      // A task a chat works on leads to that chat instead of starting another.
+      chat = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project }, task: ref } })).json()) as { id: string };
+      await page.reload();
+      await expect(venue.getByRole("button", { name: "open chat" })).toBeVisible();
+      await expect(venue.getByRole("button", { name: "start" })).toHaveCount(0);
+      await venue.getByRole("button", { name: "open chat" }).click();
+      await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/${chat.id}`));
+
+      // Approved, it is finished: a line in the last column, nothing left to do on it.
+      await page.goto(`/#/projects/${project}`);
+      await press.getByRole("button", { name: "approve" }).click();
+      await expect(board.locator("[data-column='done'] [data-task='1-write-a-press-release']")).toBeVisible();
+      await expect(board.locator("[data-column='done']").getByRole("button")).toHaveCount(0);
+      await expect.poll(() => md("1-write-a-press-release")).toMatch(/^status: done$/m);
+      await expect(board.locator("header")).not.toContainText("waiting");
+    } finally {
+      if (chat) await request.delete(`/api/chats/${chat.id}`);
+      await request.delete(`/api/boards/tasks/tasks/3?project=${project}`);
+      await request.delete("/api/boards/ops-desk");
+    }
+    // Unlinked (the board is gone), only the project's own is left on its home.
+    await page.goto(`/#/projects/${project}`);
+    await expect(page.locator(".project-board")).toHaveCount(1);
   });
 
   test("remove moves the task folder to the trash", async ({ page }) => {

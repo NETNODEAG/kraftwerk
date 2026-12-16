@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: `http://127.0.0.1:${port}`,
-    // Wide enough for all four columns of the shell (the rail folds into a drawer below 1320px; `shell.spec.ts` covers that).
+    // Wide enough for the sidebar beside the workpane (it waits in a drawer below 1100px; `shell.spec.ts` covers that).
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
   },

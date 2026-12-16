@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { goHome, navButton } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -26,7 +27,7 @@ test.describe("agents landing", () => {
     writeFileSync(path.join(dir, "agent.yml"), "name: Landing Probe\nemoji: 🧭\nharness: claude\n");
     await page.reload();
     await expect(page).toHaveURL(new RegExp(`#/agents/${SLUG}`));
-    await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", `#/agents/${SLUG}`);
+    await expect(navButton(page, "agents")).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -44,9 +45,9 @@ test.describe("old channel links", () => {
     writeFileSync(path.join(dir, "agent.yml"), "name: Crew\nemoji: 🧭\nharness: claude\n");
     await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
     await page.goto(`/#/channels/${SLUG}`);
-    await expect(page.locator(".rail")).toBeVisible();
+    await expect(page.locator(".place-name")).toHaveText(/Home/);
     await expect(page.getByRole("heading", { name: "Crew" })).toHaveCount(0);
-    await expect(page.locator(`.rail a[aria-current='page'][href='#/agents/${SLUG}']`)).toHaveCount(0);
+    await expect(navButton(page, "agents")).not.toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -64,12 +65,9 @@ test.describe("general chats landing", () => {
 
   test("the workspace's chats: Ralv's composer beside the list; an open chat is named in the title row, without tabs", async ({ page, request }) => {
     await page.goto("/#/agents/chats?kind=chats");
-    // The workspace's chats are the workspace's list filtered: its one row in the rail is Home, drawn in dots like the list's glyphs, and current here too.
-    const rail = page.locator(".rail");
-    await expect(rail.getByRole("link", { name: "Chats", exact: true })).toHaveCount(0);
-    const home = rail.getByRole("link", { name: "Home", exact: true });
-    await expect(home).toHaveAttribute("aria-current", "page");
-    await expect(home.locator(".kw-signal")).toHaveAttribute("data-glyph", "home");
+    // The workspace's chats are the workspace's list filtered: the sidebar has no button of their own for them, and Home is the current one here too.
+    await expect(page.locator(".side-nav").getByRole("link", { name: "Chats", exact: true })).toHaveCount(0);
+    await expect(navButton(page, "home")).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New chat with Ralv");
     await expect(page.getByRole("button", { name: "session with" })).toContainText("Ralv");
 
@@ -86,8 +84,8 @@ test.describe("general chats landing", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("data-key", `chats:${latest}`);
     await expect(rows.first()).toContainText("Ralv");
-    // The rail keeps the kind the list is filtered to.
-    await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", "#/?kind=chats");
+    // The places keep the kind the list is filtered to.
+    await expect(navButton(page, "home")).toHaveAttribute("href", "#/?kind=chats");
 
     // A row opens the chat in the chat column; the list, filtered as it was, stays.
     await rows.first().click();
@@ -96,9 +94,9 @@ test.describe("general chats landing", () => {
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     await expect(page.locator(".session-tab")).toHaveCount(0);
     await expect(page.locator(".space-title .session-crumb")).toContainText("new chat");
-    // The workspace's name leads back to it with nothing open.
-    await page.locator(".space-title .project-home-link").click();
-    await expect(page).toHaveURL(/#\/$/);
+    // Home, by its button in the sidebar, leads back to it with nothing open; the list stays filtered.
+    await goHome(page);
+    await expect(page).toHaveURL(/#\/\?kind=chats$/);
   });
 
   test("a new Ralv chat runs on the agent and model picked, from the choices the agent announces", async ({ page, request }) => {
@@ -189,9 +187,9 @@ test.describe("general chats landing", () => {
       await expect(row).toContainText("📁 Chats probe");
       await expect(row).toContainText("assistant");
       await row.click();
-      // The context switches to the project: its route, its row in the rail.
+      // The context switches to the project: its route, and Projects the current button of the sidebar.
       await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${id}$`));
-      await expect(page.locator(".rail a[aria-current='page']")).toHaveAttribute("href", `#/projects/${PROJECT}`);
+      await expect(navButton(page, "projects")).toHaveAttribute("aria-current", "page");
     } finally {
       await request.delete(`/api/projects/${PROJECT}`);
       await request.put("/api/settings", { data: { projects: { enabled: false } } });

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { navButton, showOnly } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -142,10 +143,9 @@ test.describe("workflows screen", () => {
 
   test("the top bar has no navigation in either mode; git and trash sit beside the search, the overviews under settings", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
-    // The rail is part of the conversation view; the pages sit under the top bar on their own.
+    // The ways around are part of the conversation view, at the top of the sidebar; the pages sit under the top bar on their own.
     await page.goto("/#/agents/chats");
-    const rail = page.locator(".rail");
-    await expect(rail.locator("a", { hasText: "agents" })).toBeVisible();
+    await expect(navButton(page, "agents")).toBeVisible();
     const topbar = page.locator(".topbar");
     await expect(topbar.locator("a", { hasText: "workflows" })).toHaveCount(0);
     await expect(topbar.getByRole("link", { name: "trash" })).toBeVisible();
@@ -183,10 +183,10 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".settings-nav")).not.toContainText("workflow runs");
     await expect(page.locator(".settings-nav a", { hasText: "workflows" })).toBeVisible();
 
-    // The workflow's page is its focus mode: its own view with the request box, no list of workflows beside it.
+    // The workflow's page is it at full width: its own view with the request box, no list of workflows beside it.
     await page.locator(".shell-global a[href='#/workflows/ask']").first().click();
     await expect(page).toHaveURL(/#\/workflows\/ask$/);
-    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Workflow");
+    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Workflow");
     await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
     const main = page.locator(".shell-global .runs-main");
     await expect(main.locator("h1")).toHaveText("ask");
@@ -197,7 +197,7 @@ test.describe("workflows screen", () => {
     await expect(page).toHaveURL(/#\/workflows\/ask\/runs$/);
     await main.locator("a[href='#/runs/2026-01-01-1000-00-ask']").first().click();
     await expect(page).toHaveURL(/#\/runs\/2026-01-01-1000-00-ask$/);
-    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Workflow run");
+    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Workflow run");
   });
 
   test("the workflow page shows a board: one column per step plus done, each run at the phase it is at", async ({ page }) => {
@@ -355,10 +355,9 @@ test.describe("workflows screen", () => {
     expect((await request.put("/api/agents/ticker", { data: { name: "Ticker", harness: "claude" } })).ok()).toBeTruthy();
     expect((await request.post("/api/agents/ticker/routines", { data: { name: "Morning tick", schedule: "0 9 * * *", prompt: "Run the tick workflow.", enabled: true } })).ok()).toBeTruthy();
     await page.goto("/#/agents/chats");
-    const triggers = page.locator(".rail").getByRole("group", { name: "Triggers" });
-    await triggers.getByRole("link", { name: /Routines/ }).click();
+    await showOnly(page, "routines");
     await expect(page.locator(".artifact-row[data-artifact='routines']", { hasText: "Morning tick" })).toBeVisible();
-    await triggers.getByRole("link", { name: /Workflows/ }).click();
+    await showOnly(page, "workflows");
     await page.locator(".artifact-row[data-key='workflows:tick']").click();
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByText("This workflow takes no request.")).toBeVisible();

@@ -1,51 +1,168 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
-import { Link, useFeatures, type BoardUp } from "./shared";
-import { usePlace } from "./place";
-import { RAIL_KINDS, TRIGGER_KINDS, kindsOf, specOf, startedBy, useArtifacts } from "./artifacts";
-import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
+import { Icon, Link, fmtAgo, useFeatures } from "./shared";
+import { AGENTS_KEY, ARTIFACTS_KEY, PROJECTS_KEY, placeViewOf, usePlace } from "./place";
+import { TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, IconButton, ListRow, cn } from "./ui";
-import { LiveSignal, Signal } from "./signal";
+import { Badge, Button, EmptyState, ListRow, Loading } from "./ui";
+import { LiveSignal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 
 /**
- * The first column: the places. The workspace itself (Home, and its chats
- * as a view of it), every project and every
- * agent, each a link into the routes the screens already answer. It
- * replaces the roster sidebars those screens carry (shell.css hides them).
+ * The name of the place you are in, at the head of the one sidebar: the space's tile, which leads Home, and the
+ * place's name — the space's own on Home, a project's or an agent's in theirs with the space's small above it. It
+ * says where you are and leads to that place's start; it is not a menu: the ways to another place are the sidebar's
+ * three buttons (`SideNav`).
+ * Another workspace is the K's to lead to (pulse.tsx): the logo is every workspace's.
  */
-export function ConversationsRail({ chatPath, board }: { chatPath: string; /** The board that is up: it is where you are, not the place the columns wait in. */ board?: BoardUp }) {
+export function PlaceName({
+  title,
+  href,
+  lead,
+  over,
+  home,
+}: {
+  title: string;
+  /** The start of the place the name names: its overview, nothing open. */
+  href: string;
+  /** Above the name, small: the space's name, in a place that is not the space itself (a project, an agent). */
+  over?: string;
+  /** Before the name: the space's tile — the sidebar's head is where the space says which one it is. It leads Home. */
+  lead?: ReactNode;
+  /** Home is up with nothing open: the tile leads where you are. */
+  home?: boolean;
+}) {
+  return (
+    <>
+      {lead && (
+        // place-home: the tests go Home by it.
+        <Link
+          href="/"
+          aria-label="Home"
+          aria-current={home ? "page" : undefined}
+          title={home ? "Home" : "Home: the workspace's start"}
+          className="place-home flex-none rounded-full no-underline outline-offset-2 transition-[box-shadow,scale] hover:ring-2 hover:ring-line active:scale-96"
+        >
+          {lead}
+        </Link>
+      )}
+      {/* place-name: the tests read where they are by it. */}
+      <Link href={href} className="place-name flex min-w-0 flex-col rounded-control px-1 py-0.5 text-fg no-underline hover:bg-surface-2" title={`${title}: its start, with nothing open`}>
+        {/* place-space: the tests read which space a project's or an agent's place is in by it. */}
+        {over && <span className="place-space truncate pb-px text-2xs leading-none font-medium tracking-normal text-fg-2">{over}</span>}
+        <span className="min-w-0 truncate">{title}</span>
+      </Link>
+    </>
+  );
+}
+
+/** A kind picked in the list stays picked from place to place: looking at tasks on Home and then in a project is looking at its tasks. (Not a trigger kind: a place may have none, and its list would open empty.) */
+const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(kind) ? kind : undefined);
+
+/**
+ * The sidebar's way around, above its list: Home, Projects, Agents, Artifacts — four buttons, each one click from
+ * anywhere. Home is the workspace itself. The others open in the main content (`ProjectsView`, `AgentsView`,
+ * `ArtifactsView` in artifacts-view.tsx), where
+ * there is room for what each one is about, what waits there and what its agents are doing; the sidebar stays as
+ * lean as its list. They were a menu under the place's name, two clicks to anywhere, and before that a column.
+ */
+export function SideNav() {
   const features = useFeatures();
+  const now = usePlace();
+  const waiting = useAttention() ?? [];
+  const view = now.place.kind === "workspace" ? placeViewOf(now) : undefined;
+  const kind = keptKind(now.kind);
+  const to = (v?: string) => now.href({ kind, view: v, path: "/" });
+  const inProjects = now.place.kind === "project" || view === PROJECTS_KEY;
+  const inAgents = now.place.kind === "agent" || view === AGENTS_KEY;
+  const inArtifacts = view === ARTIFACTS_KEY;
+  const icon = (name: string) => <Icon name={name} className="ms-sm text-fg-2" />;
+  // A button's icon and name sit where a row of the list below has its glyph and its name.
+  const row = "[&>a]:gap-2 [&>a]:pl-1.5";
+  return (
+    // side-nav: the tests go to a place by it.
+    <nav className="side-nav flex flex-none flex-col gap-0.5 border-b border-line px-2.5 pt-1 pb-2" aria-label="Places">
+      <ListRow
+        size="sm"
+        className={row}
+        href={to()}
+        active={!inProjects && !inAgents && !inArtifacts}
+        leading={icon("home")}
+        title="Home"
+        titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you in the workspace's chats" />}
+        innerProps={{ "data-nav": "home", title: "The workspace: what needs you, what happened, and everything in it" }}
+      />
+      {features.projects && (
+        <ListRow
+          size="sm"
+          className={row}
+          href={to(PROJECTS_KEY)}
+          active={inProjects}
+          leading={icon("folder")}
+          title="Projects"
+          titleExtra={<Badge n={waiting.filter((i) => i.owner.project).length} title="waiting for you in the projects" />}
+          innerProps={{ "data-nav": "projects", title: "Every project: what it is about, what waits there, who works on it" }}
+        />
+      )}
+      <ListRow
+        size="sm"
+        className={row}
+        href={to(AGENTS_KEY)}
+        active={inAgents}
+        leading={icon("smart_toy")}
+        title="Agents"
+        titleExtra={<Badge n={waiting.filter((i) => i.owner.agent).length} title="waiting for you with an agent" />}
+        innerProps={{ "data-nav": "agents", title: "Every agent: what it does, and what it is doing now" }}
+      />
+      <ListRow
+        size="sm"
+        className={row}
+        href={to(ARTIFACTS_KEY)}
+        active={inArtifacts}
+        leading={icon("category")}
+        title="Artifacts"
+        innerProps={{ "data-nav": "artifacts", title: "What was made: slides, apps, boards, knowledge" }}
+      />
+    </nav>
+  );
+}
+
+/** The head of a view of places in the main content: what it lists, how many, and what adds one. */
+export function ViewHead({ title, count, children }: { title: string; count?: number; children?: ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-center gap-2 pb-3">
+      <h2 className="m-0 text-[22px] leading-tight font-[750] tracking-[-0.015em]">{title}</h2>
+      {count !== undefined && <span className="text-sm tabular-nums text-fg-2">{count}</span>}
+      <span className="flex-1" />
+      {children}
+    </header>
+  );
+}
+
+/**
+ * Every project, in the main content (`view=projects` on Home): its name and what it is about on a row, with what
+ * waits for you there, whether its agents are at work and when it last changed. The order and the sections are the
+ * workspace's (order.yml): rows are dragged, a section is folded by its head. A click enters the project.
+ */
+export function ProjectsView() {
   const agents = useApi("agents.list", {}, { interval: 15_000 });
   // A pin, an unpin or a new order arrives pushed, like any other change.
-  const projects = useApi("projects.list", features.projects ? {} : null, { interval: 15_000 });
+  const projects = useApi("projects.list", {}, { interval: 15_000 });
   const status = useApi("agents.status", {}, { interval: 5000 });
-  const seg = chatPath.split("/").filter(Boolean);
-  const at = (kind: string, slug?: string) =>
-    !board && seg[0] === kind && (slug === undefined || (seg[1] ? decodeURIComponent(seg[1]) : undefined) === slug);
-  // The workspace is one row: Home, whether its overview is open or one of its chats (#/agents/chats…).
   const now = usePlace();
-  const workspaceHere = !board && now.place.kind === "workspace";
-  // A kind picked in the list stays picked from place to place: looking at tasks on Home and then in a project is looking at its tasks.
-  const withKind = (href: string): string => (now.kind && now.kind !== "all" && !(RAIL_KINDS as readonly string[]).includes(now.kind) ? `${href}?kind=${encodeURIComponent(now.kind)}` : href);
+  const kind = keptKind(now.kind);
   const [fold, setFold] = useFold();
   // What waits for you, counted on every row that leads there.
   const waiting = useAttention() ?? [];
   const agentBySlug = new Map((agents?.agents ?? []).filter((a) => !a.archived).map((a) => [a.slug, a]));
 
-  // An archived project leaves the rail (Settings → projects lists it and brings it back) — unless it is the one open.
-  const projectList = (projects?.projects ?? []).filter((p) => p.status !== "archived" || at("projects", p.slug));
+  // An archived project is not listed here (Settings → projects lists it and brings it back).
+  const projectList = (projects?.projects ?? []).filter((p) => p.status !== "archived");
   const teamOf = (p: ProjectsView["projects"][number]) =>
     (p.agents ?? []).map((slug) => agentBySlug.get(slug)).filter((a): a is Agent => !!a);
-  // Where you are: in the project.
-  const here = (p: ProjectsView["projects"][number]) => at("projects", p.slug);
   const projectBySlug = new Map(projectList.map((p) => [p.slug, p]));
-  const ordered = projects?.layout
-    ? [...projects.layout.top, ...projects.layout.sections.flatMap((x) => x.projects)].map((slug) => projectBySlug.get(slug)).filter((p): p is (typeof projectList)[number] => !!p)
-    : projectList;
   // The order and sections are the workspace's (order.yml); saving refetches the list at once.
   const saveLayout = async (layout: ProjectLayout): Promise<boolean> => {
     const r = await api.request("projects.saveLayout", { body: layout }).catch(() => null);
@@ -58,26 +175,21 @@ export function ConversationsRail({ chatPath, board }: { chatPath: string; /** T
     if (await saveLayout({ ...projects.layout, sections: [...projects.layout.sections, { name, projects: [] }] })) setNewSection(name);
   };
 
-  /**
-   * One project's row: its name on one line, as tall as a row of the list beside it. No sublinks (its agents are in the
-   * session picker, its apps, boards and decks in its overview) and no mark in front: every active project had the same
-   * folder, which said nothing and cost the name its width. Only one that is not active says so, after the name.
-   */
+  /** One project's row: its name, what it is about under it, and at its end who works on it, what waits and when it changed. */
   const renderProject = (p: (typeof projectList)[number]) => {
-    const busy = teamOf(p).map((a) => status?.[a.slug]).filter((s): s is AgentStatus => !!s);
+    const team = teamOf(p);
+    const busy = team.map((a) => status?.[a.slug]).filter((s): s is AgentStatus => !!s);
     const working = busy.some((s) => s.working.length && !s.waiting.length);
     return (
       <ListRow
-        size="sm"
-        href={withKind(`/projects/${encodeURIComponent(p.slug)}`)}
-        active={at("projects", p.slug)}
+        href={`/projects/${encodeURIComponent(p.slug)}${kind ? `?kind=${encodeURIComponent(kind)}` : ""}`}
         innerProps={{ "data-project": p.slug, title: p.goal ? `${p.title}: ${p.goal}` : p.title }}
         title={p.title}
         titleExtra={
           <>
             {p.status !== "active" && (
               <span className="project-state flex-none text-xs" title={p.status} aria-label={p.status}>
-                {p.status === "done" ? "✅" : p.status === "paused" ? "⏸️" : "🗄️"}
+                {p.status === "done" ? "✅" : "⏸️"}
               </span>
             )}
             <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title="waiting for you" />
@@ -85,89 +197,95 @@ export function ConversationsRail({ chatPath, board }: { chatPath: string; /** T
             <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title="an agent is working" label={working ? "an agent is working" : undefined} />
           </>
         }
+        sub={p.goal || undefined}
+        meta={
+          <span className="flex items-center gap-2">
+            {team.length > 0 && (
+              <span className="project-team" title={team.map((a) => a.name).join(", ")} aria-label={`agents: ${team.map((a) => a.name).join(", ")}`}>
+                {team.map((a) => a.emoji || "🤖").join(" ")}
+              </span>
+            )}
+            {p.updatedAt && <span title={p.updatedAt}>{fmtAgo(p.updatedAt)}</span>}
+          </span>
+        }
       />
     );
   };
 
+  const off = projects && !projects.enabled;
   return (
-    <nav className="rail" aria-label="Conversations">
-      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pt-2 pb-4">
-        {/* The workspace is one place and one row: Home. Its chats are the same list filtered (the chat glyph above it), so
-            a second row for them only doubled the first; what waits in them is counted here. */}
-        <ListRow
-          href={withKind("/")}
-          active={workspaceHere}
-          leading={<Signal glyph="home" state="idle" bare tone="ink" size={24} className="text-fg-2" />}
-          title="Home"
-          titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you in the workspace's chats" />}
-          innerProps={{ title: "The workspace: what needs you, what happened, and everything in it" }}
-        />
-
-        <Triggers />
-
-        {features.boards && <Boards up={board} />}
-
-        {features.projects && (
-          <Group
-            label="projects"
-            href="/projects"
-            add={projects?.enabled ? { href: "/projects/new", label: "new project" } : undefined}
-            badge={
-              fold.all ? (
-                <Badge
-                  n={new Set(projectList.filter((p) => !here(p)).flatMap((p) => attentionFor.project(waiting, p.slug, p.agents).map((i) => i.id))).size}
-                  title="waiting in the projects folded away"
-                />
-              ) : undefined
-            }
-            fold={
-              projectList.length > 0 ? (
-                <>
-                  {!fold.all && projects?.layout && (
-                    <IconButton size="sm" icon="create_new_folder" label="new section" title="new section: drag projects into it" onClick={() => void addSection()} />
-                  )}
-                  <IconButton
-                    size="sm"
-                    icon={fold.all ? "chevron_right" : "expand_more"}
-                    label={fold.all ? "show all projects" : "collapse projects"}
-                    aria-expanded={!fold.all}
-                    onClick={() => setFold((f) => ({ ...f, all: !f.all }))}
-                  />
-                </>
-              ) : undefined
-            }
-          >
-            {/* Collapsed, the group keeps only the project you are in; open, the projects in their order and sections. */}
-            {fold.all || !projects?.layout ? (
-              ordered.filter((p) => !fold.all || here(p)).map((p) => <Fragment key={p.slug}>{renderProject(p)}</Fragment>)
-            ) : (
-              <SortableProjects
-                layout={projects.layout}
-                visible={(slug) => !!projectBySlug.get(slug) && here(projectBySlug.get(slug)!)}
-                render={(slug) => (projectBySlug.get(slug) ? renderProject(projectBySlug.get(slug)!) : null)}
-                onSave={saveLayout}
-                collapsed={(name) => !!fold.sections[name]}
-                onCollapse={(name) => setFold((f) => ({ ...f, sections: { ...f.sections, [name]: !f.sections[name] } }))}
-                editing={newSection}
-                onEdited={() => setNewSection(undefined)}
-              />
-            )}
-            {fold.all && projectList.length > 0 && (
-              <Button variant="quiet" size="sm" icon="expand_more" className="justify-start" onClick={() => setFold((f) => ({ ...f, all: false }))}>
-                {projectList.filter((p) => !here(p)).length} more
-              </Button>
-            )}
-          </Group>
+    // places-view: the tests find the projects and the agents by it.
+    <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+      <ViewHead title="Projects" count={projects?.enabled ? projectList.length : undefined}>
+        {projects?.layout && projectList.length > 0 && (
+          <Button variant="quiet" size="sm" icon="create_new_folder" title="new section: drag projects into it" onClick={() => void addSection()}>
+            new section
+          </Button>
         )}
+        {projects?.enabled && (
+          <Button variant="primary" size="sm" icon="add" href="/projects/new">
+            new project
+          </Button>
+        )}
+      </ViewHead>
+      {!projects ? (
+        <Loading />
+      ) : off ? (
+        <EmptyState icon="folder_off">
+          Projects are off. Turn them on in <a href="#/settings">settings</a>.
+        </EmptyState>
+      ) : projectList.length === 0 ? (
+        <EmptyState icon="folder">No projects yet. A project keeps a goal, its chats, its files and its agents together.</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-0.5" role="group" aria-label="Projects">
+          {projects.layout ? (
+            <SortableProjects
+              layout={projects.layout}
+              visible={() => false}
+              render={(slug) => (projectBySlug.get(slug) ? renderProject(projectBySlug.get(slug)!) : null)}
+              onSave={saveLayout}
+              collapsed={(name) => !!fold.sections[name]}
+              onCollapse={(name) => setFold((f) => ({ ...f, sections: { ...f.sections, [name]: !f.sections[name] } }))}
+              editing={newSection}
+              onEdited={() => setNewSection(undefined)}
+            />
+          ) : (
+            projectList.map((p) => <Fragment key={p.slug}>{renderProject(p)}</Fragment>)
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
-        <Group label="agents" href="/agents" add={{ href: "/agents/new", label: "new agent" }}>
-          {(agents?.agents ?? []).filter((a) => !a.archived).map((a) => {
+/**
+ * Every agent, in the main content (`view=agents` on Home): who it is and, under its name, what it is doing —
+ * waiting for you, working, or when it runs next. A click enters the agent's own place.
+ */
+export function AgentsView() {
+  const agents = useApi("agents.list", {}, { interval: 15_000 });
+  const status = useApi("agents.status", {}, { interval: 5000 });
+  const waiting = useAttention() ?? [];
+  const list = (agents?.agents ?? []).filter((a) => !a.archived);
+  return (
+    <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+      <ViewHead title="Agents" count={agents ? list.length : undefined}>
+        <Button variant="primary" size="sm" icon="add" href="/agents/new">
+          new agent
+        </Button>
+      </ViewHead>
+      {!agents ? (
+        <Loading />
+      ) : list.length === 0 ? (
+        <EmptyState icon="smart_toy">No agents yet. An agent is a coworker with a profile, its own memory and its own chats.</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-0.5" role="group" aria-label="Agents">
+          {list.map((a) => {
             const line = statusLine(status?.[a.slug], a.description);
             return (
               <ListRow
                 key={a.slug}
                 href={`/agents/${encodeURIComponent(a.slug)}`}
-                active={at("agents", a.slug) || at("team", a.slug)}
                 innerProps={{ title: a.description || undefined }}
                 leading={<span aria-hidden>{a.emoji || "🤖"}</span>}
                 title={a.name}
@@ -177,42 +295,8 @@ export function ConversationsRail({ chatPath, board }: { chatPath: string; /** T
               />
             );
           })}
-        </Group>
-      </div>
-    </nav>
-  );
-}
-
-/** A group of the rail: its heading (a link to the full page), a "+" to add one, and its rows. */
-function Group({
-  label,
-  href,
-  add,
-  badge,
-  fold,
-  children,
-}: {
-  label: string;
-  href: string;
-  add?: { href: string; label: string };
-  badge?: React.ReactNode;
-  fold?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="mt-3 flex flex-col gap-0.5" role="group" aria-label={label[0].toUpperCase() + label.slice(1)}>
-      <div className="group/head flex items-center gap-1 pl-2.5 pr-1">
-        <Link href={href} className="flex-1 px-0 py-1 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2 no-underline hover:text-fg">
-          {label}
-        </Link>
-        {badge}
-        {/* The group's own controls show on hover (always on a touch screen, which has none). */}
-        <span className="flex items-center gap-1 opacity-0 transition-opacity group-hover/head:opacity-100 group-focus-within/head:opacity-100 pointer-coarse:opacity-100">
-          {add && <IconButton size="sm" icon="add" label={add.label} href={add.href} />}
-          {fold}
-        </span>
-      </div>
-      {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -227,151 +311,20 @@ function AgentMarks({ n, st }: { n: number; st?: AgentStatus }) {
   );
 }
 
-/**
- * The triggers — routines, workflows, skills — as rows of the rail (see `TRIGGER_KINDS` in artifacts.tsx). They start something and hold no work, like the places and agents above and below them. A row is a way to
- * the list, not a list itself (Lukas, 2026-12-09: "I want to see the routines in the second col not in the left
- * sidebar"): it shows the place's routines (workflows, skills) in the list column, and pressed again gives the list
- * back to everything. It says how many the place has and plays the signal of one that is going — and while one is,
- * says that instead of the count ("1 running", "needs you"): a lit glyph beside the number of workflows did not say
- * what it was lit by (Lukas, 2026-12-13). What is going on is what the trigger started (a workflow's run, a routine's
- * chat, a chat that runs a skill: `startedBy` in artifacts.tsx), and leads the list the row shows. A place that has no such kind
- * sends the row to the workspace's.
- */
-function Triggers() {
-  const now = usePlace();
-  const { items } = useArtifacts(now.place);
-  const scope = kindsOf(now.place);
-  const NEW = `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`;
-  return (
-    <div className="mt-3 flex flex-col gap-0.5" role="group" aria-label="Triggers">
-      <span className="px-2.5 py-1 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2" title="What starts something: a schedule, a workflow, a skill. The work they start is in the list.">
-        triggers
-      </span>
-      {TRIGGER_KINDS.map((kind) => {
-        const here = !scope || scope.has(kind);
-        const rows = here ? items.filter((i) => i.kind === kind) : [];
-        const active = here && now.kind === kind;
-        const going = rows.find((i) => i.signal === "waiting") ?? rows.find((i) => i.signal && i.signal !== "queued") ?? rows.find((i) => i.signal);
-        const t = specOf(kind);
-        // What the kind's triggers started that is going on right now, what waits for you first.
-        const started = here ? items.filter((i) => i.live && startedBy(i, kind)) : [];
-        const waits = going?.signal === "waiting" || started.some((i) => i.live === "waiting");
-        const runs = going?.signal && going.signal !== "queued" ? Math.max(started.length, 1) : started.length;
-        const says = waits ? "needs you" : runs ? `${runs} running` : undefined;
-        // Named by the triggers that are going (a chat that runs a skill has a title of its own).
-        const lit = rows.filter((i) => i.signal && i.signal !== "queued");
-        const names = [...new Set((lit.length ? lit : started).map((i) => i.title))].join(", ");
-        // A new routine is defined beside the list, in the place you are in (a project's is the project's); workflows and skills are asked for in a chat.
-        const add = kind === "routines" && now.place.kind === "project" ? now.href({ kind, open: NEW }) : t.newHref;
-        return (
-          <div key={kind} className="group/sec relative" data-triggers={kind}>
-            <ListRow
-              size="sm"
-              href={here ? now.href({ kind: active ? undefined : kind, open: active || now.open?.startsWith(`${kind}:`) ? now.open : undefined }) : `/?kind=${kind}`}
-              active={active}
-              innerProps={{ title: `${says ? `${names}: ${says} — ` : ""}${active ? "show everything again" : says ? `show ${started.length > 1 ? "them" : "it"} and the ${t.label.toLowerCase()} in the list` : `show the ${t.label.toLowerCase()} in the list`}` }}
-              leading={<LiveSignal calm glyph={kind} state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
-              title={t.label}
-              meta={
-                here &&
-                (says ? (
-                  // trigger-live: the tests read what the row says is going on by it.
-                  <span className={cn("trigger-live text-2xs tabular-nums group-hover/sec:invisible group-focus-within/sec:invisible pointer-coarse:invisible", waits ? "text-accent" : "text-fg-2")}>{says}</span>
-                ) : (
-                  <span className="section-count tabular-nums group-hover/sec:invisible group-focus-within/sec:invisible pointer-coarse:invisible">{rows.length}</span>
-                ))
-              }
-            />
-            <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/sec:opacity-100 group-focus-within/sec:opacity-100 pointer-coarse:opacity-100">
-              <IconButton size="sm" icon="add" label={t.newTitle ?? `new ${t.one.toLowerCase()}`} href={add} />
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** How many boards the rail lists before the rest waits behind "all boards". */
-const BOARDS_SHOWN = 5;
-
-/**
- * The boards, as places of the rail (Lukas, 2026-12-10): a board is where tasks are worked through, gone to like a
- * project — one click to its columns (`BoardPlace` in boards.tsx), not a row of the list to open and then enlarge.
- * A row says what waits for you on the board (the tasks in a review column), else how many tasks are open, and
- * plays the signal of a task an agent is working on. Only boards with open tasks are listed, those that need
- * you first, five at most: the rest — the finished, the empty — are the list filtered to boards, one row away.
- */
-function Boards({ up }: { up?: BoardUp }) {
-  const now = usePlace();
-  const boards = useApi("boards.list", { query: { all: "1" } }, { interval: 30_000 });
-  const { all } = useArtifacts(now.place);
-  const list = boards?.boards ?? [];
-  const isUp = (b: (typeof list)[number]) => !!up && b.board === up.board && (b.project ?? "") === (up.project ?? "");
-  const openOf = (b: (typeof list)[number]) => b.tasks - b.columns.filter((c) => c.done).reduce((n, c) => n + (b.counts[c.slug] ?? 0), 0);
-  const ranked = list
-    .filter((b) => openOf(b) > 0 || isUp(b))
-    .sort((a, b) => b.review - a.review || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
-  // The board you are on is listed whatever its rank.
-  const top = ranked.slice(0, BOARDS_SHOWN);
-  const here = ranked.find(isUp);
-  const shown = here && !top.includes(here) ? [...top.slice(0, BOARDS_SHOWN - 1), here] : top;
-  const more = list.length - shown.length;
-  // A new board is the project's you are in (on its board, or in its columns), else the workspace's.
-  const project = up ? up.project : now.place.kind === "project" ? now.place.slug : undefined;
-  const add = project ? `/projects/${encodeURIComponent(project)}/boards/new` : "/boards/new";
-  return (
-    <Group label="boards" href="/?kind=boards" add={{ href: add, label: "new board" }}>
-      {shown.map((b) => {
-        const key = `${b.project ?? ""}:${b.board}`;
-        const tasks = all.filter((i) => i.kind === "tasks" && i.key.startsWith(`tasks:${key}:`));
-        const going = tasks.find((i) => i.signal === "waiting") ?? tasks.find((i) => i.signal && i.signal !== "queued") ?? tasks.find((i) => i.signal);
-        const open = openOf(b);
-        return (
-          <ListRow
-            key={key}
-            size="sm"
-            href={b.project ? `/projects/${encodeURIComponent(b.project)}/boards/${encodeURIComponent(b.board)}` : `/boards/${encodeURIComponent(b.board)}`}
-            active={isUp(b)}
-            innerProps={{ "data-board": key, title: `${b.title}${b.project ? ` · 📁 ${b.project}` : ""}: ${b.review ? `${b.review} waiting for your review, ` : ""}${open} open ${open === 1 ? "task" : "tasks"}` }}
-            leading={<LiveSignal calm glyph="boards" state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
-            title={b.title}
-            titleExtra={<Badge n={b.review} title="waiting for your review" />}
-            meta={!b.review && <span className="section-count tabular-nums">{open}</span>}
-          />
-        );
-      })}
-      {boards && list.length === 0 && (
-        <Button variant="quiet" size="sm" icon="add" className="justify-start" href={add}>
-          new board
-        </Button>
-      )}
-      {more > 0 && (
-        <ListRow size="sm" href="/?kind=boards" active={!up && now.kind === "boards"} innerProps={{ title: "every board, also the finished and the empty ones, in the list" }} title={shown.length ? `${more} more` : "all boards"} />
-      )}
-    </Group>
-  );
-}
-
 const FOLD_KEY = "kw-rail-fold";
 interface Fold {
-  /** The projects group collapsed to the project you are in. */
-  all: boolean;
-  /** Per section (by name): folded away, the project you are in excepted. */
+  /** Per section (by name): folded away. */
   sections: Record<string, boolean>;
-  /** Unused since projects have no sublinks; kept so stored values still parse. */
-  open: Record<string, boolean>;
 }
 
-/** The rail's folding, remembered per browser. */
+/** Which sections of the projects are folded, remembered per browser. */
 function useFold(): [Fold, (f: (prev: Fold) => Fold) => void] {
   const [fold, setFold] = useState<Fold>(() => {
     try {
       const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? "null") as Partial<Fold> | null;
-      const obj = <T,>(x: T | undefined): T | Record<string, never> => (x && typeof x === "object" ? x : {});
-      return { all: !!v?.all, open: obj(v?.open), sections: obj(v?.sections) };
+      return { sections: v?.sections && typeof v.sections === "object" ? v.sections : {} };
     } catch {
-      return { all: false, open: {}, sections: {} };
+      return { sections: {} };
     }
   });
   const update = (f: (prev: Fold) => Fold) =>

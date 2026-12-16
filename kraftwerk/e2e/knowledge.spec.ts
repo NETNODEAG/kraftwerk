@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
-/** Where #/knowledge leads: to the list of bundles under the gear; the create form is #/knowledge/new, and a bundle opens on its own page (focus mode). */
+/** Where #/knowledge leads: to the list of bundles under the gear; the create form is #/knowledge/new, and a bundle opens on its own page (full width). */
 test.describe("knowledge landing", () => {
   const NAME = "landing-probe";
   test.afterAll(() => rmSync(path.join(fixture(), "knowledge", NAME), { recursive: true, force: true }));
@@ -22,9 +22,9 @@ test.describe("knowledge landing", () => {
     expect(created.ok()).toBeTruthy();
     await page.goto("/#/knowledge");
     await page.locator(`[data-bundle='${NAME}']`).getByRole("link", { name: NAME }).click();
-    // The bundle's page is its focus mode: no list of bundles beside it.
+    // The bundle's page is it at full width: no list of bundles beside it.
     await expect(page).toHaveURL(new RegExp(`#/knowledge/${NAME}$`));
-    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText(NAME);
+    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText(NAME);
     await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
   });
 });

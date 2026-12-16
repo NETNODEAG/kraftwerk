@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApi, workspaceInPath } from "./api";
 import { useAttention } from "./attention";
 import { chatHref } from "./dashboard";
@@ -37,10 +37,12 @@ function useRose(n: number | undefined): boolean {
  *
  * The K is the logo, and a logo leads home: to this kraftwerk's own page with
  * every workspace (Lukas, 2026-12-08). The small button beside it says what
- * the movement is about — what is at work, each a link — and holds the
- * product's own switch, expert mode.
+ * the movement is about — what is at work, each a link —, lists the
+ * workspaces (this one and the others to switch to: the K is every
+ * workspace's, the sidebar's head is this one's) and holds the product's
+ * own switches, the theme and expert mode.
  */
-export function Pulse() {
+export function Pulse({ menu }: { /** In the panel, under what is at work: the workspaces — this one and the others to switch to — and the product's own lines (app.tsx). */ menu?: (close: () => void) => ReactNode }) {
   const chats = useApi("chats.list", {});
   const runs = useApi("runs.list", {}, { fast: true });
   const waiting = useAttention();
@@ -96,10 +98,10 @@ export function Pulse() {
     <span className="flex flex-none items-center gap-0.5">
       {hub ? <a href={hub} {...logo}>{mark}</a> : <Link href="/workspaces" {...logo}>{mark}</Link>}
     <Popover
-      className="w-[320px]"
+      className="max-h-[calc(100dvh-80px)] w-[380px] max-w-[94vw] overflow-y-auto"
       trigger={({ open, toggle }) => (
         // pulse-more: the tests open the panel by it.
-        <IconButton size="sm" icon="expand_more" label="what is at work, and expert mode" title={n ? `${n} at work — show what` : "what is at work, and expert mode"} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
+        <IconButton size="sm" icon="expand_more" label="what is at work, the workspaces, and expert mode" title={n ? `${n} at work — show what` : "what is at work, the other workspaces, and expert mode"} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
       )}
     >
       {(close) => (
@@ -128,6 +130,7 @@ export function Pulse() {
               meta={r.currentPhase ?? "running"}
             />
           ))}
+          {menu?.(close)}
           <div className="mt-1 border-t border-line pt-1">
             <ExpertToggle />
           </div>

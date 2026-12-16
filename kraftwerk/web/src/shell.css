@@ -1,6 +1,6 @@
 /*
- * The shell: where the screens sit, not how they look. Four columns under
- * the top bar (places | contents | chat | beside the chat), each scrolling on its own,
+ * The shell: where the screens sit, not how they look. The sidebar and the workpane under
+ * the top bar (what the place holds | chat | beside the chat), each scrolling on its own,
  * and the screens' own grids (a sidebar beside a main pane). This is the
  * one place layout lives as CSS rather than utilities: the columns change
  * shape with the window and with each other (a screen inside the
@@ -14,17 +14,18 @@
 .shell:has(.runs-screen) { max-width: none; padding: 0; }
 .shell-global > * { animation: var(--animate-rise); }
 
-/* ---------- four columns: places | contents | chat | beside the chat; the place's title above the last three ---------- */
+/* ---------- the sidebar | chat | beside the chat; the place's title above them, its name heading the sidebar ---------- */
+/* The sidebar's width, known to the page beside it too. */
+:root { --side-w: 312px; }
 .shell.cols {
-  --rail-w: 222px;
-  --list-w: 312px;
-  /* What the two lists take: the context column's width is worked out from the rest. */
-  --nav-w: calc(var(--rail-w) + var(--list-w));
+  --list-w: var(--side-w);
+  /* What the sidebar takes: the context column's width is worked out from the rest. */
+  --nav-w: var(--list-w);
   position: relative;
   display: grid;
-  grid-template-columns: var(--rail-w) var(--list-w) minmax(0, 1fr) clamp(320px, var(--ctx-w, calc((100% - var(--nav-w)) * 0.58)), calc(100% - var(--nav-w) - 340px));
+  grid-template-columns: var(--list-w) minmax(0, 1fr) clamp(320px, var(--ctx-w, calc((100% - var(--nav-w)) * 0.58)), calc(100% - var(--nav-w) - 340px));
   grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "rail title title title" "rail list chat ctx";
+  grid-template-areas: "title title title" "list chat ctx";
   max-width: none;
   height: calc(100vh - var(--topbar-h));
   min-height: 0;
@@ -36,10 +37,9 @@
 .shell.cols[hidden] { display: none; }
 .shell.cols > * { min-width: 0; min-height: 0; }
 
-.rail { display: flex; flex-direction: column; min-height: 0; margin-right: 10px; grid-area: rail; }
 /* The place you are in (place-title.tsx): its name and its own views over the list, the open chat's name over the chat. */
 .space-title { grid-area: title; }
-.place-head { flex: 0 0 calc(var(--list-w) - 58px); }
+.place-head { flex: 0 0 calc(var(--list-w) - 22px); }
 .col-list { grid-area: list; display: flex; flex-direction: column; min-height: 0; margin-right: 14px; }
 .col-chat { grid-area: chat; }
 .ctx { grid-area: ctx; }
@@ -47,25 +47,17 @@
 .places, .nav-scrim { display: none; }
 
 /*
- * A list that is not a column — folded away from the title row, or the window has no room for it — is out
- * (data-rail, data-list: app.tsx decides, the places go first): the columns left share the window, and the
- * title row's menu opens what is out as a drawer over them.
+ * A sidebar that is not a column — folded away from the title row, or the window has no room for it — is out
+ * (data-list: app.tsx decides): the workpane has the window, and the title row's menu opens the sidebar as a
+ * drawer over it.
  */
-.shell.cols[data-rail="out"] {
-  --rail-w: 0px;
-  grid-template-columns: var(--list-w) minmax(0, 1fr) clamp(320px, var(--ctx-w, calc((100% - var(--nav-w)) * 0.58)), calc(100% - var(--nav-w) - 340px));
-  grid-template-areas: "title title title" "list chat ctx";
-}
 .shell.cols[data-list="out"] {
   --list-w: 0px;
   grid-template-columns: minmax(0, 1fr) clamp(320px, var(--ctx-w, 58%), calc(100% - 340px));
   grid-template-areas: "title title" "chat ctx";
 }
-.shell.cols[data-rail="out"] > .rail,
 .shell.cols[data-list="out"] > .col-list { display: none; }
-.shell.cols[data-rail="out"] .place-head { flex-basis: calc(var(--list-w) - 94px); }
 .shell.cols[data-list="out"] .place-head { flex: 0 1 auto; max-width: 340px; }
-.shell.cols[data-drawer="open"][data-rail="out"] > .rail,
 .shell.cols[data-drawer="open"][data-list="out"] > .col-list {
   position: absolute;
   top: 0;
@@ -73,7 +65,7 @@
   left: 0;
   z-index: 31;
   display: flex;
-  width: 250px;
+  width: 332px;
   margin: 0;
   padding: 12px 8px 12px 12px;
   overflow-y: auto;
@@ -81,30 +73,28 @@
   border-right: 1px solid var(--line);
   box-shadow: 12px 0 32px rgb(0 0 0 / 0.1);
 }
-.shell.cols[data-drawer="open"][data-list="out"] > .col-list { left: 250px; width: 320px; padding: 12px 8px; }
-.shell.cols[data-drawer="open"][data-list="out"] > .rail { box-shadow: none; }
 .shell.cols[data-drawer="open"] > .nav-scrim { position: absolute; inset: 0; z-index: 30; display: block; border: 0; background: rgb(0 0 0 / 0.12); }
 
 /*
- * The workpane shows what is open (data-pane, app.tsx): the chat alone, the thing alone, or both divided by a
- * line. Alone, either takes the two columns; the chat keeps a width that reads.
+ * The workpane shows what is open (data-pane, app.tsx): the chat or the thing, whichever tab is in front, or both
+ * side by side divided by a line. Alone, either takes the two columns; the chat keeps a width that reads.
  */
 .shell.cols[data-pane="chat"] > .col-chat { grid-column: chat-start / ctx-end; border-right: 1px solid var(--line); border-radius: var(--radius); }
 .shell.cols[data-pane="chat"] > .col-chat > * { width: 100%; max-width: 920px; margin-inline: auto; }
 .shell.cols[data-pane="chat"] .split-handle { display: none; }
 .shell.cols[data-pane="thing"] > .ctx { grid-column: chat-start / ctx-end; border-radius: var(--radius); }
 .shell.cols[data-pane="thing"] > .ctx::before { display: none; }
+/* One in front (the workpane's tabs, workpane-tabs.tsx): what is behind waits as it is, out of sight. */
+.shell.cols[data-pane="chat"] > .ctx { display: none; }
+.shell.cols[data-pane="thing"] > .col-chat { display: none; }
 
 /*
- * A board is up (data-pane="board", app.tsx): a place of the rail. Its columns take everything beside the rail —
- * the title row too, a board has its own head — and the task open on it is a panel beside them (boards.tsx).
- * The list, the chat and what is beside it wait under it as they were.
+ * A board is up (data-pane="board", app.tsx): its columns take the workpane, and the task open on it is a panel
+ * beside them (boards.tsx). The sidebar stays, under the place's name; the chat and what is beside it wait
+ * under the board as they were.
  */
 .col-board { display: none; }
-.shell.cols[data-pane="board"] > .col-board { display: flex; gap: 14px; grid-column: title-start / ctx-end; grid-row: 1 / -1; }
-/* !important: the title row's own display is a utility, in a layer above this file's. */
-.shell.cols[data-pane="board"] > .space-title { display: none !important; }
-.shell.cols[data-pane="board"] > .col-list,
+.shell.cols[data-pane="board"] > .col-board { display: flex; gap: 14px; grid-column: chat-start / ctx-end; grid-row: 2; }
 .shell.cols[data-pane="board"] > .col-chat,
 .shell.cols[data-pane="board"] > .ctx { display: none; }
 .board-main { display: flex; flex: 1 1 0; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
@@ -123,6 +113,30 @@
   /* Little room for both: the task takes most of it, the board's first column stays at its left. */
   .board-task { flex-basis: min(560px, 78%); }
 }
+
+/*
+ * A thing is at full width (data-pane="page", app.tsx): its own address, a page that has the window and scrolls
+ * with it as every page does. Its bar opens the sidebar over it (data-over), with a scrim that closes it; the
+ * workpane waits hidden as it was.
+ */
+.shell.cols[data-pane="page"] {
+  position: fixed;
+  top: var(--topbar-h);
+  bottom: 0;
+  left: 0;
+  z-index: 8;
+  width: calc(var(--side-w) + 20px);
+  height: auto;
+  padding-right: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "title" "list";
+  border-right: 1px solid var(--line);
+}
+.shell.cols[data-pane="page"] > :not(.space-title):not(.col-list) { display: none; }
+.shell.cols[data-pane="page"] > .col-list { margin-right: 6px; }
+.shell.cols[data-pane="page"] .place-head { flex: 1 1 auto; }
+.shell.cols[data-pane="page"][data-over] { z-index: 41; background: var(--bg); box-shadow: 12px 0 32px rgb(0 0 0 / 0.1); }
+.page-scrim { position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 40; border: 0; background: rgb(0 0 0 / 0.12); }
 
 /* The conversation and its context are one framed panel, divided by a line. */
 .col-chat {
@@ -213,13 +227,17 @@ body.kw-resizing iframe { pointer-events: none; }
 .kside-reopen:hover { color: var(--text); }
 
 .runs-main { min-width: 0; padding: 18px 22px 40px; }
-/* Focus mode (focus-page.tsx): the thing scrolls with the window, its chat stays beside it at the window's height. */
+/*
+ * A thing at full width (focus-page.tsx): the thing scrolls with the window, its chat stays beside it at the
+ * window's height — on the side the chat has in the workpane, before the thing, so narrowing the thing and
+ * widening it moves the line between the two and nothing else. With little room the chat is under the thing.
+ */
 .focus-page[data-chat="closed"] { grid-template-columns: minmax(0, 1fr); }
-.focus-page[data-chat="open"] { grid-template-columns: minmax(0, 1fr) min(480px, 40%); }
-.focus-chat { position: sticky; top: var(--topbar-h); display: flex; flex-direction: column; min-width: 0; height: calc(100vh - var(--topbar-h)); padding: 12px 14px 12px 0; }
+.focus-page[data-chat="open"] { grid-template-columns: min(480px, 40%) minmax(0, 1fr); }
+.focus-chat { position: sticky; top: var(--topbar-h); order: -1; display: flex; flex-direction: column; min-width: 0; height: calc(100vh - var(--topbar-h)); padding: 12px 0 12px 14px; }
 @media (max-width: 900px) {
   .focus-page[data-chat="open"] { grid-template-columns: minmax(0, 1fr); }
-  .focus-chat { position: static; height: 70vh; padding: 0 12px 12px; }
+  .focus-chat { position: static; order: 0; height: 70vh; padding: 0 12px 12px; }
 }
 /* The file browser is columns that scroll by themselves: it takes the window's height, no more. */
 .files-screen > .runs-main { height: calc(100vh - var(--topbar-h)); padding-bottom: 12px; }
@@ -247,7 +265,7 @@ body.kw-resizing iframe { pointer-events: none; }
 .col-chat .runs-main { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
 .col-chat .chat-main { flex: 1; height: auto; min-height: 0; }
 
-/* The rail is the roster, the list has the sessions: the screens' own copies step aside. */
+/* The agents' view is the roster, the list has the sessions: the screens' own copies step aside. */
 .col-chat .agents-screen > aside.runs-side:first-child,
 .col-chat .knowledge-side,
 .col-chat .kside-reopen { display: none; }
@@ -269,23 +287,20 @@ body.kw-resizing iframe { pointer-events: none; }
 /* Phone: one column at a time, picked from the bar at the bottom (data-focus). */
 @media (max-width: 800px) {
   .shell.cols,
-  .shell.cols[data-rail="out"],
   .shell.cols[data-list="out"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "title" "main";
     height: calc(100vh - var(--topbar-h) - 52px);
   }
-  .shell.cols > .rail, .shell.cols > .col-list, .shell.cols > .col-chat, .shell.cols > .ctx { grid-area: main; display: none; margin: 0; }
-  .shell.cols[data-focus="side"] > .rail { display: flex; overflow-y: auto; }
+  .shell.cols > .col-list, .shell.cols > .col-chat, .shell.cols > .ctx { grid-area: main; display: none; margin: 0; }
   .shell.cols[data-focus="list"] > .col-list { display: flex; }
   .shell.cols[data-focus="chat"] > .col-chat { display: flex; }
   .shell.cols[data-focus="context"] > .ctx:not([hidden]) { display: flex; }
   /* A board on a phone: its columns, or the open task, one at a time (the bar at the bottom picks). */
   .shell.cols[data-pane="board"] > .col-board { grid-area: main; grid-row: auto; grid-column: auto; }
-  .shell.cols[data-pane="board"] > .col-list,
   .shell.cols[data-pane="board"] > .col-chat,
   .shell.cols[data-pane="board"] > .ctx:not([hidden]) { display: none; }
-  .shell.cols[data-pane="board"][data-focus="side"] > .col-board { display: none; }
+  .shell.cols[data-pane="board"][data-focus="list"] > .col-board { display: none; }
   .shell.cols[data-pane="board"][data-focus="context"] .board-main:not(:only-child) { display: none; }
   .shell.cols[data-pane="board"]:not([data-focus="context"]) .board-task { display: none; }
   .board-task { flex: 1 1 auto; }
@@ -299,7 +314,8 @@ body.kw-resizing iframe { pointer-events: none; }
     bottom: 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     height: 52px;
     padding: 0 8px env(safe-area-inset-bottom, 0px);
     background: var(--surface-2);

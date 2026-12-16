@@ -79,8 +79,8 @@ test.describe("repositories", () => {
     await commit.click();
     await expect(page.locator(".repo-page .git-diff")).toContainText("# widgets");
     writeFileSync(path.join(fixture(), "kraftwerk-data/repos/widgets/README.md"), "# widgets\n");
-    // The clone's page is its focus mode: the bar above is the way back, the page has no "repositories" arrow of its own.
-    await expect(page.getByRole("navigation", { name: "Focus mode" })).toContainText("Repository");
+    // The clone's page is it at full width: the bar above is the way back, the page has no "repositories" arrow of its own.
+    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Repository");
     await expect(page.locator(".repo-page a[href='#/repos']")).toHaveCount(0);
     await page.goto("/#/repos");
     await expect(page).toHaveURL(/#\/repos$/);
