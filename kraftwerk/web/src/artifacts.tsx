@@ -7,7 +7,7 @@ import { PlacesMap, type MapPlace } from "./places-map";
 import { EventsCalendar, type CalEvent } from "./events-calendar";
 import { BoardGlance, TaskPage, boardHref } from "./boards";
 import { DeckGlance } from "./presentations";
-import { EntityPage } from "./entities";
+import { ContactsDirectory, EntityPage } from "./entities";
 import { VibePane } from "./vibeables";
 import { WorkflowView, type WorkflowTab } from "./workflow-view";
 import { RunDetailView } from "./runs";
@@ -930,6 +930,8 @@ export function ArtifactPreview() {
   const pins: MapPlace[] = places.flatMap((p) => (p.lat !== undefined && p.lng !== undefined ? [{ slug: p.key.slice("places:".length), title: p.title, lat: p.lat, lng: p.lng }] : []));
   const unmapped = places.length - pins.length;
   const close = artifactsHref({ kind });
+  // Under the Contacts tab (no chat up): the list of everyone stays, the one picked is beside it.
+  const contactsUp = kind === "contacts" && !chatShows(state) && !state.app && (!open || open.startsWith("contacts:"));
   const dated = kind === "events" || item?.kind === "events";
   const cal: CalEvent[] = items.flatMap((i) => (i.kind === "events" && i.start ? [{ slug: i.key.slice("events:".length), title: i.title, start: String(i.start), end: i.end ? String(i.end) : undefined }] : []));
   // Where the thing has the window and everything it takes to work on it.
@@ -1039,6 +1041,26 @@ export function ArtifactPreview() {
               <p className="m-0 flex-none px-3 pb-3 text-sm text-fg-2">Pick a place on the left or a dot on the map to zoom in and see its details.</p>
             )}
           </>
+        ) : contactsUp ? (
+          // The Contacts tab: everyone on the left, and the one picked beside them — its details, to read and to edit.
+          <div className="flex min-h-0 flex-1">
+            <ContactsDirectory
+              className={cn("flex-1", open && "max-[1000px]:hidden")}
+              selected={open ? a : undefined}
+              // In a project or with an agent: the place's contacts, as the list beside it has them.
+              only={place.kind === "workspace" ? undefined : new Set(items.filter((i) => i.kind === "contacts").map((i) => i.key.slice("contacts:".length)))}
+              hrefOf={(slug) => artifactsHref({ kind, open: `contacts:${slug}` })}
+            />
+            {open && (
+              // contact-pane: the tests read the picked contact by it.
+              <div className="contact-pane flex w-[46%] min-w-[380px] flex-none flex-col border-l border-line max-[1000px]:w-full max-[1000px]:min-w-0 max-[1000px]:border-0">
+                {head}
+                <div key={open} className="ctx-body ctx-embed">
+                  <EntityPage kind="contacts" slug={a} />
+                </div>
+              </div>
+            )}
+          </div>
         ) : !item || !k ? (
           <EmptyState icon="preview" className="my-auto">
             {open && !loading ? "That one is gone." : "Pick something on the left to see it here."}

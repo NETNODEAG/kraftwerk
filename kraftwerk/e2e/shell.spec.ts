@@ -322,22 +322,31 @@ test.describe("the shell", () => {
     // Neither view is one of a place's own: the workpane's tabs are not offered there.
     await expect(page.locator(".place-views")).toBeHidden();
 
-    // What was made opens in the main content too, a section per kind, the projects' included: each row says its project.
+    // What was made opens in the main content too, one list with the kinds as filters, the projects' included: each row says its kind and its project.
     const made = await artifacts(page);
     await expect(page).toHaveURL(/#\/\?view=artifacts$/);
     await expect(navButton(page, "artifacts")).toHaveAttribute("aria-current", "page");
     await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
     await expect(made.getByRole("heading", { name: "Artifacts" })).toBeVisible();
     await expect(page.locator(".place-views")).toBeHidden();
-    const slides = made.getByRole("region", { name: "Presentations" });
-    await expect(slides.getByRole("link", { name: "new" })).toHaveAttribute("href", "#/presentations/new");
-    await expect(made.getByRole("region", { name: "Knowledge" })).toBeVisible();
+    const filters = made.getByRole("tablist", { name: "filter the artifacts" });
+    await expect(filters.getByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
+    await expect(filters.getByRole("tab", { name: /Knowledge/ })).toBeVisible();
     // Chats and what starts work are not artifacts.
-    await expect(made.getByRole("region", { name: "Chats" })).toHaveCount(0);
-    await expect(made.getByRole("region", { name: "Workflows" })).toHaveCount(0);
-    const deckRow = slides.locator(`[data-artifact='presentations:${PROJECT}:shell-deck']`);
+    await expect(filters.getByRole("tab", { name: /Chats|Workflows|Routines|Skills/ })).toHaveCount(0);
+    await expect(made.locator("section")).toHaveCount(0);
+    const deckRow = made.locator(`[data-artifact='presentations:${PROJECT}:shell-deck']`);
     await expect(deckRow).toContainText("Shell deck");
+    await expect(deckRow).toContainText("Slides");
     await expect(deckRow).toContainText("Shell probe");
+    // A kind picked shows only it, and "new" makes one of it.
+    await filters.getByRole("tab", { name: /Knowledge/ }).click();
+    await expect(deckRow).toHaveCount(0);
+    await filters.getByRole("tab", { name: /Presentations/ }).click();
+    await expect(filters.getByRole("tab", { name: /Presentations/ })).toHaveAttribute("aria-selected", "true");
+    await expect(deckRow).toBeVisible();
+    await expect(made.locator("[data-artifact]:not([data-kind='presentations'])")).toHaveCount(0);
+    await expect(made.getByRole("link", { name: "new slides" })).toHaveAttribute("href", "#/presentations/new");
     // A row opens the thing in the workpane, as a row of the list does.
     await deckRow.click();
     await expect(page).toHaveURL(/#\/\?open=presentations%3A[^&]*shell-deck$/);

@@ -6,7 +6,7 @@ import { RecordsPanel } from "./projects";
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusPage } from "./focus-page";
-import { Button, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
+import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 
 /**
@@ -110,6 +110,93 @@ function ordered(kind: EntityKind, items: Summary[]): Summary[] {
   const upcoming = items.filter((e) => str(e.end || e.start).slice(0, 10) >= now);
   const past = items.filter((e) => str(e.end || e.start).slice(0, 10) < now).reverse();
   return [...upcoming, ...past];
+}
+
+/** A website as written, as an address to go to: http(s) only, "example.com" taken as https. Anything else is no link. */
+const webHref = (v: string): string | undefined => {
+  const s = v.trim();
+  if (/^https?:\/\/\S+$/i.test(s)) return s;
+  return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s) ? `https://${s}` : undefined;
+};
+const telHref = (v: string): string | undefined => {
+  const n = v.replace(/[^\d+]/g, "");
+  return n.replace(/\D/g, "").length >= 3 ? `tel:${n}` : undefined;
+};
+const mailHref = (v: string): string | undefined => (/^\S+@\S+\.\S+$/.test(v.trim()) ? `mailto:${v.trim()}` : undefined);
+
+/**
+ * The way out from a value of an entry: a website in a new tab (the arrow), a phone number to whatever calls, an
+ * address to the mail program. Nothing where the value is not one.
+ */
+function Out({ as, value, name }: { as: "web" | "phone" | "mail"; value: string; /** Whose it is, for the label. */ name?: string }) {
+  const href = as === "web" ? webHref(value) : as === "phone" ? telHref(value) : mailHref(value);
+  if (!href) return null;
+  const label = as === "web" ? `open ${value.trim()} in a new tab` : as === "phone" ? `call ${value.trim()}` : `write to ${value.trim()}`;
+  return (
+    // data-out: the tests find a way out by it.
+    <a href={href} data-out={as} target={as === "web" ? "_blank" : undefined} rel="noreferrer" title={label} aria-label={name ? `${label} (${name})` : label} className={buttonClass("quiet", "sm", "flex-none px-1.5")}>
+      <Icon name={as === "web" ? "arrow_outward" : as === "phone" ? "call" : "mail"} className="ms-sm" />
+    </a>
+  );
+}
+/** Which way out a field's value has, if any. */
+const outOf = (f: FieldSpec): "web" | "phone" | "mail" | undefined => (f.type === "url" ? "web" : f.type === "email" ? "mail" : f.name === "phone" ? "phone" : undefined);
+
+/**
+ * Everyone, in the workpane under the Contacts tab (workpane-tabs.tsx): a name with the organisation and the role
+ * under it, found by typing, and beside each the ways out — the website, the phone, the mail. A row picks the
+ * contact: its details open in the pane beside the list (artifacts.tsx), to read and to edit.
+ */
+export function ContactsDirectory({ selected, hrefOf, only, className }: { selected?: string; hrefOf: (slug: string) => string; /** The contacts of the place (a project's linked ones); absent: everyone. */ only?: Set<string>; className?: string }) {
+  const data = useApi(name("contacts", "list"), {}, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
+  const [q, setQ] = useState("");
+  const items = ((data?.items ?? []) as Summary[]).filter((e) => !only || only.has(e.slug)).sort((a, b) => (a.title || a.slug).localeCompare(b.title || b.slug));
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? items.filter((e) => `${e.title} ${e.slug} ${str(e.org)} ${str(e.role)} ${str(e.email)} ${str(e.phone)} ${e.tags.join(" ")}`.toLowerCase().includes(needle)) : items;
+  return (
+    <section className={cn("flex min-h-0 min-w-0 flex-col", className)} aria-label="contacts">
+      <header className="flex flex-none flex-wrap items-center gap-2 px-5 pt-4 pb-2">
+        <h2 className="m-0 text-lg font-semibold">Contacts</h2>
+        <span className="text-sm tabular-nums text-fg-2">{needle ? `${shown.length} of ${items.length}` : items.length}</span>
+        <label className="relative ml-2 block min-w-[150px] max-w-[320px] flex-1">
+          <Icon name="search" className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
+          <TextField type="search" value={q} className="h-8 rounded-full pl-8 text-sm" placeholder="name, organisation, role…" aria-label="find a contact" onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <span className="flex-1" />
+        <Button variant="quiet" size="sm" icon="add" href="/contacts/new">
+          new contact
+        </Button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-6">
+        {!data ? (
+          <Loading />
+        ) : shown.length === 0 ? (
+          <EmptyState icon="person" className="py-8">{items.length === 0 ? "No contacts yet." : `Nobody matches “${q.trim()}”.`}</EmptyState>
+        ) : (
+          shown.map((e) => (
+            <ListRow
+              key={e.slug}
+              href={hrefOf(e.slug)}
+              active={e.slug === selected}
+              innerProps={{ "data-contact": e.slug }}
+              leading={e.configError ? <Dot tone="bad" title={e.configError} /> : <Icon name="person" className="ms-sm" />}
+              title={e.title || e.slug}
+              // The organisation first: who somebody is with says more in a list than what they do there.
+              sub={e.configError ? "unreadable frontmatter" : [str(e.org), str(e.role)].filter(Boolean).join(" · ") || undefined}
+              actionsAlways
+              actions={
+                <>
+                  <Out as="mail" value={str(e.email)} name={e.title} />
+                  <Out as="phone" value={str(e.phone)} name={e.title} />
+                  <Out as="web" value={str(e.url)} name={e.title} />
+                </>
+              }
+            />
+          ))
+        )}
+      </div>
+    </section>
+  );
 }
 
 export function EntitiesScreen({ kind, slug }: { kind: EntityKind; slug?: string }) {
@@ -340,7 +427,11 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
         <FormStack className="max-w-[760px]">
           {spec.fields.map((f) => (
             <Field key={f.name} label={`${f.label}${f.required ? " *" : ""}`} hint={f.type === "ref" || f.type === "refs" ? <RefStates links={entity.links[f.name]} refKind={f.refKind} /> : undefined}>
-              <FieldInput field={f} value={fields[f.name] ?? ""} onChange={(v) => { setFields((x) => ({ ...x, [f.name]: v })); touch(); }} />
+              {/* A website, a phone number and a mail address have their way out beside the box. */}
+              <span className="flex items-center gap-1">
+                <span className="min-w-0 flex-1"><FieldInput field={f} value={fields[f.name] ?? ""} onChange={(v) => { setFields((x) => ({ ...x, [f.name]: v })); touch(); }} /></span>
+                {outOf(f) && <Out as={outOf(f)!} value={fields[f.name] ?? ""} />}
+              </span>
             </Field>
           ))}
           <FieldRow>

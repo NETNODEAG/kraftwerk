@@ -961,9 +961,11 @@ room: a row per project with what it is about, who works on it, what waits
 there and when it last changed; a row per agent with its status line. A
 click on a row enters the project or the agent, and the sidebar then lists
 what that place holds. Artifacts is what was made, in the workspace and its
-projects: presentations, apps, boards and knowledge, a section per kind,
-newest first, each row with its project and each section with "new"; a row
-opens the thing in the workpane. Chats, runs, tasks and what starts work
+projects: presentations, apps, boards and knowledge in one list, newest
+first, each row with its kind and its project. The kinds are filters above
+the list ("All", then one per kind with how many there are); "new" makes
+one of the kind picked, or offers the kinds. A row opens the thing in the
+workpane. Chats, runs, tasks and what starts work
 are not there: the list and Home's "Start" have them. The sidebar itself
 stays lean: the four buttons, then the list. Another workspace is the
 K's to lead to: the arrow beside the logo lists what is at work, then the
@@ -996,6 +998,18 @@ one tab per thing the chat works on. One of them is in front and has the
 whole width; the others wait as they are (the chat keeps its draft, a deck
 its place). The address says which: `view=` a view of the place, `open=`
 the thing, and `front=chat` the chat while a thing stays open behind it.
+Where contacts, places and events are turned on, each is a tab beside
+Files: Contacts is everyone on one page, Places the map, Events the
+calendar, with the list beside it filtered to that kind; one picked shows
+under its tab (a place under the map), not as a tab of its own. Contacts
+lists everyone with their organisation and role, found by typing a name,
+an organisation or a role; a row picked opens the contact in a pane beside
+the list, to read and to edit. A website has an arrow that opens it in a
+new tab, a phone number a button that calls it and a mail address one
+that writes to it — on the row and beside the field. Overview
+or Files leave it with the list on everything again. From a chat
+such a tab goes to the place's contacts, places or events and leaves the
+chat.
 The strip's last button puts the chat and the open thing **side by side**
 instead, as the workpane was before; the browser remembers it. Then both
 tabs are lit, the chat's tab closes the side and a thing's tab opens it.

@@ -2,8 +2,8 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useApi } from "./api";
 import { TOUCHED_EVENT, VIBE_VIEW, closeBeside, isGiven, openOf, reopen, thingsOf, unlink, type Touched } from "./about";
 import { kindOfKey, useArtifacts } from "./artifacts";
-import { FILES_KEY, OVERVIEW_KEY, isContextView, paneOf, parsePlace, placeViewOf, usePlace } from "./place";
-import { Icon, Link, isColumnsPath, navigate } from "./shared";
+import { ENTITY_KINDS, FILES_KEY, OVERVIEW_KEY, isContextView, isEntityKind, paneOf, parsePlace, placeHome, placeViewOf, usePlace } from "./place";
+import { Icon, Link, isColumnsPath, navigate, useFeatures } from "./shared";
 import { cn, Dot, IconButton } from "./ui";
 
 /**
@@ -138,18 +138,33 @@ export function WorkpaneTabs() {
   const shows = paneOf(state, split);
   const chat = useApi("chats.list", chatId ? {} : null)?.chats.find((c) => c.id === chatId);
   // With nothing open the info starts with the place's composer: its tab leads to the place as it starts.
-  const kept = talking || composing || !!open || !!state.app || kind === "places" || kind === "events";
-  const keep = { kind, open, front: state.front === "chat" };
+  const features = useFeatures();
+  const hasChat = talking || composing;
+  // The contacts, the places and the events have a tab beside Files: the list filtered to the kind, and its view in the workpane.
+  const among = !hasChat && !state.app && isEntityKind(kind) && (!open || open.startsWith(`${kind}:`)) ? kind : undefined;
+  const kept = talking || composing || !!open || !!state.app || isEntityKind(kind);
+  // Away from one of them the list is everything again, and what was picked there is left.
+  const keep = among ? {} : { kind, open, front: state.front === "chat" };
   const views = [
     {
       id: OVERVIEW_KEY,
       label: place.kind === "workspace" ? "Overview" : `${place.kind[0].toUpperCase()}${place.kind.slice(1)} info`,
       icon: "info",
-      href: !kept && !state.view ? href({ kind }) : href({ ...keep, view: OVERVIEW_KEY }),
+      on: view === OVERVIEW_KEY,
+      href: among ? href({}) : !kept && !state.view ? href({ kind }) : href({ ...keep, view: OVERVIEW_KEY }),
     },
-    { id: FILES_KEY, label: "Files", icon: "folder_open", href: href({ ...keep, view: FILES_KEY }) },
+    { id: FILES_KEY, label: "Files", icon: "folder_open", on: view === FILES_KEY, href: href({ ...keep, view: FILES_KEY }) },
+    ...ENTITY_KINDS.filter((k) => features[k]).map((k) => ({
+      id: k,
+      label: kindOfKey(`${k}:`)?.label ?? k,
+      icon: kindOfKey(`${k}:`)?.icon ?? "draft",
+      on: !view && among === k,
+      // From a chat too: the place's own, with the list filtered to the kind.
+      href: href({ kind: k, path: placeHome(place) }),
+    })),
   ];
-  const hasChat = talking || composing;
+  // What follows the views in the row: the chat, and the things that are open.
+  const more = hasChat || !!state.app || (!!open && !among);
   const chatOn = !view && shows !== "thing";
   // Side by side the chat's tab closes the side; as a tab it comes to the front and what is open keeps its tab.
   const chatHref = !view && split ? href({ kind }) : href({ kind, open, front: !!open });
@@ -169,12 +184,12 @@ export function WorkpaneTabs() {
       {/* place-views: the tests switch what the workpane shows by it. */}
       <nav ref={strip} className="place-views flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-control bg-surface-2 p-0.5 [scrollbar-width:none]" aria-label="what the workpane shows">
         {views.map((v) => (
-          <Link key={v.id} href={v.href} data-tab={v.id} aria-current={view === v.id ? "true" : undefined} title={v.label} className={cn(TAB, TAB_LINK, view === v.id ? TAB_ON : TAB_OFF)}>
-            <Icon name={v.icon} fill={view === v.id} className="ms-sm" />
+          <Link key={v.id} href={v.href} data-tab={v.id} aria-current={v.on ? "true" : undefined} title={v.label} className={cn(TAB, TAB_LINK, v.on ? TAB_ON : TAB_OFF)}>
+            <Icon name={v.icon} fill={v.on} className="ms-sm" />
             <span className="max-[1180px]:sr-only">{v.label}</span>
           </Link>
         ))}
-        {(hasChat || kept) && <span aria-hidden className="mx-1 h-4 w-px flex-none bg-line" />}
+        {more && <span aria-hidden className="mx-1 h-4 w-px flex-none bg-line" />}
         {hasChat && (
           <Link
             href={chatHref}
@@ -219,9 +234,9 @@ function ThingTabs({ split }: { split: boolean }) {
   const linked = chat ? thingsOf(chat) : [];
   const openAs = (key: string): string => (chat ? openOf(chat, key) : key);
   // What is open without being the chat's: a thing picked from the list for a look, the browser a link opened, a project's app.
-  const looking = open && !linked.some((k) => openAs(k) === open) ? open : !open && state.app ? VIBE_VIEW : undefined;
-  // The places' map and the events' calendar are the thing while the list is filtered to them.
-  const board = !open && !state.app && !state.talking && !state.composing && (kind === "places" || kind === "events") ? kind : undefined;
+  // A contact, a place or an event picked under its kind's tab is part of that tab (the map with the place's details): no tab of its own.
+  const among = !state.talking && !state.composing && !state.app && isEntityKind(kind) && !!open && open.startsWith(`${kind}:`);
+  const looking = open && !among && !linked.some((k) => openAs(k) === open) ? open : !open && state.app ? VIBE_VIEW : undefined;
   const front = (o: string): boolean => !view && shows !== "chat" && (open ?? (state.app ? VIBE_VIEW : undefined)) === o;
   const titleOf = (key: string): string =>
     key === "browser" ? "Browser" : key === VIBE_VIEW ? (state.app ?? "App") : (all.find((i) => i.key === key)?.title ?? key.split(":").filter(Boolean).at(-1) ?? key);
@@ -266,7 +281,6 @@ function ThingTabs({ split }: { split: boolean }) {
           />
         </Tab>
       )}
-      {board && <Tab k={board} icon={kindOfKey(`${board}:`)?.icon ?? "draft"} title={board === "places" ? "Map" : "Calendar"} on={!view} href={href({ kind })} />}
     </>
   );
 }
