@@ -151,7 +151,7 @@ async function showStatus(opts: { json?: boolean }): Promise<void> {
 }
 
 async function setEnabled(enabled: boolean, url?: string): Promise<void> {
-  if (url && !/^https?:\/\/[^/?#]+\/?$/.test(url)) fail("--url is the cloud's origin, e.g. https://srv.kraftwerk-cloud.netnode.cloud", 2);
+  if (url && !/^https?:\/\/[^/?#]+\/?$/.test(url)) fail("--url is the cloud's origin, e.g. https://kraftwerkai.cloud", 2);
   await writeCloudFile({ enabled, url });
   const cloud = await machineCloud();
   const daemon = await findDaemon();

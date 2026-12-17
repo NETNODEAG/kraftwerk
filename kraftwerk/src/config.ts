@@ -282,7 +282,17 @@ export const usersMode = (config: WorkspaceConfig): UsersMode => (config.users?.
  */
 export const cloudIncluded = (config: WorkspaceConfig): boolean => usersMode(config) === "cloud" || config.cloud?.enabled !== false;
 
-export const CLOUD_DEFAULT_URL = "https://srv.kraftwerk-cloud.netnode.cloud";
+export const CLOUD_DEFAULT_URL = "https://kraftwerkai.cloud";
+/**
+ * The addresses the same cloud had before (it moved to kraftwerkai.cloud on 2026-12-17). A machine that stored
+ * one, or a join link that still names one, means the cloud at its address of today.
+ */
+export const CLOUD_FORMER_URLS: readonly string[] = ["https://srv.kraftwerk-cloud.netnode.cloud"];
+/** A cloud's origin as it is used: no trailing slash, and a former address of the default cloud is the default. */
+export function cloudOrigin(url: string): string {
+  const u = url.trim().replace(/\/+$/, "");
+  return CLOUD_FORMER_URLS.includes(u.toLowerCase()) ? CLOUD_DEFAULT_URL : u;
+}
 
 /** A directory as a .gitignore entry: relative, forward slashes, no trailing slash; undefined outside the root. */
 export function ignoreEntryFor(projectRoot: string, dir: string): string | undefined {

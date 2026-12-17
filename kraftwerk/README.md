@@ -645,7 +645,7 @@ The quickest way in starts on kraftwerk cloud: sign up, click **New
 workspace**, and copy the one command it shows:
 
 ```bash
-npm i -g @netnodeag/kraftwerk && kraftwerk join https://srv.kraftwerk-cloud.netnode.cloud/join/XKQ7-2MPD-HH3A
+npm i -g @netnodeag/kraftwerk && kraftwerk join https://kraftwerkai.cloud/join/XKQ7-2MPD-HH3A
 ```
 
 It installs kraftwerk for good (the daemon then runs from that install), starts

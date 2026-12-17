@@ -32,6 +32,9 @@ describe("kraftwerk sync helpers", () => {
     assert.deepEqual(parseJoinLink("https://srv.example.cloud/join/XKQ7-2MPD-HH3A"), { origin: "https://srv.example.cloud", code: "XKQ7-2MPD-HH3A" });
     assert.deepEqual(parseJoinLink(" http://127.0.0.1:19911/join/XKQ7-2MPD-HH3A?x=1 "), { origin: "http://127.0.0.1:19911", code: "XKQ7-2MPD-HH3A" });
     assert.deepEqual(parseJoinLink("xkq72mpdhh3a"), { origin: null, code: "xkq72mpdhh3a" });
+    // The cloud moved to kraftwerkai.cloud: a link made at its former address is a link to it as it is today.
+    assert.deepEqual(parseJoinLink("https://srv.kraftwerk-cloud.netnode.cloud/join/XKQ7-2MPD-HH3A"), { origin: "https://kraftwerkai.cloud", code: "XKQ7-2MPD-HH3A" });
+    assert.deepEqual(parseJoinLink("https://kraftwerkai.cloud/join/XKQ7-2MPD-HH3A"), { origin: "https://kraftwerkai.cloud", code: "XKQ7-2MPD-HH3A" });
     assert.throws(() => parseJoinLink("https://example.com/somewhere"), /not a join link/);
   });
 

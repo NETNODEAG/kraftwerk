@@ -19,7 +19,7 @@ import {
   type TunnelToClient,
   type TunnelToDaemon,
 } from "../client/relay.js";
-import { CLOUD_DEFAULT_URL } from "../config.js";
+import { CLOUD_DEFAULT_URL, cloudOrigin } from "../config.js";
 import { machineCloud } from "../core/cloud.js";
 import { dropPushToken } from "../core/devices.js";
 import { checkMemberSession, closeMemberSession, MEMBER_HEADER, openMemberSession } from "./members.js";
@@ -85,7 +85,7 @@ export async function readRelaySettings(): Promise<RelaySettings | null> {
   try {
     const s = JSON.parse(await fs.readFile(settingsFile(), "utf8")) as Partial<RelaySettings>;
     if (typeof s.publicKey !== "string" || !s.privateKey || typeof s.secret !== "string") return null;
-    return { enabled: s.enabled === true, url: typeof s.url === "string" && s.url ? s.url : CLOUD_DEFAULT_URL, publicKey: s.publicKey, privateKey: s.privateKey, secret: s.secret };
+    return { enabled: s.enabled === true, url: typeof s.url === "string" && s.url ? cloudOrigin(s.url) : CLOUD_DEFAULT_URL, publicKey: s.publicKey, privateKey: s.privateKey, secret: s.secret };
   } catch {
     return null;
   }

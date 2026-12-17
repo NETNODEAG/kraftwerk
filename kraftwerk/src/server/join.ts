@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { resolveWorkspace } from "../config.js";
+import { cloudOrigin, resolveWorkspace } from "../config.js";
 import { cloudPost, envCloudOff, readCloudFile, writeCloudFile } from "../core/cloud.js";
 import { git, NET_TIMEOUT, remoteAuthEnv } from "../core/git.js";
 import { ApiError } from "./api/router.js";
@@ -43,7 +43,8 @@ export interface JoinResult {
 export function parseJoinLink(raw: string): { origin: string | null; code: string } {
   const text = raw.trim();
   const m = /^(https?:\/\/[^/]+)\/join\/([^/?#]+)/i.exec(text);
-  if (m) return { origin: m[1].replace(/\/+$/, ""), code: decodeURIComponent(m[2]) };
+  // A link made while the cloud had its former address is a link to the cloud as it is today.
+  if (m) return { origin: cloudOrigin(m[1]), code: decodeURIComponent(m[2]) };
   if (/^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/.test(text)) return { origin: null, code: text };
   throw new ApiError(400, "that is not a join link — it looks like https://…/join/XKQ7-2MPD-HH3A");
 }

@@ -254,7 +254,7 @@ export interface Tunnel {
 }
 
 export interface ConnectOptions {
-  /** The relay's client endpoint, e.g. wss://srv.kraftwerk-cloud.netnode.cloud/api/relay/client */
+  /** The relay's client endpoint, e.g. wss://kraftwerkai.cloud/api/relay/client */
   relayUrl: string;
   /** The machine's public key, from its pairing link. */
   publicKey: Uint8Array;

@@ -66,7 +66,7 @@ export function registerRemoteCommand(program: Command): void {
     .option("--url <url>", "The cloud whose relay to use (default: this machine's cloud — env, cloud.json, else the kraftwerk cloud)")
     .action(async (opts: { url?: string }) => {
       if (opts.url && !/^https?:\/\//.test(opts.url)) {
-        console.error(chalk.red("✖ --url is the cloud's address, e.g. https://srv.kraftwerk-cloud.netnode.cloud"));
+        console.error(chalk.red("✖ --url is the cloud's address, e.g. https://kraftwerkai.cloud"));
         process.exit(2);
       }
       const s = await setRelay(true, opts.url);

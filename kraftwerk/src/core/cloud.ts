@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CLOUD_DEFAULT_URL } from "../config.js";
+import { CLOUD_DEFAULT_URL, cloudOrigin } from "../config.js";
 import { replaceFile } from "./replace-file.js";
 
 /**
@@ -169,7 +169,8 @@ export async function readCloudFile(): Promise<CloudFile> {
     const raw = JSON.parse(await fs.readFile(cloudFilePath(), "utf8")) as Record<string, unknown>;
     return {
       ...(typeof raw.enabled === "boolean" ? { enabled: raw.enabled } : {}),
-      ...(typeof raw.url === "string" && raw.url ? { url: raw.url.replace(/\/+$/, "") } : {}),
+      // A former address of the default cloud, as an older kraftwerk or an old join link stored it, is that cloud today.
+      ...(typeof raw.url === "string" && raw.url ? { url: cloudOrigin(raw.url) } : {}),
     };
   } catch {
     return {};
@@ -198,7 +199,7 @@ export async function machineCloud(): Promise<MachineCloud> {
   const file = await readCloudFile();
   const env = process.env.KRAFTWERK_CLOUD_URL?.trim();
   const [url, source]: [string, CloudUrlSource] = env && !envCloudOff() ? [env, "env"] : file.url ? [file.url, "cloud.json"] : [CLOUD_DEFAULT_URL, "default"];
-  const base = { url: url.replace(/\/+$/, ""), source };
+  const base = { url: cloudOrigin(url), source };
   if (envCloudOff()) return { ...base, enabled: false, reason: "KRAFTWERK_CLOUD_URL=off" };
   if (file.enabled === false) return { ...base, enabled: false, reason: "turned off for this machine (`kraftwerk cloud on` turns it on)" };
   return { ...base, enabled: true };
