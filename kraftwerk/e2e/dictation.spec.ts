@@ -55,5 +55,13 @@ test.describe("dictation", () => {
     await expect(page.getByRole("button", { name: "dictate" })).toBeEnabled();
     await page.waitForTimeout(1500);
     await expect(field).toHaveValue(before);
+
+    // ✕ while the microphone is still opening: it does not start after all.
+    await page.getByRole("button", { name: "dictate" }).click();
+    await page.getByRole("button", { name: "discard dictation" }).click();
+    await expect(page.getByRole("button", { name: "dictate" })).toBeVisible();
+    await page.waitForTimeout(2500);
+    await expect(page.getByRole("group", { name: "dictation" })).toHaveCount(0);
+    await expect(field).toHaveValue(before);
   });
 });

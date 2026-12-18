@@ -122,6 +122,8 @@ interface Running {
 export function useDictation(onText: (text: string) => void, onProblem: (message: string) => void) {
   const [view, setView] = useState<DictationView>(IDLE);
   const run = useRef<Running | null>(null);
+  /** A dictation still opening the microphone: ✕ (or leaving) marks it, and it stops where it is. */
+  const opening = useRef<{ cancelled: boolean } | null>(null);
   const cb = useRef({ onText, onProblem });
   cb.current = { onText, onProblem };
 
@@ -150,18 +152,23 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
   };
 
   async function start() {
-    if (run.current) return;
+    if (run.current || opening.current) return;
     const blocked = microphoneBlocked();
     if (blocked) return cb.current.onProblem(blocked);
+    const me = { cancelled: false };
+    opening.current = me;
     setView({ ...IDLE, phase: "starting" });
     // The language is detected, as on the desktop: the browser's language is often not the one spoken
     // (an English browser, German words), and a wrong one is worse than none.
     const id = api.call("dictation.start", { body: {} }).then((d) => d.id);
     id.catch(() => {}); // awaited below; marked handled while the permission prompt is up
+    const dropOnServer = () => void id.then((i) => api.request("dictation.stop", { id: i, body: { cancel: true } })).catch(() => {});
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (err) {
+      opening.current = null;
+      if (me.cancelled) return dropOnServer();
       setView(IDLE);
       void id.then((i) => api.request("dictation.stop", { id: i, body: { cancel: true } })).catch(() => {});
       return cb.current.onProblem(microphoneError(err));
@@ -172,11 +179,20 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
       await ctx.audioWorklet.addModule(workletUrl);
       await id; // the server's engine is ready (or says why not) before we listen
     } catch (err) {
+      opening.current = null;
       stream.getTracks().forEach((t) => t.stop());
       void ctx?.close().catch(() => {});
+      if (me.cancelled) return dropOnServer();
       setView(IDLE);
       const msg = (err as Error)?.message ?? String(err);
       return cb.current.onProblem(err instanceof DOMException ? `The browser cannot record audio here: ${msg}` : `Dictation is not available: ${msg}`);
+    }
+    opening.current = null;
+    // Thrown away while the microphone opened: close it again, nothing was heard.
+    if (me.cancelled) {
+      stream.getTracks().forEach((t) => t.stop());
+      void ctx.close().catch(() => {});
+      return dropOnServer();
     }
     const node = new AudioWorkletNode(ctx, "kw-pcm-tap", { numberOfInputs: 1, numberOfOutputs: 0 });
     ctx.createMediaStreamSource(stream).connect(node);
@@ -206,6 +222,12 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
   /** End it: insert the text, or with `cancel` throw it away. `note` says why it ended by itself. */
   async function stop(cancel: boolean, note?: string) {
     const r = run.current;
+    if (!r && opening.current) {
+      // Still opening: it stops as soon as the microphone is there (start() checks), with nothing to write down.
+      opening.current.cancelled = true;
+      opening.current = null;
+      return setView(IDLE);
+    }
     if (!r || r.done) return;
     close(r);
     setView((v) => ({ ...v, phase: cancel ? "idle" : "finishing", level: 0, warning: "" }));
@@ -230,6 +252,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
   // A composer that goes away (another chat) throws its dictation away.
   useEffect(
     () => () => {
+      if (opening.current) opening.current.cancelled = true;
       const r = run.current;
       if (!r) return;
       run.current = null;
