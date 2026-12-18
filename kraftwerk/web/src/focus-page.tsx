@@ -4,8 +4,9 @@ import { api, useApi } from "./api";
 import { link, thingsOf } from "./about";
 import { columnsChat } from "./place";
 import { ChatThread } from "./chat";
-import { ChatCard, OpenHere, WhoSelect, chatIdOf, startChat } from "./chat-card";
-import { Icon } from "./shared";
+import { ChatCard, OpenHere, chatIdOf, startChat } from "./chat-card";
+import { ProjectPicker, RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
+import { Icon, PROJECT_ASSISTANT } from "./shared";
 import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 
@@ -212,6 +213,7 @@ export function AgentChat({
 }) {
   const agents = useApi("agents.list", start || own ? null : {}, { interval: 30_000 });
   const [who, setWho] = useState("");
+  const on = useStartSettings(useOwner(who || undefined, project));
   const [ask, setAsk] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -223,7 +225,7 @@ export function AgentChat({
       if (start) id = await start(ask, files);
       else {
         const said = ask.trim();
-        const r = await startChat({ who: who || undefined, project, text: said && about ? `${about}\n\n${said}` : said, files });
+        const r = await startChat({ who: who || undefined, project, harness: on.harness, config: on.config, text: said && about ? `${about}\n\n${said}` : said, files });
         if ("error" in r) throw new Error(r.error);
         id = r.id;
       }
@@ -280,7 +282,8 @@ export function AgentChat({
               attach
               who={start ? undefined : who}
               onWho={start ? undefined : (slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
-              controls={start ? controls : <WhoSelect value={who} onChange={setWho} agents={roster} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
+              controls={start ? controls : <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />}
+              expert={start ? undefined : on.line}
             />
           )}
         </div>

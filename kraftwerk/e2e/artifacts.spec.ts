@@ -464,11 +464,12 @@ test.describe("artifacts", () => {
       await preview.getByRole("textbox", { name: "name" }).fill("Weekly digest");
       await preview.getByRole("textbox", { name: /prompt/ }).fill("Summarize the week.");
       const where = preview.getByRole("combobox", { name: "runs in" });
-      const who = preview.getByRole("combobox", { name: "who" });
-      await expect(who.locator("option").first()).toHaveText("🎩 Ralv");
+      const who = preview.getByRole("button", { name: "who" });
+      await expect(who).toContainText("Ralv");
       await where.selectOption("artifacts-probe");
-      await expect(who.locator("option").first()).toHaveText("🧭 the project's assistant");
-      await who.selectOption("routine-owner");
+      await expect(who).toContainText("Assistant");
+      await who.click();
+      await page.getByRole("menuitemradio", { name: /Routine Owner/ }).click();
       await preview.getByRole("button", { name: "add the routine" }).click();
       await expect(page).toHaveURL(/open=routines%3A_%3Aweekly-digest/);
       await expect(preview.getByRole("heading", { level: 2, name: "Weekly digest" })).toBeVisible();
@@ -478,7 +479,8 @@ test.describe("artifacts", () => {
       expect(yml()).toMatch(/project: artifacts-probe\n\s+agent: routine-owner/);
 
       // Back to the project's assistant: saved in place.
-      await who.selectOption("");
+      await who.click();
+      await page.getByRole("menuitemradio", { name: /Assistant \(default\)/ }).click();
       await preview.getByRole("button", { name: "save", exact: true }).click();
       await expect(row).toContainText("🧭 Assistant");
       expect(yml()).not.toContain("agent: routine-owner");
@@ -507,7 +509,7 @@ test.describe("artifacts", () => {
       await tiles.getByRole("button", { name: "new chat" }).click();
       const making = page.getByRole("dialog", { name: "new chat" });
       await expect(making.getByRole("textbox", { name: "message" })).toBeFocused();
-      await expect(making.getByLabel("chat with")).toHaveValue("");
+      await expect(making.getByRole("button", { name: "chat with" })).toContainText("Ralv");
       await making.getByRole("button", { name: "close (esc)" }).click();
       await showOnly(page, "chats");
       await expect(page).toHaveURL(/kind=chats/);

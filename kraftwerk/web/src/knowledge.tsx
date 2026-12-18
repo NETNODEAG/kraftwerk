@@ -1,6 +1,7 @@
 import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BundleDetail, ConceptDetail } from "./types";
 import { ChatCard, startChat, useOpen } from "./chat-card";
+import { useStartSettings } from "./start-settings";
 import { FocusComposer, FocusPage } from "./focus-page";
 import { api, failure, useApi } from "./api";
 import { navigate, Icon, Link, LocalNav } from "./shared";
@@ -112,13 +113,14 @@ const ACTIVITY_ID = "@activity";
  */
 function BundleAsk({ name }: { name: string }) {
   const open = useOpen();
+  const on = useStartSettings();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const send = async (files: File[]) => {
     setBusy(true);
     setError("");
-    const r = await startChat({ scope: { kind: "knowledge", bundle: name }, text, files });
+    const r = await startChat({ scope: { kind: "knowledge", bundle: name }, harness: on.harness, config: on.config, text, files });
     setBusy(false);
     if ("error" in r) return setError(r.error), false;
     setText("");
@@ -146,6 +148,7 @@ function BundleAsk({ name }: { name: string }) {
       skills
       attach
       hint="starts a chat on this bundle"
+      expert={on.line}
     />
   );
 }

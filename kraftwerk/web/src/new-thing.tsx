@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { api, failure, useApi } from "./api";
-import { ChatCard, OpenHere, ProjectSelect, WhoSelect, startChat, useOpen, useProjectChoices } from "./chat-card";
+import { ChatCard, OpenHere, startChat, useOpen, useProjectChoices } from "./chat-card";
+import { ProjectPicker, QUIET_SELECT, RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { NewEntityForm, type EntityKind } from "./entities";
 import { useWorkspaceCloud } from "./cloud-mode";
 import { RunForm } from "./run-launcher";
-import { Icon } from "./shared";
+import { Icon, PROJECT_ASSISTANT } from "./shared";
 import { Button, Checkbox, Field, FieldRow, FormStack, Modal, Select, TextField } from "./ui";
 
 const enc = encodeURIComponent;
@@ -67,6 +68,7 @@ export function QuickChat({ project: here }: { project?: string }) {
   const open = useOpen();
   const [who, setWho] = useState("");
   const [project, setProject] = useState(here ?? "");
+  const on = useStartSettings(useOwner(who || undefined, project || undefined));
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -88,15 +90,16 @@ export function QuickChat({ project: here }: { project?: string }) {
       attach
       controls={
         <>
-          <WhoSelect value={who} onChange={setWho} agents={roster} byDefault={project ? "🧭 Assistant (default)" : undefined} />
-          <ProjectSelect value={project} onChange={setProject} projects={projects} />
+          <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />
+          <ProjectPicker value={project} onChange={setProject} projects={projects} />
         </>
       }
+      expert={on.line}
       hint={project && project === here ? "a chat in this project" : undefined}
       onSend={async (files) => {
         setBusy(true);
         setError("");
-        const r = await startChat({ who: who || undefined, project: project || undefined, harness: projects.find((p) => p.slug === project)?.harness, text, files });
+        const r = await startChat({ who: who || undefined, project: project || undefined, harness: on.harness, config: on.config, text, files });
         setBusy(false);
         if ("error" in r) return setError(r.error), false;
         open(r.href);
@@ -108,6 +111,7 @@ export function QuickChat({ project: here }: { project?: string }) {
 /** A new workflow or skill is made by asking Ralv for it: say what it should do, the request is worded around it. */
 export function MakeCard({ what }: { what: "workflow" | "skill" }) {
   const open = useOpen();
+  const on = useStartSettings();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -131,6 +135,7 @@ export function MakeCard({ what }: { what: "workflow" | "skill" }) {
       error={error}
       attach
       hint="Ralv makes it in a chat"
+      expert={on.line}
       onSend={async (files) => {
         setBusy(true);
         setError("");
@@ -138,7 +143,7 @@ export function MakeCard({ what }: { what: "workflow" | "skill" }) {
           what === "workflow"
             ? `Create a new workflow in this workspace. What it should do:\n\n${text.trim()}`
             : `Create a new skill in this workspace's skills folder. What it is for:\n\n${text.trim()}`;
-        const r = await startChat({ text: ask, files });
+        const r = await startChat({ harness: on.harness, config: on.config, text: ask, files });
         setBusy(false);
         if ("error" in r) return setError(r.error), false;
         open(r.href);
@@ -202,7 +207,7 @@ export function QuickTask({ project, onMade }: { project?: string; onMade?: (t: 
       error={error || (boards && list.length === 0 ? "There is no board yet: make one first (New board)." : "")}
       controls={
         list.length > 0 && (
-          <Select aria-label="board" value={picked ? keyOf(picked) : ""} onChange={(e) => setAt(e.target.value)} className="h-8 w-auto max-w-[260px] rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2">
+          <Select aria-label="board" value={picked ? keyOf(picked) : ""} onChange={(e) => setAt(e.target.value)} className={QUIET_SELECT}>
             {list.map((b) => (
               <option key={keyOf(b)} value={keyOf(b)}>
                 {b.project && !project ? `${b.project} · ` : ""}

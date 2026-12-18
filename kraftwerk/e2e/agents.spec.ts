@@ -99,10 +99,11 @@ test.describe("general chats landing", () => {
     await expect(page).toHaveURL(/#\/\?kind=chats$/);
   });
 
-  test("a new Ralv chat runs on the agent and model picked, from the choices the agent announces", async ({ page, request }) => {
+  test("a new Ralv chat runs on the harness and model picked in the expert line, from the choices the harness announces", async ({ page, request }) => {
+    await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
     await page.goto("/#/agents/chats");
     const card = page.locator(".session-home");
-    await card.getByRole("combobox", { name: "agent" }).selectOption("codex");
+    await card.getByRole("combobox", { name: "harness" }).selectOption("codex");
     // The scripted agent stands in for every adapter; it announces Fast (current) and Smart.
     const model = card.getByRole("combobox", { name: "model" });
     await expect(model.locator("option").first()).toHaveText("model: default (Fast)");
@@ -119,13 +120,43 @@ test.describe("general chats landing", () => {
 
     // Remembered for the next chat; pi's choices come from its own model list, its default is its own setting.
     await page.goto("/#/agents/chats");
-    await expect(card.getByRole("combobox", { name: "agent" })).toHaveValue("codex");
+    await expect(card.getByRole("combobox", { name: "harness" })).toHaveValue("codex");
     await expect(card.getByRole("combobox", { name: "model" })).toHaveValue("smart");
-    await card.getByRole("combobox", { name: "agent" }).selectOption("pi");
+    await card.getByRole("combobox", { name: "harness" }).selectOption("pi");
     await expect(card.getByRole("combobox", { name: "model" }).locator("option").first()).toHaveText("model: default");
     await expect(card.getByRole("combobox", { name: "thinking" })).toContainText("xhigh");
-    await card.getByRole("combobox", { name: "agent" }).selectOption("claude");
+    await card.getByRole("combobox", { name: "harness" }).selectOption("claude");
     await expect(card.getByRole("combobox", { name: "model" })).toHaveValue("");
+  });
+
+  test("the start field is one row; the expert line only in expert mode, with an agent's own harness fixed", async ({ page, request }) => {
+    const slug = "line-scout";
+    expect((await request.post("/api/agents", { data: { name: "Line Scout", emoji: "🔭", harness: "codex", system: "x" } })).ok()).toBeTruthy();
+    try {
+      // Off to begin with; the switch below stays switched across the reload.
+      await page.addInitScript(() => localStorage.getItem("kw-expert") || localStorage.setItem("kw-expert", "off"));
+      await page.goto("/#/agents/chats");
+      const card = page.locator(".session-home");
+      // Without expert mode: who and where, nothing about harnesses or models, and no hint text in the row.
+      await expect(card.getByRole("button", { name: "session with" })).toBeVisible();
+      await expect(card.getByRole("group", { name: "runs on" })).toHaveCount(0);
+      await expect(card.getByRole("combobox", { name: "harness" })).toHaveCount(0);
+      await expect(card.getByText("knows the workspace")).toHaveCount(0);
+      await expect(card.getByRole("button", { name: "start session" })).toHaveAttribute("title", /knows the workspace/);
+
+      // Expert mode adds the line; with an agent picked its harness is its own, not a choice.
+      await page.evaluate(() => localStorage.setItem("kw-expert", "on"));
+      await page.reload();
+      await expect(card.getByRole("combobox", { name: "harness" })).toBeVisible();
+      await card.getByRole("button", { name: "session with" }).click();
+      await page.getByRole("menuitemradio", { name: /Line Scout/ }).click();
+      const line = card.getByRole("group", { name: "runs on" });
+      await expect(line.getByRole("combobox", { name: "harness" })).toHaveCount(0);
+      await expect(line).toContainText("codex");
+      await expect(line.getByRole("combobox", { name: "model" })).toBeVisible();
+    } finally {
+      await request.delete(`/api/agents/${slug}`);
+    }
   });
 
   test("a chat's model can be switched without expert mode; its context use stays expert's", async ({ page, request }) => {

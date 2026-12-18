@@ -82,7 +82,7 @@ test.describe("projects", () => {
     await (await kinds(page)).getByRole("button", { name: "new chat" }).click();
     // A chat window over the columns: the project's assistant by default.
     const making = page.getByRole("dialog", { name: "new chat" });
-    await expect(making.getByLabel("chat with").locator("option").first()).toHaveText("🧭 Assistant (default)");
+    await expect(making.getByRole("button", { name: "chat with" })).toContainText("🧭 Assistant");
     // Started without a message: no agent spawns. The chat opens in the chat column, the list stays beside it.
     await making.getByRole("button", { name: "start chat" }).click();
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-[\w-]+$/);
@@ -161,7 +161,7 @@ test.describe("projects", () => {
       const making = page.getByRole("dialog", { name: "new chat" });
       await expect(making.getByLabel("in project")).toHaveValue("");
       await making.getByLabel("in project").selectOption("relaunch-the-website");
-      await expect(making.getByLabel("chat with").locator("option").first()).toHaveText("🧭 Assistant (default)");
+      await expect(making.getByRole("button", { name: "chat with" })).toContainText("🧭 Assistant");
       await making.getByRole("button", { name: "start chat" }).click();
       await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-[\w-]+$/);
       made.push(page.url().split("/chat/")[1]);

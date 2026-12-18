@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, failure, useApi } from "./api";
-import { ChatCard, WhoSelect, startChat, useOpen } from "./chat-card";
+import { ChatCard, startChat, useOpen } from "./chat-card";
+import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { DiffView, NOTE, PANEL_EMPTY } from "./git";
 import { fmtAgo, fmtSize, Icon, Link } from "./shared";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
@@ -183,6 +184,7 @@ function RepoAsk({ slug, where }: { slug: string; where?: string }) {
   const agents = useApi("agents.list", {}, { interval: 30_000 });
   const open = useOpen();
   const [who, setWho] = useState("");
+  const on = useStartSettings(useOwner(who || undefined));
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -193,7 +195,7 @@ function RepoAsk({ slug, where }: { slug: string; where?: string }) {
     setBusy(true);
     setError("");
     const about = `This chat is about the repository "${slug}" (repo:${slug})${where ? `, cloned at ${where}` : ""}.`;
-    const r = await startChat({ who: who || undefined, text: `${about}\n\n${said}`, files });
+    const r = await startChat({ who: who || undefined, harness: on.harness, config: on.config, text: `${about}\n\n${said}`, files });
     setBusy(false);
     if ("error" in r) return setError(r.error), false;
     setText("");
@@ -221,7 +223,8 @@ function RepoAsk({ slug, where }: { slug: string; where?: string }) {
       who={who}
       onWho={(s) => roster.some((a) => a.slug === s) && setWho(s)}
       attach
-      controls={<WhoSelect value={who} onChange={setWho} agents={roster} />}
+      controls={<WhoPicker value={who} onChange={setWho} agents={roster} />}
+      expert={on.line}
       hint={focused ? undefined : "starts a chat beside the repository"}
     />
   );

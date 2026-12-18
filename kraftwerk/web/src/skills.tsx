@@ -4,7 +4,8 @@ import { safeHtml } from "./safe-html";
 import type { SkillDetail, SkillInfo } from "./types";
 import { api, useApi } from "./api";
 import { navigate } from "./shared";
-import { ChatCard, WhoSelect, startChat, useOpen } from "./chat-card";
+import { ChatCard, startChat, useOpen } from "./chat-card";
+import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
 import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Title, Loading } from "./ui";
 
@@ -156,6 +157,7 @@ export function SkillRun({ name }: { name: string }) {
   const agents = useApi("agents.list", {}, { interval: 30_000 });
   const open = useOpen();
   const [who, setWho] = useState("");
+  const on = useStartSettings(useOwner(who || undefined));
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -164,7 +166,7 @@ export function SkillRun({ name }: { name: string }) {
   const send = async (files: File[]) => {
     setBusy(true);
     setError("");
-    const r = await startChat({ who: who || undefined, text: `/${name}${text.trim() ? ` ${text.trim()}` : ""}`, files });
+    const r = await startChat({ who: who || undefined, harness: on.harness, config: on.config, text: `/${name}${text.trim() ? ` ${text.trim()}` : ""}`, files });
     setBusy(false);
     if ("error" in r) return setError(r.error), false;
     setText("");
@@ -188,7 +190,8 @@ export function SkillRun({ name }: { name: string }) {
       who={who}
       onWho={(slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
       attach
-      controls={<WhoSelect value={who} onChange={setWho} agents={roster} />}
+      controls={<WhoPicker value={who} onChange={setWho} agents={roster} />}
+      expert={on.line}
       hint={focused ? undefined : "starts a new chat"}
     />
   );

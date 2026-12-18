@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { api, failure, useApi } from "./api";
 import { Icon, navigate, useFeatures } from "./shared";
-import { cn, Notice, Select } from "./ui";
+import { cn, Notice } from "./ui";
 import type { Agent, Attachment, ChatAgentId, SkillInfo } from "./types";
 import { useFieldDictation } from "./chat/dictation-ui";
 
@@ -38,6 +38,7 @@ export function ChatCard({
   busy,
   disabled,
   controls,
+  expert,
   hint,
   error,
   skills,
@@ -69,8 +70,10 @@ export function ChatCard({
   disabled?: boolean;
   /** The bottom line, left: who it goes to, where it runs. */
   controls?: ReactNode;
-  /** Beside the send button. */
-  hint?: ReactNode;
+  /** The expert line under the bottom line (useStartSettings): harness, model, thinking. Only in expert mode, so absent otherwise. */
+  expert?: ReactNode;
+  /** What sending does, said in the send button's tooltip (no text in the row: it is one line everywhere). */
+  hint?: string;
   error?: string | null;
   /** "/" at the start offers the skills (the ones `who` may use). */
   skills?: boolean;
@@ -229,10 +232,9 @@ export function ChatCard({
         {dictation.recorder ? (
           <div className="flex items-center px-2.5 pb-2.5">{dictation.recorder}</div>
         ) : (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-2.5 pb-2.5">
           {controls}
           <span className="flex-1" />
-          {hint && <span className="card-hint truncate text-xs text-fg-2 max-[800px]:hidden">{hint}</span>}
           {noInput === undefined && dictation.button}
           {attach && (
             <>
@@ -257,11 +259,12 @@ export function ChatCard({
               />
             </>
           )}
-          <button type="button" aria-label={sendLabel} title={`${sendLabel} (Enter)`} className={CARD_SEND} disabled={busy || disabled} onClick={() => void send()}>
+          <button type="button" aria-label={sendLabel} title={`${sendLabel}${hint ? ` — ${hint}` : ""} (Enter)`} className={CARD_SEND} disabled={busy || disabled} onClick={() => void send()}>
             <Icon name={busy ? "progress_activity" : sendIcon} className="ms-sm" />
           </button>
         </div>
         )}
+        {expert && !dictation.recorder && <div className="-mt-1.5 px-2.5 pb-2">{expert}</div>}
         {matches.length > 0 && (
           <div className="card-menu absolute inset-x-0 top-full z-20 mt-1.5 flex max-h-[40vh] flex-col overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-pop" role="listbox">
             {matches.map((m, i) => (
@@ -306,62 +309,11 @@ function useSkills(on: boolean): SkillInfo[] {
   return list;
 }
 
-/** Who the chat is with: the default (Ralv, a project's assistant) or one of the agents, as the card's quiet select. */
-export function WhoSelect({
-  value,
-  onChange,
-  agents,
-  byDefault = "🎩 Ralv (default)",
-  label = "chat with",
-}: {
-  value: string;
-  onChange: (slug: string) => void;
-  agents: Pick<Agent, "slug" | "name" | "emoji">[];
-  byDefault?: string;
-  label?: string;
-}) {
-  return (
-    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-auto max-w-[240px] rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2">
-      <option value="">{byDefault}</option>
-      {agents.map((a) => (
-        <option key={a.slug} value={a.slug}>
-          {a.emoji || "🤖"} {a.name}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
 /** The projects a new chat can be filed under: all but the archived ones; empty while projects are switched off. */
-export function useProjectChoices(): { slug: string; title: string; harness: ChatAgentId }[] {
+export function useProjectChoices(): { slug: string; title: string; harness: ChatAgentId; model?: string; effort?: string }[] {
   const features = useFeatures();
   const projects = useApi("projects.list", features.projects ? {} : null, { interval: 60_000 });
   return (projects?.projects ?? []).filter((p) => p.status !== "archived");
-}
-
-/** Which project the chat belongs to, beside who it is with; nothing to pick, nothing shown. */
-export function ProjectSelect({
-  value,
-  onChange,
-  projects,
-  label = "in project",
-}: {
-  value: string;
-  onChange: (slug: string) => void;
-  projects: { slug: string; title: string }[];
-  label?: string;
-}) {
-  if (!projects.length) return null;
-  return (
-    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-auto max-w-[200px] rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2">
-      <option value="">no project</option>
-      {projects.map((p) => (
-        <option key={p.slug} value={p.slug}>
-          📁 {p.title}
-        </option>
-      ))}
-    </Select>
-  );
 }
 
 const enc = encodeURIComponent;
@@ -386,15 +338,19 @@ export async function startChat(o: {
   who?: string;
   project?: string;
   scope?: Record<string, unknown>;
-  /** The harness of a project's assistant; an agent brings its own. */
+  /** The harness of a chat that is not an agent's or a project's (an agent and a project bring their own). */
   harness?: ChatAgentId;
+  /** Model and thinking to start with (useStartSettings): this chat only. */
+  config?: Record<string, string>;
   task?: string;
   text?: string;
   files?: File[];
 }): Promise<{ id: string; href: string } | { error: string }> {
   const scope = o.scope ?? (o.who ? { kind: "agent", slug: o.who } : o.project ? { kind: "project", slug: o.project } : { kind: "kraftwerk" });
   const filed = scope.kind === "agent" && o.project ? { project: o.project } : {};
-  const created = await api.request("chats.create", { body: { agent: scope.kind === "project" ? (o.harness ?? "claude") : "claude", scope, ...(o.task ? { task: o.task } : {}), ...filed } as never });
+  const created = await api.request("chats.create", {
+    body: { agent: o.harness ?? "claude", scope, ...(o.task ? { task: o.task } : {}), ...(o.config ? { config: o.config } : {}), ...filed } as never,
+  });
   if (!created.ok) return { error: failure(created) };
   const id = created.data.id;
   const sent = await sendFirst(id, o.text, o.files);

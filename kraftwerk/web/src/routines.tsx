@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { api, failure, useApi, type ApiResult } from "./api";
 import { refreshAttention } from "./attention";
 import { ChatCard, startChat, useOpen } from "./chat-card";
-import { Icon, Link, fmtWhen, navigate, useFeatures } from "./shared";
+import { Icon, Link, fmtWhen, navigate, PROJECT_ASSISTANT, useFeatures } from "./shared";
+import { QUIET_SELECT, RALV, WhoPicker } from "./start-settings";
 import { Button, EmptyState, Notice, Select, Tag, TextArea, TextField, Loading } from "./ui";
 
 /**
@@ -189,7 +190,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
     // Leaving a line the words cannot say starts from the weekday default's time.
     set({ schedule: cronOf({ ...read, ...patch, kind: patch.kind ?? (read.kind === "custom" ? "weekdays" : read.kind) }) });
   };
-  const QUIET = "h-8 w-auto max-w-[220px] rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2";
+  const QUIET = QUIET_SELECT;
   return (
     // A routine is a message sent on a schedule: the chat window holds what is asked and of whom, the line inside it when.
     <div className="routine-form flex flex-col gap-3 p-3">
@@ -220,7 +221,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
         disabled={!form.name.trim() || !form.prompt.trim() || !!busy}
         skills
         who={form.agent}
-        hint={note || (form.agent ? "in a new session each time" : form.project ? "asks the project's assistant" : "asks Ralv")}
+        hint={form.agent ? "in a new session each time" : form.project ? "asks the project's assistant" : "asks Ralv"}
         controls={
           agentOwn ? (
             <Link href={`/agents/${encodeURIComponent(owner)}/info`} className="inline-flex h-8 items-center px-2 text-sm font-medium text-fg no-underline hover:text-accent" title="an agent's own routine always asks its agent — it lives on the agent's profile">
@@ -228,14 +229,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
             </Link>
           ) : (
           <>
-            <Select aria-label="who" value={form.agent} onChange={(e) => set({ agent: e.target.value })} className={QUIET}>
-              <option value="">{form.project ? "🧭 the project's assistant" : "🎩 Ralv"}</option>
-              {team.map((a) => (
-                <option key={a.slug} value={a.slug}>
-                  {a.emoji} {a.name}
-                </option>
-              ))}
-            </Select>
+            <WhoPicker label="who" value={form.agent} onChange={(agent) => set({ agent })} agents={team} byDefault={form.project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />
             {features.projects && (
               <Select aria-label="runs in" value={form.project} onChange={(e) => set({ project: e.target.value })} className={QUIET} title={form.project ? "its runs are filed under the project" : "not tied to a project"}>
                 <option value="">the whole workspace</option>
@@ -295,6 +289,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
           </label>
         </div>
       </ChatCard>
+      {note && <p className="routine-note m-0 px-3 text-xs text-fg-2" role="status">{note}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-fg-2">
         <label className="inline-flex min-w-0 items-center gap-1.5" title={`the one machine that fires it${identity ? ` — this machine is ${identity.identity}` : ""}; empty: no runner, it fires nowhere`}>
           runs on

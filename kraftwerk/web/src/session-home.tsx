@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, failure, useApi } from "./api";
-import { ChatCard, ProjectSelect, sendFirst, useOpen, useProjectChoices } from "./chat-card";
-import { Icon, PROJECT_ASSISTANT } from "./shared";
-import { Popover } from "./ui";
-import type { Agent, ChatAgentId } from "./types";
+import { ChatCard, sendFirst, useOpen, useProjectChoices } from "./chat-card";
+import { PROJECT_ASSISTANT } from "./shared";
+import { ProjectPicker, useOwner, useStartSettings, WhoPicker, type Owner } from "./start-settings";
+import type { ChatAgentId } from "./types";
 
 /**
  * A place's composer — at the head of its info while nothing is open in it
@@ -22,38 +22,44 @@ export interface HomeDefault {
   name: string;
   /** Under the name in the picker. */
   sub?: string;
-  /** Beside the send button while the default is picked. */
+  /** In the send button's tooltip while the default is picked. */
   hint?: string;
+}
+
+/** What a session starts on: the harness and, in expert mode, the model and thinking picked for it. */
+export interface StartOn {
+  harness: ChatAgentId;
+  config?: Record<string, string>;
 }
 
 export function SessionHome({
   placeholder,
   byDefault,
+  owner,
   firstGroup,
   agentHint,
   exclude,
   create,
   pickProject,
-  defaultControls,
   children,
 }: {
   placeholder: string;
   byDefault: HomeDefault;
+  /** The default's own settings (the agent's, the project's); absent for Ralv, whose harness is picked in the expert line. */
+  owner?: Owner;
   /** Agents listed first under their own heading (a project's team). */
   firstGroup?: { label: string; slugs: Set<string> };
-  /** Beside the send button while an agent is picked. */
+  /** In the send button's tooltip while an agent is picked. */
   agentHint?: string;
   /** An agent left out of the picker: the default itself, on an agent's overview. */
   exclude?: string;
   /** Start a session: with the default (agent undefined) or the agent picked; resolves to the new chat's id and route, or an error. */
-  create: (agent: string | undefined, project?: { slug: string; harness: ChatAgentId }) => Promise<{ id: string; href: string } | { error: string }>;
+  create: (agent: string | undefined, project: { slug: string; harness: ChatAgentId } | undefined, on: StartOn) => Promise<{ id: string; href: string } | { error: string }>;
   /**
    * Offer the projects beside who the session is with. "assistant": with a project picked the default becomes
    * that project's assistant (Ralv's overview); "filed": the default stays, the session is filed under the project.
    */
   pickProject?: "assistant" | "filed";
-  /** Beside the pickers while the default itself (no agent, no project) is picked: what it runs on (Ralv's agent and model). */
-  defaultControls?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const agents = useApi("agents.list", {}, { interval: 30_000 });
@@ -61,7 +67,8 @@ export function SessionHome({
   const [project, setProject] = useState("");
   const choices = useProjectChoices();
   const inProject = pickProject ? choices.find((p) => p.slug === project) : undefined;
-  if (inProject && pickProject === "assistant") byDefault = { ...PROJECT_ASSISTANT, sub: `the assistant of ${inProject.title}`, hint: `in ${inProject.title}` };
+  const assistant = inProject && pickProject === "assistant";
+  if (assistant) byDefault = { ...PROJECT_ASSISTANT, sub: `the assistant of ${inProject.title}`, hint: `in ${inProject.title}` };
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -70,18 +77,18 @@ export function SessionHome({
   useEffect(() => {
     if (!document.querySelector("[role=dialog]")) input.current?.focus();
   }, []);
-  const roster = (agents?.agents ?? []).filter((a) => !a.archived);
-  const all = roster.filter((a) => a.slug !== exclude);
-  const first = firstGroup ? all.filter((a) => firstGroup.slugs.has(a.slug)) : [];
-  const others = firstGroup ? all.filter((a) => !firstGroup.slugs.has(a.slug)) : all;
+  const all = (agents?.agents ?? []).filter((a) => !a.archived && a.slug !== exclude);
   const picked = who ? all.find((a) => a.slug === who) : undefined;
+  // Whose settings the session starts with: the agent picked, else the project's assistant, else the place's default.
+  const chosen = useOwner(who || undefined, assistant ? inProject.slug : undefined);
+  const on = useStartSettings(who || assistant ? chosen : owner);
 
   const open = useOpen();
   const start = async (files: File[]) => {
     if (busy) return;
     setBusy(true);
     setError("");
-    const r = await create(who || undefined, inProject);
+    const r = await create(who || undefined, inProject, { harness: on.harness, ...(on.config ? { config: on.config } : {}) });
     if ("error" in r) {
       setBusy(false);
       return setError(r.error), false;
@@ -94,21 +101,6 @@ export function SessionHome({
     // Through the screen's own way of opening, so a chat started beside a thing keeps the thing (app.tsx).
     open(r.href);
   };
-
-  const whoLabel = picked ? `${picked.emoji || "🤖"} ${picked.name}` : `${byDefault.emoji} ${byDefault.name}`;
-  const agentItem = (a: Agent, close: () => void) => (
-    <WhoItem
-      key={a.slug}
-      emoji={a.emoji || "🤖"}
-      name={a.name}
-      sub={a.description}
-      on={who === a.slug}
-      onClick={() => {
-        setWho(a.slug);
-        close();
-      }}
-    />
-  );
 
   return (
     // session-home: where it sits — the middle of the chat column, the head of a place's info — is the shell's (shell.css).
@@ -128,48 +120,14 @@ export function SessionHome({
         who={who}
         onWho={(slug) => all.some((a) => a.slug === slug) && setWho(slug)}
         attach
-        hint={picked ? (agentHint ?? "") : (byDefault.hint ?? "")}
+        hint={picked ? agentHint : byDefault.hint}
         controls={
           <>
-            <Popover
-              className="max-h-[50vh] overflow-y-auto"
-              trigger={({ open, toggle }) => (
-                <button
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={open}
-                  aria-label="session with"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border-0 bg-transparent px-2.5 py-1 text-sm font-medium text-fg transition-colors hover:bg-surface-2"
-                  onClick={toggle}
-                >
-                  {whoLabel}
-                  <Icon name="expand_more" className="ms-sm text-fg-2" />
-                </button>
-              )}
-            >
-              {(close) => (
-                <>
-                  <WhoItem
-                    emoji={byDefault.emoji}
-                    name={`${byDefault.name} (default)`}
-                    sub={byDefault.sub}
-                    on={!who}
-                    onClick={() => {
-                      setWho("");
-                      close();
-                    }}
-                  />
-                  {first.length > 0 && firstGroup && <MenuHead>{firstGroup.label}</MenuHead>}
-                  {first.map((a) => agentItem(a, close))}
-                  {others.length > 0 && <MenuHead>{first.length > 0 ? "other agents" : "agents"}</MenuHead>}
-                  {others.map((a) => agentItem(a, close))}
-                </>
-              )}
-            </Popover>
-            {pickProject && <ProjectSelect value={project} onChange={setProject} projects={choices} />}
-            {!picked && !inProject && defaultControls}
+            <WhoPicker label="session with" value={who} onChange={setWho} agents={all} byDefault={byDefault} firstGroup={firstGroup} />
+            {pickProject && <ProjectPicker value={project} onChange={setProject} projects={choices} />}
           </>
         }
+        expert={on.line}
       />
 
       {children}
@@ -181,27 +139,4 @@ export function SessionHome({
 export async function createSession(body: { agent: ChatAgentId; scope: Record<string, unknown>; project?: string; config?: Record<string, string> }, hrefOf: (id: string) => string) {
   const r = await api.request("chats.create", { body: body as never });
   return r.ok ? { id: r.data.id, href: hrefOf(r.data.id) } : { error: failure(r) };
-}
-
-function MenuHead({ children }: { children: React.ReactNode }) {
-  return <div className="mt-1.5 border-t border-line px-2 pt-2 pb-1 text-2xs font-semibold tracking-[0.06em] text-fg-2 uppercase">{children}</div>;
-}
-
-function WhoItem({ emoji, name, sub, on, onClick }: { emoji: string; name: string; sub?: string; on: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="menuitemradio"
-      aria-checked={on}
-      className="flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-surface-2"
-      onClick={onClick}
-    >
-      <span className="w-5 flex-none text-center text-base leading-5">{emoji}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm text-fg">{name}</span>
-        {sub && <span className="truncate text-xs text-fg-2">{sub}</span>}
-      </span>
-      {on && <Icon name="check" className="ms-sm mt-0.5 text-accent" />}
-    </button>
-  );
 }

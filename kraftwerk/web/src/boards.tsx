@@ -6,9 +6,10 @@ import { FileBrowser } from "./files";
 import { linkRefs } from "./refs";
 import { link } from "./about";
 import { ChatThread } from "./chat";
-import { ChatCard, OpenHere, WhoSelect, chatIdOf, startChat, useOpen } from "./chat-card";
+import { ChatCard, OpenHere, chatIdOf, startChat, useOpen } from "./chat-card";
+import { ProjectPicker, RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { AgentChat, FocusComposer, useFocusChat, useFocused } from "./focus-page";
-import { fmtAgo, Icon, Link, LocalNav, navigate, setOwnTitle, useFeatures, type BoardUp } from "./shared";
+import { fmtAgo, Icon, Link, LocalNav, navigate, PROJECT_ASSISTANT, setOwnTitle, useFeatures, type BoardUp } from "./shared";
 import {
   Badge,
   Button,
@@ -740,6 +741,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
   /** The "work on this" window: what to tell the agent, and which one (none: the project's assistant, or Ralv). */
   const [ask, setAsk] = useState("");
   const [who, setWho] = useState("");
+  const on = useStartSettings(useOwner(who || undefined, project));
   const open = useOpen();
   // In focus mode "work on this" is the chat panel's composer.
   const focused = useFocused();
@@ -791,6 +793,8 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
       project,
       scope: who ? undefined : project ? undefined : { kind: "general" },
       task: detail.ref,
+      harness: on.harness,
+      config: on.config,
       text: workText(detail, at, extra),
       files,
     });
@@ -1202,7 +1206,8 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
           who={who}
           onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
           attach
-          controls={<WhoSelect label="work with" value={who} onChange={setWho} agents={team} byDefault={project ? "🧭 Assistant (default)" : "🎩 Ralv (default)"} />}
+          controls={<WhoPicker label="work with" value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />}
+          expert={on.line}
           hint={focused || onBoard ? undefined : "starts a chat about this task"}
         /></FocusComposer>}
 

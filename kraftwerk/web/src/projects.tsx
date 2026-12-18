@@ -275,9 +275,11 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
       // The project's agents first, then everyone else: any agent can work in the project's context.
       firstGroup={{ label: "agents of the project", slugs: new Set((project?.links.agents ?? []).map((l) => l.slug)) }}
       agentHint="works with the project's context"
-      create={(agent) =>
-        createSession(agent ? { agent: "claude", scope: { kind: "agent", slug: agent }, project: slug } : { agent: harness.id, scope: { kind: "project", slug } }, href)
-      }
+      owner={project ? { name: project.title, harness: harness.id, model: project.model, effort: project.effort } : undefined}
+      create={(agent, _project, on) => {
+        const config = on.config ? { config: on.config } : {};
+        return createSession(agent ? { agent: "claude", scope: { kind: "agent", slug: agent }, project: slug, ...config } : { agent: harness.id, scope: { kind: "project", slug }, ...config }, href);
+      }}
     >
       {/* The project's boards, to act on right here (boards.tsx). */}
       <ProjectBoards slug={slug} />
