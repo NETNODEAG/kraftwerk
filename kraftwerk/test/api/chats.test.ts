@@ -288,6 +288,53 @@ describe("chats API: approval state", () => {
     assert.match(events[events.length - 1].message ?? "", /the agent was interrupted by an inspector restart — send another message/);
   });
 
+  /**
+   * A phone reads a chat through the relay: it names the event types it shows and the last event it
+   * holds, and gets only those — most of a long transcript is command lists it never reads.
+   */
+  it("leaves out the events a reader did not ask for: ?types and ?after, in the chat and in its stream", async () => {
+    const id = "chat-2026-01-01-0000-00-slim";
+    const ev = (o: Record<string, unknown>) => JSON.stringify(o) + "\n";
+    await fx.write(
+      `output/chats/${id}/meta.json`,
+      JSON.stringify({ id, agent: "claude", title: "t", cwd: fx.root, scope: { kind: "general" }, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" })
+    );
+    await fx.write(
+      `output/chats/${id}/events.jsonl`,
+      ev({ type: "user_message", text: "hi", seq: 1, ts: "2026-01-01T00:00:00.000Z" }) +
+        ev({ type: "commands", commands: [{ name: "a-long-list" }], seq: 2, ts: "2026-01-01T00:00:01.000Z" }) +
+        ev({ type: "text", text: "hello", seq: 3, ts: "2026-01-01T00:00:02.000Z" }) +
+        ev({ type: "turn_end", stopReason: "end_turn", seq: 4, ts: "2026-01-01T00:00:03.000Z" })
+    );
+    type Chat = { meta: { id: string }; busy: boolean; events: Array<{ type: string; seq: number }> };
+    const read = async (query: string) => (await (await fetch(`${srv.url}/api/chats/${id}${query}`)).json()) as Chat;
+    const seqs = (c: Chat) => c.events.map((e) => e.seq);
+
+    assert.deepEqual(seqs(await read("")), [1, 2, 3, 4], "everything, as before, when nothing is asked");
+    const typed = await read("?types=user_message,text,turn_end");
+    assert.deepEqual(seqs(typed), [1, 3, 4]);
+    assert.equal(typed.meta.id, id, "the meta comes with it");
+    assert.equal(typed.busy, false);
+    assert.deepEqual(seqs(await read("?after=2")), [3, 4]);
+    assert.deepEqual(seqs(await read("?types=user_message,text&after=1")), [3]);
+    assert.deepEqual(seqs(await read("?after=4")), [], "nothing new: the meta and busy alone");
+    assert.deepEqual(seqs(await read("?types=&after=nonsense")), [1, 2, 3, 4], "an empty or unreadable ask is no ask");
+
+    // The stream replays and follows by the same types.
+    const ctrl = new AbortController();
+    const res = await fetch(`${srv.url}/api/chats/${id}/events?after=1&types=text,turn_end`, { signal: ctrl.signal });
+    const reader = res.body!.getReader();
+    let got = "";
+    while (!got.includes('"seq":4')) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      got += new TextDecoder().decode(value);
+    }
+    ctrl.abort();
+    const streamed = got.split("\n").filter((l) => l.startsWith("data: ")).map((l) => (JSON.parse(l.slice(6)) as { seq: number }).seq);
+    assert.deepEqual(streamed, [3, 4]);
+  });
+
   it("routine status omits awaitingApproval while no run is waiting", async () => {
     await fx.write("agents/watcher/agent.yml", "name: Watcher\nharness: claude\n");
     const up = await post("/api/agents/watcher/routines", {

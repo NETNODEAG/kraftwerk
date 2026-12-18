@@ -147,6 +147,25 @@ function guarded<R extends { path: string; handle: (c: Ctx<never>) => Promise<un
   } as R;
 }
 
+/** `?types=a,b`: the event types a reader shows, when it names them. */
+function typesAsked(query: URLSearchParams): Set<string> | null {
+  const types = (query.get("types") ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  return types.length ? new Set(types) : null;
+}
+
+/**
+ * Which of a chat's events a reader asked for: `?types=a,b` (only those) and `?after=N` (only later
+ * ones), or null for all of them. A phone reads a chat through the relay: most of a long transcript's
+ * bytes are events it never shows (each turn's command list), and what it already holds it need not
+ * fetch again.
+ */
+function eventsAsked(query: URLSearchParams): ((ev: { seq: number; type: string }) => boolean) | null {
+  const wanted = typesAsked(query);
+  const after = Number(query.get("after") ?? "0") || 0;
+  if (!wanted && after <= 0) return null;
+  return (ev) => ev.seq > after && (!wanted || wanted.has(ev.type));
+}
+
 /** Chats: ACP sessions with a coding agent, their event stream, and what a person does in them. */
 export const chatRoutes = [
   route({ name: "chats.list", method: "GET", path: "/api/chats", summary: "every chat with its live state; a remote caller's list leaves private routines' runs out" }, async (c) => {
@@ -189,7 +208,11 @@ export const chatRoutes = [
       throw new ApiError(502, `${agent} did not answer: ${(err as Error).message}`);
     }
   }),
-  route({ name: "chats.get", method: "GET", path: "/api/chats/:id", summary: "the chat's meta and events" }, async (c) => (await validChat(getChat(c.params.id))) ?? fail(404, "not found")),
+  route({ name: "chats.get", method: "GET", path: "/api/chats/:id", summary: "the chat's meta and events; ?types=a,b and ?after=N leave the other events out" }, async (c) => {
+    const chat = (await validChat(getChat(c.params.id))) ?? fail(404, "not found");
+    const asked = eventsAsked(c.query);
+    return asked ? { ...chat, events: chat.events.filter(asked) } : chat;
+  }),
   route({ name: "chats.delete", method: "DELETE", path: "/api/chats/:id", summary: "delete the chat" }, async (c) => {
     const result = await validChat(deleteChat(c.params.id));
     return reply(result.error ? 404 : 200, result);
@@ -214,11 +237,14 @@ export const chatRoutes = [
       return metaOf(await validChat(setChatProject(c.params.id, slug)));
     },
   ),
-  // Replays from ?after=N, then streams new events as they happen.
-  route({ name: "chats.events", method: "GET", path: "/api/chats/:id/events", summary: "SSE: the chat's events from ?after=N", raw: true }, async ({ req, res, params, query }) => {
+  // Replays from ?after=N, then streams new events as they happen; ?types=a,b streams only those.
+  route({ name: "chats.events", method: "GET", path: "/api/chats/:id/events", summary: "SSE: the chat's events from ?after=N, only ?types=a,b when given", raw: true }, async ({ req, res, params, query }) => {
     const afterSeq = Number(query.get("after") ?? "0") || 0;
+    const wanted = typesAsked(query);
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
-    const unsubscribe = await subscribeChat(params.id, afterSeq, (ev: { seq: number }) => res.write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`)).catch(() => null);
+    const unsubscribe = await subscribeChat(params.id, afterSeq, (ev: { seq: number; type: string }) => {
+      if (!wanted || wanted.has(ev.type)) res.write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`);
+    }).catch(() => null);
     if (!unsubscribe) return void res.end();
     const heartbeat = setInterval(() => res.write(":hb\n\n"), 25_000);
     req.on("close", () => {
