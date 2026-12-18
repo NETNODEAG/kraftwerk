@@ -10,23 +10,46 @@ import type {
   StoredChatEvent,
 } from "../types";
 import { api, withBase } from "../api";
-import { Icon, useExpertMode } from "../shared";
+import { Icon, fmtDuration, useExpertMode } from "../shared";
 import { Button, cn, Dot, EmptyState, Eyebrow, type DotTone } from "../ui";
 import { awaitsAnswer, useSpeaker } from "./helpers";
 import { toBlocks, type Block } from "./blocks";
 import { PermissionCard, QuestionCard } from "./asks";
-import { lastActivity } from "../../../src/core/chat/activity";
+import { currentStep, lastActivity, stepKind, stepText, summarizeSteps, turnStartedAt, type StepKind } from "../../../src/core/chat/activity";
 import { Signal } from "../signal";
 
-const ACTIVITY_KINDS = new Set(["tool", "thought", "subagent", "task", "files"]);
+/** What the agent did between its messages: one folded line in the plain view, a line each in expert mode. */
+const STEP_KINDS = new Set(["tool", "subagent", "task", "files"]);
+
+/** A stretch of work in the plain view: the activity blocks between two messages, folded into one line. */
+type StepsBlock = { kind: "steps"; items: Block[]; key: string };
+
+/**
+ * The plain view's thread: the conversation, with each stretch of work folded into one line
+ * ("7 steps · ran 4 commands, read 2 files") that opens into the steps in plain words. The agent's
+ * thinking stays out; expert mode shows that and every raw line.
+ */
+function foldSteps(all: Block[]): Array<Block | StepsBlock> {
+  const out: Array<Block | StepsBlock> = [];
+  let open: StepsBlock | undefined;
+  for (const b of all) {
+    if (b.kind === "thought") continue;
+    if (STEP_KINDS.has(b.kind)) {
+      if (!open) out.push((open = { kind: "steps", items: [], key: `s${b.key}` }));
+      open.items.push(b);
+    } else {
+      open = undefined;
+      out.push(b);
+    }
+  }
+  return out;
+}
 
 export function Thread({ id, events, busy }: { id: string; events: StoredChatEvent[]; busy: boolean }) {
   const expert = useExpertMode();
-  const blocks = useMemo(() => {
+  const blocks = useMemo<Array<Block | StepsBlock>>(() => {
     const all = toBlocks(events);
-    // Simple mode: no tool activity, no thinking — the conversation plus
-    // the "working…" indicator below is the whole story.
-    return expert ? all : all.filter((b) => !ACTIVITY_KINDS.has(b.kind));
+    return expert ? all : foldSteps(all);
   }, [events, expert]);
   const speaker = useSpeaker();
   const waiting = useMemo(() => awaitsAnswer(events), [events]);
@@ -51,9 +74,9 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
       {blocks.length === 0 && (
         <EmptyState className="m-auto">say something — the agent starts on your first message</EmptyState>
       )}
-      {blocks.map((b) => (
+      {blocks.map((b, i) => (
         <div key={b.key} className="contents">
-          <BlockView b={b} chatId={id} />
+          {b.kind === "steps" ? <Steps g={b} live={busy && i === blocks.length - 1} /> : <BlockView b={b} chatId={id} />}
         </div>
       ))}
       {busy && waiting && (
@@ -62,14 +85,110 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
           <Signal glyph="chats" state="waiting" size={20} /> <span className="animate-breathe">{speaker()} is waiting for you</span>
         </div>
       )}
-      {busy && !waiting && (
-        <div className="chat-working flex items-center gap-2 text-xs text-fg-2">
-          {/* What the agent is doing right now, read off the events as they come in. */}
-          <Signal glyph="chats" state={lastActivity(events)} size={20} />{" "}
-          <span className="animate-breathe">{speaker()} is working…</span>
-        </div>
-      )}
+      {busy && !waiting && <WorkingLine events={events} name={speaker()} />}
     </div>
+  );
+}
+
+/** The time now, ticking once a second while something is under way. */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return now;
+}
+
+const ACTIVITY_VERB = { thinking: "is thinking", working: "is working", writing: "is writing" } as const;
+
+/**
+ * What the agent is doing right now, read off the events as they come in: whether it thinks, works or
+ * writes, the step under way in plain words ("Run the tests", "reading notes.md"), and how long the
+ * turn has taken. It used to say "is working…" whatever happened.
+ */
+function WorkingLine({ events, name }: { events: StoredChatEvent[]; name: string }) {
+  const activity = lastActivity(events);
+  const step = activity === "working" ? currentStep(events) : undefined;
+  const started = turnStartedAt(events);
+  const now = useNow(true);
+  const elapsed = started ? Math.max(0, now - Date.parse(started)) : 0;
+  return (
+    <div className="chat-working flex min-w-0 items-center gap-2 text-xs text-fg-2">
+      <Signal glyph="chats" state={activity} size={20} />{" "}
+      <span className="animate-breathe flex-none">
+        {name} {ACTIVITY_VERB[activity]}
+        {step ? "" : "…"}
+      </span>
+      {step && (
+        <span className="chat-step min-w-0 truncate" title={step}>
+          · {step}
+        </span>
+      )}
+      {elapsed >= 5000 && <span className="chat-elapsed flex-none tabular-nums opacity-70">· {fmtDuration(elapsed)}</span>}
+    </div>
+  );
+}
+
+const upperFirst = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const fileName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+
+/** One step of a folded stretch, as the plain view tells it: how it went, what kind it is, and the words for it. */
+function stepRow(b: Block, live: boolean): { tone: DotTone; kind?: StepKind; text: string } {
+  switch (b.kind) {
+    case "tool": {
+      const through = b.status === "completed" || b.status === "failed";
+      const running = !through && live;
+      const text = stepText({ title: b.title, kind: b.toolKind, note: b.note, paths: b.paths, compaction: b.compaction }, running);
+      return { tone: b.status === "completed" ? "ok" : b.status === "failed" ? "bad" : running ? "working" : "idle", kind: stepKind(b.toolKind), text: b.status === "failed" ? `${text} · did not work` : text };
+    }
+    case "subagent":
+      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "helper", text: `a helper, ${b.name}: ${b.task}${b.state && b.state !== "completed" ? ` · ${b.state}` : ""}` };
+    case "task":
+      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "background", text: `in the background, ${b.name}: ${b.summary ?? b.description}${b.state && b.state !== "running" && b.state !== "completed" ? ` · ${b.state}` : ""}` };
+    case "files": {
+      const names = b.paths.map(fileName);
+      const shown = names.slice(0, 6).join(", ");
+      return { tone: "ok", text: `${names.length} file${names.length === 1 ? "" : "s"} changed${shown ? `: ${shown}` : ""}${names.length > 6 ? ` and ${names.length - 6} more` : ""}${b.note ? ` · ${b.note}` : ""}` };
+    }
+    default:
+      return { tone: "idle", text: "" };
+  }
+}
+
+/**
+ * A stretch of work, folded: how many steps and of what kind, one click from the list of them in
+ * plain words. `live`: the turn is still at it, so the count grows and the last step may be under way.
+ */
+function Steps({ g, live }: { g: StepsBlock; live: boolean }) {
+  const rows = g.items.map((b) => ({ key: b.key, ...stepRow(b, live) }));
+  const steps = rows.filter((r) => r.kind);
+  const failed = rows.filter((r) => r.tone === "bad").length;
+  const working = live && rows.some((r) => r.tone === "working");
+  const summary = steps.length
+    ? `${steps.length} step${steps.length === 1 ? "" : "s"}${live ? " so far" : ""} · ${summarizeSteps(steps.map((r) => r.kind!))}${failed ? ` · ${failed} did not work` : ""}`
+    : rows.map((r) => r.text).join(" · ");
+  return (
+    <details className="chat-steps group/steps max-w-[min(90ch,100%)] self-start text-xs text-fg-2" data-steps={steps.length}>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-control px-0.5 py-0.5 select-none hover:text-fg [&::-webkit-details-marker]:hidden">
+        <Dot tone={failed ? "bad" : working ? "working" : live ? "idle" : "ok"} />
+        <span className="chat-steps-summary min-w-0 [overflow-wrap:anywhere]">{upperFirst(summary)}</span>
+        {steps.length > 0 && <Icon name="expand_more" className="ms-sm flex-none opacity-70 group-open/steps:rotate-180" />}
+      </summary>
+      {steps.length > 0 && (
+        <ol className="chat-steps-list m-0 mt-1 ml-[3px] flex max-h-72 list-none flex-col gap-1 overflow-y-auto border-l-2 border-line py-1 pl-3">
+          {rows.map((r) => (
+            <li key={r.key} className="flex items-start gap-2 leading-[1.45]">
+              <span className="mt-[5px] grid flex-none">
+                <Dot tone={r.tone} />
+              </span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{upperFirst(r.text)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
   );
 }
 

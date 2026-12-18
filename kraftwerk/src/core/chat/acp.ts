@@ -119,6 +119,22 @@ function toolPaths(u: { locations?: Array<{ path?: unknown }> | null; content?: 
   return out.size ? [...out].slice(0, 12) : undefined;
 }
 
+/** The longest note kept: a line, not a paragraph. */
+const NOTE_MAX = 160;
+
+/**
+ * What a tool call is for, as the agent says it: the `description` of its input (a shell command's, a
+ * delegated task's), first line only. Undefined where the tool's input has none.
+ */
+export function toolNote(rawInput: unknown): string | undefined {
+  if (!rawInput || typeof rawInput !== "object") return undefined;
+  const d = (rawInput as { description?: unknown }).description;
+  if (typeof d !== "string") return undefined;
+  const line = d.split("\n")[0].trim();
+  if (!line) return undefined;
+  return line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX - 1)}…` : line;
+}
+
 const PLAN_PRIORITIES = new Set(["high", "medium", "low"]);
 const PLAN_STATUSES = new Set(["pending", "in_progress", "completed"]);
 
@@ -237,6 +253,7 @@ export function translateUpdate(root: string, params: SessionNotification): Chat
     case "tool_call": {
       const compaction = compactionOf(u._meta);
       const paths = toolPaths(u);
+      const note = toolNote(u.rawInput);
       return {
         type: "tool_call",
         callId: u.toolCallId,
@@ -244,6 +261,7 @@ export function translateUpdate(root: string, params: SessionNotification): Chat
         kind: u.kind ?? undefined,
         status: u.status ?? undefined,
         ...(paths ? { paths } : {}),
+        ...(note ? { note } : {}),
         ...sub,
         ...(compaction ? { compaction } : {}),
       };
@@ -251,12 +269,14 @@ export function translateUpdate(root: string, params: SessionNotification): Chat
     case "tool_call_update": {
       const compaction = compactionOf(u._meta);
       const paths = toolPaths(u);
+      const note = toolNote(u.rawInput);
       return {
         type: "tool_update",
         callId: u.toolCallId,
         title: u.title ?? undefined,
         status: u.status ?? undefined,
         ...(paths ? { paths } : {}),
+        ...(note ? { note } : {}),
         ...sub,
         ...(compaction ? { compaction } : {}),
       };

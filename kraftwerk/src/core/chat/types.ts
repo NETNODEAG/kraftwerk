@@ -209,9 +209,13 @@ export type ChatEvent =
   | { type: "user_message"; text: string; steered?: boolean; attachments?: Attachment[]; by?: ChatPerson }
   | { type: "text"; text: string; subagent?: string }
   | { type: "thought"; text: string; subagent?: string }
-  /** `paths`: the files the call names (ACP `locations`, and the files of its diffs), absolute as the agent reports them. */
-  | { type: "tool_call"; callId: string; title: string; kind?: string; status?: string; paths?: string[]; subagent?: string; compaction?: Compaction }
-  | { type: "tool_update"; callId: string; title?: string; status?: string; paths?: string[]; subagent?: string; compaction?: Compaction }
+  /**
+   * `paths`: the files the call names (ACP `locations`, and the files of its diffs), absolute as the agent reports them.
+   * `note`: what the call is for, in the agent's own words (its input's `description`, where the tool has one):
+   * "Run the tests" beside a title that is the command itself. The thread's plain view tells the steps by it.
+   */
+  | { type: "tool_call"; callId: string; title: string; kind?: string; status?: string; paths?: string[]; note?: string; subagent?: string; compaction?: Compaction }
+  | { type: "tool_update"; callId: string; title?: string; status?: string; paths?: string[]; note?: string; subagent?: string; compaction?: Compaction }
   /** The agent delegated to a subagent running as its own session; its events follow tagged with `subagent: sessionId`. */
   | { type: "subagent"; sessionId: string; name: string; task: string }
   | { type: "subagent_state"; sessionId: string; state: "completed" | "failed" | "cancelled" | "disconnected" }

@@ -9,8 +9,11 @@
 // (core/chat/things.ts). "think, run and ask" reasons, starts a tool and then
 // asks for the permission: a turn that stays open mid-work, for what a list
 // says an agent is doing (core/chat/state.ts activityOf). `call this chat
-// "<title>"` names the session, as an agent does on its own.
-import { mkdirSync, writeFileSync } from "node:fs";
+// "<title>"` names the session, as an agent does on its own. "work in steps"
+// reads a file, starts a command it describes ("Run the tests") and stays at
+// it until a file `.steps-done` appears in the session's folder: a turn that
+// works, for what the thread says about the steps (web/src/chat/thread.tsx).
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk/unstable";
@@ -80,6 +83,17 @@ agent({ name: "fake-acp-agent" })
       mkdirSync(path.join(cwd, "knowledge", name), { recursive: true });
       writeFileSync(path.join(cwd, "knowledge", name, "index.md"), `# ${name}\n`);
       said = `made: ${name}`;
+    } else if (/work in steps/i.test(text)) {
+      const update = (u) => client.notify(methods.client.session.update, { sessionId: params.sessionId, update: u });
+      const done = path.join(cwd, ".steps-done");
+      await update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "read first, then test" } });
+      await update({ sessionUpdate: "tool_call", toolCallId: "s-read", title: "Read knowledge/notes.md", kind: "read", status: "completed", locations: [{ path: path.join(cwd, "knowledge", "notes.md") }] });
+      // As the Claude adapter sends a shell call: the title is the command, what it is for is in the input's description.
+      await update({ sessionUpdate: "tool_call", toolCallId: "s-run", title: "cd /somewhere && npm test 2>&1 | tail -5", kind: "execute", status: "in_progress", rawInput: { command: "npm test", description: "Run the tests" } });
+      for (let i = 0; i < 300 && !existsSync(done); i++) await new Promise((r) => setTimeout(r, 100));
+      rmSync(done, { force: true });
+      await update({ sessionUpdate: "tool_call_update", toolCallId: "s-run", status: "completed" });
+      said = "steps done";
     } else if (/ask a question/i.test(text)) {
       const r = await client.request(methods.client.elicitation.create, {
         sessionId: params.sessionId,

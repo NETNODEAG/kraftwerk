@@ -167,7 +167,7 @@ export function ExpertToggle() {
       >
         <span className="block text-sm font-semibold text-fg">Expert mode · {on ? "on" : "off"}</span>
         <span className="mt-1 block text-xs text-fg-2">
-          {on ? "You see everything: every tool call, file path and setting." : "The simplified view: agents just show that they are working, without the machinery."}
+          {on ? "You see everything: every tool call, file path and setting." : "The simplified view: what an agent is doing in plain words, each stretch of work folded into one line, without the machinery."}
         </span>
         <span className="mt-1.5 block text-xs text-fg-2">Click to turn it {on ? "off" : "on"}.</span>
       </span>

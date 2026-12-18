@@ -15,7 +15,8 @@ export type Block =
   | { kind: "user"; text: string; steered?: boolean; attachments?: Attachment[]; key: string; by?: ChatPerson }
   | { kind: "agent"; text: string; key: string }
   | { kind: "thought"; text: string; key: string }
-  | { kind: "tool"; callId: string; title: string; toolKind?: string; status?: string; compaction?: Compaction; key: string }
+  /** `note`: what the call is for in the agent's words; `paths`: the files it names. The plain view tells the step by them. */
+  | { kind: "tool"; callId: string; title: string; toolKind?: string; status?: string; compaction?: Compaction; note?: string; paths?: string[]; key: string }
   /** A subagent's own stream, nested under the card that announced it. */
   | { kind: "subagent"; sessionId: string; name: string; task: string; state?: string; children: Block[]; key: string }
   /** Background work: lives on after the tool call that started it. */
@@ -82,6 +83,8 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
           toolKind: ev.kind,
           status: ev.status,
           compaction: ev.compaction,
+          ...(ev.note ? { note: ev.note } : {}),
+          ...(ev.paths ? { paths: ev.paths } : {}),
           key: `e${ev.seq}`,
         };
         toolIndex.set(ev.callId, b);
@@ -93,6 +96,8 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
         if (b) {
           if (ev.title) b.title = ev.title;
           if (ev.status) b.status = ev.status;
+          if (ev.note) b.note = ev.note;
+          if (ev.paths) b.paths = ev.paths;
           if (ev.compaction) b.compaction = { ...b.compaction, ...ev.compaction };
         }
         break;
