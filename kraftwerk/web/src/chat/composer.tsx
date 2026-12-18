@@ -9,6 +9,7 @@ import type {
 import { api, useApi } from "../api";
 import { Icon, useFeatures } from "../shared";
 import { Button, cn, IconButton, Notice } from "../ui";
+import { useFieldDictation } from "./dictation-ui";
 import { useSpeaker } from "./helpers";
 
 /** How long after asking for the chat's agent the composer asks again (chats.warm). */
@@ -77,6 +78,8 @@ export function Composer({
   const [dismissed, setDismissed] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // The microphone: the text goes where the caret was, and waits there to be read before it is sent.
+  const dictation = useFieldDictation({ field: taRef, value: text, setValue: setText, onProblem: setProblem });
   // A chat takes one message per turn — unless the agent takes steering,
   // then a message goes into the running turn.
   const steering = busy && !!canSteer;
@@ -252,6 +255,7 @@ export function Composer({
           <Notice tone="bad">{problem}</Notice>
         </div>
       )}
+      {dictation.strip}
       <div
         className={cn(
           // A chat window like a skill's or a workflow's: the text on top, under it what it runs on and the buttons.
@@ -316,6 +320,7 @@ export function Composer({
             stop
           </Button>
         )}
+        {dictation.button}
         {!locked && <IconButton icon="attach_file" label="attach files (or drop / paste them)" className="size-8 rounded-full [&_.ms]:text-[19px]" onClick={() => fileRef.current?.click()} />}
         <input
           ref={fileRef}

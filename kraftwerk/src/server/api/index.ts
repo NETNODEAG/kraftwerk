@@ -5,6 +5,7 @@ import { boardRoutes } from "./boards.js";
 import { chatRoutes } from "./chats.js";
 import { cloudRoutes } from "./cloud.js";
 import { deviceRoutes } from "./devices.js";
+import { dictationRoutes } from "./dictation.js";
 import { contactRoutes, eventRoutes, placeRoutes, refRoutes } from "./entities.js";
 import { hubRoutes } from "./hub.js";
 import { fileRoutes } from "./files.js";
@@ -38,6 +39,7 @@ const domainRoutes = [
   ...attentionRoutes,
   ...agentRoutes,
   ...chatRoutes,
+  ...dictationRoutes,
   ...projectRoutes,
   ...boardRoutes,
   ...presentationRoutes,

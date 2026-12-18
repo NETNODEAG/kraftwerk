@@ -1,3 +1,4 @@
 e2e/.fixture.json
 test-results/
 playwright-report/
+.cache/

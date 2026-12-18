@@ -3,6 +3,7 @@ import { api, failure, useApi } from "./api";
 import { Icon, navigate, useFeatures } from "./shared";
 import { cn, Notice, Select } from "./ui";
 import type { Agent, Attachment, ChatAgentId, SkillInfo } from "./types";
+import { useFieldDictation } from "./chat/dictation-ui";
 
 /**
  * The chat window every "do something" starts from: what it is about as a
@@ -90,6 +91,9 @@ export function ChatCard({
   const [dragging, setDragging] = useState(false);
   const [sel, setSel] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  // The microphone, as in the composer: the text goes where the caret was, not sent.
+  const [heard, setHeard] = useState<string | null>(null);
+  const dictation = useFieldDictation({ field: own, value, setValue: onChange, onProblem: setHeard });
   const agents = useApi("agents.list", skills || onWho ? {} : null, { interval: 30_000 });
   const roster = (agents?.agents ?? []).filter((a) => !a.archived);
   const all = useSkills(!!skills);
@@ -200,6 +204,7 @@ export function ChatCard({
             />
           )}
         </div>
+        {noInput === undefined && dictation.strip && <div className="flex px-3">{dictation.strip}</div>}
         {files.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-4 pb-1.5">
             {files.map((f, i) => (
@@ -223,6 +228,7 @@ export function ChatCard({
           {controls}
           <span className="flex-1" />
           {hint && <span className="card-hint truncate text-xs text-fg-2 max-[800px]:hidden">{hint}</span>}
+          {noInput === undefined && dictation.button}
           {attach && (
             <>
               <button
@@ -272,6 +278,7 @@ export function ChatCard({
         )}
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
+      {heard && <Notice tone="bad">{heard}</Notice>}
     </section>
   );
 }

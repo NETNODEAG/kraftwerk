@@ -23,6 +23,8 @@ await fx.write("knowledge/.env", "SECRET=1\n");
 writeFileSync(path.join(here, ".fixture.json"), JSON.stringify({ root: fx.root }));
 
 process.env.HOME = fx.home;
+// The speech model for dictation.spec.ts: downloaded once into kraftwerk/.cache, not into the fixture's HOME each run.
+process.env.KRAFTWERK_WHISTLE_DIR ??= path.resolve(here, "../.cache/whistle");
 process.env.KRAFTWERK_CLOUD_URL = "off"; // never register the e2e fixture with the real cloud
 // A message in an e2e chat reaches the scripted fake agent, never a real one (it asks for one approval per prompt).
 process.env.KRAFTWERK_ACP_ADAPTER = path.join(here, "../test/helpers/fake-acp-agent.mjs");

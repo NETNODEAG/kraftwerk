@@ -149,6 +149,7 @@ const MEMBER_FAMILIES = new Set([
   "boards",
   "chats",
   "contacts",
+  "dictation",
   "events",
   "files",
   "git",
