@@ -24,6 +24,8 @@ describe("push notifications", () => {
   const asDevice = (path: string, init: RequestInit = {}) =>
     fetch(base() + path, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) } });
 
+  const sealPushLength = (content: PushContent): number => Buffer.from(JSON.stringify(content)).length * 4 / 3 + 40;
+
   const open = (sealed: string): PushContent => {
     const raw = Buffer.from(sealed, "base64");
     const d = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64"), raw.subarray(0, 12));
@@ -118,5 +120,35 @@ describe("push notifications", () => {
     assert.equal((await pushTargets()).length, 1);
     await dropPushToken(apns);
     assert.equal((await pushTargets()).length, 0);
+  });
+  it("an approval's push says how to answer it from the notification: once, never always", async () => {
+    const { contentOf } = await import("../../src/server/push.js");
+    const ws = { slug: "demo", name: "Demo" };
+    const item = {
+      id: "req-1",
+      kind: "approval" as const,
+      title: "Run npm test?",
+      chatId: "chat-1",
+      href: "/chats/chat-1?focus=req-1",
+      since: "2026-01-01T00:00:00.000Z",
+      owner: {},
+      options: [
+        { optionId: "always", name: "Always allow", kind: "allow_always" },
+        { optionId: "yes", name: "Allow", kind: "allow_once" },
+        { optionId: "no", name: "Reject", kind: "reject_once" },
+      ],
+    };
+    assert.deepEqual(
+      (({ req, allow, reject, chat }) => ({ req, allow, reject, chat }))(contentOf(item, ws)),
+      { req: "req-1", allow: "yes", reject: "no", chat: "chat-1" },
+    );
+    // Only "always" to allow with, or no way to reject: nothing to answer from afar — the notification opens the chat.
+    const onlyAlways = contentOf({ ...item, options: [item.options[0], item.options[2]] }, ws);
+    assert.equal(onlyAlways.req, undefined);
+    assert.equal(contentOf({ ...item, options: [item.options[1]] }, ws).req, undefined);
+    // A question or a failure is not answered with a choice.
+    assert.equal(contentOf({ ...item, kind: "question" as const }, ws).req, undefined);
+    // Small enough for the relay, which takes 3000 characters sealed.
+    assert.ok(sealPushLength(contentOf(item, ws)) < 3000);
   });
 });

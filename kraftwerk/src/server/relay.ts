@@ -166,6 +166,14 @@ const DROP_REQUEST = new Set([
   "host", "connection", "keep-alive", "upgrade", "te", "trailer", "transfer-encoding", "proxy-authorization",
   "cookie", "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "content-length", "accept-encoding",
 ]);
+/**
+ * A client that unpacks an answer itself (the phone's app) asks for it packed with this header: gzip or br.
+ * `accept-encoding` itself stays dropped — a browser's page through the tunnel gets a Response made by hand,
+ * which unpacks nothing. A chat or a list of chats is a third to a sixth of its size packed, and through the
+ * relay every byte is carried twice over (base64, then sealed).
+ */
+const PACKED_HEADER = "x-relay-accept-encoding";
+const PACKINGS = /^(gzip|br)(\s*,\s*(gzip|br))*$/;
 /** Headers the client's Response cannot use or must not see. */
 const DROP_RESPONSE = new Set(["connection", "keep-alive", "transfer-encoding", "set-cookie", "content-length"]);
 const CHUNK = 192 * 1024;
@@ -243,6 +251,9 @@ export async function startRelay(opts: RelayOptions): Promise<RelayLink> {
     // x-kraftwerk-* are the daemon's own marks (relay, member session): never the client's to set.
     for (const [k, v] of Object.entries(req.headers ?? {})) if (!DROP_REQUEST.has(k.toLowerCase()) && !k.toLowerCase().startsWith("x-kraftwerk-")) headers[k.toLowerCase()] = String(v);
     if (conn.member) headers[MEMBER_HEADER] = conn.member;
+    const packed = (headers[PACKED_HEADER] ?? "").trim().toLowerCase();
+    delete headers[PACKED_HEADER];
+    if (PACKINGS.test(packed)) headers["accept-encoding"] = packed;
     const clientHost = typeof req.headers?.host === "string" && /^[A-Za-z0-9.:[\]-]+$/.test(req.headers.host) ? req.headers.host : "relay.invalid";
     // Marked as forwarded: trust.ts never takes a forwarded request for this machine, whatever its peer address.
     Object.assign(headers, { host: `127.0.0.1:${opts.port}`, "x-forwarded-for": "relay", "x-forwarded-host": clientHost, "x-forwarded-proto": "https", "x-kraftwerk-relay": "1" });

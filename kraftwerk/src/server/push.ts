@@ -32,6 +32,13 @@ export interface PushContent {
   ws: string;
   chat?: string;
   kind: AttentionItem["kind"];
+  /**
+   * An approval that can be answered from the notification itself: the request and the two choices
+   * a notification offers — once, never "always". The phone answers with chats.permission.
+   */
+  req?: string;
+  allow?: string;
+  reject?: string;
 }
 
 export interface PushMessage {
@@ -64,7 +71,17 @@ export function contentOf(item: AttentionItem, workspace: { slug: string; name: 
     ws: workspace.slug,
     ...(item.chatId ? { chat: item.chatId } : {}),
     kind: item.kind,
+    ...answerable(item),
   };
+}
+
+/** The request and its "allow once" and "reject once" choices, when an approval has both and a chat to answer in. */
+function answerable(item: AttentionItem): Pick<PushContent, "req" | "allow" | "reject"> {
+  if (item.kind !== "approval" || !item.chatId) return {};
+  const pick = (kind: string): string | undefined =>
+    (item.options?.find((o) => o.kind === `${kind}_once`) ?? item.options?.find((o) => o.kind?.startsWith(kind) && !o.kind.endsWith("_always")))?.optionId;
+  const [allow, reject] = [pick("allow"), pick("reject")];
+  return allow && reject ? { req: item.id, allow, reject } : {};
 }
 
 export interface PushWatcher {

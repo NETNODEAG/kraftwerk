@@ -159,6 +159,17 @@ describe("relay: a device reaches the daemon from anywhere", { timeout: 60_000 }
     const protocol = await tunnel.fetch("/api/protocol", { headers: { "accept-encoding": "br" } });
     assert.equal(protocol.headers.get("content-encoding"), null);
     assert.ok(((await protocol.json()) as { routes: unknown[] }).routes.length > 200);
+    // A client that unpacks itself (the phone's app) asks with a header of its own, and gets the answer packed.
+    const { gunzipSync } = await import("node:zlib");
+    const packed = await tunnel.fetch("/api/protocol", { headers: { "x-relay-accept-encoding": "gzip" } });
+    assert.equal(packed.headers.get("content-encoding"), "gzip");
+    const bytes = Buffer.from(await packed.arrayBuffer());
+    const plain = gunzipSync(bytes);
+    assert.ok(bytes.length < plain.length / 3, `packed ${bytes.length} of ${plain.length} bytes`);
+    assert.ok((JSON.parse(plain.toString("utf8")) as { routes: unknown[] }).routes.length > 200);
+    // Anything but gzip or br is no ask.
+    const odd = await tunnel.fetch("/api/protocol", { headers: { "x-relay-accept-encoding": "deflate, *" } });
+    assert.equal(odd.headers.get("content-encoding"), null);
     token_ = token;
   });
 
