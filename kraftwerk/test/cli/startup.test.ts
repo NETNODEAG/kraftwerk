@@ -57,7 +57,7 @@ describe("kraftwerk: what a command loads", () => {
     const names = [...r.stdout.slice(r.stdout.indexOf("Commands:")).matchAll(/^  ([a-z|]+)/gm)].map((m) => m[1]);
     assert.deepEqual(names, [
       "list", "run", "init", "doctor", "runs", "knowledge", "routines", "workspaces", "projects", "boards", "tasks", "presentations|decks",
-      "contacts", "places", "events", "ref", "repos", "vibeables", "trash", "temp", "devices", "daemon", "remote", "journal", "whoami",
+      "contacts", "places", "events", "ref", "repos", "vibeables", "trash", "chats", "temp", "devices", "daemon", "remote", "journal", "whoami",
       "cloud", "login", "logout", "invite", "join", "ui", "runner", "create", "validate", "help",
     ]);
   });
