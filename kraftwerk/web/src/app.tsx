@@ -25,7 +25,7 @@ import { TrashScreen } from "./trash";
 import { FilesScreen } from "./files";
 import { UiGallery } from "./ui-gallery";
 import { SignalLab } from "./signal-lab";
-import { Pulse } from "./pulse";
+import { ExpertToggle, Pulse } from "./pulse";
 import { useTab } from "./tab";
 import { WorkspacesScreen } from "./workspaces";
 import { GitScreen } from "./git";
@@ -466,6 +466,7 @@ export function App() {
         tools={
           <>
         <SearchPalette />
+        <ExpertToggle />
         <TopbarTools path={path} />
         <ModeChip />
         <IconButton icon="settings" label="settings" href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />

@@ -70,17 +70,22 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await page.setViewportSize({ width: 1728, height: 900 });
     await page.goto("/#/");
 
-    // Nothing at work: the panel says so, and holds the expert switch, which is no longer in the bar.
-    await expect(page.locator(".expert-toggle")).toHaveCount(0);
-    await more.click();
-    const panel = page.locator(".pulse-panel");
-    await expect(panel).toContainText("All quiet");
-    const expert = panel.locator(".expert-toggle");
+    // The expert switch sits in the bar beside the search, just the track; hovering it says what it does.
+    const expert = page.locator(".topbar .expert-toggle");
     const was = await expert.getAttribute("aria-pressed");
+    await expert.hover();
+    await expect(page.getByRole("tooltip")).toContainText("Expert mode");
     await expert.click();
     await expect(expert).toHaveAttribute("aria-pressed", was === "true" ? "false" : "true");
     await expert.click();
     await expect(expert).toHaveAttribute("aria-pressed", was!);
+    expect(await off()).toBeLessThanOrEqual(2);
+
+    // Nothing at work: the panel says so; the expert switch is no longer in it.
+    await more.click();
+    const panel = page.locator(".pulse-panel");
+    await expect(panel).toContainText("All quiet");
+    await expect(panel.locator(".expert-toggle")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
 

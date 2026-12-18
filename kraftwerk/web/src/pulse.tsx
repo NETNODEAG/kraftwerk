@@ -4,7 +4,7 @@ import { useAttention } from "./attention";
 import { chatHref } from "./dashboard";
 import { Link, setExpertMode, useExpertMode } from "./shared";
 import { Signal, type SignalState } from "./signal";
-import { cn, Eyebrow, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
+import { Eyebrow, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
 
 /** How long the K says that something new waits for you, or that something ended. */
 const ASKED_MS = 2600;
@@ -101,7 +101,7 @@ export function Pulse({ menu }: { /** In the panel, under what is at work: the w
       className="max-h-[calc(100dvh-80px)] w-[380px] max-w-[94vw] overflow-y-auto"
       trigger={({ open, toggle }) => (
         // pulse-more: the tests open the panel by it.
-        <IconButton size="sm" icon="expand_more" label="what is at work, the workspaces, and expert mode" title={n ? `${n} at work — show what` : "what is at work, the other workspaces, and expert mode"} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
+        <IconButton size="sm" icon="expand_more" label="what is at work, and the workspaces" title={n ? `${n} at work — show what` : "what is at work, and the other workspaces"} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
       )}
     >
       {(close) => (
@@ -131,9 +131,6 @@ export function Pulse({ menu }: { /** In the panel, under what is at work: the w
             />
           ))}
           {menu?.(close)}
-          <div className="mt-1 border-t border-line pt-1">
-            <ExpertToggle />
-          </div>
         </div>
       )}
     </Popover>
@@ -142,27 +139,38 @@ export function Pulse({ menu }: { /** In the panel, under what is at work: the w
 }
 
 /**
- * Expert mode switch: on = the full view, off = radically simplified UI
- * (tool activity collapses to "working…", harness/paths hidden). It lives
- * under the K, not in the bar: it is set once in a while, and its width
- * there kept the workspace's name out of the middle.
+ * Expert mode switch, in the top bar beside the search: just the track, so it
+ * does not push the workspace's name out of the middle; what it does is
+ * explained on hover (and on keyboard focus). On = the full view, off = the
+ * radically simplified UI (tool activity collapses to "working…", harness and
+ * paths hidden).
  */
-function ExpertToggle() {
+export function ExpertToggle() {
   const on = useExpertMode();
   return (
-    <button
-      type="button"
-      // expert-toggle: the tests flip the mode by it.
-      className="expert-toggle flex w-full cursor-pointer items-center gap-2.5 rounded-control border-0 bg-transparent px-2.5 py-1.5 text-left font-[inherit] hover:bg-surface-2"
-      title={on ? "Expert mode on — full detail" : "Expert mode off — simplified view"}
-      aria-pressed={on}
-      onClick={() => setExpertMode(!on)}
-    >
-      <span className="grid min-w-0 flex-1">
-        <span className="text-sm font-semibold text-fg">Expert mode</span>
-        <span className={cn("text-xs text-fg-2")}>{on ? "on: every tool call, path and setting" : "off: the simplified view"}</span>
+    <span className="group/expert relative inline-flex flex-none">
+      <button
+        type="button"
+        // expert-toggle: the tests flip the mode by it.
+        className="expert-toggle grid cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 outline-offset-2"
+        aria-label="Expert mode"
+        aria-describedby="expert-toggle-tip"
+        aria-pressed={on}
+        onClick={() => setExpertMode(!on)}
+      >
+        <SwitchTrack checked={on} />
+      </button>
+      <span
+        id="expert-toggle-tip"
+        role="tooltip"
+        className="pointer-events-none invisible absolute right-0 top-[calc(100%+10px)] z-50 w-[260px] rounded-card border border-line bg-surface px-3 py-2.5 opacity-0 shadow-pop transition-opacity delay-0 group-hover/expert:visible group-hover/expert:opacity-100 group-hover/expert:delay-300 group-has-[:focus-visible]/expert:visible group-has-[:focus-visible]/expert:opacity-100"
+      >
+        <span className="block text-sm font-semibold text-fg">Expert mode · {on ? "on" : "off"}</span>
+        <span className="mt-1 block text-xs text-fg-2">
+          {on ? "You see everything: every tool call, file path and setting." : "The simplified view: agents just show that they are working, without the machinery."}
+        </span>
+        <span className="mt-1.5 block text-xs text-fg-2">Click to turn it {on ? "off" : "on"}.</span>
       </span>
-      <SwitchTrack checked={on} />
-    </button>
+    </span>
   );
 }
