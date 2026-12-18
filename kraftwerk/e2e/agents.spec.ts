@@ -45,7 +45,9 @@ test.describe("old channel links", () => {
     writeFileSync(path.join(dir, "agent.yml"), "name: Crew\nemoji: 🧭\nharness: claude\n");
     await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
     await page.goto(`/#/channels/${SLUG}`);
-    await expect(page.locator(".place-name")).toHaveText(/Home/);
+    // Home: the space's own place, nothing open (its header carries the workspace's name, so the name is not the check).
+    await expect(page.locator(".place-home")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".place-name")).not.toHaveText(/Crew/);
     await expect(page.getByRole("heading", { name: "Crew" })).toHaveCount(0);
     await expect(navButton(page, "agents")).not.toHaveAttribute("aria-current", "page");
   });
