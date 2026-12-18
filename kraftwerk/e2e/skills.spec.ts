@@ -31,7 +31,7 @@ test.describe("skills landing", () => {
     const run = page.getByRole("region", { name: "use this skill" });
     await expect(run.locator("code")).toHaveText(`/${NAME}`);
     // Ralv by default; an agent can be picked instead.
-    await expect(run.getByLabel("chat with")).toHaveValue("");
+    await expect(run.getByRole("button", { name: "chat with" })).toContainText("Ralv");
     await run.getByLabel("what to do with the skill").fill("tidy this up");
     await run.getByRole("button", { name: "send to a new chat" }).click();
     // The chat opens in front; the skill stays open as the tab beside it, and the list stays filtered.
@@ -59,9 +59,10 @@ test.describe("skills landing", () => {
       const field = run.getByLabel("what to do with the skill");
       await field.fill("look at this @card");
       await run.locator(".card-menu").getByRole("option", { name: /Card Probe/ }).click();
-      await expect(run.getByLabel("chat with")).toHaveValue("card-probe");
+      await expect(run.getByRole("button", { name: "chat with" })).toContainText("Card Probe");
       await expect(field).toHaveValue("look at this ");
-      await run.getByLabel("chat with").selectOption("");
+      await run.getByRole("button", { name: "chat with" }).click();
+      await page.getByRole("menuitemradio", { name: /Ralv \(default\)/ }).click();
       await run.getByRole("button", { name: "send to a new chat" }).click();
       // The page stays; the chat is at full width's chat panel beside the skill, which "chat" in the bar hides.
       const aside = page.getByRole("region", { name: "agent chat" });
