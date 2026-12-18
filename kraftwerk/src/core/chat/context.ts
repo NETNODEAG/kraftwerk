@@ -429,7 +429,10 @@ async function baseScopeContext(scope: ChatScope, agent: ChatAgentId): Promise<s
 const RENDERING_BLOCK =
   `## Chat rendering\n` +
   `Your replies render as markdown in the inspector chat: headings, lists, tables, code blocks, ` +
-  `links and images all work. Files inside a workflow run's output folder are served by the ` +
+  `links and images all work. To show a picture or a file you made — a screenshot, a chart, an export — run ` +
+  `\`npx kraftwerk chats show <file> --alt "<what it shows>"\`: it copies the file into this chat and prints the ` +
+  `markdown line to put in your reply (![…](/api/chats/<id>/attachments/…)). Never write a file path or a URL you ` +
+  `made up as a picture: neither shows. Files inside a workflow run's output folder are served by the ` +
   `inspector itself at /api/runs/<run-id>/file?name=<relative-path>&raw=1 — embed an image inline ` +
   `with ![alt](/api/runs/<run-id>/file?name=picture.png&raw=1), or link any artifact the same way. ` +
   `Prefer these relative /api/... URLs over file paths when showing results: they render directly ` +

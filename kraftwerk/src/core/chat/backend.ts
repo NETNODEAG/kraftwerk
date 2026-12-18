@@ -52,6 +52,8 @@ export interface BackendTuning {
   addDirs?: string[];
   /** The session's scratch folder (core/temp.ts): handed to the process as TMPDIR and KRAFTWERK_TEMP. */
   temp?: string;
+  /** The chat this seat talks in, handed to the process as KRAFTWERK_CHAT: `kraftwerk chats show` puts a picture into it. */
+  chat?: string;
   /** The agent this seat is (its slug), handed to the process as KRAFTWERK_AGENT, with KRAFTWERK_ACTOR = <slug>/<harness>; absent for a project assistant or Ralv. */
   agent?: string;
   /**
@@ -72,8 +74,10 @@ export interface BackendTuning {
  * context already tells it to write with — and has no KRAFTWERK_AGENT, so
  * `tasks pick` still asks who picks.
  */
-export const identityEnv = (harness: string, tuning: BackendTuning): Record<string, string> =>
-  tuning.agent ? { KRAFTWERK_AGENT: tuning.agent, KRAFTWERK_ACTOR: `${tuning.agent}/${harness}` } : { KRAFTWERK_ACTOR: `kraftwerk-chat/${harness}` };
+export const identityEnv = (harness: string, tuning: BackendTuning): Record<string, string> => ({
+  ...(tuning.agent ? { KRAFTWERK_AGENT: tuning.agent, KRAFTWERK_ACTOR: `${tuning.agent}/${harness}` } : { KRAFTWERK_ACTOR: `kraftwerk-chat/${harness}` }),
+  ...(tuning.chat ? { KRAFTWERK_CHAT: tuning.chat } : {}),
+});
 
 /**
  * How a turn ended. `failure` is the typed session failure the agent

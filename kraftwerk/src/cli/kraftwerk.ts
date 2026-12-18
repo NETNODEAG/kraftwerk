@@ -509,6 +509,7 @@ const SECTIONS: Array<{ names: string[]; add(program: Command): void | Promise<v
   { names: ["repos"], add: async (p) => (await import("./repos.js")).registerRepoCommands(p) },
   { names: ["vibeables"], add: async (p) => (await import("./vibeables.js")).registerVibeableCommands(p) },
   { names: ["trash"], add: async (p) => (await import("./trash.js")).registerTrashCommands(p) },
+  { names: ["chats"], add: async (p) => (await import("./chats.js")).registerChatCommands(p) },
   { names: ["temp"], add: async (p) => (await import("./temp.js")).registerTempCommands(p) },
   { names: ["devices"], add: async (p) => (await import("./devices.js")).registerDevicesCommands(p) },
   { names: ["daemon"], add: async (p) => (await import("./daemon.js")).registerDaemonCommand(p) },

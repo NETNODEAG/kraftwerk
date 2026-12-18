@@ -55,6 +55,7 @@ async function backendTuning(meta: ChatMeta): Promise<BackendTuning> {
   }
   // The agent gets the chat's scratch folder as its temp dir (core/temp.ts), so nothing temporary lands in files/ or /tmp.
   tuning.temp = (await sessionTemp(meta.id)).abs;
+  tuning.chat = meta.id;
   return tuning;
 }
 
