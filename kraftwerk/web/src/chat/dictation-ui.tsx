@@ -1,7 +1,10 @@
-/** The dictation's button and its strip above the field (see dictation.ts). */
-import { useRef } from "react";
-import { Icon } from "../shared";
-import { cn } from "../ui";
+/**
+ * Dictation in a message box (see dictation.ts). Idle, a microphone beside the paperclip. While it listens
+ * the box itself is the recorder: the text shows the words heard so far, greyed, where they will go, and
+ * the bottom row is ✕, the level, the time and Insert. Nothing in it is coloured: it is part of the box.
+ */
+import { useEffect, useRef, useState } from "react";
+import { Button, cn, IconButton } from "../ui";
 import { inDesktopApp, useDictation, type DictationView } from "./dictation";
 
 const clock = (ms: number) => {
@@ -9,87 +12,95 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** Level bars: five bars that rise with the input. */
-function Level({ level }: { level: number }) {
+/** How many bars the level line keeps: about the last nine seconds; a narrow box shows the newest. */
+const BARS = 90;
+
+/** The level of the last seconds as a line of bars that moves left. */
+function LevelLine({ view }: { view: DictationView }) {
+  const [bars, setBars] = useState<number[]>(() => Array(BARS).fill(0));
+  useEffect(() => {
+    if (view.phase === "listening") setBars((b) => [...b.slice(1), view.level]);
+  }, [view.elapsed]);
   return (
-    <span className="inline-flex h-4 flex-none items-center gap-[2px]" aria-hidden="true">
-      {[0.35, 0.7, 1, 0.7, 0.35].map((w, i) => (
-        <span key={i} className="w-[3px] rounded-full bg-accent transition-[height] duration-100" style={{ height: `${Math.max(3, Math.round(16 * Math.min(1, level * w * 1.6)))}px` }} />
+    <span className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden" aria-hidden="true">
+      {bars.map((l, i) => (
+        <span key={i} className="w-[3px] flex-none rounded-full bg-fg-2/70" style={{ height: `${Math.max(3, Math.round(22 * Math.min(1, l)))}px` }} />
       ))}
     </span>
   );
 }
 
-/** What the dictation hears, above the field: level, live words, time, ✕. */
-export function DictationStrip({ view, onCancel }: { view: DictationView; onCancel: () => void }) {
-  if (view.phase === "idle") return null;
+/** The box's bottom row while dictating: ✕, the level, the time, Insert. */
+function Recorder({ view, onCancel, onInsert }: { view: DictationView; onCancel: () => void; onInsert: () => void }) {
   const listening = view.phase === "listening";
   return (
-    <div className="dictation-strip flex basis-full items-center gap-2 px-1 pb-1.5 text-sm" role="status" aria-live="polite">
-      {listening ? <Level level={view.level} /> : <Icon name="progress_activity" className="ms-sm animate-spin text-fg-2" />}
-      <span className={cn("min-w-0 flex-1 truncate [direction:rtl] text-left", view.words ? "text-fg" : "text-fg-2 italic")} title={view.words}>
-        {/* rtl keeps the newest words in view; the bdi keeps the sentence itself left to right */}
-        <bdi>
-          {view.phase === "starting"
-            ? "Opening the microphone…"
-            : view.phase === "finishing"
-              ? "Writing it down…"
-              : view.warning || view.words || "Listening… speak now"}
-        </bdi>
-      </span>
-      {listening && <span className="flex-none font-mono text-2xs text-fg-2 tabular-nums">{clock(view.elapsed)}</span>}
-      {view.phase !== "finishing" && (
-        <button
-          type="button"
-          className="inline-flex flex-none cursor-pointer rounded-full border-0 bg-transparent p-0.5 text-fg-2 hover:bg-surface-2 hover:text-fg"
-          title="throw the dictation away"
-          aria-label="discard dictation"
-          onClick={onCancel}
-        >
-          <Icon name="close" className="ms-sm" />
-        </button>
+    <div className="dictation-recorder flex min-w-0 flex-1 items-center gap-2" role="group" aria-label="dictation">
+      <IconButton icon="close" label="discard dictation" className="size-8 rounded-full [&_.ms]:text-[19px]" disabled={view.phase === "finishing"} onClick={onCancel} />
+      {listening ? (
+        <LevelLine view={view} />
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-sm text-fg-2" role="status">
+          {view.phase === "starting" ? "Opening the microphone…" : "Writing it down…"}
+        </span>
       )}
+      {listening && <span className="flex-none font-mono text-xs text-fg-2 tabular-nums">{clock(view.elapsed)}</span>}
+      <Button
+        size="sm"
+        icon="check"
+        busy={view.phase === "finishing"}
+        disabled={!listening}
+        className="flex-none rounded-full"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onInsert}
+        aria-label="stop dictating and insert the text"
+        title="stop and insert the text where the cursor was (it is not sent)"
+      >
+        Insert
+      </Button>
     </div>
   );
 }
 
-/** The microphone button: start, and while it listens, insert. */
-export function MicButton({ view, onStart, onStop }: { view: DictationView; onStart: () => void; onStop: () => void }) {
-  const on = view.phase === "listening";
-  const busy = view.phase === "starting" || view.phase === "finishing";
+/**
+ * The text while dictating, in the field's place: what is there, and the words heard so far (greyed) where
+ * the caret was. `className` is the field's, so nothing moves.
+ */
+function Preview({ value, caret, view, className }: { value: string; caret: [number, number]; view: DictationView; className: string }) {
+  const [a, b] = [Math.min(caret[0], value.length), Math.min(caret[1], value.length)];
+  const heard = view.warning || view.words || (view.phase === "listening" ? "Listening… speak now" : "");
   return (
-    <button
-      type="button"
-      className={cn(
-        "inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 p-0 transition-colors disabled:cursor-default disabled:opacity-45",
-        on ? "bg-bad text-white hover:brightness-110" : "bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
+    <div className={cn(className, "whitespace-pre-wrap break-words")} role="status" aria-live="polite" aria-label="dictated text">
+      {value.slice(0, a)}
+      {heard && (
+        <span className={cn("text-fg-2", !view.words && "italic")}>
+          {value.slice(0, a) && !/\s$/.test(value.slice(0, a)) ? " " : ""}
+          {heard}
+          {value.slice(b) && !/^\s/.test(value.slice(b)) ? " " : ""}
+        </span>
       )}
-      disabled={busy}
-      onMouseDown={(e) => e.preventDefault() /* keep the caret where it is: the text goes there */}
-      onClick={on ? onStop : onStart}
-      aria-label={on ? "stop dictating and insert the text" : "dictate"}
-      aria-pressed={on}
-      title={on ? "stop and insert the text (it is not sent)" : "dictate: speak, the text is written into the message (transcribed in this workspace, the audio goes nowhere else)"}
-    >
-      <Icon name={on ? "check" : "mic"} className="text-[19px]" />
-    </button>
+      {value.slice(b)}
+    </div>
   );
 }
 
 /**
- * Dictation for a text field: the button, the strip, and the text inserted where the caret was when it
- * started (with a space between it and the words around it). Nothing in the desktop app, which dictates itself.
+ * Dictation for a text field: the microphone button, the recorder row and the preview that stand in for the
+ * field's bottom row and text while it runs, and the text inserted where the caret was when it started.
+ * Nothing in the desktop app, which dictates itself (⌘⇧D).
  */
 export function useFieldDictation({
   field,
   value,
   setValue,
   onProblem,
+  buttonClassName = "size-8 rounded-full [&_.ms]:text-[19px]",
 }: {
   field: React.RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
   value: string;
   setValue: (v: string) => void;
   onProblem: (message: string) => void;
+  /** The button's size, to match the paperclip beside it. */
+  buttonClassName?: string;
 }) {
   const caret = useRef<[number, number]>([0, 0]);
   const latest = useRef(value);
@@ -111,16 +122,30 @@ export function useFieldDictation({
     });
   }, onProblem);
   const available = !inDesktopApp();
+  const active = available && view.phase !== "idle";
   const begin = () => {
     onProblem(""); // the last dictation's message goes with the next one
     const el = field.current;
-    caret.current = el ? [el.selectionStart ?? latest.current.length, el.selectionEnd ?? latest.current.length] : [latest.current.length, latest.current.length];
+    const end = latest.current.length;
+    caret.current = el ? [el.selectionStart ?? end, el.selectionEnd ?? end] : [end, end];
     void start();
   };
   return {
     available,
-    active: view.phase !== "idle",
-    strip: available ? <DictationStrip view={view} onCancel={() => void stop(true)} /> : null,
-    button: available ? <MicButton view={view} onStart={begin} onStop={() => void stop(false)} /> : null,
+    /** While true, show `preview` in the field's place and `recorder` in place of the bottom row. */
+    active,
+    button: available ? (
+      <IconButton
+        icon="mic"
+        label="dictate"
+        title="dictate: speak, and the text is written into the message (transcribed in this workspace; the audio goes nowhere else)"
+        className={buttonClassName}
+        onMouseDown={(e) => e.preventDefault() /* keep the caret where it is: the text goes there */}
+        onClick={begin}
+      />
+    ) : null,
+    recorder: active ? <Recorder view={view} onCancel={() => void stop(true)} onInsert={() => void stop(false)} /> : null,
+    preview: (className: string) => (active ? <Preview value={value} caret={caret.current} view={view} className={className} /> : null),
   };
 }
+

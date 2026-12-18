@@ -255,7 +255,6 @@ export function Composer({
           <Notice tone="bad">{problem}</Notice>
         </div>
       )}
-      {dictation.strip}
       <div
         className={cn(
           // A chat window like a skill's or a workflow's: the text on top, under it what it runs on and the buttons.
@@ -264,10 +263,11 @@ export function Composer({
           dragging ? "border-dashed border-accent" : "border-line"
         )}
       >
+        {dictation.preview(FIELD_TEXT)}
         <textarea
           ref={taRef}
           value={text}
-          className="max-h-[40vh] min-h-[44px] w-full min-w-0 flex-none resize-none overflow-y-auto rounded-none border-0 bg-transparent px-1.5 py-2 font-sans text-md leading-[1.5] text-fg shadow-none outline-none [field-sizing:content] placeholder:text-fg-2"
+          className={cn(FIELD_TEXT, "resize-none rounded-none border-0 bg-transparent shadow-none outline-none [field-sizing:content] placeholder:text-fg-2", dictation.active && "hidden")}
           placeholder={locked ? `${name} is working…` : steering ? `Add to what ${name} is doing…` : `Message ${name}…`}
           title={`Enter to send · Shift+Enter for a newline · / for skills · drop or paste files${account ? `\nruns as ${account}` : ""}`}
           rows={Math.min(6, Math.max(1, text.split("\n").length))}
@@ -313,6 +313,7 @@ export function Composer({
             }
           }}
         />
+        {dictation.recorder ?? (
         <div className="flex min-w-0 items-end gap-0.5">
         <div className="composer-details flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 self-center">{footer}</div>
         {busy && (
@@ -345,9 +346,13 @@ export function Composer({
           </button>
         )}
         </div>
+        )}
       </div>
     </div>
   );
 }
+
+/** The message text, in the field and in the dictation's preview alike. */
+const FIELD_TEXT = "max-h-[40vh] min-h-[44px] w-full min-w-0 flex-none overflow-y-auto px-1.5 py-2 font-sans text-md leading-[1.5] text-fg";
 
 const FILE_CHIP = "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-2xs text-fg-2";

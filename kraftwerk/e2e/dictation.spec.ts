@@ -35,11 +35,11 @@ test.describe("dictation", () => {
     await field.evaluate((el: HTMLTextAreaElement) => (el.selectionStart = el.selectionEnd = "Hallo Team.".length));
 
     await page.getByRole("button", { name: "dictate" }).click();
-    const strip = page.getByRole("status").filter({ hasText: /./ });
+    const strip = page.getByRole("status", { name: "dictated text" });
     await expect(strip).toContainText(/Listening|Notiz|Projekt|Max|schreib/i, { timeout: 30_000 });
     // live words while it listens, and the clock running
     await expect(strip).toContainText(/notiz|projekt|schreib|website|webseite/i, { timeout: 30_000 });
-    await expect(strip).toContainText(/0:0[2-9]|0:[1-5]\d/);
+    await expect(page.getByRole("group", { name: "dictation" })).toContainText(/0:0[2-9]|0:[1-5]\d/);
 
     await page.getByRole("button", { name: "stop dictating and insert the text" }).click();
     await expect(field).toHaveValue(/^Hallo Team\. .*(notiz|projekt).* Danke!$/is, { timeout: 60_000 });

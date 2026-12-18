@@ -93,7 +93,7 @@ export function ChatCard({
   const [dismissed, setDismissed] = useState(false);
   // The microphone, as in the composer: the text goes where the caret was, not sent.
   const [heard, setHeard] = useState<string | null>(null);
-  const dictation = useFieldDictation({ field: own, value, setValue: onChange, onProblem: setHeard });
+  const dictation = useFieldDictation({ field: own, value, setValue: onChange, onProblem: setHeard, buttonClassName: "size-8 rounded-full" });
   const agents = useApi("agents.list", skills || onWho ? {} : null, { interval: 30_000 });
   const roster = (agents?.agents ?? []).filter((a) => !a.archived);
   const all = useSkills(!!skills);
@@ -160,6 +160,8 @@ export function ChatCard({
           {noInput !== undefined ? (
             <span className="min-h-[48px] flex-1 text-base text-fg-2">{noInput}</span>
           ) : (
+            <>
+            {dictation.preview(cn(FIELD, minRows === 1 ? "min-h-[28px]" : "min-h-[48px]"))}
             <textarea
               ref={(el) => {
                 own.current = el;
@@ -172,7 +174,7 @@ export function ChatCard({
               aria-label={inputLabel}
               placeholder={placeholder}
               title={[skills && "/ for skills", onWho && "@ picks an agent", attach && "drop or paste files", "Enter sends · Shift+Enter for a newline"].filter(Boolean).join(" · ")}
-              className={cn(FIELD, minRows === 1 ? "min-h-[28px]" : "min-h-[48px]")}
+              className={cn(FIELD, minRows === 1 ? "min-h-[28px]" : "min-h-[48px]", dictation.active && "hidden")}
               onChange={(e) => {
                 onChange(e.target.value);
                 setSel(0);
@@ -202,9 +204,9 @@ export function ChatCard({
                 }
               }}
             />
+            </>
           )}
         </div>
-        {noInput === undefined && dictation.strip && <div className="flex px-3">{dictation.strip}</div>}
         {files.length > 0 && (
           <div className="flex flex-wrap gap-1.5 px-4 pb-1.5">
             {files.map((f, i) => (
@@ -224,6 +226,9 @@ export function ChatCard({
           </div>
         )}
         {children}
+        {dictation.recorder ? (
+          <div className="flex items-center px-2.5 pb-2.5">{dictation.recorder}</div>
+        ) : (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5">
           {controls}
           <span className="flex-1" />
@@ -256,6 +261,7 @@ export function ChatCard({
             <Icon name={busy ? "progress_activity" : sendIcon} className="ms-sm" />
           </button>
         </div>
+        )}
         {matches.length > 0 && (
           <div className="card-menu absolute inset-x-0 top-full z-20 mt-1.5 flex max-h-[40vh] flex-col overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-pop" role="listbox">
             {matches.map((m, i) => (
