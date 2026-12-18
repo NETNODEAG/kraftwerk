@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { navButton, showOnly } from "./nav.js";
+import { navButton, showOnly, workflows } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -108,6 +108,35 @@ test.describe("workflows screen", () => {
     await expect(list).not.toContainText("boom");
   });
 
+  test("Workflows is a button of the sidebar like Projects and Agents: every workflow in the main content, one opens beside the list, its runs marked", async ({ page }) => {
+    await page.goto("/#/");
+    const view = await workflows(page);
+    await expect(page).toHaveURL(/#\/\?view=workflows$/);
+    await expect(navButton(page, "workflows")).toHaveAttribute("aria-current", "page");
+    await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
+    const triage = view.locator("[data-workflow='triage']");
+    await expect(triage).toContainText("checks, drafts, publishes");
+    await expect(triage).toContainText("3 runs");
+
+    // A click opens it beside the list, still under Workflows; its runs are marked, and the line above the list narrows to them.
+    await triage.click();
+    await expect(page).toHaveURL(/#\/\?open=workflows%3Atriage$/);
+    await expect(navButton(page, "workflows")).toHaveAttribute("aria-current", "page");
+    // Entering it is to run it: the request has the cursor.
+    await expect(page.getByRole("textbox", { name: "request" })).toBeFocused();
+    const list = page.getByRole("region", { name: "Contents" });
+    const ctx = list.locator(".list-context");
+    await expect(ctx).toContainText("triage");
+    await expect(list.locator("[data-context] .artifact-row[data-artifact='runs']").first()).toBeVisible();
+    await ctx.click();
+    await expect(ctx).toHaveAttribute("aria-pressed", "true");
+    // Narrowed: the workflow and every run of it, none folded away, nothing else.
+    await expect(list.locator(".artifact-row[data-artifact='runs']")).toHaveCount(3);
+    await expect(list.locator(".artifact-row:not([data-key^='runs:']):not([data-key='workflows:triage'])")).toHaveCount(0);
+    await ctx.click();
+    await expect(ctx).toHaveAttribute("aria-pressed", "false");
+  });
+
   test("a run has a timeline and a flow view; a click on a flow node shows that phase", async ({ page }) => {
     // The failed triage run: check passed, draft failed, publish never started.
     await page.goto("/#/runs/2025-12-30-1100-00-triage");
@@ -152,13 +181,11 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".settings-nav")).toHaveCount(0);
 
     // Expert mode only changes what a chat shows: still no navigation in the top bar.
-    // The switch is in the panel beside the K (web/src/pulse.tsx).
-    await topbar.locator(".pulse-more").click();
-    await page.locator(".expert-toggle").click();
+    // The switch is in the bar beside the search (web/src/pulse.tsx).
+    await topbar.locator(".expert-toggle").click();
     await expect(topbar.locator("a", { hasText: "workflows" })).toHaveCount(0);
     await expect(topbar.getByRole("link", { name: "trash" })).toBeVisible();
-    await page.locator(".expert-toggle").click();
-    await page.keyboard.press("Escape");
+    await topbar.locator(".expert-toggle").click();
 
     // Settings carries the second navigation: the base settings, then every overview.
     await topbar.getByRole("link", { name: "settings" }).click();

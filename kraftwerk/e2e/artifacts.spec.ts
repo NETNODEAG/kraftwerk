@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { closeMenu, goHome, kinds, navButton, showOnly } from "./nav.js";
+import { artifacts, closeMenu, goHome, kinds, navButton, routines, showOnly } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -87,6 +87,18 @@ test.describe("artifacts", () => {
     await preview.getByRole("link", { name: "full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review$`));
     await expect(page.getByRole("navigation", { name: "Full width" })).toBeVisible();
+  });
+
+  test("Artifacts is for using what was made: a deck's row says Present and leads to present mode", async ({ page }) => {
+    await page.goto("/#/");
+    const made = await artifacts(page);
+    const deck = made.locator(`[data-artifact='presentations:${PROJECT}:quarterly-review']`).locator("xpath=..");
+    const present = deck.locator(".deck-present");
+    // Always there, not only on hover.
+    await expect(present).toBeVisible();
+    await expect(present).toHaveAttribute("href", `#/projects/${PROJECT}/presentations/quarterly-review/present`);
+    await present.click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review/present$`));
   });
 
   test("a contact shows on the right, to edit in place; close brings the workspace's context back", async ({ page }) => {
@@ -229,6 +241,8 @@ test.describe("artifacts", () => {
   test("a project lists only what is in it; picked things show beside its chat", async ({ page }) => {
     await page.goto(`/#/projects/${PROJECT}`);
     await expect(page.getByRole("heading", { level: 1, name: "Artifacts probe" })).toBeVisible();
+    // The list is the workspace's until it is narrowed to the project, by the line above it.
+    await page.locator(".list-context").click();
     const tiles = await kinds(page);
     await expect(tiles.getByRole("button", { name: "show only presentations" })).toBeVisible();
     // Skills belong to the workspace, and every session in a project can use them: the filter has them as on Home, the project's own stream has none (a trigger is a filter away).
@@ -410,6 +424,36 @@ test.describe("artifacts", () => {
       rmSync(path.join(fixture(), ROOT), { recursive: true, force: true });
       if (ignoreBefore === null) rmSync(ignore, { force: true });
       else writeFileSync(ignore, ignoreBefore);
+    }
+  });
+
+  test("Routines is a button of the sidebar like Workflows: every routine in the main content, one opens beside the list, its button stays lit", async ({ page, request }) => {
+    expect((await request.post("/api/routines", { data: { name: "Sidebar digest", schedule: "0 9 * * 1", prompt: "Summarize the week." } })).ok()).toBeTruthy();
+    try {
+      await page.goto("/#/");
+      const view = await routines(page);
+      await expect(page).toHaveURL(/#\/\?view=routines$/);
+      await expect(navButton(page, "routines")).toHaveAttribute("aria-current", "page");
+      await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
+      const row = view.locator("[data-routine='routines:_:sidebar-digest']");
+      await expect(row).toContainText("Sidebar digest");
+      await expect(row).toContainText("🎩 Ralv");
+
+      // A click opens it beside the list, still under Routines.
+      await row.click();
+      await expect(page).toHaveURL(/open=routines%3A_%3Asidebar-digest/);
+      await expect(navButton(page, "routines")).toHaveAttribute("aria-current", "page");
+      const preview = page.getByRole("complementary", { name: "Preview" });
+      await expect(preview.getByRole("heading", { level: 2, name: "Sidebar digest" })).toBeVisible();
+      const ctx = page.getByRole("region", { name: "Contents" }).locator(".list-context");
+      await expect(ctx).toContainText("Sidebar digest");
+
+      // Its + opens the form for a new one.
+      await routines(page);
+      await page.locator(".places-view[data-view='routines']").getByRole("link", { name: "new routine" }).click();
+      await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
+    } finally {
+      await request.delete("/api/routines/sidebar-digest");
     }
   });
 

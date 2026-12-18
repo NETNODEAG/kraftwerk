@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useApi } from "./api";
 import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
 import { DashboardScreen } from "./dashboard";
 import { StartPanel } from "./start";
-import { AgentsView, ProjectsView } from "./rail";
+import { AgentsView, ProjectsView, RoutinesView, WorkflowsView } from "./rail";
 import { ArtifactsView } from "./artifacts-view";
 import { bringsAlong } from "./workpane-tabs";
 import { FileBrowser } from "./files";
@@ -237,6 +237,8 @@ export function ContextPanel({ chatPath, hidden, compose }: {
           {/* Every project, every agent: asked for by the sidebar's buttons, with the room of the main content (rail.tsx). */}
           {current === PROJECTS_KEY && <ProjectsView />}
           {current === AGENTS_KEY && <AgentsView />}
+          {current === WORKFLOWS_KEY && <WorkflowsView />}
+          {current === ROUTINES_KEY && <RoutinesView />}
           {current === ARTIFACTS_KEY && <ArtifactsView />}
 
           {current === "files" && (

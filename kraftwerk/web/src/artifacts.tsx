@@ -94,7 +94,7 @@ function fmtIn(iso: string): string {
   return m < 48 * 60 ? `in ${Math.round(m / 60)}h` : `in ${Math.round(m / 1440)}d`;
 }
 /** A routine that fires within this time shows it: its tile counts down (the signal's `queued`). */
-const ROUTINE_SOON_MS = 10 * 60_000;
+export const ROUTINE_SOON_MS = 10 * 60_000;
 
 /** What the "+" of a kind says when it opens a window. */
 const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: "describe a workflow and Ralv makes it", skills: "describe a skill and Ralv makes it", runs: "run a workflow", tasks: "add a task to a board" };
@@ -492,14 +492,24 @@ export function useArtifacts(place: Place) {
  */
 export function ArtifactsList() {
   const features = useFeatures();
-  const { kind: filter, open, place, project: only, state, href: artifactsHref } = useArtifactsQuery();
+  const { kind: filter, open, place: at0, project: only, state, href: artifactsHref } = useArtifactsQuery();
+  /**
+   * The list is the workspace's wherever you are (Lukas, 2026-12-17): going to a project or an agent, or opening
+   * one of their chats, does not narrow it — the rows of the place you are in (`ctx`) are marked instead, and the
+   * line above the list narrows it to them when asked. That stays only while you are in that place. A workflow
+   * that is open (or one of its runs) is such a context too, and comes first: its runs are marked.
+   */
+  const placeCtx = at0.kind === "workspace" ? undefined : at0;
+  const placeKey = placeCtx ? `${placeCtx.kind}:${placeCtx.slug}` : "";
+  const [narrowedTo, setNarrowedTo] = useState<string>("");
+  const place: Place = placeCtx && narrowedTo === placeKey ? placeCtx : { kind: "workspace" };
   const scope = kindsOf(place);
   // The filter's kinds: every kind the place can hold.
   const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)));
   // In a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
   const at = only ? `/projects/${enc(only)}` : "";
   const newHref = (k: (typeof KINDS)[number]): string => {
-    if (k.id === "chats") return placeNewChat(place);
+    if (k.id === "chats") return placeNewChat(at0);
     if (!only) return k.newHref;
     if (k.id === "boards" || k.id === "presentations") return `${at}/${k.id}/new`;
     if (k.id === "routines") return artifactsHref({ kind: "routines", open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}` });
@@ -513,14 +523,41 @@ export function ArtifactsList() {
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<NewKind | null>(null);
   const openHere = useOpenStarted();
-  const { items, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
+  const { items: placeItems, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
+  // A thing's own address is up: the thing at full width (`wide`); a thing's page or a board is up over the workpane (`up`): its row is the one that is current, whatever waits under it.
+  const hashPath = useHashPath();
+  const wide = isFocusPath(hashPath.split("?")[0]);
+  const up = upOf(hashPath);
+  // The workflow that is open — itself, or one of its runs — or the routine (its runs are chats): the sidebar's Workflows or Routines button is lit for it too (rail.tsx).
+  const openKey = up ?? open;
+  const wf =
+    openKey?.startsWith("workflows:") || (openKey?.startsWith("routines:") && openKey !== `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)
+      ? openKey
+      : openKey?.startsWith("runs:")
+        ? all.find((i) => i.key === openKey)?.parent
+        : undefined;
+  const isRoutine = !!wf?.startsWith("routines:");
+  const ctx: { kind: "project" | "agent"; slug: string } | { kind: "workflow"; key: string } | undefined = wf ? { kind: "workflow", key: wf } : placeCtx;
+  const ctxKey = wf ?? placeKey;
+  // Leaving the context lets go of it: back in it, the list is whole again.
+  useEffect(() => setNarrowedTo((n) => (n === ctxKey ? n : "")), [ctxKey]);
+  const narrowed = !!ctx && narrowedTo === ctxKey;
+  // Narrowed to a workflow: it and its runs, every one of them (not folded into the newest).
+  const items = narrowed && wf ? placeItems.filter((i) => i.key === wf || i.parent === wf) : placeItems;
+  // The context: its rows are marked (not while the list is narrowed to it: then every row is), and the line above the list names it.
+  const agentsList = useApi("agents.list", {}, { interval: 30_000 })?.agents;
+  const ctxName = !ctx ? undefined : ctx.kind === "workflow" ? (all.find((i) => i.key === ctx.key)?.title ?? ctx.key.split(":").pop()) : ctx.kind === "project" ? (projectTitle(ctx.slug) ?? ctx.slug) : (agentsList?.find((a) => a.slug === ctx.slug)?.name ?? ctx.slug);
+  const ctxMark = !ctx ? undefined : `${ctx.kind === "workflow" ? (isRoutine ? "⏰" : "⚙️") : ctx.kind === "project" ? "📁" : "🤖"} ${ctxName}`;
+  const ctxOf = !ctx ? "" : ctx.kind === "workflow" ? (isRoutine ? "of the routine" : "of the workflow") : ctx.kind === "project" ? "in the project" : "with the agent";
+  const inCtx = (i: Item): boolean =>
+    !!ctx && !narrowed && (ctx.kind === "workflow" ? i.key === ctx.key || i.parent === ctx.key : ctx.kind === "project" ? i.project === ctx.slug : i.owner === `agent:${ctx.slug}`);
 
   const needle = q.trim().toLowerCase();
   // Unfiltered, the list shows the work, and a board among it (one click to its columns: Lukas, 2026-12-10). The
   // triggers are a filter away; a trace (`Item.parent`) that is going on keeps
   // its row; of what a trigger started the newest has the row (items are newest first) and stands for the earlier
   // ones; a thing's traces (a task's chats) are folded into the thing.
-  const folding = filter === "all" && !needle;
+  const folding = filter === "all" && !needle && !(narrowed && wf);
   const keys = new Set(items.map((i) => i.key));
   const newest = new Map<string, string>();
   for (const i of items) if (i.parent && ofTrigger(i.parent) && !newest.has(i.parent)) newest.set(i.parent, i.key);
@@ -558,12 +595,8 @@ export function ArtifactsList() {
     const what = `${n} ${n === 1 ? single(k) : many(k)} ${where}`;
     return pressed ? `Showing only the ${what} — click to show everything` : `${what} — click to show only ${n === 1 ? "it" : "them"}`;
   };
-  // A thing's own address is up: the thing at full width.
-  const hashPath = useHashPath();
-  const wide = isFocusPath(hashPath.split("?")[0]);
-  // Inside this place the filter stays; a chat that lives in another place opens there.
-  const to = (path: string, opens?: string, front?: boolean): string =>
-    samePlace(placeOf(path), place) ? artifactsHref({ kind: filter, open: opens, path, front }) : opens ? `${path}?open=${enc(opens)}${front ? "&front=chat" : ""}` : path;
+  // A chat that lives in another place opens there, and the list stays where it is, with its filter.
+  const to = (path: string, opens?: string, front?: boolean): string => artifactsHref({ kind: filter, open: opens, path, front });
   // The open chat: a thing opens beside it.
   const chatHere = state.chatId;
   const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
@@ -577,10 +610,8 @@ export function ArtifactsList() {
     if (wide && i.href && thingAt(i.href)) return i.href;
     if (chatHere) return artifactsHref({ kind: filter, open: here ? openOf(here, i.key) : i.key });
     const chat = chatOf.get(i.key);
-    return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(place) });
+    return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(at0) });
   };
-  // A thing's page or a board is up over the workpane: its row is the one that is current, whatever waits under it.
-  const up = upOf(hashPath);
   // The chat's own app is the context column's apps view, and still this row.
   const open1 = (i: Item): boolean =>
     up ? i.key === up :
@@ -719,6 +750,24 @@ export function ArtifactsList() {
         )}
       </div>
 
+      {ctx && ctxMark && (
+        // list-context: the place you are in; its rows are marked, and a press narrows the list to it (and back).
+        <button
+          type="button"
+          aria-pressed={narrowed ? "true" : "false"}
+          title={narrowed ? `Showing only what is ${ctxOf} ${ctxName} — click to show everything` : `What is ${ctxOf} ${ctxName} is marked — click to show only it`}
+          onClick={() => setNarrowedTo(narrowed ? "" : ctxKey)}
+          className={cn(
+            "list-context -mb-1.5 flex min-w-0 cursor-pointer items-center gap-1.5 self-start rounded-full border-0 py-0.5 pr-2 pl-1.5 font-[inherit] text-2xs",
+            narrowed ? "bg-accent-soft text-on-accent-soft" : "bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
+          )}
+        >
+          <span aria-hidden className="h-3 w-[3px] flex-none rounded-full bg-accent" />
+          <span className="min-w-0 truncate">{ctxMark}</span>
+          <span className="flex-none opacity-70">· {narrowed ? "show everything" : `${items.filter(inCtx).length} marked · show only`}</span>
+        </button>
+      )}
+
       <section className="flex flex-col" aria-label="everything">
         {kinds.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
@@ -756,7 +805,8 @@ export function ArtifactsList() {
           const board = byBoard && i.board && (n === 0 || visible[n - 1].board?.key !== i.board.key) ? i.board : undefined;
           const when = i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
           // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
-          const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
+          const marked = inCtx(i);
+          const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
@@ -769,7 +819,9 @@ export function ArtifactsList() {
                 </Link>
               </Eyebrow>
             )}
-            <div className="group/row relative">
+            <div className="group/row relative" data-context={marked ? "" : undefined}>
+            {/* Of the project or agent you are in. */}
+            {marked && <span aria-hidden className="pointer-events-none absolute top-1.5 bottom-1.5 -left-1.5 w-[3px] rounded-full bg-accent" />}
             <Link
               data-live={i.live}
               href={rowHref(i)}

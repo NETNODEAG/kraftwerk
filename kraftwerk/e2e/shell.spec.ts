@@ -54,6 +54,8 @@ test.describe("the shell", () => {
     await expect(context.getByRole("region", { name: "overview" })).toBeVisible();
     await expect(shell).toHaveAttribute("data-pane", "thing");
     await expect(chat).toHaveCount(0);
+    // The list is the workspace's; narrowed to the project by the line above it, it holds the project's three.
+    await list.locator(".list-context").click();
     await expect(rows).toHaveCount(3);
 
     // A thing is opened: the thing alone.
@@ -248,7 +250,7 @@ test.describe("the shell", () => {
     await expect(context).toBeHidden();
   });
 
-  test("the workspace is a place too: Home is its overview with Ralv's composer at its head, and the first of the sidebar's four buttons", async ({ page }) => {
+  test("the workspace is a place too: Home is its overview with Ralv's composer at its head, and the first of the sidebar's five buttons", async ({ page }) => {
     await page.goto("/#/");
     const list = page.getByRole("region", { name: "Contents" });
     const chat = page.getByRole("region", { name: "Conversation" });
@@ -262,8 +264,8 @@ test.describe("the shell", () => {
     // Home: the space's name heads the sidebar, with everything in the workspace under it, and its overview — what happened, under a composer to start from.
     await expect(page.locator(".place-name")).toContainText("fixture");
     await current("#/");
-    // The ways around this space are four buttons, in this order; the name above them is not a menu.
-    await expect(page.locator(".side-nav a")).toHaveText([/Home/, /Projects/, /Agents/, /Artifacts/]);
+    // The ways around this space are six buttons, in this order; the name above them is not a menu.
+    await expect(page.locator(".side-nav a")).toHaveText([/Home/, /Projects/, /Agents/, /Workflows/, /Routines/, /Artifacts/]);
     await expect(page.locator(".place-name")).not.toHaveAttribute("aria-haspopup", "menu");
     // The workspaces — this one, the others to switch to — are under the K, with the theme.
     await expect(page.locator(".space-title .space-menu, .side-nav .space-menu")).toHaveCount(0);
@@ -308,10 +310,14 @@ test.describe("the shell", () => {
     await expect(page).toHaveURL(/#\/$/);
     await expect(list.locator(".artifact-row", { hasText: "Shell deck" })).toBeVisible();
 
-    // A project's chat picked from the workspace's list opens in its project.
+    // A project's chat picked from the workspace's list opens in its project, and the list stays the workspace's:
+    // the workspace's rows still there, the project's marked.
     await list.locator(".artifact-row", { hasText: "First talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(navButton(page, "projects")).toHaveAttribute("aria-current", "page");
+    await expect(list.locator(".artifact-row", { hasText: "Shell deck" })).toBeVisible();
+    await expect(list.locator(".list-context")).toBeVisible();
+    await expect(list.locator(`[data-context] .artifact-row[data-key='chats:${first}']`)).toBeVisible();
 
     // The agents open in the main content, a row each, with the sidebar as it was; Home leads back.
     const crew = await agents(page);

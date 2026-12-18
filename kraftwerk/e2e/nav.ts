@@ -1,11 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * The ways around are four buttons at the top of the sidebar — Home, Projects, Agents, Artifacts (`SideNav` in
- * web/src/rail.tsx). Home is the workspace itself; Projects and Agents open in the main content, a row per project
- * or agent, and a click on one enters it; Artifacts lists what was made, one list with the kinds as filters.
+ * The ways around are six buttons at the top of the sidebar — Home, Projects, Agents, Workflows, Routines, Artifacts
+ * (`SideNav` in web/src/rail.tsx). Home is the workspace itself; Projects, Agents, Workflows and Routines open in the
+ * main content, a row per project, agent, workflow or routine, and a click on one enters it; Artifacts lists what was made, one list with the kinds as filters.
  */
-export const navButton = (page: Page, which: "home" | "projects" | "agents" | "artifacts"): Locator => page.locator(`.side-nav [data-nav='${which}']`);
+export const navButton = (page: Page, which: "home" | "projects" | "agents" | "workflows" | "routines" | "artifacts"): Locator => page.locator(`.side-nav [data-nav='${which}']`);
 
 /** Home, by its button in the sidebar. */
 export async function goHome(page: Page): Promise<void> {
@@ -24,6 +24,22 @@ export async function projects(page: Page): Promise<Locator> {
 export async function agents(page: Page): Promise<Locator> {
   const view = page.locator(".places-view[data-view='agents']");
   if (!(await view.isVisible())) await navButton(page, "agents").click();
+  await expect(view).toBeVisible();
+  return view;
+}
+
+/** Every workflow, in the main content: opens the view by the sidebar's button if it is not up, and answers it. */
+export async function workflows(page: Page): Promise<Locator> {
+  const view = page.locator(".places-view[data-view='workflows']");
+  if (!(await view.isVisible())) await navButton(page, "workflows").click();
+  await expect(view).toBeVisible();
+  return view;
+}
+
+/** Every routine, in the main content: opens the view by the sidebar's button if it is not up, and answers it. */
+export async function routines(page: Page): Promise<Locator> {
+  const view = page.locator(".places-view[data-view='routines']");
+  if (!(await view.isVisible())) await navButton(page, "routines").click();
   await expect(view).toBeVisible();
   return view;
 }
