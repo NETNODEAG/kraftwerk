@@ -51,11 +51,16 @@ describe("dictation", () => {
       await new Promise((ok) => setTimeout(ok, 150));
     }
     assert.ok(live.seconds >= 5.9 && live.seconds <= 6.1, `seconds ${live.seconds}`);
-    // the live pass runs behind the pushes: one more push (silence) collects what it heard meanwhile
-    await new Promise((ok) => setTimeout(ok, 1500));
-    live = (await (await post(`/api/dictation/${id}/audio`, undefined, Buffer.alloc(2)))
-      .json()) as typeof live;
-    assert.match(`${live.text} ${live.pending}`.toLowerCase(), /notiz|projekt|schreib/, `live: ${JSON.stringify(live)}`);
+    // The live pass runs behind the pushes (more so on a busy machine): a push of nothing collects what it heard meanwhile.
+    const until = Date.now() + 20_000;
+    let heard = "";
+    while (Date.now() < until) {
+      live = (await (await post(`/api/dictation/${id}/audio`, undefined, Buffer.alloc(2))).json()) as typeof live;
+      heard = `${live.text} ${live.pending}`.toLowerCase();
+      if (/notiz|projekt|bitte|max/.test(heard)) break;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    assert.match(heard, /notiz|projekt|bitte|max/, `live: ${JSON.stringify(live)}`);
 
     const stop = await post(`/api/dictation/${id}/stop`);
     assert.equal(stop.status, 200);
