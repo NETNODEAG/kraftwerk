@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import { log } from "../core/log.js";
 import os from "node:os";
-import { cloudIncluded, resolveWorkspace } from "../config.js";
+import { CLOUD_FORMER_URLS, cloudIncluded, cloudOrigin, resolveWorkspace } from "../config.js";
 import {
   claimUrlFor,
   machineCloud,
@@ -136,7 +136,8 @@ export function hostingFor(id: string | undefined, remoteUrl: string | undefined
     return "custom"; // scp-like ssh (git@host:path) — never kraftwerk sync
   }
   const cloud = m.status.url;
-  const sameHost = !cloud || (() => { try { return new URL(cloud).host === u.host; } catch { return false; } })();
+  // A former address of the cloud is the cloud (config.ts cloudOrigin).
+  const sameHost = !cloud || (() => { try { return new URL(cloudOrigin(u.origin)).host === new URL(cloudOrigin(cloud)).host; } catch { return false; } })();
   return id && sameHost && u.pathname.replace(/\/+$/, "") === `/git/${encodeURIComponent(id)}.git` ? "kraftwerk" : "custom";
 }
 
@@ -330,7 +331,11 @@ export async function startMachineCloud(opts: { version: string; workspaces: Wor
   // kraftwerk sync: git reaches the workspaces' cloud repos with this machine's key (core/git.ts).
   setRemoteAuth(() => {
     const link = machineLink();
-    return link ? { [`${link.url}/git/`]: syncAuthHeader(link.creds) } : {};
+    if (!link) return {};
+    // A remote still on a former address of this cloud gets the key too, until the sync moves it (core/git.ts selfRepair).
+    const header = syncAuthHeader(link.creds);
+    const origins = [link.url, ...CLOUD_FORMER_URLS.filter((u) => cloudOrigin(u) === link.url)];
+    return Object.fromEntries(origins.map((o) => [`${o}/git/`, header]));
   });
   // What kraftwerk sync commits by itself is by the account this machine is linked to.
   setSyncAuthor(() => (m.status.state === "connected" && m.status.account ? { name: m.status.accountHandle || m.status.account, email: m.status.account } : null));

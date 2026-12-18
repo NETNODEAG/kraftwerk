@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { resolveWorkspace } from "../../config.js";
 import { workspaceRoot } from "../../core/context.js";
-import { gitCommit, gitCommitDiff, gitDiff, gitFetch, gitLog, gitPull, gitPush, gitStatus, type GitStatus } from "../../core/git.js";
+import { gitCommit, gitCommitDiff, gitDiff, gitFetch, gitIgnore, gitLog, gitPull, gitPush, gitStatus, type GitStatus } from "../../core/git.js";
 import { startGitResolve } from "../../core/git-resolve.js";
 import { hostingFor } from "../cloud.js";
 import { setupSync } from "../sync-setup.js";
@@ -50,6 +50,11 @@ export const gitRoutes = [
     const r = await setupSync();
     const st = r.status.repoRoot ? { ...r.status, hosting: await hostingOf(r.status.remoteUrl) } : r.status;
     return reply(r.ok ? 200 : 409, { ...r, status: st });
+  }),
+  // A file kraftwerk sync holds back (too large) goes into the root .gitignore; only an untracked file the screen lists.
+  route({ name: "git.ignore", method: "POST", path: "/api/git/ignore", summary: "add one listed untracked file {path} to the repo's .gitignore", errors: 400, body: z.object({ path: z.string().default("") }) }, async (c) => {
+    const result = await gitIgnore((await c.body()).path);
+    return reply(result.ok ? 200 : 400, result);
   }),
   route({ name: "git.fetch", method: "POST", path: "/api/git/fetch", summary: "git fetch" }, async () => conflictUnlessOk(await gitFetch())),
   route({ name: "git.pull", method: "POST", path: "/api/git/pull", summary: "git pull --ff-only" }, async () => conflictUnlessOk(await gitPull())),

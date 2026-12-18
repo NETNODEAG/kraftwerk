@@ -113,14 +113,19 @@ export function TopbarTools({ path }: { path: string }) {
 function GitBadge() {
   const st = useApi("git.status", {}, { interval: 15_000 });
   const dirty = st?.files?.filter((f) => f.syncable).length ?? 0;
-  const text = st?.behind ? `${st.behind}↓` : st?.ahead ? `${st.ahead}↑` : dirty ? String(dirty) : "";
+  // A failing sync outranks the counts: 96↑ in green read as "fine" for ten days (2026-12-18).
+  const failing = !!st?.problem;
+  const text = failing ? "!" : st?.behind ? `${st.behind}↓` : st?.ahead ? `${st.ahead}↑` : dirty ? String(dirty) : "";
   if (!text) return null;
   return (
     <span
+      title={failing ? st?.problem?.title : undefined}
       className={cn(
-        "git-badge pointer-events-none absolute -top-1 -right-1.5 rounded-full bg-surface-2 px-1 text-[10px] leading-[14px] font-semibold tabular-nums",
-        st?.behind ? "text-accent" : st?.ahead ? "text-ok" : "text-fg-2"
+        "git-badge pointer-events-none absolute -top-1 -right-1.5 rounded-full px-1 text-[10px] leading-[14px] font-semibold tabular-nums",
+        failing ? "bg-bad text-white" : "bg-surface-2",
+        failing ? "" : st?.behind ? "text-accent" : st?.ahead ? "text-ok" : "text-fg-2"
       )}
+      data-failing={failing || undefined}
     >
       {text}
     </span>

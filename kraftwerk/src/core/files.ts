@@ -7,6 +7,7 @@ import { workspaceRoot } from "./context.js";
 import { findTask, noteTaskFile, TASK_FILE, TASK_LOG } from "./boards.js";
 import { listProjects, openProjects, safeProjectSlug } from "./projects.js";
 import { moveToTrash } from "./trash.js";
+import { largeFilesSynced } from "./git.js";
 import { reallyInside, resolveInside } from "./inside.js";
 
 /**
@@ -200,6 +201,8 @@ export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListi
   const st = await fs.stat(dir).catch(() => null);
   if (rel && !st?.isDirectory()) throw new Error(`no folder "${rel}"`);
   const local = new Set(await readIgnore(root.abs));
+  // With kraftwerk sync's file store, a big file syncs like any other instead of staying local (large-files.ts).
+  let synced: Promise<boolean> | undefined;
   const kids = st ? await fs.readdir(dir, { withFileTypes: true }) : [];
   const entries: FileEntry[] = [];
   const taskScope = scope.startsWith("task:");
@@ -216,8 +219,8 @@ export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListi
     if (s.isDirectory()) {
       entries.push({ name: k.name, path: p, type: "dir", modifiedAt: s.mtime.toISOString(), count: await countFiles(abs, 1000) });
     } else if (s.isFile()) {
-      // A big file dropped in by hand (Finder, an agent) is kept out of git the moment it is seen.
-      const big = s.size > LOCAL_OVER_BYTES;
+      // A big file dropped in by hand (Finder, an agent) is kept out of git the moment it is seen — unless the file store takes it.
+      const big = local.has(`/${p}`) || (s.size > LOCAL_OVER_BYTES && !(await (synced ??= largeFilesSynced())));
       if (big && !local.has(`/${p}`)) await markLocal(root.abs, p, true);
       entries.push({ name: k.name, path: p, type: "file", size: s.size, modifiedAt: s.mtime.toISOString(), mime: mimeOf(k.name), ...(big ? { local: true } : {}) });
     }
@@ -275,9 +278,10 @@ export async function saveUpload(scope: FilesScope, dirRel: string, name: string
     throw err;
   }
   const p = toPosix(path.relative(root.abs, abs));
-  if (size > LOCAL_OVER_BYTES) await markLocal(root.abs, p, true);
+  const local = size > LOCAL_OVER_BYTES && !(await largeFilesSynced());
+  if (local) await markLocal(root.abs, p, true);
   if (scope.startsWith("task:")) await noteTaskFile(scope.slice(5), "added", p).catch(() => {});
-  return { name: final, path: p, type: "file", size, modifiedAt: new Date().toISOString(), mime: mimeOf(final), ...(size > LOCAL_OVER_BYTES ? { local: true } : {}) };
+  return { name: final, path: p, type: "file", size, modifiedAt: new Date().toISOString(), mime: mimeOf(final), ...(local ? { local: true } : {}) };
 }
 
 export async function makeFolder(scope: FilesScope, rel: string): Promise<FileEntry> {

@@ -1,12 +1,17 @@
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, promises as fsp, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { boardsRootFor, presentationsRootFor, ENTITY_KINDS, entitiesRootFor, projectsRootFor, reposRootFor, resolveWorkspace, vibeablesRootFor, type ResolvedWorkspace, isSafeGitName } from "../config.js";
+import { boardsRootFor, presentationsRootFor, ENTITY_KINDS, entitiesRootFor, projectsRootFor, reposRootFor, resolveWorkspace, vibeablesRootFor, type ResolvedWorkspace, isSafeGitName, CLOUD_FORMER_URLS, cloudOrigin } from "../config.js";
 import { ENV_FILE } from "../runner/docker.js";
 import { getOutputDir, workspaceRoot } from "./context.js";
 import { perWorkspace, workspaceOpen } from "./workspace.js";
 import { workspaceEnv } from "./env.js";
 import { readIdentity } from "./identity.js";
+import { MAX_SYNC_FILE_BYTES, STALE_LOCK_MS, diagnoseGitError, formatSize, type SyncProblem } from "./git-health.js";
+import { LARGE_FILE_BYTES, MANIFEST, fileStoreUrl, ignoreLineFor, largeFilesDown, largeFilesSummary, largeFilesUp, type FileStore, type LargeFilesContext } from "./large-files.js";
+import { moveToTrash } from "./trash.js";
+
+export { ignoreLineFor };
 
 /**
  * Workspace git sync. Several people run kraftwerk against one git repo, so
@@ -74,6 +79,18 @@ export interface GitFile {
   syncable: boolean;
   /** Why it cannot be selected, when it cannot. */
   reason?: string;
+  /** Bytes on disk, set for a file too large for kraftwerk sync. */
+  size?: number;
+  /** Over MAX_SYNC_FILE_BYTES under `autosync: sync`: never committed by itself; .gitignore it (git.ignore). */
+  tooLarge?: boolean;
+  /** A new file over LARGE_FILE_BYTES, on its way to the cloud's file store instead of git (large-files.ts). */
+  toStore?: boolean;
+}
+
+/** Something kraftwerk fixed by itself, shown on the git screen. */
+export interface SyncRepair {
+  at: string;
+  what: string;
 }
 
 /** One commit in a log. */
@@ -155,6 +172,20 @@ export interface GitStatus {
   /** The last push that worked, by hand or in the background. */
   lastPush?: string;
   lastError?: string;
+  /** lastError read: what is wrong and what to do (core/git-health.ts). */
+  problem?: SyncProblem;
+  /** When the current run of failures began; absent while things work. */
+  failingSince?: string;
+  /** Failed attempts since then. */
+  failures?: number;
+  /** When the oldest commit not on the upstream was made: how long work has waited here. */
+  unpushedSince?: string;
+  /** The large files kept in the cloud's file store (the manifest), when there are any. */
+  largeFiles?: { count: number; bytes: number };
+  /** New large files waiting to go to the file store. */
+  largeFilesPending?: number;
+  /** What kraftwerk fixed by itself lately (a stale lock, a former cloud address), newest first. */
+  repairs?: SyncRepair[];
   /** The last commit `autosync: sync` made by itself. */
   lastAutoCommit?: string;
   /**
@@ -444,6 +475,8 @@ function scopeFor({ project, repoRoot }: Repo): Scope {
     path.resolve(project.root, "kraftwerk-data/files"),
     project.configPath,
     path.resolve(project.root, "README.md"),
+    // The large files' manifest: their paths and hashes travel in git, their bytes through the file store (large-files.ts).
+    path.resolve(project.root, MANIFEST),
   ];
   const mapped = roots.filter((r): r is string => !!r).map(rel).filter((r): r is string => !!r);
   // Clones under the repos root are other people's history, never this
@@ -531,6 +564,14 @@ const gitState = perWorkspace(() => ({
   lastPull: undefined as string | undefined,
   lastPush: undefined as string | undefined,
   lastError: undefined as string | undefined,
+  /** Which kind of call failed: only the same kind working again clears the error. */
+  errorOp: undefined as SyncOp | undefined,
+  failingSince: undefined as string | undefined,
+  failures: 0,
+  repairs: [] as SyncRepair[],
+  /** Whether the cloud has a file store: "no" (an older cloud) is asked again after STORE_RECHECK_MS. */
+  store: "unknown" as "unknown" | "yes" | "no",
+  storeCheckedAt: 0,
   lastAutoCommit: undefined as string | undefined,
   timer: null as ReturnType<typeof setTimeout> | null,
   ticking: false,
@@ -540,6 +581,43 @@ const gitState = perWorkspace(() => ({
   /** Set when the workspace closes: a tick in flight does not schedule the next one. */
   stopped: false,
 }));
+
+type SyncOp = "fetch" | "pull" | "push" | "commit" | "merge" | "files";
+
+/**
+ * A call failed. In a sync round a fetch that works comes between a failed
+ * push and the next one; if it cleared the error, the screen would flicker
+ * between "failing" and "fine" and never say since when. So an error stays
+ * until a call of the same kind works.
+ */
+function failed(op: SyncOp, error: string): string {
+  const s = gitState();
+  if (!s.lastError) s.failingSince = new Date().toISOString();
+  s.failures++;
+  s.lastError = error;
+  s.errorOp = op;
+  return error;
+}
+
+function worked(op: SyncOp): void {
+  const s = gitState();
+  if (s.errorOp && s.errorOp !== op) return;
+  s.lastError = undefined;
+  s.errorOp = undefined;
+  s.failingSince = undefined;
+  s.failures = 0;
+}
+
+const MAX_REPAIRS = 5;
+function repaired(what: string): void {
+  const s = gitState();
+  s.repairs = [{ at: new Date().toISOString(), what }, ...s.repairs].slice(0, MAX_REPAIRS);
+}
+
+/** The remote is one kraftwerk signs in to by itself (the workspace's cloud repo): its auth headers cover the URL. */
+function isCloudRemote(url: string | undefined): boolean {
+  return !!url && Object.keys(remoteAuth()).some((prefix) => url.startsWith(prefix));
+}
 
 /** Invalidate the status cache after anything that changes the repo. */
 const touched = (): void => {
@@ -601,6 +679,11 @@ export async function gitStatus(fresh = false): Promise<GitStatus> {
       ahead = Number.isFinite(a) ? a : undefined;
     }
   }
+  let unpushedSince: string | undefined;
+  if (upstream && ahead) {
+    const oldest = await git(["log", "--reverse", "--format=%cI", `${upstream}..HEAD`], repoRoot);
+    unpushedSince = oldest.ok ? oldest.stdout.split("\n")[0]?.trim() || undefined : undefined;
+  }
 
   const base: GitStatus = {
     enabled: true,
@@ -618,6 +701,9 @@ export async function gitStatus(fresh = false): Promise<GitStatus> {
     lastPull: gitState().lastPull,
     lastPush: gitState().lastPush,
     lastError: gitState().lastError,
+    ...(gitState().lastError ? { problem: diagnoseGitError(gitState().lastError!, isCloudRemote(remoteUrl)), failingSince: gitState().failingSince, failures: gitState().failures } : {}),
+    ...(unpushedSince ? { unpushedSince } : {}),
+    ...(gitState().repairs.length ? { repairs: gitState().repairs } : {}),
     ...(gitState().lastAutoCommit ? { lastAutoCommit: gitState().lastAutoCommit } : {}),
   };
 
@@ -635,9 +721,15 @@ export async function gitStatus(fresh = false): Promise<GitStatus> {
     const reason = reasonFor(f.path, f.code, scope);
     return { path: f.path, code: f.code, status: label(f.code), syncable: !reason, reason };
   });
+  // kraftwerk sync commits by itself, so a 250 MB export dropped into files/
+  // would go up with the next round and block every push after it (the cloud
+  // takes 100 MB at most). Such a file is held back and named, never committed.
+  const store = repo.cfg.autosync === "sync" && remoteUrl ? fileStoreFor(remoteUrl) : undefined;
+  if (repo.cfg.autosync === "sync") await holdBackLarge(repoRoot, all, !!store);
   const byPath = (a: GitFile, b: GitFile) => a.path.localeCompare(b.path);
   const syncable = all.filter((f) => f.syncable).sort(byPath);
-  const blocked = all.filter((f) => !f.syncable).sort(byPath);
+  // Held-back large files first: the cap below must never hide one.
+  const blocked = all.filter((f) => !f.syncable).sort((a, b) => Number(!!b.tooLarge) - Number(!!a.tooLarge) || byPath(a, b));
   const blockedHidden = Math.max(0, blocked.length - MAX_BLOCKED);
 
   const scopeError = scope.wholeRepo
@@ -645,6 +737,8 @@ export async function gitStatus(fresh = false): Promise<GitStatus> {
     : undefined;
 
   const conflicts = repo.cfg.autosync === "sync" ? await conflictCopies(repoRoot) : [];
+  const largeFiles = await largeFilesSummary(path.resolve(repo.project.root, MANIFEST));
+  const largeFilesPending = all.filter((f) => f.toStore).length;
   const ignores = await ignoreFiles(repoRoot);
   const value: GitStatus = {
     ...base,
@@ -654,12 +748,38 @@ export async function gitStatus(fresh = false): Promise<GitStatus> {
     scope: scope.include,
     ...(conflicts.length ? { conflicts } : {}),
     ...(ignores.length ? { ignores } : {}),
+    ...(largeFiles ? { largeFiles } : {}),
+    ...(largeFilesPending ? { largeFilesPending } : {}),
   };
   // A commit that finished while this status was running already emptied
   // the cache; caching the pre-commit list on top of that would show the
   // committed file as dirty for another CACHE_MS.
   if (gen === gitState().generation) gitState().statusCache = { at: Date.now(), value };
   return value;
+}
+
+/** Mark the syncable files over MAX_SYNC_FILE_BYTES as held back (in place). */
+async function holdBackLarge(repoRoot: string, files: GitFile[], store: boolean): Promise<void> {
+  await Promise.all(
+    files.map(async (f) => {
+      if (!f.syncable || f.code.includes("D")) return;
+      const st = await fsp.stat(path.join(repoRoot, f.path)).catch(() => null);
+      if (!st?.isFile()) return;
+      // A new large file, with a file store at hand, goes there instead of into git.
+      if (store && f.code === "??" && st.size > LARGE_FILE_BYTES) {
+        f.syncable = false;
+        f.toStore = true;
+        f.size = st.size;
+        f.reason = `large (${formatSize(st.size)}): goes to the file store, not into git`;
+        return;
+      }
+      if (st.size <= MAX_SYNC_FILE_BYTES) return;
+      f.syncable = false;
+      f.tooLarge = true;
+      f.size = st.size;
+      f.reason = `too large for kraftwerk sync (${formatSize(st.size)}, at most ${formatSize(MAX_SYNC_FILE_BYTES)}): add it to .gitignore`;
+    }),
+  );
 }
 
 /** The newest `n` commits of the repo at `dir` (those touching `pathspecs`, when given), the ones on no remote marked. */
@@ -889,6 +1009,31 @@ async function commitNow(paths: string[], message: string, author: "git" | "sync
   return { ok: true, committed: paths.length };
 }
 
+/**
+ * Put one untracked file the git screen lists into the repo's root
+ * .gitignore, so it is never synced (a file too large for kraftwerk sync).
+ * Only a listed untracked file: the screen cannot write arbitrary rules, and
+ * ignoring a tracked file would change nothing.
+ */
+export function gitIgnore(file: string): Promise<{ ok: boolean; error?: string; entry?: string }> {
+  return serial(async () => {
+    const { repo, error } = await openRepo();
+    if (!repo) return { ok: false, error };
+    if (!file || /[\n\r\0]/.test(file)) return { ok: false, error: "invalid path" };
+    const st = await gitStatus(true);
+    const listed = (st.files ?? []).find((f) => f.path === file);
+    if (!listed || listed.code !== "??") return { ok: false, error: `${file} is not an untracked file listed on the git screen` };
+    const entry = ignoreLineFor(file);
+    const target = path.join(repo.repoRoot, ".gitignore");
+    const before = await fsp.readFile(target, "utf8").catch(() => "");
+    if (!before.split("\n").includes(entry)) {
+      await fsp.writeFile(target, `${before}${before && !before.endsWith("\n") ? "\n" : ""}${entry}\n`);
+    }
+    touched();
+    return { ok: true, entry };
+  });
+}
+
 export function gitFetch(): Promise<{ ok: boolean; error?: string }> {
   return serial(fetchNow);
 }
@@ -901,12 +1046,9 @@ async function fetchNow(): Promise<{ ok: boolean; error?: string }> {
   // Only a fetch that worked counts. Stamping the time on a failure would
   // put "fetched 5s ago" next to ahead/behind counts that stopped moving
   // hours ago, which is the one thing this line exists to rule out.
-  if (!r.ok) {
-    gitState().lastError = r.stderr || "fetch failed";
-    return { ok: false, error: gitState().lastError };
-  }
+  if (!r.ok) return { ok: false, error: failed("fetch", r.stderr || "fetch failed") };
   gitState().lastFetch = new Date().toISOString();
-  gitState().lastError = undefined;
+  worked("fetch");
   return { ok: true };
 }
 
@@ -931,13 +1073,11 @@ async function pullNow(): Promise<{ ok: boolean; error?: string }> {
     // git's own non-fast-forward output is a wall of hints. Say the one
     // thing that matters and leave the resolution to a terminal.
     const notFf = /non-fast-forward|diverg|cannot be fast-forwarded/i.test(r.stderr);
-    gitState().lastError = notFf
-      ? "The branch has diverged from its upstream. Merge or rebase it in a terminal."
-      : r.stderr || "pull failed";
-    return { ok: false, error: gitState().lastError };
+    const error = notFf ? "The branch has diverged from its upstream. Merge or rebase it in a terminal." : r.stderr || "pull failed";
+    return { ok: false, error: failed("pull", error) };
   }
   gitState().lastPull = new Date().toISOString();
-  gitState().lastError = undefined;
+  worked("pull");
   return { ok: true };
 }
 
@@ -957,12 +1097,9 @@ async function pushNow(): Promise<{ ok: boolean; error?: string }> {
     ? await gitNet(["push"], repoRoot)
     : await gitNet(netArgs(["push", "--set-upstream"], cfg.remote, `HEAD:${head.branch}`), repoRoot);
   touched();
-  if (!r.ok) {
-    gitState().lastError = r.stderr || "push failed";
-    return { ok: false, error: gitState().lastError };
-  }
+  if (!r.ok) return { ok: false, error: failed("push", r.stderr || "push failed") };
   gitState().lastPush = new Date().toISOString();
-  gitState().lastError = undefined;
+  worked("push");
   return { ok: true };
 }
 
@@ -1033,6 +1170,7 @@ async function tick(): Promise<void> {
       const every = repo.cfg.interval * 1000;
       if (Date.now() - gitState().lastRun >= every - 500) {
         gitState().lastRun = Date.now();
+        await serial(() => selfRepair(repo));
         await sync(repo);
       }
       next = Math.min(RECHECK_MS, Math.max(1_000, gitState().lastRun + every - Date.now()));
@@ -1047,6 +1185,119 @@ async function tick(): Promise<void> {
       if (s.again) next = 0;
       s.again = false;
       if (!s.stopped) schedule(next);
+    }
+  }
+}
+
+/**
+ * What the background sync fixes by itself before a round, each one named on
+ * the git screen (repairs). Both stopped a workspace from syncing for days
+ * without anyone seeing why (2026-12-18):
+ *
+ * - A `.git/index.lock` older than STALE_LOCK_MS. git leaves it when it
+ *   crashes, and every commit after fails on it. Our own git calls queue
+ *   (serial), so none of ours holds it while this runs; a git elsewhere does
+ *   not hold one for ten minutes.
+ * - A remote on a former address of kraftwerk cloud (CLOUD_FORMER_URLS). The
+ *   machine's key goes to the current address only, so git there asks for a
+ *   username nobody types. Only the cloud's own path shape (/git/<id>.git),
+ *   never a URL with credentials in it, is moved.
+ */
+/** How long an older cloud without a file store is left alone before it is asked again. */
+const STORE_RECHECK_MS = 60 * 60_000;
+
+/**
+ * The workspace's file store, when its remote is a kraftwerk cloud
+ * repository this machine signs in to (the auth headers cover it), and the
+ * cloud did not say lately that it has none.
+ */
+function fileStoreFor(remoteUrl: string): FileStore | undefined {
+  const s = gitState();
+  if (s.store === "no" && Date.now() - s.storeCheckedAt < STORE_RECHECK_MS) return undefined;
+  const base = fileStoreUrl(remoteUrl);
+  if (!base) return undefined;
+  const header = Object.entries(remoteAuth()).find(([prefix]) => remoteUrl.startsWith(prefix))?.[1];
+  return header ? { base, header } : undefined;
+}
+
+/**
+ * Whether large files of this workspace travel through the file store
+ * (kraftwerk sync on a kraftwerk cloud repository). files.ts asks before it
+ * keeps a big file "local only": with a store, it syncs like any other.
+ */
+export async function largeFilesSynced(): Promise<boolean> {
+  const { repo } = await openRepo();
+  if (!repo || repo.cfg.autosync !== "sync") return false;
+  const url = await git(["remote", "get-url", repo.cfg.remote], repo.repoRoot);
+  return url.ok && !!fileStoreFor(url.stdout.trim());
+}
+
+/** One half of the file store's round (up before the commit, down after the pull); its error is the round's. */
+async function largeFilesRound(repo: Repo, half: "up" | "down", files: GitFile[]): Promise<void> {
+  const url = await git(["remote", "get-url", repo.cfg.remote], repo.repoRoot);
+  const store = url.ok ? fileStoreFor(url.stdout.trim()) : undefined;
+  if (!store) return;
+  const gitDir = (await git(["rev-parse", "--absolute-git-dir"], repo.repoRoot)).stdout.trim();
+  if (!gitDir) return;
+  const id = await readIdentity().catch(() => null);
+  const who = syncAuthor()?.name || id?.handle || "";
+  const ctx: LargeFilesContext = {
+    repoRoot: repo.repoRoot,
+    gitDir,
+    manifest: path.resolve(repo.project.root, MANIFEST),
+    store,
+    candidates: files.filter((f) => f.toStore).map((f) => f.path),
+    copyName: (file, taken) => conflictPath(file, who, taken),
+    discard: async (abs, file) => void (await moveToTrash("files", `sync/${file}`, abs)),
+  };
+  const r = half === "up" ? await largeFilesUp(ctx) : await largeFilesDown(ctx);
+  const s = gitState();
+  if (r.unavailable) {
+    s.store = "no";
+    s.storeCheckedAt = Date.now();
+    return;
+  }
+  s.store = "yes";
+  if (!r.ok) {
+    failed("files", r.error || "file store failed");
+    return;
+  }
+  worked("files");
+  if (r.kept?.length) repaired(`kept this machine's version of ${r.kept.map((k) => k.path).join(", ")} beside the remote's`);
+  if (r.uploaded?.length || r.downloaded?.length || r.removed?.length || r.kept?.length) touched();
+}
+
+/** A kraftwerk cloud repo URL on a former address, as it is today; undefined for anything else (a URL with credentials, another path, another host). */
+export function movedCloudRemote(raw: string): { url: string; from: string; to: string } | undefined {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return undefined;
+  }
+  if (u.username || u.password || u.search || u.hash) return undefined;
+  if (!CLOUD_FORMER_URLS.includes(u.origin.toLowerCase()) || !/^\/git\/[^/]+\.git$/.test(u.pathname)) return undefined;
+  const url = `${cloudOrigin(u.origin)}${u.pathname}`;
+  return { url, from: u.host, to: new URL(url).host };
+}
+
+async function selfRepair(repo: Repo): Promise<void> {
+  const { repoRoot } = repo;
+  const lockPath = await git(["rev-parse", "--git-path", "index.lock"], repoRoot);
+  if (lockPath.ok && lockPath.stdout.trim()) {
+    const lock = path.resolve(repoRoot, lockPath.stdout.trim());
+    const st = await fsp.stat(lock).catch(() => null);
+    if (st && Date.now() - st.mtimeMs > STALE_LOCK_MS && (await fsp.rm(lock).then(() => true, () => false))) {
+      repaired(`removed a git lock (index.lock) left over since ${st.mtime.toISOString().slice(0, 16).replace("T", " ")}: a crashed git had blocked every commit`);
+      touched();
+    }
+  }
+  const url = await git(["remote", "get-url", repo.cfg.remote], repoRoot);
+  const moved = url.ok ? movedCloudRemote(url.stdout.trim()) : undefined;
+  if (moved) {
+    if ((await git(["remote", "set-url", "--", repo.cfg.remote, moved.url], repoRoot)).ok) {
+      repaired(`moved the remote from ${moved.from} to ${moved.to}, kraftwerk cloud's current address`);
+      touched();
     }
   }
 }
@@ -1151,6 +1402,10 @@ const lines = (r: GitResult): string[] => (r.ok ? r.stdout.split("\n").map((l) =
  * screen never meets a half-done round.
  */
 async function syncNow(repo: Repo): Promise<void> {
+  const pre = await gitStatus(true);
+  if (pre.error || !pre.repoRoot) return;
+  // Large files first: uploaded and named in the manifest, so the commit below carries the manifest and never the bytes.
+  await largeFilesRound(repo, "up", pre.files ?? []);
   const st0 = await gitStatus(true);
   if (st0.error || !st0.repoRoot) return;
   const changed = (st0.files ?? []).filter((f) => f.syncable).map((f) => f.path);
@@ -1159,9 +1414,11 @@ async function syncNow(repo: Repo): Promise<void> {
     const shown = changed.length <= 3 ? changed.join(", ") : `${changed.slice(0, 3).join(", ")} and ${changed.length - 3} more`;
     const msg = `kraftwerk sync: ${shown}${id ? ` (${id.handle}@${id.machine})` : ""}`;
     const c = await serial(() => commitNow(changed, msg, "sync"));
-    if (c.ok) gitState().lastAutoCommit = new Date().toISOString();
-    else gitState().lastError = c.error;
-  }
+    if (c.ok) {
+      gitState().lastAutoCommit = new Date().toISOString();
+      worked("commit");
+    } else failed("commit", c.error || "commit failed");
+  } else worked("commit"); // nothing left to commit: a commit error from before is moot
   if (!(await gitFetch()).ok) return;
   const st = await gitStatus(true);
   if (st.error || !st.repoRoot) return;
@@ -1169,6 +1426,8 @@ async function syncNow(repo: Repo): Promise<void> {
     const merged = st.ahead ? await serial(() => mergeTheirs(repo, st.upstream!)) : await gitPull();
     if (!merged.ok) return;
   }
+  // What the manifest now names and this machine lacks comes down; what it dropped goes.
+  await largeFilesRound(repo, "down", (await gitStatus(true)).files ?? []);
   const after = await gitStatus(true);
   if (after.error) return;
   if (!after.upstream || after.ahead) await gitPush();
@@ -1185,7 +1444,7 @@ async function syncNow(repo: Repo): Promise<void> {
 async function mergeTheirs(repo: Repo, upstream: string): Promise<{ ok: boolean; error?: string }> {
   const { repoRoot } = repo;
   const fail = (error: string) => {
-    gitState().lastError = error;
+    failed("merge", error);
     touched();
     return { ok: false, error };
   };
@@ -1243,7 +1502,8 @@ async function mergeTheirs(repo: Repo, upstream: string): Promise<{ ok: boolean;
     if (!c.ok) return fail(`kraftwerk sync kept copies but could not commit them: ${c.stderr || c.stdout.trim()}`);
   }
   gitState().lastPull = at;
-  gitState().lastError = undefined;
+  worked("merge");
+  worked("pull");
   touched();
   return { ok: true };
 }
