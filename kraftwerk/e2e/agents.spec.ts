@@ -218,9 +218,24 @@ test.describe("general chats landing", () => {
       await expect(row).toContainText("📁 Chats probe");
       await expect(row).toContainText("assistant");
       await row.click();
-      // The context switches to the project: its route, and Projects the current button of the sidebar.
-      await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${id}$`));
+      // The chat opens in its project (its route, Projects the current button), and the list stays the workspace's, the project's rows marked.
+      await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${id}(\\?kind=chats)?$`));
       await expect(navButton(page, "projects")).toHaveAttribute("aria-current", "page");
+      const ctx = page.locator(".list-context");
+      await expect(ctx).toContainText("📁 Chats probe");
+      await expect(page.locator(`[data-context] .artifact-row[data-key='chats:${id}']`)).toBeVisible();
+
+      // In the project itself too; its line narrows the list to it and back.
+      await page.goto(`/#/projects/${PROJECT}`);
+      // Entering a project is to start work there: its composer has the cursor.
+      await expect(page.getByRole("textbox", { name: "new session" })).toBeFocused();
+      await expect(ctx).toHaveAttribute("aria-pressed", "false");
+      await ctx.click();
+      await expect(ctx).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(`.artifact-row[data-key='chats:${id}']`)).toBeVisible();
+      await expect(page.locator("[data-context]")).toHaveCount(0);
+      await ctx.click();
+      await expect(ctx).toHaveAttribute("aria-pressed", "false");
     } finally {
       await request.delete(`/api/projects/${PROJECT}`);
       await request.put("/api/settings", { data: { projects: { enabled: false } } });
@@ -263,7 +278,8 @@ test.describe("agent vibeables", () => {
     expect(readFileSync(path.join(fixture(), "agents", SLUG, "agent.yml"), "utf8")).toMatch(new RegExp(`^vibeables:\\n  - ${APP}$`, "m"));
 
     await page.goto(`/#/agents/${SLUG}/chat/new`);
-    // What the agent is linked to is in its list.
+    // The list is the workspace's; narrowed to the agent (the line above it), what the agent is linked to is in it.
+    await page.locator(".list-context").click();
     const linked = page.locator(".artifact-row[data-artifact='vibeables']", { hasText: APP });
     await expect(linked).toBeVisible();
 

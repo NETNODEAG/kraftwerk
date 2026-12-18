@@ -2,11 +2,12 @@ import { Fragment, useState, type ReactNode } from "react";
 import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
-import { Icon, Link, fmtAgo, useFeatures } from "./shared";
-import { AGENTS_KEY, ARTIFACTS_KEY, PROJECTS_KEY, placeViewOf, usePlace } from "./place";
-import { TRIGGER_KINDS } from "./artifacts";
+import { Icon, Link, fmtAgo, focusOf, useFeatures, useHashPath } from "./shared";
+import { AGENTS_KEY, ARTIFACTS_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, placeViewOf, usePlace } from "./place";
+import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
+import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, EmptyState, ListRow, Loading } from "./ui";
+import { Badge, Button, EmptyState, ListRow, Loading, Tag } from "./ui";
 import { LiveSignal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 
@@ -62,9 +63,9 @@ export function PlaceName({
 const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(kind) ? kind : undefined);
 
 /**
- * The sidebar's way around, above its list: Home, Projects, Agents, Artifacts — four buttons, each one click from
- * anywhere. Home is the workspace itself. The others open in the main content (`ProjectsView`, `AgentsView`,
- * `ArtifactsView` in artifacts-view.tsx), where
+ * The sidebar's way around, above its list: Home, Projects, Agents, Workflows, Routines, Artifacts — each one click
+ * from anywhere. Home is the workspace itself. The others open in the main content (`ProjectsView`, `AgentsView`,
+ * `WorkflowsView`, `RoutinesView`, `ArtifactsView` in artifacts-view.tsx), where
  * there is room for what each one is about, what waits there and what its agents are doing; the sidebar stays as
  * lean as its list. They were a menu under the place's name, two clicks to anywhere, and before that a column.
  */
@@ -75,8 +76,14 @@ export function SideNav() {
   const view = now.place.kind === "workspace" ? placeViewOf(now) : undefined;
   const kind = keptKind(now.kind);
   const to = (v?: string) => now.href({ kind, view: v, path: "/" });
-  const inProjects = now.place.kind === "project" || view === PROJECTS_KEY;
-  const inAgents = now.place.kind === "agent" || view === AGENTS_KEY;
+  // A workflow is open — beside the list, or its page or one of its runs' is up: Workflows is where you are, before the place it is open in.
+  const hash = useHashPath().split("?")[0];
+  const openKey = focusOf(hash)?.key ?? now.open;
+  const inWorkflows = view === WORKFLOWS_KEY || !!openKey?.startsWith("workflows:") || !!openKey?.startsWith("runs:");
+  // Likewise a routine that is open: Routines is where you are.
+  const inRoutines = view === ROUTINES_KEY || !!openKey?.startsWith("routines:");
+  const inProjects = !inWorkflows && !inRoutines && (now.place.kind === "project" || view === PROJECTS_KEY);
+  const inAgents = !inWorkflows && !inRoutines && (now.place.kind === "agent" || view === AGENTS_KEY);
   const inArtifacts = view === ARTIFACTS_KEY;
   const icon = (name: string) => <Icon name={name} className="ms-sm text-fg-2" />;
   // A button's icon and name sit where a row of the list below has its glyph and its name.
@@ -88,7 +95,7 @@ export function SideNav() {
         size="sm"
         className={row}
         href={to()}
-        active={!inProjects && !inAgents && !inArtifacts}
+        active={!inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
         leading={icon("home")}
         title="Home"
         titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you in the workspace's chats" />}
@@ -115,6 +122,26 @@ export function SideNav() {
         title="Agents"
         titleExtra={<Badge n={waiting.filter((i) => i.owner.agent).length} title="waiting for you with an agent" />}
         innerProps={{ "data-nav": "agents", title: "Every agent: what it does, and what it is doing now" }}
+      />
+      <ListRow
+        size="sm"
+        className={row}
+        href={to(WORKFLOWS_KEY)}
+        active={inWorkflows}
+        leading={icon("account_tree")}
+        title="Workflows"
+        titleExtra={<WorkflowsBadge />}
+        innerProps={{ "data-nav": "workflows", title: "Every workflow: what it does, what runs and what waits for a decision" }}
+      />
+      <ListRow
+        size="sm"
+        className={row}
+        href={to(ROUTINES_KEY)}
+        active={inRoutines}
+        leading={icon("schedule")}
+        title="Routines"
+        titleExtra={<RoutinesBadge />}
+        innerProps={{ "data-nav": "routines", title: "Every routine: what runs by itself, when, and what waits for your approval" }}
       />
       <ListRow
         size="sm"
@@ -292,6 +319,146 @@ export function AgentsView() {
                 titleExtra={<AgentMarks n={attentionFor.agent(waiting, a.slug).length} st={status?.[a.slug]} />}
                 sub={line ? <span className={`rail-status${line.tone === "plain" ? "" : ` ${line.tone}`}`}>{line.text}</span> : undefined}
                 subTone={line?.tone === "waiting" ? "bad" : line?.tone === "working" ? "accent" : "plain"}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Beside the Workflows button: how many runs wait for a decision. */
+function WorkflowsBadge() {
+  const runs = useApi("runs.list", {}, { fast: true });
+  const n = (runs?.runs ?? []).filter((r) => r.status === "running" && r.awaitingDecision).length;
+  return <Badge n={n} title="runs waiting for a decision" />;
+}
+
+/**
+ * Every workflow, in the main content (`view=workflows` on Home), like the projects and the agents: its name and
+ * what it does, what waits for a decision, whether a run is under way and when it last ran. A click opens the
+ * workflow beside the list, where its runs are marked (artifacts.tsx).
+ */
+export function WorkflowsView() {
+  const wfs = useApi("workflows.list", {}, { interval: 15_000 });
+  const runs = useApi("runs.list", {}, { fast: true });
+  const now = usePlace();
+  const kind = keptKind(now.kind);
+  const list = [...(wfs?.workflows ?? [])].sort((a, b) => (a.name || a.slug).localeCompare(b.name || b.slug));
+  // A run names its workflow by slug (older ones by name); newest first.
+  const runsOf = (w: (typeof list)[number]) =>
+    (runs?.runs ?? []).filter((r) => r.workflow === w.slug || (!!w.name && r.workflow === w.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (
+    <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+      <ViewHead title="Workflows" count={wfs ? list.length : undefined}>
+        <Button variant="primary" size="sm" icon="add" href="/agents/chats" title="describe a workflow and Ralv makes it">
+          new workflow
+        </Button>
+      </ViewHead>
+      {!wfs ? (
+        <Loading />
+      ) : list.length === 0 ? (
+        <EmptyState icon="account_tree">No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-0.5" role="group" aria-label="Workflows">
+          {list.map((w) => {
+            const mine = runsOf(w);
+            const going = mine.filter((r) => r.status === "running");
+            const asks = going.filter((r) => r.awaitingDecision).length;
+            const last = mine[0];
+            const state = asks ? "waiting" : going.length ? "working" : undefined;
+            const says = asks ? "decision needed" : going.length > 1 ? `${going.length} running` : going.length ? "running" : !last ? "never ran" : last.status === "failed" ? `failed ${fmtAgo(last.updatedAt)}` : `ran ${fmtAgo(last.updatedAt)}`;
+            return (
+              <ListRow
+                key={w.slug}
+                href={now.href({ kind, open: `workflows:${w.slug}`, path: "/" })}
+                innerProps={{ "data-workflow": w.slug, title: w.description ? `${w.name || w.slug}: ${w.description}` : w.name || w.slug }}
+                title={w.name || w.slug}
+                titleExtra={
+                  <>
+                    {w.error && <Tag tone="bad" title={w.error}>error</Tag>}
+                    <Badge n={asks} title="waiting for a decision" />
+                    <LiveSignal glyph="workflows" state={state} size={18} title={says} label={state ? says : undefined} />
+                  </>
+                }
+                sub={w.description || undefined}
+                meta={
+                  <span className="flex items-center gap-2">
+                    {mine.length > 0 && <span className="tabular-nums">{mine.length} run{mine.length === 1 ? "" : "s"}</span>}
+                    <span className={asks ? "text-accent" : last?.status === "failed" && !going.length ? "text-on-bad-soft" : undefined} title={last?.updatedAt}>
+                      {says}
+                    </span>
+                  </span>
+                }
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Beside the Routines button: how many routines wait for your approval. */
+function RoutinesBadge() {
+  const list = useApi("routines.list", {}, { interval: 30_000 });
+  const n = (list?.routines ?? []).filter((r) => r.awaitingApproval).length;
+  return <Badge n={n} title="routines waiting for your approval" />;
+}
+
+/**
+ * Every routine, in the main content (`view=routines` on Home), like the workflows: its name, who gets the prompt,
+ * what waits for your approval, whether it is running and when it fires next (or why not). The workspace's own and
+ * each agent's. A click opens the routine beside the list, where its runs are marked (artifacts.tsx).
+ */
+export function RoutinesView() {
+  const list = useApi("routines.list", {}, { interval: 15_000 });
+  const chats = useApi("chats.list", {}, { fast: true });
+  const now = usePlace();
+  const kind = keptKind(now.kind);
+  const busy = new Set((chats?.chats ?? []).filter((c) => c.busy && c.startedBy?.routine).map((c) => c.id));
+  // Paused ones last, then by name.
+  const rows = [...(list?.routines ?? [])].sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
+  return (
+    <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+      <ViewHead title="Routines" count={list ? rows.length : undefined}>
+        <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title="a prompt that runs by itself, on a schedule">
+          new routine
+        </Button>
+      </ViewHead>
+      {!list ? (
+        <Loading />
+      ) : rows.length === 0 ? (
+        <EmptyState icon="schedule">No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-0.5" role="group" aria-label="Routines">
+          {rows.map((r) => {
+            const key = `routines:${r.owner}:${r.id}`;
+            const running = !!r.lastChatId && busy.has(r.lastChatId);
+            const due = r.enabled && r.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : NaN;
+            const state = r.awaitingApproval ? "waiting" : running ? "working" : due > 0 && due <= ROUTINE_SOON_MS ? "queued" : undefined;
+            const says = r.awaitingApproval ? "needs approval" : running ? "running" : routineWhen(r);
+            return (
+              <ListRow
+                key={key}
+                href={now.href({ kind, open: key, path: "/" })}
+                innerProps={{ "data-routine": key, title: `${r.name}: ${r.schedule}` }}
+                title={r.name}
+                titleExtra={
+                  <>
+                    {r.lastError && <Tag tone="bad" title={r.lastError}>last run failed</Tag>}
+                    <Badge n={r.awaitingApproval ? 1 : 0} title="waiting for your approval" />
+                    <LiveSignal glyph="routines" state={state} size={18} title={says} label={state ? says : undefined} />
+                  </>
+                }
+                sub={routineWho(r)}
+                meta={
+                  <span className="flex items-center gap-2">
+                    {r.lastRunAt && <span title={r.lastRunAt}>ran {fmtAgo(r.lastRunAt)}</span>}
+                    <span className={r.awaitingApproval ? "text-accent" : !r.enabled ? "text-fg-2" : undefined}>{says}</span>
+                  </span>
+                }
               />
             );
           })}

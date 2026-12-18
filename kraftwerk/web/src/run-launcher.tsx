@@ -94,11 +94,14 @@ export function RunForm({
   usesRequest,
   initialRequest,
   onLaunched,
+  autoFocus,
 }: {
   slug: string;
   usesRequest: boolean;
   initialRequest?: string;
   onLaunched?: (runId: string) => void;
+  /** The request has the cursor on arrival: the workflow's page leads with running it. */
+  autoFocus?: boolean;
 }) {
   const open = useOpen();
   // Started from a page that can show the run beside it (Home's preview): it opens there.
@@ -120,6 +123,7 @@ export function RunForm({
       placeholder="Request"
       noInput={usesRequest ? undefined : "This workflow takes no request."}
       onSend={() => void l.launch()}
+      autoFocus={autoFocus && usesRequest}
       sendLabel="Run"
       sendIcon="play_arrow"
       busy={l.busy}

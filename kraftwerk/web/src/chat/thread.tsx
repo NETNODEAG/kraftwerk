@@ -9,7 +9,7 @@ import type {
   SessionFailure,
   StoredChatEvent,
 } from "../types";
-import { api } from "../api";
+import { api, withBase } from "../api";
 import { Icon, useExpertMode } from "../shared";
 import { Button, cn, Dot, EmptyState, Eyebrow, type DotTone } from "../ui";
 import { awaitsAnswer, useSpeaker } from "./helpers";
@@ -73,11 +73,19 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
   );
 }
 
+/**
+ * The inspector's own addresses an agent writes (`/api/chats/<id>/attachments/…`, `/api/runs/…/file`) are the
+ * workspace's: behind the hub's `/w/<slug>` they get that prefix, or the picture would ask the hub for it.
+ */
+function onBase(html: string): string {
+  return api.baseUrl ? html.replace(/(\s(?:src|href)=")\/api\//g, (_, attr: string) => `${attr}${withBase("/api/")}`) : html;
+}
+
 /** Agent replies are markdown — render them (sanitized; images/links included). */
 function AgentMessage({ text, small }: { text: string; small?: boolean }) {
   // Every external link gets a small icon that opens it in the context column's browser.
   // References (contact:anna-meier, place:…, project:…) link to their pages.
-  const html = useMemo(() => withBrowseIcons(linkRefs(safeHtml(marked.parse(text, { async: false })))), [text]);
+  const html = useMemo(() => withBrowseIcons(linkRefs(onBase(safeHtml(marked.parse(text, { async: false }))))), [text]);
   return (
     <div
       className={cn(

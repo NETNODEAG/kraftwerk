@@ -131,6 +131,8 @@ test.describe("the signal", () => {
     const chat = ((await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "project", slug } } })).json()) as { id: string }).id;
     try {
       await page.goto(`/#/projects/${slug}`);
+      // Narrowed to the project: the list is the workspace's until then.
+      await page.locator(".list-context").click();
       const strip = await kinds(page);
       // The kinds the workspace has switched on and a project can hold are all there, whether the project has any of them or not.
       await expect(strip.locator("button[aria-pressed]").nth(1)).toBeVisible();

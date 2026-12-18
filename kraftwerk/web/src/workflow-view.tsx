@@ -69,6 +69,8 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
               usesRequest={wf.usesRequest}
               initialRequest={runs[0]?.request}
               onLaunched={() => setLaunchedAt(Date.now())}
+              // Entering a workflow is to run it (Lukas, 2026-12-17): the request is ready to be typed.
+              autoFocus
             />
           </div>
 

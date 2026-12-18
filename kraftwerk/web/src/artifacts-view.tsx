@@ -16,7 +16,7 @@ const FIRST = 40;
  * slides, apps, boards, knowledge — as one list, the newest first, with the kinds as filters above it
  * (Lukas, 2026-12-17: one list and filters, not a section per kind). A row has the thing's glyph, alive as in
  * the list, says what kind it is and which project it is in, and opens the thing in the workpane, as a row of the
- * list does. Chats, runs, tasks and what starts work (routines, workflows, skills) are not here: the list beside
+ * list does; what it is for is one click away (a deck has Present on its row). Chats, runs, tasks and what starts work (routines, workflows, skills) are not here: the list beside
  * it and Home's Start have them.
  */
 export function ArtifactsView() {
@@ -86,6 +86,16 @@ export function ArtifactsView() {
               title={i.title}
               sub={[kindOfKey(i.key)?.one, i.project ? `📁 ${projectTitle(i.project) ?? i.project}` : undefined, i.sub, i.broken ? (i.brokenWhy ?? "cannot be read") : undefined].filter(Boolean).join(" · ") || undefined}
               meta={i.updatedAt ? <span title={new Date(i.updatedAt).toLocaleString()}>{fmtAgo(i.updatedAt)}</span> : undefined}
+              // What it is for, one click away (Lukas, 2026-12-17): a deck is shown. An app's row opens it running, a board's its columns.
+              actionsAlways={i.kind === "presentations" && !!i.href}
+              actions={
+                i.kind === "presentations" && i.href ? (
+                  // deck-present: the tests present a deck by it.
+                  <Button size="sm" variant="quiet" icon="play_arrow" href={`${i.href}/present`} className="deck-present" title="present the slides">
+                    Present
+                  </Button>
+                ) : undefined
+              }
             />
           ))}
           {items.length > shown.length && (
