@@ -1,10 +1,12 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { cli } from "../helpers/cli.js";
 import { makeProject, type Fixture } from "../helpers/project.js";
 
@@ -118,5 +120,27 @@ describe("kraftwerk daemon status / start / stop / restart / logs", () => {
     assert.equal(r.code, 0, r.all);
     assert.equal((await status()).body.running, true);
     assert.equal((await kw(["daemon", "stop"])).code, 0);
+  });
+
+  // An agent's shell carries the environment its daemon gave it, supervisor and all. A daemon started from
+  // there (a test suite) took that supervisor for its own, and its `daemon stop` stopped the real daemon.
+  it("a supervisor named by an inherited environment is not its own: stop leaves it alone", async () => {
+    const stranger = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], { stdio: "ignore" });
+    const bin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../bin/kraftwerk.js");
+    const daemon = spawn(process.execPath, [bin, "daemon"], {
+      cwd: fx.root,
+      stdio: "ignore",
+      env: { ...process.env, ...env(), HOME: fx.home, NO_COLOR: "1", KRAFTWERK_CLOUD_URL: "off", KRAFTWERK_UI_SUPERVISED: "1", KRAFTWERK_SUPERVISOR_PID: String(stranger.pid) },
+    });
+    try {
+      await waitFor(async () => (await status()).body.running && (await daemonFile().catch(() => ({ pid: 0 }))).pid === daemon.pid);
+      assert.equal((await daemonFile()).supervisor, undefined, "the stranger is not recorded as the supervisor");
+      assert.equal((await kw(["daemon", "stop"])).code, 0);
+      assert.doesNotThrow(() => process.kill(stranger.pid!, 0), "the stranger still runs");
+      await waitFor(async () => daemon.exitCode !== null || daemon.signalCode !== null);
+    } finally {
+      stranger.kill();
+      daemon.kill();
+    }
   });
 });

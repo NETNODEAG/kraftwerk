@@ -31,6 +31,18 @@ export function readWorkspaceDotenv(root: string): Record<string, string> {
 }
 
 /** The current workspace's environment (outside any workspace: process.env). */
+/**
+ * This process's environment without what only concerns this process: that a supervisor watches it, and
+ * which. An agent's shell that runs `kraftwerk daemon` (a test suite does) would otherwise take the
+ * daemon's supervisor for its own, and its `daemon stop` would stop the real daemon (2026-12-18).
+ */
+function ownEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.KRAFTWERK_UI_SUPERVISED;
+  delete env.KRAFTWERK_SUPERVISOR_PID;
+  return env;
+}
+
 export function workspaceEnv(): NodeJS.ProcessEnv {
   let dotenv: Record<string, string>;
   let root: string;
@@ -39,9 +51,9 @@ export function workspaceEnv(): NodeJS.ProcessEnv {
     dotenv = ws.env;
     root = ws.root;
   } catch {
-    return { ...process.env };
+    return ownEnv();
   }
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  const env: NodeJS.ProcessEnv = ownEnv();
   const injected = new Set((process.env[DOTENV_MARKER] ?? "").split(",").filter(Boolean));
   // What another workspace's .env put into this process is not this workspace's.
   for (const key of injected) if (!(key in dotenv)) delete env[key];

@@ -24,11 +24,14 @@ export function cli(
   args: string[],
   opts: { stdin?: string; env?: Record<string, string> } = {}
 ): Promise<CliResult> {
+  // Run from an agent's shell, the environment names the real daemon's supervisor: a daemon started
+  // here would take it for its own, and `daemon stop` would stop the real one.
+  const { KRAFTWERK_UI_SUPERVISED: _s, KRAFTWERK_SUPERVISOR_PID: _p, ...inherited } = process.env;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [BIN, ...args], {
       cwd,
       env: {
-        ...process.env,
+        ...inherited,
         HOME: home,
         NO_COLOR: "1",
         FORCE_COLOR: "0",

@@ -42,7 +42,10 @@ export const setDaemonVersion = (v: string): void => {
 export const daemonLogPath = (): string => path.join(os.homedir(), ".kraftwerk", "logs", "daemon.log");
 
 export async function writeDaemonFile(port: number, open: string[]): Promise<void> {
-  const supervisor = Number(process.env.KRAFTWERK_SUPERVISOR_PID) || undefined;
+  // Only the process that started this one: a supervisor named in an inherited environment is someone
+  // else's, and `daemon stop` sends its signal to the supervisor it finds here.
+  const named = Number(process.env.KRAFTWERK_SUPERVISOR_PID) || undefined;
+  const supervisor = named === process.ppid ? named : undefined;
   await replaceFile(daemonFile(), JSON.stringify({ pid: process.pid, port, startedAt, open, ...(supervisor ? { supervisor } : {}), ...(version ? { version } : {}) } satisfies DaemonFile));
 }
 
