@@ -62,7 +62,7 @@ describe("kraftwerk.yml cloud: what doctor says", () => {
 
   it("on by default: the daemon registers the machine and lists the workspace; a veto leaves it out", async () => {
     const none = await doctor("");
-    assert.match(none.stdout, /✔ cloud: https:\/\/kraftwerkai\.cloud — the daemon registers this machine and lists this workspace/);
+    assert.match(none.stdout, /✔ cloud: https:\/\/api\.kraftwerkai\.cloud — the daemon registers this machine and lists this workspace/);
     const vetoed = await doctor("cloud:\n  enabled: false\n");
     assert.match(vetoed.stdout, /cloud: this workspace is left out — cloud\.enabled: false in kraftwerk\.yml/);
   });

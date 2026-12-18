@@ -1,4 +1,5 @@
 import type http from "node:http";
+import { cloudWebUrl } from "../config.js";
 
 /**
  * A daemon that kraftwerk cloud runs for a workspace — "launch" on the
@@ -36,9 +37,9 @@ export function sandboxOrigin(): URL | null {
   }
 }
 
-/** Where the browser signs in: the cloud as people reach it. */
+/** Where the browser signs in: the cloud as people reach it (its web host, not the API host). */
 export const browserCloudUrl = (machineCloudUrl: string): string =>
-  sandboxOrigin() && process.env.KRAFTWERK_PUBLIC_CLOUD_URL?.trim() ? process.env.KRAFTWERK_PUBLIC_CLOUD_URL.trim().replace(/\/+$/, "") : machineCloudUrl;
+  sandboxOrigin() && process.env.KRAFTWERK_PUBLIC_CLOUD_URL?.trim() ? process.env.KRAFTWERK_PUBLIC_CLOUD_URL.trim().replace(/\/+$/, "") : cloudWebUrl(machineCloudUrl);
 
 /** The request came in on the public origin (through the cloud). */
 export function viaPublicOrigin(req: http.IncomingMessage): boolean {

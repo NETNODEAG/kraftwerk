@@ -132,6 +132,8 @@ const ENTITY_COPY: Record<EntityKind, { icon: string; what: string; files: strin
 
 interface CloudMeta {
   url: string;
+  /** Where a person opens the cloud (its web host); `url` is the machine's (the API host). */
+  webUrl?: string;
   state: "off" | "connecting" | "connected" | "error";
   /** Why it is off, when it is (cloud.json, KRAFTWERK_CLOUD_URL=off, a server that is not the daemon). */
   reason?: string;
@@ -206,7 +208,7 @@ export function CloudPanel() {
       }
       actions={
         cloud.url && (
-          <Button external variant="secondary" size="sm" href={cloud.url}>
+          <Button external variant="secondary" size="sm" href={cloud.webUrl ?? cloud.url}>
             <Icon name="cloud" className="ms-sm" /> open the cloud
           </Button>
         )
@@ -228,7 +230,7 @@ export function CloudPanel() {
         {cloud.state === "connected" && cloud.account && (
           <>
             <Hint>
-              This machine{cloud.machine ? <> (<code>{cloud.machine}</code>)</> : null} is registered at <a href={cloud.url} target="_blank" rel="noreferrer">{cloud.url}</a> under <strong>{cloud.account}</strong>.
+              This machine{cloud.machine ? <> (<code>{cloud.machine}</code>)</> : null} is registered at <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer">{cloud.webUrl ?? cloud.url}</a> under <strong>{cloud.account}</strong>.
               Last heartbeat {cloud.lastSeen ? new Date(cloud.lastSeen).toLocaleTimeString() : "pending"}.
             </Hint>
             <div>
@@ -252,7 +254,7 @@ export function CloudPanel() {
         {cloud.state === "connected" && !cloud.account && (
           <>
             <Hint>
-              This machine is registered at <a href={cloud.url} target="_blank" rel="noreferrer">{cloud.url}</a>, not yet under an account (no folder
+              This machine is registered at <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer">{cloud.webUrl ?? cloud.url}</a>, not yet under an account (no folder
               paths are sent until it is). Sign in there and enter this code — or open the link, or run <code>kraftwerk login</code>:
             </Hint>
             <div className="flex flex-wrap items-center gap-2.5">

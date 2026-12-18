@@ -19,7 +19,7 @@ import {
   type TunnelToClient,
   type TunnelToDaemon,
 } from "../client/relay.js";
-import { CLOUD_DEFAULT_URL, cloudOrigin } from "../config.js";
+import { CLOUD_DEFAULT_URL, cloudOrigin, isDefaultCloudUrl } from "../config.js";
 import { machineCloud } from "../core/cloud.js";
 import { dropPushToken } from "../core/devices.js";
 import { checkMemberSession, closeMemberSession, MEMBER_HEADER, openMemberSession } from "./members.js";
@@ -104,7 +104,7 @@ async function writeRelaySettings(s: RelaySettings): Promise<void> {
  */
 export async function setRelay(enabled: boolean, url?: string): Promise<RelaySettings> {
   let s = await readRelaySettings();
-  const follow = !url && enabled && (!s || s.url === CLOUD_DEFAULT_URL);
+  const follow = !url && enabled && (!s || isDefaultCloudUrl(s.url));
   const effective = url ?? (follow ? (await machineCloud()).url : undefined);
   if (!s) {
     const pair = await exportKeyPair(await generateKeyPair());

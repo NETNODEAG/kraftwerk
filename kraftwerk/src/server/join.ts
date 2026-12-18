@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { cloudOrigin, resolveWorkspace } from "../config.js";
+import { cloudOrigin, resolveWorkspace, sameCloud } from "../config.js";
 import { cloudPost, envCloudOff, readCloudFile, writeCloudFile } from "../core/cloud.js";
 import { git, NET_TIMEOUT, remoteAuthEnv } from "../core/git.js";
 import { ApiError } from "./api/router.js";
@@ -62,10 +62,19 @@ async function until<T>(fn: () => Promise<T | null>, ms: number): Promise<T | nu
 }
 
 /** The machine connected to `origin` (its cloud turned on and pointed there when it is free to). */
-async function connectTo(origin: string | null): Promise<string> {
+/**
+ * The machine's address for the cloud a join link names. A link carries the cloud's web host; a machine
+ * talks to its API host: the same cloud keeps the machine's address (config.ts sameCloud).
+ */
+export function joinCloudUrl(linkOrigin: string, machineUrl: string | null | undefined): string {
+  return machineUrl && sameCloud(machineUrl, linkOrigin) ? machineUrl : cloudOrigin(linkOrigin);
+}
+
+async function connectTo(linkOrigin: string | null): Promise<string> {
   if (currentHub().daemon !== true) throw new ApiError(409, "only the kraftwerk daemon joins workspaces — `kraftwerk daemon start`");
   if (envCloudOff()) throw new ApiError(409, "the cloud is turned off by KRAFTWERK_CLOUD_URL=off");
   const st = cloudStatus();
+  const origin = linkOrigin === null ? null : joinCloudUrl(linkOrigin, st.url);
   if (origin && st.url && st.url !== origin) {
     if (st.state === "connected" && st.account) {
       throw new ApiError(409, `this machine is linked to ${st.url} (as ${st.account}) — the link is for ${origin}; \`kraftwerk cloud disconnect\` first to move it`);

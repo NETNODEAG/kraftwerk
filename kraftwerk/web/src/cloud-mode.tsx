@@ -571,7 +571,7 @@ export function ModeChip() {
                   external
                   variant="quiet"
                   size="sm"
-                  href={cloudLink ?? cloud.url}
+                  href={cloudLink ?? cloud.webUrl ?? cloud.url}
                 >
                   <Icon name="open_in_new" className="ms-sm" />{" "}
                   {cloudLink ? "open in the cloud" : "open kraftwerk cloud"}

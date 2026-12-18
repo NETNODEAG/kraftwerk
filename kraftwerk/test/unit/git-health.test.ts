@@ -32,13 +32,14 @@ describe("git sync health", () => {
     assert.equal(p.title, "git failed: something odd happened");
   });
 
-  it("moves a cloud repo on a former address to today's, and nothing else", () => {
+  it("moves a cloud repo on a former address or the web host to the API host, and nothing else", () => {
     assert.deepEqual(movedCloudRemote("https://srv.kraftwerk-cloud.netnode.cloud/git/ws_m65netnrf4.git"), {
-      url: "https://kraftwerkai.cloud/git/ws_m65netnrf4.git",
+      url: "https://api.kraftwerkai.cloud/git/ws_m65netnrf4.git",
       from: "srv.kraftwerk-cloud.netnode.cloud",
-      to: "kraftwerkai.cloud",
+      to: "api.kraftwerkai.cloud",
     });
-    assert.equal(movedCloudRemote("https://kraftwerkai.cloud/git/ws_a.git"), undefined);
+    assert.equal(movedCloudRemote("https://kraftwerkai.cloud/git/ws_a.git")?.url, "https://api.kraftwerkai.cloud/git/ws_a.git");
+    assert.equal(movedCloudRemote("https://api.kraftwerkai.cloud/git/ws_a.git"), undefined);
     assert.equal(movedCloudRemote("https://u:p@srv.kraftwerk-cloud.netnode.cloud/git/ws_a.git"), undefined);
     assert.equal(movedCloudRemote("https://srv.kraftwerk-cloud.netnode.cloud/other/ws_a.git"), undefined);
     assert.equal(movedCloudRemote("https://github.com/git/ws_a.git"), undefined);

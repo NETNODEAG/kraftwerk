@@ -282,17 +282,49 @@ export const usersMode = (config: WorkspaceConfig): UsersMode => (config.users?.
  */
 export const cloudIncluded = (config: WorkspaceConfig): boolean => usersMode(config) === "cloud" || config.cloud?.enabled !== false;
 
-export const CLOUD_DEFAULT_URL = "https://kraftwerkai.cloud";
 /**
- * The addresses the same cloud had before (it moved to kraftwerkai.cloud on 2026-12-17). A machine that stored
- * one, or a join link that still names one, means the cloud at its address of today.
+ * The default cloud has two hosts. Machines (the CLI, daemons, sync, the relay) talk to its API host;
+ * people's browsers (sign-in, claim, join, the workspace's page) go to its web host. Machine traffic
+ * can so be routed, measured and limited (a proxy, a load balancer) apart from the UI (2026-12-18).
  */
-export const CLOUD_FORMER_URLS: readonly string[] = ["https://srv.kraftwerk-cloud.netnode.cloud"];
-/** A cloud's origin as it is used: no trailing slash, and a former address of the default cloud is the default. */
+export const CLOUD_DEFAULT_URL = "https://api.kraftwerkai.cloud";
+export const CLOUD_DEFAULT_WEB_URL = "https://kraftwerkai.cloud";
+/**
+ * The other addresses of the default cloud: its host before 2026-12-17, and its web host. A machine that
+ * stored one, a join link or a git remote that names one, means the cloud at its API host. The machine's
+ * key goes to all of them (server/cloud.ts), and kraftwerk sync moves a remote off them (core/git.ts).
+ */
+export const CLOUD_FORMER_URLS: readonly string[] = ["https://srv.kraftwerk-cloud.netnode.cloud", CLOUD_DEFAULT_WEB_URL];
+
+const bareUrl = (url: string): string => url.trim().replace(/\/+$/, "");
+
+/** A cloud's origin as machines use it: no trailing slash, and any address of the default cloud is its API host. */
 export function cloudOrigin(url: string): string {
-  const u = url.trim().replace(/\/+$/, "");
+  const u = bareUrl(url);
   return CLOUD_FORMER_URLS.includes(u.toLowerCase()) ? CLOUD_DEFAULT_URL : u;
 }
+
+/** Whether `url` names the default cloud, by any of its addresses. */
+export const isDefaultCloudUrl = (url: string | undefined): boolean => !!url && cloudOrigin(url).toLowerCase() === CLOUD_DEFAULT_URL;
+
+/** The cloud as browsers reach it: the default cloud's web host; another cloud's `api.<domain>` is `<domain>`. */
+export function cloudWebUrl(url: string): string {
+  const bare = bareUrl(url);
+  if (isDefaultCloudUrl(bare)) return CLOUD_DEFAULT_WEB_URL;
+  try {
+    const u = new URL(bare);
+    if (u.hostname.startsWith("api.") && u.hostname.split(".").length > 2) {
+      u.hostname = u.hostname.slice(4);
+      return bareUrl(u.toString());
+    }
+  } catch {
+    /* not a URL: as it is */
+  }
+  return bare;
+}
+
+/** Whether two addresses name the same cloud (its API host, its web host, a former address). */
+export const sameCloud = (a: string, b: string): boolean => cloudWebUrl(a) === cloudWebUrl(b);
 
 /** A directory as a .gitignore entry: relative, forward slashes, no trailing slash; undefined outside the root. */
 export function ignoreEntryFor(projectRoot: string, dir: string): string | undefined {

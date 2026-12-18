@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CLOUD_DEFAULT_URL, cloudOrigin } from "../config.js";
+import { CLOUD_DEFAULT_URL, cloudOrigin, cloudWebUrl, sameCloud } from "../config.js";
 import { replaceFile } from "./replace-file.js";
 
 /**
@@ -205,7 +205,18 @@ export async function machineCloud(): Promise<MachineCloud> {
   return { ...base, enabled: true };
 }
 
-export const claimUrlFor = (url: string, code: string | null | undefined): string | null => (code ? `${url}/claim/${encodeURIComponent(code)}` : null);
+/** The claim page, on the cloud's web host: a person opens it. */
+export const claimUrlFor = (url: string, code: string | null | undefined): string | null => (code ? `${cloudWebUrl(url)}/claim/${encodeURIComponent(code)}` : null);
+
+/** A link the cloud built from the host it was called on (the API host), on its web host instead: a person opens it. */
+export function onWebHost(link: string, base: string): string {
+  try {
+    const u = new URL(link);
+    return sameCloud(u.origin, base) ? `${cloudWebUrl(base)}${u.pathname}${u.search}${u.hash}` : link;
+  } catch {
+    return link;
+  }
+}
 
 const REQUEST_TIMEOUT_MS = 8_000;
 export const GOODBYE_TIMEOUT_MS = 800;
@@ -274,7 +285,9 @@ export const memberVerify = (base: string, creds: Credentials, token: string, wo
   cloudPost<MemberVerdict>(base, "/api/members/verify", { id: creds.id, secret: creds.secret, token, workspaceId }, { version });
 
 export const workspaceInvite = (base: string, creds: Credentials, workspaceId: string, role?: "owner" | "member", version?: string): Promise<InviteResponse> =>
-  cloudPost<InviteResponse>(base, `/api/workspaces/${encodeURIComponent(workspaceId)}/invites`, { id: creds.id, secret: creds.secret, ...(role ? { role } : {}) }, { version });
+  cloudPost<InviteResponse>(base, `/api/workspaces/${encodeURIComponent(workspaceId)}/invites`, { id: creds.id, secret: creds.secret, ...(role ? { role } : {}) }, { version }).then((inv) =>
+    typeof inv.url === "string" ? { ...inv, url: onWebHost(inv.url, base) } : inv,
+  );
 
 export const signinExchange = (base: string, creds: Credentials, code: string, redirect: string, version?: string): Promise<SigninExchange> =>
   cloudPost<SigninExchange>(base, "/api/signin/exchange", { id: creds.id, secret: creds.secret, code, redirect }, { version });

@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import { log } from "../core/log.js";
 import os from "node:os";
-import { CLOUD_FORMER_URLS, cloudIncluded, cloudOrigin, resolveWorkspace } from "../config.js";
+import { CLOUD_FORMER_URLS, cloudIncluded, cloudOrigin, cloudWebUrl, resolveWorkspace } from "../config.js";
 import {
   claimUrlFor,
   machineCloud,
@@ -60,6 +60,8 @@ export type CloudState = "off" | "connecting" | "connected" | "error";
 
 export interface CloudStatus {
   url: string;
+  /** The cloud as browsers reach it (its web host); `url` is the machine's (the API host). */
+  webUrl?: string;
   state: CloudState;
   /** Why it is off, when it is. */
   reason?: string;
@@ -120,7 +122,8 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export const cloudStatus = (): CloudStatus => m.status;
+/** The machine's link to the cloud; webUrl is where a person opens it (config.ts cloudWebUrl). */
+export const cloudStatus = (): CloudStatus => (m.status.url ? { ...m.status, webUrl: cloudWebUrl(m.status.url) } : m.status);
 
 /**
  * Who hosts a workspace's remote: kraftwerk sync is the workspace's own repo

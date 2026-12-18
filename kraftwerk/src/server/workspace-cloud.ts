@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseDocument } from "yaml";
-import { addWorkspaceId, resolveWorkspace, usersMode, type UsersMode } from "../config.js";
+import { addWorkspaceId, cloudWebUrl, resolveWorkspace, usersMode, type UsersMode } from "../config.js";
 import { envCloudOff, writeCloudFile } from "../core/cloud.js";
 import { workspaceRoot } from "../core/context.js";
 import { ApiError } from "./api/router.js";
@@ -51,6 +51,8 @@ export interface WorkspaceCloud {
   steps: Record<CloudStep, boolean>;
   /** The cloud's address, and this workspace's page there once it has an id. */
   url: string;
+  /** Where a person opens the cloud: its web host. */
+  webUrl: string;
   workspaceUrl: string | null;
   state: CloudStatus["state"];
   account: string | null;
@@ -96,7 +98,8 @@ export async function workspaceCloud(): Promise<WorkspaceCloud> {
     next,
     steps,
     url: st.url,
-    workspaceUrl: id && st.url ? `${st.url}/w/${encodeURIComponent(ws.config.id!)}` : null,
+    webUrl: st.url ? cloudWebUrl(st.url) : st.url,
+    workspaceUrl: id && st.url ? `${cloudWebUrl(st.url)}/w/${encodeURIComponent(ws.config.id!)}` : null,
     state: st.state,
     account: st.account ?? null,
     claimCode: st.claimCode ?? null,
