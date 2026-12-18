@@ -2185,6 +2185,16 @@ a grant enables the plain `bash` tool.
 
 To scaffold a new workflow, use the repo-root skill `/new-workflow`.
 
+## Third-party models
+
+Dictation in the chat (the microphone in the composer) transcribes on the workspace's own server with
+[Whistle](https://huggingface.co/Cactus-Compute/whistle) and the
+[Cactus engine](https://huggingface.co/Cactus-Compute/cactus) (WebAssembly build), both by Cactus Compute
+under the Apache License 2.0. They are not part of this package: the first dictation downloads them from
+Hugging Face, pinned by revision and checksum, into `~/.kraftwerk/models/` together with their `LICENSE`.
+`KRAFTWERK_WHISTLE_DIR` names a folder that already holds them (offline machines, sandbox images); whoever
+fills such a folder passes the `LICENSE` file along.
+
 ## Developer
 
 Source is TypeScript under `src/`. The published package ships compiled

@@ -30,6 +30,8 @@ export const ASSETS: readonly Asset[] = [
   { file: "cactus.cjs", url: `${HF}/Cactus-Compute/cactus/resolve/${ENGINE_REV}/releases/${ENGINE_VERSION}/wasm/cactus.js`, sha256: "5c86183d227d5a4a82f7cc80079fff3d85543841c7086a357953218a4a7f0912" },
   { file: "cactus.wasm", url: `${HF}/Cactus-Compute/cactus/resolve/${ENGINE_REV}/releases/${ENGINE_VERSION}/wasm/cactus.wasm`, sha256: "97e7cd983709da956bd9a9baf53ca452d4c82c78a128ca04ec5676310e554b39" },
   { file: "whistle.cact", url: `${HF}/Cactus-Compute/whistle/resolve/${WEIGHTS_REV}/whistle.cact`, sha256: "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb" },
+  // Engine and weights are both Apache-2.0 (the same text): the license stays with the files it covers.
+  { file: "LICENSE", url: `${HF}/Cactus-Compute/whistle/resolve/${WEIGHTS_REV}/LICENSE`, sha256: "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" },
 ];
 
 export interface ModelFiles {
