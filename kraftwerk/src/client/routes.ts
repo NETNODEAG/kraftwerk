@@ -91,6 +91,7 @@ export const ROUTES = {
   "git.commitDiff": ["GET", "/api/git/commits/:hash"],
   "git.diff": ["GET", "/api/git/diff"],
   "git.fetch": ["POST", "/api/git/fetch"],
+  "git.ignore": ["POST", "/api/git/ignore"],
   "git.log": ["GET", "/api/git/log"],
   "git.pull": ["POST", "/api/git/pull"],
   "git.push": ["POST", "/api/git/push"],

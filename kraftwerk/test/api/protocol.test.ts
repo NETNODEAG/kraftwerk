@@ -175,6 +175,7 @@ const ROUTES = [
   "POST /api/files/upload files.upload",
   "POST /api/git/commit git.commit",
   "POST /api/git/fetch git.fetch",
+  "POST /api/git/ignore git.ignore",
   "POST /api/git/pull git.pull",
   "POST /api/git/push git.push",
   "POST /api/git/resolve git.resolve",

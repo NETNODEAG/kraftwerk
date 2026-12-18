@@ -211,6 +211,21 @@ export function GitScreen() {
     void reload();
   };
 
+  /** A held-back file into .gitignore (git.ignore): it stops being listed and is never synced. */
+  const ignore = async (file: string) => {
+    setBusy(`ignore:${file}`);
+    setError("");
+    setNote("");
+    try {
+      const r = await api.request("git.ignore", { body: { path: file } });
+      if (r.ok && r.data.ok) setNote(`added ${r.data.entry} to .gitignore`);
+      else setError(failure(r) || "could not add it to .gitignore");
+    } finally {
+      setBusy("");
+    }
+    void reload();
+  };
+
   const commit = async () => {
     setBusy("commit");
     setError("");
@@ -250,7 +265,9 @@ export function GitScreen() {
   const syncable = (st.files ?? []).filter((f) => f.syncable);
   // An unfinished merge: files both sides changed.
   const unmerged = (st.files ?? []).some((f) => f.status === "conflicted");
-  const blocked = (st.files ?? []).filter((f) => !f.syncable);
+  const held = (st.files ?? []).filter((f) => f.tooLarge);
+  const toStore = (st.files ?? []).filter((f) => f.toStore);
+  const blocked = (st.files ?? []).filter((f) => !f.syncable && !f.tooLarge && !f.toStore);
   const toggle = (p: string, on: boolean) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -272,6 +289,8 @@ export function GitScreen() {
         }
       />
 
+      {!st.error && <SyncHealth st={st} busy={busy} onPush={() => void act("push")} onResolve={() => void resolve()} />}
+
       {!st.error && <Repository st={st} />}
 
       <Panel
@@ -281,12 +300,7 @@ export function GitScreen() {
             {st.lastFetch && (
               <span className={NOTE} title={st.lastFetch}>fetched {fmtAgo(st.lastFetch)}</span>
             )}
-            {st.lastError && (
-              // A fetch error is one line of git stderr; never let it push the head around.
-              <span className="inline-flex max-w-[46ch] items-center gap-1 truncate text-xs text-bad" title={st.lastError}>
-                <Icon name="cloud_off" className="ms-sm" /> {st.lastError.split("\n")[0]}
-              </span>
-            )}
+            {/* What failed and why is the card on top (SyncHealth). */}
           </>
         }
       >
@@ -377,7 +391,7 @@ export function GitScreen() {
         title="changes"
         actions={<span className={NOTE}>{syncable.length === 0 ? "workspace clean" : `${selected.size} of ${syncable.length} selected`}</span>}
       >
-        {syncable.length === 0 && blocked.length === 0 && <p className={PANEL_EMPTY}>Nothing changed under the workspace paths.</p>}
+        {syncable.length === 0 && blocked.length === 0 && held.length === 0 && toStore.length === 0 && <p className={PANEL_EMPTY}>Nothing changed under the workspace paths.</p>}
 
         {syncable.map((f) => (
           <div key={f.path} className={cn("git-row px-[18px]", ROW)}>
@@ -429,6 +443,39 @@ export function GitScreen() {
           </div>
         )}
 
+        {toStore.length > 0 && (
+          <div className="git-to-store border-t border-line px-[18px] py-2.5">
+            <div className={cn(NOTE, "mb-1")}>Large files go to the workspace's file store in kraftwerk cloud, not into git: with the next sync round, and to every other machine after it.</div>
+            {toStore.map((f) => (
+              <div key={f.path} className={cn("git-row to-store", ROW)}>
+                <Icon name="cloud_upload" className="ms-sm text-accent" />
+                <span className={PATH}>{f.path}</span>
+                <span className={cn(NOTE, "font-semibold")}>{f.size ? fmtBytes(f.size) : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {held.length > 0 && (
+          <div className="git-held border-t border-line bg-accent-soft px-[18px] py-2.5">
+            <div className={cn(NOTE, "mb-1")}>
+              Too large for kraftwerk sync: never committed by itself, so it cannot block the sync. Add it to <code>.gitignore</code> to keep it on this machine only.
+            </div>
+            {held.map((f) => (
+              <div key={f.path} className={cn("git-row held", ROW)}>
+                <FileStatus status={f.status} />
+                <span className={PATH}>{f.path}</span>
+                <span className={cn(NOTE, "font-semibold")}>{f.size ? fmtBytes(f.size) : ""}</span>
+                {f.code === "??" && (
+                  <Button size="sm" icon="visibility_off" className="ml-auto" busy={busy === `ignore:${f.path}`} disabled={!!busy} onClick={() => void ignore(f.path)}>
+                    add to .gitignore
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         {blocked.length > 0 && (
           <details className="border-t border-line px-[18px] py-2.5">
             <summary className="cursor-pointer text-[12.5px] text-fg-2">
@@ -476,6 +523,91 @@ export function GitScreen() {
         {st.interval && st.autosync === "sync" ? "A commit by hand goes up at once." : st.interval && st.autosync === "push" ? "Committing is always manual." : "Commit and push are always manual."}
       </p>
     </Page>
+  );
+}
+
+/** 1.2 GB / 340 MB / 12 KB. */
+const fmtBytes = (n: number): string => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${Math.round(n / 1048576)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** How long unpushed work may wait before the card calls it late: two rounds, at least five minutes. */
+const lateAfter = (st: GitStatus): number => Math.max(5 * 60_000, 2 * (st.interval ?? 60) * 1000);
+
+/**
+ * The first thing on the git screen: is this workspace in step with the
+ * remote, and if not, why and since when. git's own error output stays
+ * folded under it; the line on top is what core/git-health.ts read from it.
+ */
+function SyncHealth({ st, busy, onPush, onResolve }: { st: GitStatus; busy: string; onPush: () => void; onResolve: () => void }) {
+  const held = (st.files ?? []).filter((f) => f.tooLarge);
+  const ahead = st.ahead ?? 0;
+  const late = !!ahead && !!st.unpushedSince && Date.now() - Date.parse(st.unpushedSince) > lateAfter(st);
+  const p = st.problem;
+  const tone = p ? "bad" : late || held.length ? "warn" : "ok";
+  const waiting = ahead ? `${ahead} commit${ahead === 1 ? "" : "s"} not pushed${st.unpushedSince ? `, the oldest from ${fmtAgo(st.unpushedSince)}` : ""}` : "";
+  return (
+    <section
+      className={cn(
+        "sync-health rounded-2xl border px-[18px] py-3.5",
+        tone === "bad" ? "border-bad bg-bad-soft" : tone === "warn" ? "border-accent bg-accent-soft" : "border-line bg-surface"
+      )}
+      data-tone={tone}
+      data-problem={p?.kind}
+    >
+      <div className="flex flex-wrap items-start gap-3">
+        <Icon name={tone === "bad" ? "sync_problem" : tone === "warn" ? "schedule" : "cloud_done"} className={cn("mt-0.5", tone === "bad" ? "text-bad" : tone === "warn" ? "text-accent" : "text-ok")} />
+        <div className="flex min-w-[240px] flex-1 flex-col gap-1">
+          <strong className="text-[15px]">
+            {p ? p.title : late ? "Waiting to push" : held.length ? "In sync, with files held back" : st.behind ? "Changes from the remote waiting" : "In sync"}
+          </strong>
+          {p && <span className="text-sm">{p.hint}</span>}
+          <span className={NOTE}>
+            {[
+              p && st.failingSince ? `failing since ${fmtAgo(st.failingSince)}${st.failures && st.failures > 1 ? ` · ${st.failures} attempts` : ""}` : "",
+              waiting,
+              !ahead && st.lastPush ? `last push ${fmtAgo(st.lastPush)}` : "",
+              st.lastFetch ? `fetched ${fmtAgo(st.lastFetch)}` : "",
+              held.length ? `${held.length} file${held.length === 1 ? "" : "s"} too large for kraftwerk sync, see changes` : "",
+              st.largeFiles ? `${st.largeFiles.count} large file${st.largeFiles.count === 1 ? "" : "s"} (${fmtBytes(st.largeFiles.bytes)}) in the file store` : "",
+              st.largeFilesPending ? `${st.largeFilesPending} on the way there` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Nothing waiting."}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {p?.action === "resolve" && (
+            <Button size="sm" variant="primary" icon="smart_toy" busy={busy === "resolve"} disabled={!!busy} onClick={onResolve}>
+              fix with an agent
+            </Button>
+          )}
+          {p?.action === "cloud-settings" && (
+            <a className="text-sm font-semibold" href="#/settings/cloud">
+              settings → cloud
+            </a>
+          )}
+          {(p || late) && !!ahead && !st.diverged && (
+            <Button size="sm" icon="upload" busy={busy === "push"} disabled={!!busy} onClick={onPush}>
+              try again
+            </Button>
+          )}
+        </div>
+      </div>
+      {p && st.lastError && (
+        <details className="mt-2">
+          <summary className={cn(NOTE, "cursor-pointer")}>what git said</summary>
+          <pre className="git-error m-0 mt-1.5 max-h-48 overflow-auto rounded-lg bg-surface-2 px-2.5 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{st.lastError.trim()}</pre>
+        </details>
+      )}
+      {!!st.repairs?.length && (
+        <ul className="sync-repairs m-0 mt-2 flex list-none flex-col gap-0.5 p-0">
+          {st.repairs.map((r) => (
+            <li key={r.at + r.what} className={cn(NOTE, "flex items-center gap-1.5")}>
+              <Icon name="build" className="ms-sm text-ok" /> fixed by itself {fmtAgo(r.at)}: {r.what}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
