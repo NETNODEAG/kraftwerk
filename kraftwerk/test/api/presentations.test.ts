@@ -415,6 +415,31 @@ describe("presentations api", () => {
     assert.match(d.warnings[0].message, /unknown template "ghost"/);
   });
 
+  it("a template's css is a file in its own folder: a path that leads out of it, or a link that does, is not read", async () => {
+    const layouts = "layouts:\n  content:\n    slots:\n      body: { kind: markdown, x: 0.5, y: 1.2, w: 9, h: 4 }\n";
+    await fx.write("secret.env", "TOKEN=do-not-show\n");
+    // What an agent or a pull can bring: a css path that climbs out, an absolute one, and a theme.css that is a link.
+    await fx.write("kraftwerk-data/presentations/templates/climb/template.yml", `name: Climb\ncss: ../../../../secret.env\n${layouts}`);
+    await fx.write("kraftwerk-data/presentations/templates/absolute/template.yml", `name: Absolute\ncss: ${JSON.stringify(path.join(fx.root, "secret.env"))}\n${layouts}`);
+    await fx.write("kraftwerk-data/presentations/templates/linked/template.yml", `name: Linked\n${layouts}`);
+    await symlink(path.join(fx.root, "secret.env"), path.join(fx.root, "kraftwerk-data/presentations/templates/linked/theme.css"));
+    try {
+      const t = await get<{ templates: TemplateSummary[] }>("/api/presentations/templates");
+      const of = (slug: string) => t.templates.find((x) => x.slug === slug);
+      assert.match(of("climb")?.error ?? "", /is not a file inside the template folder/);
+      assert.match(of("absolute")?.error ?? "", /is not a file inside the template folder/);
+      assert.equal(of("linked")?.error, undefined, "a template without a readable theme is one without a theme");
+      for (const slug of ["climb", "absolute", "linked"]) {
+        const r = await put("/api/presentations/town-hall", { template: slug });
+        assert.equal(r.status, 200);
+        assert.doesNotMatch(await r.text(), /do-not-show/, `${slug}: the file's text is not in the deck's theme`);
+      }
+    } finally {
+      for (const slug of ["climb", "absolute", "linked"]) await rm(path.join(fx.root, "kraftwerk-data/presentations/templates", slug), { recursive: true, force: true });
+      await put("/api/presentations/town-hall", { template: "default" });
+    }
+  });
+
   it("DELETE moves the deck folder to the trash; settings turn the feature off", async () => {
     assert.equal((await del("/api/presentations/why-nodehive?project=netnode")).status, 200);
     assert.ok(!existsSync(deckDir("why-nodehive", "netnode")));

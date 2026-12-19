@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse, stringify } from "yaml";
 import * as z from "zod";
+import { readTextInside, resolveInside } from "../inside.js";
 import { SLUG_RE } from "../slug.js";
 
 /**
@@ -144,14 +145,18 @@ export async function loadWorkspaceTemplates(root: string): Promise<{ templates:
   const errors: TemplateSummary[] = [];
   for (const e of entries) {
     if (!e.isDirectory() || !SLUG_RE.test(e.name)) continue;
-    const file = path.join(dir, e.name, TEMPLATE_FILE);
-    const raw = await fs.readFile(file, "utf8").catch(() => null);
+    const tplDir = path.join(dir, e.name);
+    const file = path.join(tplDir, TEMPLATE_FILE);
+    const raw = await readTextInside(tplDir, file);
     if (raw === null) continue;
     try {
       const t = parseTemplate(e.name, raw, file);
-      const css = await fs.readFile(path.join(dir, e.name, t.css ?? "theme.css"), "utf8").catch(() => null);
+      // `css:` comes with the template, which an agent or a pull writes, and the stylesheet's text goes to whoever
+      // may open a deck: it names a file in the template folder — nothing above it, nothing a link leads out to.
+      const cssFile = await resolveInside(tplDir, t.css ?? "theme.css", { hidden: false });
+      const css = cssFile ? await fs.readFile(cssFile, "utf8").catch(() => null) : null;
       if (css !== null) t.cssText = css;
-      else if (t.css) throw new Error(`${file}: css "${t.css}" does not exist`);
+      else if (t.css) throw new Error(cssFile ? `${file}: css "${t.css}" does not exist` : `${file}: css "${t.css}" is not a file inside the template folder`);
       templates.push(t);
     } catch (err) {
       errors.push({ slug: e.name, name: e.name, size: "16:9", layouts: [], path: file, error: (err as Error).message });
