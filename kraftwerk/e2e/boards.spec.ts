@@ -250,6 +250,9 @@ test.describe("boards", () => {
       const under = board.locator("[data-under] .artifact-row[data-artifact='tasks']");
       await expect(under).toHaveCount(2);
       await expect(under.filter({ hasText: "Write a press release" })).toBeVisible();
+      // A task's row has its number before its title.
+      await expect(under.filter({ hasText: "Write a press release" }).locator(".task-no")).toHaveText("#1");
+      await expect(under.filter({ hasText: "Book the venue" }).locator(".task-no")).toHaveText("#2");
       await expect(list.getByRole("region", { name: "everything" }).locator(".artifact-row[data-artifact='tasks'], .artifact-row[data-artifact='boards']")).toHaveCount(0);
 
       // The fold puts the tasks away: the board says how many, and stays folded in this browser.
@@ -287,6 +290,29 @@ test.describe("boards", () => {
     } finally {
       age("1-write-a-press-release", 0);
       age("2-book-the-venue", 0);
+    }
+  });
+
+  test("of a board's tasks the list has the five most at hand and none that is done; hovered, a row says more", async ({ page, request }) => {
+    expect((await request.post("/api/boards", { data: { title: "Crowd desk", slug: "crowd-desk" } })).status()).toBe(201);
+    try {
+      for (const n of [1, 2, 3, 4, 5, 6, 7]) expect((await request.post("/api/boards/crowd-desk/tasks", { data: { title: `Crowd task ${n}`, status: n === 7 ? "done" : "todo" } })).status()).toBe(201);
+      await page.goto("/#/");
+      const board = page.getByRole("region", { name: "Contents" }).locator(".list-boards [data-board='boards::crowd-desk']");
+      const under = board.locator("[data-under] .artifact-row[data-artifact='tasks']");
+      // Six are at hand: five are listed, and a line leads to the board for the rest. The finished one is not among them.
+      await expect(under).toHaveCount(5);
+      await expect(board.locator(".board-more")).toHaveText("1 more");
+      await expect(board.locator(".board-more")).toHaveAttribute("href", "#/boards/crowd-desk");
+      await expect(board.locator(".artifact-row", { hasText: "Crowd task 7" })).toHaveCount(0);
+      // Hovered, a task says who has it and when it changed; the board its tasks by column and how many are listed.
+      await expect(under.first()).toHaveAttribute("title", /^Crowd task \d — Task · #\d · Crowd desk · Todo\nunassigned[\s\S]*\nchanged /);
+      await expect(board.locator(".artifact-row[data-artifact='boards']")).toHaveAttribute("title", /\nTodo 6 · Done 1\n6 worked on in the last 6 hours, the 5 most at hand listed$/);
+      // Folded, the board counts every one at hand.
+      await board.locator(".board-fold").click();
+      await expect(board.locator(".section-count")).toHaveText("6");
+    } finally {
+      await request.delete("/api/boards/crowd-desk");
     }
   });
 

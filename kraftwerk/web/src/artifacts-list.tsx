@@ -18,8 +18,9 @@ import { kept } from "./storage";
  * links it to that chat — and with no chat open, with the chat that worked on it last, or alone.
  * The tiles above are the filter and each has a + to make a new one.
  * Unfiltered, the boards lead the list, above the stream: each board that has tasks somebody worked on in the last
- * hours (`TASK_ACTIVE_MS`), with those tasks under it, indented; a press on its fold puts them away. A board whose
- * tasks all rest is not listed, nor are they: they are a filter away, and on the board (Lukas, 2026-12-19).
+ * hours (`TASK_ACTIVE_MS`) and are not finished, with those tasks under it, indented — the five that are most at
+ * hand, the rest a line that leads to the board; a press on its fold puts them away. A board whose tasks all rest
+ * or are done is not listed, nor are they: they are a filter away, and on the board (Lukas, 2026-12-19).
  */
 export function ArtifactsList() {
   const features = useFeatures();
@@ -104,7 +105,7 @@ export function ArtifactsList() {
   // Unfiltered, the boards and their tasks are not rows of the stream: they are above it (`groups`).
   const grouping = folding;
   const shown = items.filter(
-    (i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i) && !(grouping && (i.kind === "boards" || i.kind === "tasks")),
+    (i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.no ?? ""} ${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i) && !(grouping && (i.kind === "boards" || i.kind === "tasks")),
   );
   const loading = kinds.length > 0 && none;
   // What is going on right now leads the stream: what waits for you first, then what is working.
@@ -155,18 +156,19 @@ export function ArtifactsList() {
   const openItem = items.find(open1);
   const openIn = openItem && folded(openItem) ? standsFor(openItem) : undefined;
   const current = (i: Item): boolean => open1(i) || i.key === openIn;
-  // The boards above the stream. A task is there while it is at hand: something goes on in it, it was made or it
-  // changed in the last hours (its chats count: a task is as recent as the newest of them), or it is the one open —
-  // a row does not vanish under the reader. What needs you first, then what is worked on, then the newest.
+  // The boards above the stream. A task is there while it is at hand: it is not finished, and something goes on in
+  // it, it was made or it changed in the last hours (its chats count: a task is as recent as the newest of them) —
+  // or it is the one open: a row does not vanish under the reader. What needs you first, then what is worked on,
+  // then the newest; of many, the first few, the open one among them (`all` counts every one at hand).
   const [boardFolds, foldBoard] = useBoardFolds();
-  const atHand = (i: Item): boolean => !!i.signal || justMade.has(i.key) || current(i) || (!!i.updatedAt && Date.now() - new Date(i.updatedAt).getTime() < TASK_ACTIVE_MS);
+  const atHand = (i: Item): boolean => current(i) || (!i.done && (!!i.signal || justMade.has(i.key) || (!!i.updatedAt && Date.now() - new Date(i.updatedAt).getTime() < TASK_ACTIVE_MS)));
   const urgency = (i: Item) => (i.signal === "waiting" ? 0 : i.signal ? 1 : 2);
-  const groups: { head: Item; tasks: Item[]; folded: boolean }[] = [];
+  const groups: { head: Item; tasks: Item[]; all: number; folded: boolean }[] = [];
   if (grouping) {
     const byHead = new Map<string, (typeof groups)[number]>();
     const group = (head: Item) => {
       let g = byHead.get(head.key);
-      if (!g) byHead.set(head.key, (g = { head, tasks: [], folded: !!boardFolds[head.key] })), groups.push(g);
+      if (!g) byHead.set(head.key, (g = { head, tasks: [], all: 0, folded: !!boardFolds[head.key] })), groups.push(g);
       return g;
     };
     const boardRow = new Map(items.filter((i) => i.kind === "boards").map((i) => [i.key, i]));
@@ -178,6 +180,12 @@ export function ArtifactsList() {
     }
     // A board that is open and has nothing at hand is listed by itself.
     for (const b of boardRow.values()) if (open1(b) || justMade.has(b.key)) group(b);
+    for (const g of groups) {
+      g.all = g.tasks.length;
+      const opened = g.tasks.find(current);
+      g.tasks = g.tasks.slice(0, BOARD_TASKS_MAX);
+      if (opened && !g.tasks.includes(opened)) g.tasks[BOARD_TASKS_MAX - 1] = opened;
+    }
   }
   // Unfiltered, the list ends after yesterday (but not before a dozen rows): most visits are about the last day or two. The rest is one press away, and shown when what is open is in it.
   const firstOld = folding && !older ? stream.findIndex((i) => dayOf(i) === "This week" || dayOf(i) === "Older") : -1;
@@ -201,6 +209,8 @@ export function ArtifactsList() {
     const marked = inCtx(i);
     const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
     const foldable = !!g && g.tasks.length > 0;
+    // Hovered, a row says more than fits on it, a line each: a task who has it and what was logged last, a board its tasks by column and how many of them are listed.
+    const more = [...(i.hover ?? []), ...(g?.all ? [`${g.all} worked on in the last ${TASK_ACTIVE_MS / 3_600_000} hours${g.all > g.tasks.length ? `, the ${g.tasks.length} most at hand listed` : ""}`] : [])];
     return (
       <div className={cn("group/row relative", o.under && "ml-4", foldable && "flex items-center gap-0.5")} data-context={marked ? "" : undefined} data-under={o.under ? "" : undefined}>
         {/* Of the project or agent you are in. */}
@@ -211,7 +221,7 @@ export function ArtifactsList() {
           data-artifact={i.kind}
           data-key={i.key}
           aria-current={current(i) || away.some(current) ? "true" : undefined}
-          title={`${i.title} — ${about}`}
+          title={[`${i.title} — ${about}`, ...more].join("\n")}
           className="artifact-row flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
         >
           {/*
@@ -235,6 +245,8 @@ export function ArtifactsList() {
             size={24}
             className="text-fg-2"
           />
+          {/* task-no: the tests read a task's number by it. Small and before the title, as on the board's cards: it is how a task is named. */}
+          {i.no && <span className="task-no -mr-0.5 flex-none font-mono text-2xs tabular-nums text-fg-2">{i.no}</span>}
           <span className={cn("min-w-0 truncate text-sm", !g && "flex-1", i.broken && "text-on-bad-soft")}>{i.title}</span>
           {/* Every project's first board is named "Tasks": the board that heads its tasks says whose it is. */}
           {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
@@ -246,7 +258,7 @@ export function ArtifactsList() {
             </span>
           )}
           {/* How many it holds is only news while they are folded away. */}
-          {away.length > 0 && <span className="section-count flex-none text-2xs tabular-nums text-fg-2">{away.length}</span>}
+          {g?.folded && g.all > 0 && <span className="section-count flex-none text-2xs tabular-nums text-fg-2">{g.all}</span>}
         </Link>
         {chatHere && here && i.kind !== "chats" && !thingsOf(here).includes(i.key) && (
           // row-link: the tests link a thing to the open chat by it.
@@ -272,7 +284,7 @@ export function ArtifactsList() {
             type="button"
             aria-expanded={!g.folded}
             aria-label={g.folded ? `show the tasks of ${i.title}` : `fold ${i.title}`}
-            title={g.folded ? `show the ${g.tasks.length === 1 ? "task" : `${g.tasks.length} tasks`} of ${i.title} that ${g.tasks.length === 1 ? "was" : "were"} worked on in the last hours` : `fold ${i.title}: put its tasks away`}
+            title={g.folded ? `show the ${g.all === 1 ? "task" : "tasks"} of ${i.title} that ${g.all === 1 ? "was" : "were"} worked on in the last hours` : `fold ${i.title}: put its tasks away`}
             className="board-fold grid size-7 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 hover:bg-surface-2 hover:text-fg"
             onClick={() => foldBoard(i.key, !g.folded)}
           >
@@ -433,6 +445,12 @@ export function ArtifactsList() {
             <div key={g.head.key} role="group" aria-label={g.head.title} data-board={g.head.key} className="flex flex-col">
               {row(g.head, { board: g })}
               {!g.folded && g.tasks.map((t) => <Fragment key={t.key}>{row(t, { under: true })}</Fragment>)}
+              {!g.folded && g.all > g.tasks.length && (
+                // board-more: the tests read how many tasks are not listed by it. It leads to the board, where they all are.
+                <Link href={rowHref(g.head)} className="board-more ml-4 self-start rounded-full py-0.5 pr-2.5 pl-[38px] text-2xs text-fg-2 no-underline hover:text-accent" title={`${g.all - g.tasks.length} more of ${g.head.title} were worked on in the last hours: open the board`}>
+                  {g.all - g.tasks.length} more
+                </Link>
+              )}
             </div>
           ))}
         </section>
@@ -527,6 +545,8 @@ function useOpenStarted(): (href: string) => boolean {
   };
 }
 
+/** How many of a board's tasks the unfiltered list has under it (Lukas, 2026-12-19); the rest are on the board. */
+const BOARD_TASKS_MAX = 5;
 const BOARD_FOLDS_KEY = "kw-list-board-folds";
 
 /** Which boards of the list have their tasks put away (by the board's list key), remembered per browser. */

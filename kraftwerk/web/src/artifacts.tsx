@@ -8,7 +8,7 @@ import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./rout
 import { type SignalState } from "./signal";
 import { chatSignal } from "./sessions";
 import type { ChatMeta, EntitiesView, EntityBase } from "./types";
-import { boardHref } from "./board-shared";
+import { assigneeLabel, boardHref } from "./board-shared";
 
 /**
  * What a place holds, in one stream (the shell's sidebar, `ArtifactsList`): for the workspace everything
@@ -157,6 +157,12 @@ export interface Item {
   chat?: ChatLike;
   /** More about it on the row's second line ("12 concepts"). */
   sub?: string;
+  /** A task: its number on its board (`#13`), the short handle people and agents name it by. The row has it before the title. */
+  no?: string;
+  /** A task in a finished column: the unfiltered list leaves it out. */
+  done?: boolean;
+  /** More about it for whoever hovers the row, a line each: a task's assignee, due day and newest log line; a board's tasks by column. */
+  hover?: string[];
   /** A task: the board it is on. The list filtered to tasks is grouped by it, under a heading that leads to the board. */
   board?: { key: string; title: string; href: string };
   /** A place's coordinates, for the map. */
@@ -245,6 +251,13 @@ export function useArtifacts(place: Place) {
     else if (!runningOf.has(r.workflow)) runningOf.set(r.workflow, "working");
   }
   const chatById = new Map((chats?.chats ?? []).map((c) => [c.id, c]));
+  // A board's columns, by the key its tasks name it by: which of them is a finished one.
+  const columnsOf = new Map((boards?.boards ?? []).map((b) => [`${b.project ?? ""}:${b.board}`, b.columns]));
+  // An assignee as it reads: an agent by its name, a person by their handle.
+  const agentName = (who: string): string => {
+    const a = agents.find((x) => x.slug === who);
+    return a ? `${a.emoji ? `${a.emoji} ` : ""}${a.name}` : assigneeLabel(who);
+  };
   // A routine's tile: its run waits for you, its run is under way, or it fires within the next minutes.
   const routineSignal = (r: { enabled: boolean; nextRunAt?: string; lastChatId?: string; awaitingApproval?: boolean }): SignalState | undefined => {
     // Its run is the turn it started: somebody who goes on with the conversation in that chat is not the routine running.
@@ -403,17 +416,27 @@ export function useArtifacts(place: Place) {
       project: b.project,
       updatedAt: b.updatedAt,
       broken: !!b.configError,
+      // How many tasks each column holds, the empty ones left out.
+      hover: [b.columns.filter((c) => b.counts[c.slug]).map((c) => `${c.label} ${b.counts[c.slug]}`).join(" · ")].filter(Boolean),
     })),
     // Every task of every board: its number, board and column on the second line.
     ...(tasks?.tasks ?? []).map((t) => ({
       key: `tasks:${t.project ?? ""}:${t.board}:${t.slug}`,
       kind: "tasks" as const,
       title: t.title,
+      no: `#${t.number}`,
       href: `${boardHref({ project: t.project, board: t.board })}/${enc(t.slug)}`,
       project: t.project,
       updatedAt: t.updatedAt,
       broken: !!t.configError,
       sub: [`#${t.number}`, t.boardTitle, t.column].filter(Boolean).join(" · "),
+      done: !!columnsOf.get(`${t.project ?? ""}:${t.board}`)?.find((c) => c.slug === t.status)?.done,
+      hover: [
+        [t.assignee ? `assigned to ${agentName(t.assignee)}` : "unassigned", t.due ? `due ${t.due}` : "", t.stale ? "stale: nothing logged for a while" : "", t.files ? `${t.files} file${t.files === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "),
+        t.tags.length ? `tags: ${t.tags.join(", ")}` : "",
+        t.lastLog ? `last: ${t.lastLog.length > 160 ? `${t.lastLog.slice(0, 159)}…` : t.lastLog}` : "",
+        t.updatedAt ? `changed ${fmtAgo(t.updatedAt)}` : "",
+      ].filter(Boolean),
       board: { key: `${t.project ?? ""}:${t.board}`, title: t.boardTitle || t.board, href: boardHref({ project: t.project, board: t.board }) },
     })),
     ...(
