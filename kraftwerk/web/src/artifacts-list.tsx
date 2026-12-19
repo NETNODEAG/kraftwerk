@@ -1,0 +1,447 @@
+import { Fragment, useEffect, useState } from "react";
+import { useApi } from "./api";
+import { Elapsed, Icon, Link, boardOfPath, focusOf, isFocusPath, navigate, thingAt, useFeatures, useHashPath } from "./shared";
+import { placeHome, placeNewChat, placeOf, samePlace, type Place } from "./place";
+import { VIBE_VIEW, link, openOf, ownApp, thingsOf } from "./about";
+import { OpenHere, chatIdOf } from "./chat-card";
+import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
+import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
+import { cn, Eyebrow, IconButton, ListRow, Popover } from "./ui";
+import { LiveSignal, Signal } from "./signal";
+import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, ofTrigger, TRIGGER_KINDS, startedBy, NEW_TITLES, dayOf, RECENT_MIN, justMade, specOf, GROUPS, short } from "./artifacts";
+
+/**
+ * The second column: everything in the place you are in, in one stream. A chat row opens the conversation, with
+ * the thing it worked on last beside it (`about.ts`). Any other row opens the thing (`?open=<key>`): beside the
+ * chat that is open — a look that leaves the chat as it is, until the row's pin (or the one in the thing's head)
+ * links it to that chat — and with no chat open, with the chat that worked on it last, or alone.
+ * The tiles above are the filter and each has a + to make a new one.
+ */
+export function ArtifactsList() {
+  const features = useFeatures();
+  const { kind: filter, open, place: at0, project: only, state, href: artifactsHref } = useArtifactsQuery();
+  /**
+   * The list is the workspace's wherever you are (Lukas, 2026-12-17): going to a project or an agent, or opening
+   * one of their chats, does not narrow it — the rows of the place you are in (`ctx`) are marked instead, and the
+   * line above the list narrows it to them when asked. That stays only while you are in that place. A workflow
+   * that is open (or one of its runs) is such a context too, and comes first: its runs are marked.
+   */
+  const placeCtx = at0.kind === "workspace" ? undefined : at0;
+  const placeKey = placeCtx ? `${placeCtx.kind}:${placeCtx.slug}` : "";
+  const [narrowedTo, setNarrowedTo] = useState<string>("");
+  const place: Place = placeCtx && narrowedTo === placeKey ? placeCtx : { kind: "workspace" };
+  const scope = kindsOf(place);
+  // The filter's kinds: every kind the place can hold.
+  const kinds = KINDS.filter((k) => on(features, k.id) && (!scope || scope.has(k.id)));
+  // In a project the + makes the thing in the project where there is a way to; the rest lead where they do on Home.
+  const at = only ? `/projects/${enc(only)}` : "";
+  const newHref = (k: (typeof KINDS)[number]): string => {
+    if (k.id === "chats") return placeNewChat(at0);
+    if (!only) return k.newHref;
+    if (k.id === "boards" || k.id === "presentations") return `${at}/${k.id}/new`;
+    if (k.id === "routines") return artifactsHref({ kind: "routines", open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}` });
+    if (k.id === "runs") return artifactsHref({ kind: "workflows" });
+    if (k.id === "tasks") return artifactsHref({ kind: "boards" });
+    return k.newHref;
+  };
+  // Filtering keeps the pick only when it is of the kind filtered to.
+  const setFilter = (kind: Kind | "all") => navigate(artifactsHref({ kind, open: kind === "all" || open?.startsWith(`${kind}:`) ? open : undefined }), { replace: true });
+  const [q, setQ] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [adding, setAdding] = useState<NewKind | null>(null);
+  const openHere = useOpenStarted();
+  const { items: placeItems, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
+  // A thing's own address is up: the thing at full width (`wide`); a thing's page or a board is up over the workpane (`up`): its row is the one that is current, whatever waits under it.
+  const hashPath = useHashPath();
+  const wide = isFocusPath(hashPath.split("?")[0]);
+  const up = upOf(hashPath);
+  // The workflow that is open — itself, or one of its runs — or the routine (its runs are chats): the sidebar's Workflows or Routines button is lit for it too (rail.tsx).
+  const openKey = up ?? open;
+  const wf =
+    openKey?.startsWith("workflows:") || (openKey?.startsWith("routines:") && openKey !== `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)
+      ? openKey
+      : openKey?.startsWith("runs:")
+        ? all.find((i) => i.key === openKey)?.parent
+        : undefined;
+  const isRoutine = !!wf?.startsWith("routines:");
+  const ctx: { kind: "project" | "agent"; slug: string } | { kind: "workflow"; key: string } | undefined = wf ? { kind: "workflow", key: wf } : placeCtx;
+  const ctxKey = wf ?? placeKey;
+  // Leaving the context lets go of it: back in it, the list is whole again.
+  useEffect(() => setNarrowedTo((n) => (n === ctxKey ? n : "")), [ctxKey]);
+  const narrowed = !!ctx && narrowedTo === ctxKey;
+  // Narrowed to a workflow: it and its runs, every one of them (not folded into the newest).
+  const items = narrowed && wf ? placeItems.filter((i) => i.key === wf || i.parent === wf) : placeItems;
+  // The context: its rows are marked (not while the list is narrowed to it: then every row is), and the line above the list names it.
+  const agentsList = useApi("agents.list", {}, { interval: 30_000 })?.agents;
+  const ctxName = !ctx ? undefined : ctx.kind === "workflow" ? (all.find((i) => i.key === ctx.key)?.title ?? ctx.key.split(":").pop()) : ctx.kind === "project" ? (projectTitle(ctx.slug) ?? ctx.slug) : (agentsList?.find((a) => a.slug === ctx.slug)?.name ?? ctx.slug);
+  const ctxMark = !ctx ? undefined : `${ctx.kind === "workflow" ? (isRoutine ? "⏰" : "⚙️") : ctx.kind === "project" ? "📁" : "🤖"} ${ctxName}`;
+  const ctxOf = !ctx ? "" : ctx.kind === "workflow" ? (isRoutine ? "of the routine" : "of the workflow") : ctx.kind === "project" ? "in the project" : "with the agent";
+  const inCtx = (i: Item): boolean =>
+    !!ctx && !narrowed && (ctx.kind === "workflow" ? i.key === ctx.key || i.parent === ctx.key : ctx.kind === "project" ? i.project === ctx.slug : i.owner === `agent:${ctx.slug}`);
+
+  const needle = q.trim().toLowerCase();
+  // Unfiltered, the list shows the work, and a board among it (one click to its columns: Lukas, 2026-12-10). The
+  // triggers are a filter away; a trace (`Item.parent`) that is going on keeps
+  // its row; of what a trigger started the newest has the row (items are newest first) and stands for the earlier
+  // ones; a thing's traces (a task's chats) are folded into the thing.
+  const folding = filter === "all" && !needle && !(narrowed && wf);
+  const keys = new Set(items.map((i) => i.key));
+  const newest = new Map<string, string>();
+  for (const i of items) if (i.parent && ofTrigger(i.parent) && !newest.has(i.parent)) newest.set(i.parent, i.key);
+  /** The row that stands for a folded trace: the newest of its trigger, or its thing. */
+  const standsFor = (i: Item): string | undefined => (!i.parent ? undefined : ofTrigger(i.parent) ? newest.get(i.parent) : keys.has(i.parent) ? i.parent : undefined);
+  const folded = (i: Item): boolean => folding && (TRIGGER_KINDS.includes(i.kind) || (!i.live && !!standsFor(i) && standsFor(i) !== i.key));
+  // Filtered to a trigger kind, the list leads with what those triggers started that is going on
+  // right now — a workflow's run, a routine's chat, a chat that runs a skill: the row's signal is lit by them, and a list of definitions only
+  // did not say which one, nor lead to it (Lukas, 2026-12-13: "I see all workflows, but not actually the runs").
+  // A run that is open stays listed when it ends: a row does not vanish under the reader. (Not a chat: a routine's
+  // row opens with the chat that ran it last, which is no news.)
+  const started = (i: Item): boolean => filter !== "all" && TRIGGER_KINDS.includes(filter) && startedBy(i, filter) && (!!i.live || (i.kind !== "chats" && open === i.key));
+  const shown = items.filter((i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i));
+  const loading = kinds.length > 0 && none;
+  // What is going on right now leads the stream: what waits for you first, then what is working.
+  const rank = (i: Item) => (i.live === "waiting" ? 0 : i.live === "working" ? 1 : 2);
+  const ranked = [...shown].sort((a, b) => rank(a) - rank(b));
+  // Filtered to tasks, the list is the boards one after another (the one that changed last first), each under its name, which leads to its columns.
+  const byBoard = filter === "tasks" && !needle;
+  const boardOrder = [...new Set(ranked.map((i) => i.board?.key ?? ""))];
+  const stream = byBoard ? [...ranked].sort((a, b) => boardOrder.indexOf(a.board?.key ?? "") - boardOrder.indexOf(b.board?.key ?? "")) : ranked;
+  const [older, setOlder] = useState(false);
+  // How many of each kind the place holds: a kind it has none of is still in the filter (the menu is the same in every
+  // place of a sort, and its + is how the first one is made), greyed, and says on hover that there is none and how to add one.
+  const countOf = new Map<Kind, number>();
+  for (const i of items) countOf.set(i.kind, (countOf.get(i.kind) ?? 0) + 1);
+  const where = place.kind === "project" ? "in this project" : place.kind === "agent" ? "with this agent" : "in this workspace";
+  const many = (k: (typeof KINDS)[number]) => (k.id === "knowledge" ? "knowledge bundles" : k.label.toLowerCase());
+  const single = (k: (typeof KINDS)[number]) => (k.id === "presentations" ? "presentation" : k.one.toLowerCase());
+  const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? `new ${single(k)}`;
+  const kindTitle = (k: (typeof KINDS)[number], pressed: boolean): string => {
+    const n = countOf.get(k.id) ?? 0;
+    if (none) return pressed ? "show everything" : `show only ${many(k)}`;
+    if (n === 0) return `No ${many(k)} ${where} yet. Press + (${plusOf(k)}) to add the first.`;
+    const what = `${n} ${n === 1 ? single(k) : many(k)} ${where}`;
+    return pressed ? `Showing only the ${what} — click to show everything` : `${what} — click to show only ${n === 1 ? "it" : "them"}`;
+  };
+  // A chat that lives in another place opens there, and the list stays where it is, with its filter.
+  const to = (path: string, opens?: string, front?: boolean): string => artifactsHref({ kind: filter, open: opens, path, front });
+  // The open chat: a thing opens beside it.
+  const chatHere = state.chatId;
+  const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
+  // A chat opens with what it worked on last, or alone — the chat in front, the thing its tab (side by side: beside it); a thing
+  // with the open chat, else with the chat that worked on it last, or alone.
+  const rowHref = (i: Item): string => {
+    if (i.kind === "chats" && i.href) return to(i.href, i.about, true);
+    // A board is a place: its row goes there.
+    if (i.kind === "boards" && i.href) return i.href;
+    // A thing is at full width: the next one picked has the full width too.
+    if (wide && i.href && thingAt(i.href)) return i.href;
+    if (chatHere) return artifactsHref({ kind: filter, open: here ? openOf(here, i.key) : i.key });
+    const chat = chatOf.get(i.key);
+    return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(at0) });
+  };
+  // The chat's own app is the context column's apps view, and still this row.
+  const open1 = (i: Item): boolean =>
+    up ? i.key === up :
+    i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key || (state.open === VIBE_VIEW && !!here && ownApp(here) === i.key);
+  // What is open may be a trace folded into its thing: then the thing's row is the one that is current.
+  const openItem = items.find(open1);
+  const openIn = openItem && folded(openItem) ? standsFor(openItem) : undefined;
+  const current = (i: Item): boolean => open1(i) || i.key === openIn;
+  // Unfiltered, the list ends after yesterday (but not before a dozen rows): most visits are about the last day or two. The rest is one press away, and shown when what is open is in it.
+  const firstOld = folding && !older ? stream.findIndex((i) => dayOf(i) === "This week" || dayOf(i) === "Older") : -1;
+  const cut = firstOld < 0 ? stream.length : Math.max(firstOld, RECENT_MIN);
+  const visible = stream.slice(cut).some(current) ? stream : stream.slice(0, cut);
+  const hidden = stream.length - visible.length;
+
+  return (
+    <div className="artifacts-list flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-2 pb-6">
+      {adding && (
+        <OpenHere.Provider value={openHere}>
+          <NewThingModal kind={adding} project={only} onClose={() => setAdding(null)} onMade={(key) => (justMade.add(key), navigate(artifactsHref({ kind: filter, open: key })))} />
+        </OpenHere.Provider>
+      )}
+
+      {/*
+        The filter: one labelled control. It reads what the list shows ("Everything", or the kind), and opens the
+        kinds by name, each with how many the place holds — or, for a trigger, what it started that is going on
+        ("1 running", "needs you") — and a + to make one. It was a strip of glyphs learnt by hovering here, and
+        three rows of the rail besides.
+      */}
+      <div className="-mb-2 flex min-h-8 items-center gap-1 px-0.5">
+        <Popover
+          closeOnMove
+          className="kinds-menu max-h-[min(70vh,640px)] w-[284px] overflow-y-auto"
+          trigger={({ open: up, toggle }) => (
+            // kind-filter: the tests open the kinds by it.
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={up}
+              title={filter === "all" ? "Showing everything — pick a kind to show only it" : `Showing only ${specOf(filter).label.toLowerCase()} — pick another kind, or everything`}
+              className={cn(
+                "kind-filter flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-line py-1 pr-1.5 pl-2.5 font-[inherit] text-sm hover:bg-surface-2 aria-expanded:bg-surface-2",
+                filter === "all" ? "bg-transparent text-fg-2" : "bg-accent-soft text-on-accent-soft hover:bg-accent-soft",
+              )}
+              onClick={toggle}
+            >
+              {filter === "all" ? <Icon name="filter_list" className="ms-sm" /> : <Signal glyph={filter} state="idle" bare tone="ink" size={18} />}
+              <span className="min-w-0 truncate">{filter === "all" ? "Everything" : specOf(filter).label}</span>
+              {filter !== "all" && !none && <span className="text-2xs tabular-nums opacity-70">{countOf.get(filter) ?? 0}</span>}
+              <Icon name="expand_more" className="ms-sm flex-none" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <section className="flex flex-col gap-0.5" aria-label="kinds">
+              <ListRow
+                size="sm"
+                leading={<Icon name="filter_list" className="ms-sm" />}
+                title="Everything"
+                active={filter === "all"}
+                innerProps={{ "aria-pressed": filter === "all" ? "true" : "false", title: "show everything" }}
+                onClick={() => (setFilter("all"), close())}
+              />
+              {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
+                <div key={g.id} role="group" aria-label={g.label} className="flex flex-col gap-0.5">
+                  <Eyebrow className="block px-2.5 pt-2 pb-0.5">{g.label}</Eyebrow>
+                  {kinds.filter((k) => k.group === g.id).map((k) => {
+                    const pressed = filter === k.id;
+                    const rows = items.filter((i) => i.kind === k.id);
+                    const empty = !none && rows.length === 0;
+                    // A trigger says what it started that is going on right now instead of how many there are: a lit glyph beside a number did not say what it was lit by (Lukas, 2026-12-13).
+                    const trigger = TRIGGER_KINDS.includes(k.id);
+                    const going = trigger ? (rows.find((i) => i.signal === "waiting") ?? rows.find((i) => i.signal && i.signal !== "queued") ?? rows.find((i) => i.signal)) : undefined;
+                    const begun = trigger ? items.filter((i) => i.live && startedBy(i, k.id)) : [];
+                    const waits = going?.signal === "waiting" || begun.some((i) => i.live === "waiting");
+                    const runs = going?.signal && going.signal !== "queued" ? Math.max(begun.length, 1) : begun.length;
+                    const says = waits ? "needs you" : runs ? `${runs} running` : undefined;
+                    // Named by the triggers that are going (a chat that runs a skill has a title of its own).
+                    const lit = rows.filter((i) => i.signal && i.signal !== "queued");
+                    const names = [...new Set((lit.length ? lit : begun).map((i) => i.title))].join(", ");
+                    const title = says ? `${names}: ${says} — ${pressed ? "show everything again" : `show ${begun.length > 1 ? "them" : "it"} and the ${k.label.toLowerCase()} in the list`}` : kindTitle(k, pressed);
+                    return (
+                      // data-kind: the tests pick a kind by it; data-triggers: the same for the three triggers, as when they were rows of the rail.
+                      <div key={k.id} data-kind={k.id} data-triggers={trigger ? k.id : undefined}>
+                        <ListRow
+                          size="sm"
+                          dim={empty && !pressed}
+                          leading={<LiveSignal calm glyph={k.id} state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
+                          title={k.label}
+                          active={pressed}
+                          label={`show only ${k.label.toLowerCase()}`}
+                          innerProps={{ "aria-pressed": pressed ? "true" : "false", "data-empty": empty ? "" : undefined, title }}
+                          onClick={() => (setFilter(pressed ? "all" : k.id), close())}
+                          meta={
+                            none ? undefined : says ? (
+                              // trigger-live: the tests read what the row says is going on by it.
+                              <span className={cn("trigger-live text-2xs", waits ? "text-accent" : "text-fg-2")}>{says}</span>
+                            ) : (
+                              <span className="section-count">{rows.length || ""}</span>
+                            )
+                          }
+                          actionsAlways
+                          actions={
+                            NEW_KINDS.has(k.id) ? (
+                              // Made in a window over the columns: nothing to leave for.
+                              <IconButton size="sm" icon="add" label={`new ${k.one.toLowerCase()}`} title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`} onClick={() => (setAdding(k.id as NewKind), close())} />
+                            ) : (
+                              <IconButton size="sm" icon="add" label={`new ${k.one.toLowerCase()}`} href={newHref(k)} />
+                            )
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </section>
+          )}
+        </Popover>
+        {filter !== "all" && <IconButton size="sm" icon="close" label="show everything" title="show everything again" onClick={() => setFilter("all")} />}
+        <span className="flex-1" />
+        {searching ? (
+          <input
+            autoFocus
+            type="search"
+            aria-label="filter the list"
+            placeholder="Filter"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onBlur={() => !q && setSearching(false)}
+            className="w-32 min-w-0 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
+          />
+        ) : (
+          <button type="button" aria-label="filter the list" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
+            <Icon name="search" className="ms-sm" />
+          </button>
+        )}
+      </div>
+
+      {ctx && ctxMark && (
+        // list-context: the place you are in; its rows are marked, and a press narrows the list to it (and back).
+        <button
+          type="button"
+          aria-pressed={narrowed ? "true" : "false"}
+          title={narrowed ? `Showing only what is ${ctxOf} ${ctxName} — click to show everything` : `What is ${ctxOf} ${ctxName} is marked — click to show only it`}
+          onClick={() => setNarrowedTo(narrowed ? "" : ctxKey)}
+          className={cn(
+            "list-context -mb-1.5 flex min-w-0 cursor-pointer items-center gap-1.5 self-start rounded-full border-0 py-0.5 pr-2 pl-1.5 font-[inherit] text-2xs",
+            narrowed ? "bg-accent-soft text-on-accent-soft" : "bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
+          )}
+        >
+          <span aria-hidden className="h-3 w-[3px] flex-none rounded-full bg-accent" />
+          <span className="min-w-0 truncate">{ctxMark}</span>
+          <span className="flex-none opacity-70">· {narrowed ? "show everything" : `${items.filter(inCtx).length} marked · show only`}</span>
+        </button>
+      )}
+
+      <section className="flex flex-col" aria-label="everything">
+        {kinds.length === 0 && (
+          <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
+            Nothing to list yet: turn on apps, presentations, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
+          </p>
+        )}
+        {!loading && kinds.length > 0 && shown.length === 0 && (
+          <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
+            {needle ? (
+              `Nothing matches “${q.trim()}”.`
+            ) : (filter === "boards" || filter === "tasks") && only && !items.some((i) => i.kind === "boards") ? (
+              // A project's first board is its tasks board, made by opening it.
+              <>
+                No board yet. <Link href={`${at}/boards`} className="text-accent">Open the tasks board</Link> — it is created on first use.
+              </>
+            ) : filter === "tasks" && items.some((i) => i.kind === "boards") ? (
+              <>
+                No tasks yet. Add the first on{" "}
+                <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-accent">
+                  {items.find((i) => i.kind === "boards")!.title}
+                </Link>
+                .
+              </>
+            ) : (
+              "Nothing here yet."
+            )}
+          </p>
+        )}
+        {visible.map((i, n) => {
+          const k = specOf(i.kind);
+          const project = projectTitle(i.project);
+          // "Now" over what is going on, "Earlier" where the rest begins.
+          // A divider where the stream goes on to another time: what is going on now, then today, yesterday, the week, the rest.
+          const head = byBoard ? undefined : n === 0 || dayOf(visible[n - 1]) !== dayOf(i) ? dayOf(i) : undefined;
+          const board = byBoard && i.board && (n === 0 || visible[n - 1].board?.key !== i.board.key) ? i.board : undefined;
+          const when = i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
+          // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
+          const marked = inCtx(i);
+          const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
+          return (
+            <Fragment key={i.key}>
+            {/* list-day: the tests read the dividers by it. */}
+            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>{head}</Eyebrow>}
+            {board && (
+              // list-board: the tests go from a board's tasks to the board by it.
+              <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>
+                <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={`${board.title}: open the board, its columns${projectTitle(i.project) ? ` (📁 ${projectTitle(i.project)})` : ""}`}>
+                  {board.title} <Icon name="arrow_forward" className="text-[13px]" />
+                </Link>
+              </Eyebrow>
+            )}
+            <div className="group/row relative" data-context={marked ? "" : undefined}>
+            {/* Of the project or agent you are in. */}
+            {marked && <span aria-hidden className="pointer-events-none absolute top-1.5 bottom-1.5 -left-1.5 w-[3px] rounded-full bg-accent" />}
+            <Link
+              data-live={i.live}
+              href={rowHref(i)}
+              data-artifact={i.kind}
+              data-key={i.key}
+              aria-current={current(i) ? "true" : undefined}
+              title={`${i.title} — ${about}`}
+              className="artifact-row flex items-center gap-2 rounded-lg px-1.5 py-1 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
+            >
+              {/*
+                One line a row: what it is (the glyph), its name, and when — or, while something is going on, what. The
+                glyph is the thing's signal (`signal.tsx`): at rest it stands in the text's ink without a tile, red when
+                the thing is broken; the dark tile is there only while something is going on in it (lit and moving), for
+                the check or cross when that ends, and for the sweep when the thing was just made or changed — a chat
+                and a run change with every step, their signal says what goes on instead. Whose it is and where it is
+                filed are in the tooltip and read to a screen reader, not on the row: with them every row was two lines
+                and the list a wall (Lukas, 2026-12-08).
+              */}
+              <LiveSignal
+                calm
+                glyph={i.kind}
+                state={i.signal}
+                progress={i.progress}
+                failed={i.broken}
+                tone={i.broken ? "bad" : undefined}
+                rest="idle"
+                changed={i.kind === "chats" || i.kind === "runs" ? undefined : i.updatedAt}
+                fresh={justMade.has(i.key)}
+                size={24}
+                className="text-fg-2"
+              />
+              <span className={cn("min-w-0 flex-1 truncate text-sm", i.broken && "text-on-bad-soft")}>{i.title}</span>
+              <span className="sr-only"> {about} </span>
+              {when && (
+                <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
+                  {when}
+                  {i.since && <> <Elapsed since={i.since} /></>}
+                </span>
+              )}
+            </Link>
+            {chatHere && here && i.kind !== "chats" && !thingsOf(here).includes(i.key) && (
+              // row-link: the tests link a thing to the open chat by it.
+              <button
+                type="button"
+                aria-label={`link ${i.title} to the chat`}
+                title="link to the chat that is open: one of the things it works on, kept with it"
+                className="row-link absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100"
+                onClick={() => {
+                  void link(chatHere, i.key);
+                  navigate(artifactsHref({ kind: filter, open: i.key }));
+                }}
+              >
+                <Icon name="push_pin" className="text-[16px]" />
+              </button>
+            )}
+            </div>
+            </Fragment>
+          );
+        })}
+        {hidden > 0 && (
+          // list-older: the tests show the rest of the list by it.
+          <button type="button" className="list-older mt-2 cursor-pointer self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setOlder(true)}>
+            show {hidden} older
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** The list key of what is up over the workpane at `hash`: a thing's page (focus mode), a board, or the task open on it. */
+function upOf(hash: string): string | undefined {
+  const [path] = hash.split("?");
+  const board = boardOfPath(path);
+  if (board) return board.task ? `tasks:${board.project ?? ""}:${board.board}:${board.task}` : `boards:${board.project ?? ""}:${board.board}`;
+  return focusOf(path)?.key;
+}
+
+/** A run started from the list or from a thing shows in the thing's place. */
+export const runOf = (href: string): string | undefined => {
+  const run = /^\/runs\/([^/?]+)$/.exec(href)?.[1];
+  return run ? `runs:${decodeURIComponent(run)}` : undefined;
+};
+
+/** Where something started from the list (a tile's +) goes: a chat opens on its own, in its place; a run is shown as the thing. */
+function useOpenStarted(): (href: string) => boolean {
+  const { kind, place, state, href: artifactsHref } = useArtifactsQuery();
+  return (href) => {
+    const run = runOf(href);
+    if (run) return navigate(artifactsHref({ kind, open: run, path: state.talking ? undefined : placeHome(place) })), true;
+    if (!chatIdOf(href)) return false;
+    const [to] = href.split("?");
+    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, path: to }) : to);
+    return true;
+  };
+}

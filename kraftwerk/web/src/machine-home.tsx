@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../../src/client";
 import { api, failure, useApi, type ApiResponse } from "./api";
-import { LinkedWorkspace, openWhenReady, StoppedWorkspace, type SwitcherEntry } from "./app";
+import { LinkedWorkspace, openWhenReady, StoppedWorkspace, type SwitcherEntry } from "./space-menu";
 import { attentionIcon, attentionLabel } from "./attention";
 import { agoLong, ago, dayOf, digest, isNew, loadMemory, NO_NUMBERS, saveMemory, type Item, type Memory, type Need, type Only } from "./machine-activity";
 import { SearchPalette, type PaletteSource } from "./search";
@@ -306,10 +306,10 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
   return (
     <div className="mx-auto flex w-full max-w-[1280px] animate-rise flex-col gap-4">
       {/* The page scrolls as one; the search and the workspaces stay in view. */}
-      <div className="sticky top-[var(--topbar-h)] z-[5] -mx-1 bg-bg px-1 pt-1 pb-2">
+      <div className="sticky top-[var(--topbar-h)] z-head -mx-1 bg-bg px-1 pt-1 pb-2">
         <SearchPalette source={source} field="jump to a workspace, agent or project…" />
       </div>
-      <div className="grid grid-cols-4 gap-3 max-[800px]:grid-cols-2" aria-label="what is going on, in numbers">
+      <div className="grid grid-cols-4 gap-3 phone:grid-cols-2" aria-label="what is going on, in numbers">
         {counters.map(([key, label], i) => {
           const n = key ? sum(key) : running;
           const old = key === "waiting" ? sum("old") : 0;

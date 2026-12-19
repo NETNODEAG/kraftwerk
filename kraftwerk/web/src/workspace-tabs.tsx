@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { useApi } from "./api";
 import { Icon, Link, useFeatures } from "./shared";
 import { cn, IconButton } from "./ui";
@@ -8,7 +9,7 @@ interface NavItem {
   href: string;
   label: string;
   icon: string;
-  /** Keeps its label on a laptop's width; the others show their icon there and the label on hover. */
+  /** Keeps its label longest; the others are the first to show their icon only where the row is short of room (`fitLabels`). */
   main?: boolean;
 }
 
@@ -48,12 +49,27 @@ export function inSettingsSection(path: string): boolean {
 }
 
 /**
- * The second navigation bar, under the top bar: the base settings first,
- * then every overview the workspace has (all workflows, all knowledge, …).
+ * Shows the labels that fit: all of them where the row has the room, else the lesser ones become icons from the
+ * end, then the main ones from the end. The page you are on keeps its label. Measured, not a breakpoint: the row
+ * shares its width with the space's name before it, and a workspace has the entries its features allow.
+ */
+function fitLabels(nav: HTMLElement): void {
+  const links = [...nav.querySelectorAll<HTMLElement>("a")];
+  for (const a of links) delete a.dataset.short;
+  const last = (main: boolean) => links.filter((a) => ("main" in a.dataset) === main).reverse();
+  for (const a of [...last(false), ...last(true)]) {
+    if (nav.scrollWidth <= nav.clientWidth) return;
+    if (a.getAttribute("aria-current") !== "page") a.dataset.short = "";
+  }
+}
+
+/**
+ * The settings navigation, in the row under the top bar after the space's name (`SpaceBar` in app.tsx): the base
+ * settings first, then every overview the workspace has (all workflows, all knowledge, …).
  * It is the way to those pages for everyone — the top bar has no
  * navigation of its own, and expert mode only decides how much a chat shows.
  * It stays on the overviews, so one leads to the next without going back.
- * It fits a laptop without scrolling sideways: see the labels below.
+ * It fits a laptop without scrolling sideways: see `fitLabels`.
  */
 export function SettingsNav({ path }: { path: string }) {
   const items = useNavItems();
@@ -61,12 +77,26 @@ export function SettingsNav({ path }: { path: string }) {
   // The overviews live under the settings (#/settings/agents, …; apps are the vibeables); #/agents is the conversations.
   const here = first === "settings" ? (OVERVIEWS.has(second) ? second : second === "apps" ? "vibeables" : "settings") : first === "runs" ? "workflows" : first;
   const active = (id: string) => here === id;
+  const ref = useRef<HTMLElement>(null);
+  const shown = items.map((t) => t.id).join(" ");
+  // Again when the row's width changes, when the entries or the page do, and when a font has arrived: the labels are
+  // wider in the font that stands in, and an icon is its name in letters until its own is there.
+  useLayoutEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    const fit = () => fitLabels(nav);
+    fit();
+    const seen = new ResizeObserver(fit);
+    seen.observe(nav);
+    document.fonts?.addEventListener("loadingdone", fit);
+    return () => {
+      seen.disconnect();
+      document.fonts?.removeEventListener("loadingdone", fit);
+    };
+  }, [shown, here]);
   return (
     // settings-nav: the tests find it by this name.
-    <nav
-      className="settings-nav sticky top-[var(--topbar-h)] z-[9] flex h-11 items-center gap-0.5 overflow-x-auto bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] [scrollbar-width:none] max-[800px]:px-3"
-      aria-label="Settings"
-    >
+    <nav ref={ref} className="settings-nav flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]" aria-label="Settings">
       {items.map((t, i) => {
         const on = active(t.id);
         return (
@@ -74,7 +104,8 @@ export function SettingsNav({ path }: { path: string }) {
             key={t.id}
             href={t.href}
             className={cn(
-              "inline-flex flex-none items-center gap-1.5 rounded-full px-3 py-1 text-[13.5px] font-semibold no-underline transition-colors [&_.ms]:text-[18px]",
+              // An entry that is its icon alone stands closer to the next: the room goes to the labels.
+              "group/item inline-flex flex-none items-center gap-1.5 rounded-full px-3 py-1 text-base font-semibold no-underline transition-colors data-[short]:px-2 [&_.ms]:text-[18px]",
               on ? "bg-surface text-accent shadow-[inset_0_0_0_1px_var(--line)]" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
               // The base settings stand apart from the overviews that follow.
               i === 0 && "mr-2"
@@ -82,9 +113,10 @@ export function SettingsNav({ path }: { path: string }) {
             aria-current={on ? "page" : undefined}
             aria-label={t.label}
             title={t.label}
+            data-main={t.main ? "" : undefined}
           >
-            {/* All fifteen labels need about 1700px: below that the lesser ones are icons (the one you are on keeps its label), on a phone all are. */}
-            <Icon name={t.icon} fill={on} /> <span className={cn(!on && (t.main ? "max-[1100px]:hidden" : "max-[1720px]:hidden"))}>{t.label}</span>
+            {/* A label that has no room is its icon (`fitLabels` marks the entry short); the name is in the title. */}
+            <Icon name={t.icon} fill={on} /> <span className="group-data-[short]/item:hidden">{t.label}</span>
           </Link>
         );
       })}
@@ -121,7 +153,7 @@ function GitBadge() {
     <span
       title={failing ? st?.problem?.title : undefined}
       className={cn(
-        "git-badge pointer-events-none absolute -top-1 -right-1.5 rounded-full px-1 text-[10px] leading-[14px] font-semibold tabular-nums",
+        "git-badge pointer-events-none absolute -top-1 -right-1.5 rounded-full px-1 text-3xs leading-[14px] font-semibold tabular-nums",
         failing ? "bg-bad text-white" : "bg-surface-2",
         failing ? "" : st?.behind ? "text-accent" : st?.ahead ? "text-ok" : "text-fg-2"
       )}

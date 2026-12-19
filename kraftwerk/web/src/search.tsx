@@ -137,7 +137,7 @@ const emojiOf = (hit: Hit): React.ReactNode =>
   );
 
 /** "project", "task", "stopped": what a hit or a workspace is, beside its name. */
-const PALETTE_TAG = "flex-none rounded-full border border-line px-1.5 py-px text-[10px] font-semibold tracking-[0.4px] uppercase";
+const PALETTE_TAG = "flex-none rounded-full border border-line px-1.5 py-px text-3xs font-semibold tracking-[0.4px] uppercase";
 
 /**
  * Every whitespace-separated token has to occur somewhere in the hit's
@@ -257,7 +257,7 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
         <button
           type="button"
           // palette-field: the tests open the machine's search by it.
-          className="palette-field flex w-full cursor-text items-center gap-2.5 rounded-card border border-line bg-surface px-4 py-3 text-left font-[inherit] text-[16px] text-fg-2 transition-colors hover:border-fg-2"
+          className="palette-field flex w-full cursor-text items-center gap-2.5 rounded-card border border-line bg-surface px-4 py-3 text-left font-[inherit] text-title text-fg-2 transition-colors hover:border-fg-2"
           onClick={() => {
             setTyped("");
             setOpen(true);
@@ -431,7 +431,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
                     {emojiOf(hit)}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[13.5px] font-medium text-fg">{nameOf(hit)}</span>
+                    <span className="truncate text-base font-medium text-fg">{nameOf(hit)}</span>
                     {subOf(hit) && <span className="truncate text-xs text-fg-2">{subOf(hit)}</span>}
                   </span>
                   {hit.kind === "thing" && hit.thing.act && hit.thing.type !== "command" && (
@@ -476,7 +476,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
 
   return (
     // palette-backdrop: the edit modal leaves Escape to the palette while it is up (edit-modal.tsx).
-    <div className="palette-backdrop fixed inset-0 z-50 flex animate-fade items-start justify-center bg-black/35 px-4 pt-[12vh] pb-4" onMouseDown={onClose}>
+    <div className="palette-backdrop fixed inset-0 z-popover flex animate-fade items-start justify-center bg-black/35 px-4 pt-[12vh] pb-4" onMouseDown={onClose}>
       <div
         className="flex max-h-[min(70dvh,560px)] w-[min(620px,100%)] animate-modal flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-modal"
         role="dialog"
@@ -488,7 +488,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
           <Icon name="search" />
           <input
             autoFocus
-            className="min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-[16px] text-fg outline-none"
+            className="min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-title text-fg outline-none"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

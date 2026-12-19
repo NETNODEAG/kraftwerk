@@ -1,4 +1,5 @@
 import type { ApiResult } from "./api";
+import { kept } from "./storage";
 
 /**
  * What the machine's page (machine-home.tsx) makes of hub.activity: what
@@ -78,7 +79,7 @@ const WEEK = 7 * 864e5;
 export function loadMemory(): Memory {
   let mem: Memory = { base: new Date().toISOString(), seen: {}, hidden: {} };
   try {
-    const m = JSON.parse(localStorage.getItem(STORE) || "null");
+    const m = kept.json(STORE, null);
     if (m && typeof m.base === "string") mem = { base: m.base, seen: m.seen || {}, hidden: m.hidden || {} };
   } catch {}
   saveMemory(mem);
@@ -86,9 +87,7 @@ export function loadMemory(): Memory {
 }
 
 export function saveMemory(mem: Memory): void {
-  try {
-    localStorage.setItem(STORE, JSON.stringify(mem));
-  } catch {}
+  kept.setJson(STORE, mem);
 }
 
 export const NO_NUMBERS: Numbers = { working: 0, waiting: 0, old: 0, failed: 0 };

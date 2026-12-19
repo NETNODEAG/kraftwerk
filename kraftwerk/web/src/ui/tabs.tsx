@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { Link } from "../shared";
+import { IconButton } from "./button";
 import { cn } from "./cn";
 
 type Tab<T> = { id: T; label: ReactNode; count?: number; href?: string };
@@ -30,7 +31,7 @@ export function Tabs<T extends string>({
       role="tablist"
       aria-label={label}
       className={cn(
-        "flex flex-wrap gap-x-4 max-[800px]:flex-nowrap max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:[scrollbar-width:none] max-[800px]:[&>*]:flex-none",
+        "flex flex-wrap gap-x-4 phone:flex-nowrap phone:overflow-x-auto phone:overflow-y-hidden phone:[scrollbar-width:none] phone:[&>*]:flex-none",
         !bare && "border-b border-line px-4",
         className,
       )}
@@ -57,6 +58,65 @@ export function Tabs<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Tabs of things that are open and can be closed: the files in an editor, the pages in a browser. Each is a tab
+ * and a close beside it; the one in front is lit. `mark` follows a tab's name (a file that is not saved), `attrs`
+ * are a tab's own (what the tests find it by), `end` stands after the last tab (a button for a new one). The row
+ * scrolls sideways where the tabs do not fit.
+ */
+export function FileTabs<T extends string | number>({
+  items,
+  value,
+  onChange,
+  onClose,
+  label,
+  end,
+  className,
+}: {
+  items: Array<{ id: T; label: ReactNode; title?: string; mark?: ReactNode; closeLabel: string; attrs?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | boolean | undefined> }>;
+  /** The tab in front; none where something else has the pane. */
+  value: T | null;
+  onChange: (id: T) => void;
+  onClose: (id: T) => void;
+  label: string;
+  end?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className={cn("flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]", className)}>
+      {items.map((t) => {
+        const on = t.id === value;
+        return (
+          <div key={t.id} {...t.attrs} className={cn("group/tab flex max-w-[220px] flex-none items-center border-r border-line text-sm", on ? "bg-surface text-fg" : "bg-surface-2/60 text-fg-2", t.attrs?.className)}>
+            <button type="button" role="tab" aria-selected={on} className="min-w-0 cursor-pointer truncate border-0 bg-transparent py-1.5 pr-1 pl-3 font-[inherit] text-inherit" title={t.title} onClick={() => onChange(t.id)}>
+              {t.label}
+              {t.mark}
+            </button>
+            <IconButton icon="close" size="sm" label={t.closeLabel} className="mr-1 scale-90 text-inherit" onClick={() => onClose(t.id)} />
+          </div>
+        );
+      })}
+      {end}
+    </div>
+  );
+}
+
+/**
+ * A switch between a few views of one thing, set in a bar: the one that shows is lit. Smaller than tabs, and not
+ * a route: it changes what the panel under it shows.
+ */
+export function Segmented<T extends string>({ items, value, onChange, label, className }: { items: Array<{ id: T; label: ReactNode }>; value: T; onChange: (id: T) => void; label: string; className?: string }) {
+  return (
+    <div role="tablist" aria-label={label} className={cn("flex flex-none rounded-control border border-line p-0.5 text-xs", className)}>
+      {items.map((t) => (
+        <button key={t.id} type="button" role="tab" aria-selected={t.id === value} className={cn("cursor-pointer rounded-[6px] border-0 px-2 py-0.5 font-[inherit]", t.id === value ? "bg-surface-2 text-fg" : "bg-transparent text-fg-2 hover:text-fg")} onClick={() => onChange(t.id)}>
+          {t.label}
+        </button>
+      ))}
     </div>
   );
 }

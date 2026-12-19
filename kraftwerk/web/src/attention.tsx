@@ -223,7 +223,7 @@ export function NextButton() {
       >
         next <Icon name="arrow_forward" className="ms-sm" />
       </button>
-      <Kbd className="mr-1 max-[800px]:hidden" aria-hidden>⌥N</Kbd>
+      <Kbd className="mr-1 phone:hidden" aria-hidden>⌥N</Kbd>
     </span>
   );
 }

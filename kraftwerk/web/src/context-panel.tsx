@@ -214,7 +214,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
               )}
               {/* What starts work that is already defined (start.tsx): right under the composer, before what happened. */}
               {ctx.kind === "general" && (
-                <div className="px-7 pt-6 max-[800px]:px-3 max-[800px]:pt-3">
+                <div className="px-7 pt-6 phone:px-3 phone:pt-3">
                   <StartPanel />
                 </div>
               )}

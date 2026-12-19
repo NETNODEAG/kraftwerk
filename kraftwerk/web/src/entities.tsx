@@ -2,12 +2,13 @@ import { safeHtml } from "./safe-html";
 import { marked } from "marked";
 import { useEffect, useMemo, useState } from "react";
 import { api, failure, useApi } from "./api";
-import { RecordsPanel } from "./projects";
+
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusPage } from "./focus-page";
 import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
+import { RecordsPanel } from "./project-records";
 
 /**
  * Contacts, places and events (#/contacts, #/places, #/events): the
@@ -464,7 +465,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
           )
         ) : (
           <FormStack>
-            <TextArea value={notes} aria-label="notes" rows={10} className="font-mono text-[13px]" placeholder="Markdown notes" onChange={(e) => { setNotes(e.target.value); touch(); }} />
+            <TextArea value={notes} aria-label="notes" rows={10} className="font-mono text-sm" placeholder="Markdown notes" onChange={(e) => { setNotes(e.target.value); touch(); }} />
           </FormStack>
         )}
       </Panel>

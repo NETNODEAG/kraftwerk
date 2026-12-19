@@ -154,12 +154,12 @@ export function ChatThread({
           </TagLink>
         )}
         {expert && meta.scope.kind === "agent" && (
-          <span className="max-[800px]:hidden">
+          <span className="phone:hidden">
             <TagLink href={`/agents/${encodeURIComponent(meta.scope.slug)}/info`}>agent:{meta.scope.slug}</TagLink>
           </span>
         )}
         {expert && (
-          <span className="rid max-w-[26ch] min-w-0 truncate font-mono text-2xs text-fg-2 [direction:rtl] max-[800px]:hidden" title={meta.cwd}>
+          <span className="rid max-w-[26ch] min-w-0 truncate font-mono text-2xs text-fg-2 [direction:rtl] phone:hidden" title={meta.cwd}>
             {meta.cwd}
           </span>
         )}

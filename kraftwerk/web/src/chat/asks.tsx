@@ -122,7 +122,7 @@ function Ask({ className, requestId, who, what, children }: { className?: string
   return (
     <div className={cn("perm-card max-w-[76ch] self-start rounded-2xl bg-ask-soft px-4 py-3 text-on-ask-soft", className)} data-request={requestId}>
       <div className="flex flex-col gap-[3px]">
-        <span className="perm-who text-[12.5px] font-semibold text-fg-2">{who}</span>
+        <span className="perm-who text-sm font-semibold text-fg-2">{who}</span>
         <span className="text-base font-semibold [overflow-wrap:anywhere] text-fg">{what}</span>
       </div>
       {children}

@@ -1,13 +1,17 @@
 import { useState } from "react";
+import { Icon } from "./shared";
 import {
-  AgentLinks, Avatar, Badge, Button, Checkbox, Dot, EmptyState, Fact, Facts, Field, FieldRow, FormStack, Hint, IconButton, Kbd, ListRow, Loading, MenuItem, MenuSep, Modal, Notice, PageHeader,
-  Panel, PanelRow, PanelRows, Popover, Pre, Section, Select, SideHead, SideList, SideNote, SideSearch, Stat, Switch, SwitchRow, Table, Tabs, Tag, TextArea, TextField, TitleCell, Title, Tr,
+  AgentLinks, Avatar, Badge, Button, Checkbox, Dot, EmptyState, Fact, Facts, Field, FieldRow, FormStack, FileTabs, Hint, IconButton, Kbd, ListRow, Loading, MenuItem, MenuSep, Modal, Notice, PageHeader,
+  Panel, PanelRow, PanelRows, Popover, Pre, Section, Segmented, Select, SideHead, SideList, SideNote, SideSearch, Stat, Switch, SwitchRow, Table, Tabs, Tag, TextArea, TextField, TitleCell, Title, ToolButton, Tr,
 } from "./ui";
 
 /** #/ui: every component of src/ui/ once, in both themes' tokens, for review. Not linked anywhere. */
 export function UiGallery() {
   const [tab, setTab] = useState<"overview" | "files" | "knowledge">("overview");
   const [on, setOn] = useState(true);
+  const [bold, setBold] = useState(true);
+  const [file, setFile] = useState<"readme" | "app">("readme");
+  const [view, setView] = useState<"data" | "source">("data");
   const [modal, setModal] = useState(false);
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4 p-6">
@@ -31,6 +35,15 @@ export function UiGallery() {
             <IconButton icon="delete" label="Delete" variant="danger" />
             <IconButton icon="close" label="Close" size="sm" />
           </div>
+          {/* A toolbar's buttons: an icon, a glyph or a short label; a switch that is on is lit; framed where they stand in a panel. */}
+          <div className="flex flex-wrap items-center gap-1 border-t border-line p-3" role="toolbar" aria-label="toolbar buttons">
+            <ToolButton aria-label="bold" pressed={bold} onClick={() => setBold((b) => !b)}><Icon name="format_bold" className="ms-sm" /></ToolButton>
+            <ToolButton aria-label="italic" pressed={false}><Icon name="format_italic" className="ms-sm" /></ToolButton>
+            <ToolButton aria-label="undo" disabled><Icon name="undo" className="ms-sm" /></ToolButton>
+            <ToolButton size="md"><Icon name="tune" className="ms-sm" /> format</ToolButton>
+            <ToolButton framed aria-label="underline" pressed><Icon name="format_underlined" className="ms-sm" /></ToolButton>
+            <ToolButton framed aria-label="strikethrough"><Icon name="strikethrough_s" className="ms-sm" /></ToolButton>
+          </div>
         </Panel>
         <Panel title="Status">
           <div className="flex flex-wrap items-center gap-3 p-4">
@@ -52,6 +65,21 @@ export function UiGallery() {
         </Panel>
         <Panel title="Tabs and sections">
           <Tabs items={[{ id: "overview", label: "overview" }, { id: "files", label: "files", count: 4 }, { id: "knowledge", label: "knowledge", count: 0 }]} value={tab} onChange={setTab} />
+          {/* What is open and can be closed, and a switch between a few views of one thing. */}
+          <div className="flex items-stretch border-b border-line">
+            <FileTabs
+              label="open files"
+              className="flex-1"
+              value={file}
+              onChange={setFile}
+              onClose={() => {}}
+              items={[
+                { id: "readme", label: "README.md", closeLabel: "close README.md" },
+                { id: "app", label: "app.tsx", mark: <span className="ml-1 text-accent">●</span>, closeLabel: "close app.tsx" },
+              ]}
+            />
+            <Segmented label="view" className="m-1.5" value={view} onChange={setView} items={[{ id: "data", label: "data" }, { id: "source", label: "source" }]} />
+          </div>
           <div className="p-2">
             <Section size="lg" title="needs you" count={2} action={<Button size="sm" variant="quiet">all</Button>}>
               <ListRow leading="✋" title="Run npm install" sub="🐻 Max · needs approval · 4m ago" onClick={() => {}} />

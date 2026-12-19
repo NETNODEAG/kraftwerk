@@ -3,8 +3,9 @@ import { useApi } from "./api";
 import { TOUCHED_EVENT, VIBE_VIEW, closeBeside, isGiven, openOf, reopen, thingsOf, unlink, type Touched } from "./about";
 import { kindOfKey, useArtifacts } from "./artifacts";
 import { ENTITY_KINDS, FILES_KEY, OVERVIEW_KEY, isContextView, isEntityKind, paneOf, parsePlace, placeHome, placeViewOf, usePlace } from "./place";
-import { Icon, Link, isColumnsPath, navigate, useFeatures } from "./shared";
+import { Icon, Link, PHONE, isColumnsPath, navigate, useFeatures } from "./shared";
 import { cn, Dot, IconButton } from "./ui";
+import { kept } from "./storage";
 
 /**
  * The workpane's tabs: one strip at the end of the title row for everything the workpane can show — the place's
@@ -25,23 +26,14 @@ import { cn, Dot, IconButton } from "./ui";
 
 const SPLIT = "kw-workpane-split";
 const SPLIT_CHANGED = "kw-workpane-split-changed";
-const PHONE = "(max-width: 800px)";
 
 function readSplit(): boolean {
-  try {
-    return localStorage.getItem(SPLIT) === "1";
-  } catch {
-    return false;
-  }
+  return kept.get(SPLIT) === "1";
 }
 
 function setSplit(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(SPLIT, "1");
-    else localStorage.removeItem(SPLIT);
-  } catch {
-    /* not remembered */
-  }
+  if (on) kept.set(SPLIT, "1");
+  else kept.set(SPLIT, null);
   window.dispatchEvent(new Event(SPLIT_CHANGED));
 }
 
@@ -212,7 +204,7 @@ export function WorkpaneTabs() {
         <IconButton
           size="sm"
           icon="vertical_split"
-          className={cn("split-toggle max-[800px]:hidden", split && "bg-surface-2 text-accent")}
+          className={cn("split-toggle phone:hidden", split && "bg-surface-2 text-accent")}
           aria-pressed={split}
           label={split ? "side by side: the chat and what is open next to each other. Click for tabs" : "tabs: one at a time. Click to put the chat and what is open side by side"}
           onClick={() => setSplit(!split)}

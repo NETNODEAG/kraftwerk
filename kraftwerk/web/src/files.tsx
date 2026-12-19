@@ -6,6 +6,7 @@ import { api, failure } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
 import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
 import type { FileEntry, FilesListing, FilesScopeInfo } from "./types";
+import { kept } from "./storage";
 
 /**
  * Files (#/files): the material of the work, any format, as plain folders.
@@ -206,11 +207,7 @@ export function FileBrowser({
     setWidths((old) => {
       const next = Array.from({ length: Math.max(old.length, n + 1) }, (_, k) => (k === n ? clampWidth(w) : (old[k] ?? 0)));
       if (keep) {
-        try {
-          localStorage.setItem(WIDTHS_KEY, JSON.stringify(next));
-        } catch {
-          /* private mode: the widths last as long as the page */
-        }
+        kept.setJson(WIDTHS_KEY, next);
       }
       return next;
     });
@@ -663,7 +660,7 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
   if (isText && text !== null) {
     if (/markdown/.test(mime)) return <div className={cn("md-body files-md px-5 py-4", big && "mx-auto max-w-[820px]")} dangerouslySetInnerHTML={{ __html: safeHtml(marked.parse(text, { async: false }) as string) }} />;
     if (/csv|tab-separated/.test(mime)) return <CsvTable text={text} tab={/tab-separated/.test(mime)} />;
-    return <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
+    return <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-sm leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
   }
   if (isText && (entry.size ?? 0) <= 2_000_000) return <Loading />;
   return (
@@ -683,8 +680,8 @@ const clampWidth = (w: number): number => Math.round(Math.min(COL_MAX, Math.max(
 /** The widths this browser remembers, by column position; 0 for a column nobody changed. */
 function storedWidths(): number[] {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(WIDTHS_KEY) ?? "[]");
-    return Array.isArray(kept) ? kept.map((w) => (typeof w === "number" && w >= COL_MIN && w <= COL_MAX ? w : 0)) : [];
+    const saved: unknown = kept.json(WIDTHS_KEY, []);
+    return Array.isArray(saved) ? saved.map((w) => (typeof w === "number" && w >= COL_MIN && w <= COL_MAX ? w : 0)) : [];
   } catch {
     return [];
   }
@@ -808,7 +805,7 @@ function CsvTable({ text, tab }: { text: string; tab: boolean }) {
   const [head, ...rest] = rows;
   return (
     <div className="overflow-auto">
-      <table className="border-collapse text-[12.5px]">
+      <table className="border-collapse text-sm">
         {head && <thead><tr>{head.map((c, i) => <th key={i} className={cn(CELL, "sticky top-0 bg-surface font-semibold")}>{c}</th>)}</tr></thead>}
         <tbody>{rest.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={CELL}>{c}</td>)}</tr>)}</tbody>
       </table>

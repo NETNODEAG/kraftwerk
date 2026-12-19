@@ -6,6 +6,7 @@ import { VIBE_VIEW, openOf } from "./about";
 import { chatHref } from "./dashboard";
 import { FOCUS_TOOLS, useFocusShown } from "./focus-page";
 import { Button, IconButton } from "./ui";
+import { TitleRow } from "./place-title";
 
 const enc = encodeURIComponent;
 
@@ -20,7 +21,8 @@ const enc = encodeURIComponent;
  * beside the chat the page's panel shows, in that chat's place, the same
  * conversation at both widths — and a close, which leaves the columns as
  * they were without it. The thing has the window: `nav` opens the sidebar
- * over the page from here.
+ * over the page from here, and names the space where the sidebar's head
+ * has it (`TitleRow` in place-title.tsx).
  * With no chat in the panel (none yet, or the panel hidden) "full width"
  * leads back to the columns as they were: a project's thing in its project;
  * anything else belongs to no place and comes back in the place the columns
@@ -67,7 +69,7 @@ export function FocusBar({ path, columns, nav }: { path: string; /** Where the c
 
   return (
     // thing-bar: the tests find a thing at full width by it.
-    <nav className="thing-bar sticky top-[var(--topbar-h)] z-[9] flex h-11 items-center gap-3 bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] max-[800px]:gap-2 max-[800px]:px-3" aria-label="Full width">
+    <TitleRow bar as="nav" className="thing-bar gap-3 phone:gap-2" aria-label="Full width">
       {nav}
       <span className="flex min-w-0 items-center gap-1 text-sm text-fg-2">
         <span className="truncate">{where}</span>
@@ -82,6 +84,6 @@ export function FocusBar({ path, columns, nav }: { path: string; /** Where the c
         full width
       </Button>
       <IconButton size="sm" icon="close" label="close" href={shut} />
-    </nav>
+    </TitleRow>
   );
 }

@@ -83,7 +83,7 @@ export function Tag({
 /** A key on the keyboard: ⌘K, ⌥N, esc. */
 export function Kbd({ children, className, ...rest }: { children: ReactNode; className?: string } & HTMLAttributes<HTMLElement>) {
   return (
-    <kbd className={cn("rounded-[5px] border border-line px-[5px] py-[3px] font-mono text-[10.5px] leading-none text-fg-2", className)} {...rest}>
+    <kbd className={cn("rounded-[5px] border border-line px-[5px] py-[3px] font-mono text-2xs leading-none text-fg-2", className)} {...rest}>
       {children}
     </kbd>
   );

@@ -116,7 +116,7 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
         </Stat>
         {wf.workspace && (
           <Stat label="workspace" className="max-w-[420px]">
-            <span className="text-[11.5px] font-normal whitespace-pre-wrap text-fg-2">{wf.workspace}</span>
+            <span className="text-xs font-normal whitespace-pre-wrap text-fg-2">{wf.workspace}</span>
           </Stat>
         )}
       </div>
@@ -148,7 +148,7 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
         >
           <div className="max-h-[300px] overflow-auto">
             {wf.files.map((f) => (
-              <div key={f} className="truncate border-b border-line/55 px-[18px] py-2 font-mono text-[12.5px] text-fg-2 last:border-b-0">
+              <div key={f} className="truncate border-b border-line/55 px-[18px] py-2 font-mono text-sm text-fg-2 last:border-b-0">
                 {f}
               </div>
             ))}
@@ -218,7 +218,7 @@ function RunList({ runs }: { runs: RunListItem[] }) {
             className="run-card grid grid-cols-[12px_200px_1fr_auto] items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-5 py-3.5 text-inherit no-underline transition-colors hover:bg-surface-2 max-[900px]:grid-cols-[12px_1fr]"
           >
             <Dot tone={runTone(r.status)} title={r.status} />
-            <span className="font-mono text-[12.5px] text-fg-2">{r.id.replace(/^run-/, "")}</span>
+            <span className="font-mono text-sm text-fg-2">{r.id.replace(/^run-/, "")}</span>
             <span className="min-w-0 truncate text-fg" title={r.request}>
               {r.status === "running" && r.currentPhase ? r.currentPhase : (r.request ?? "")}
             </span>

@@ -19,4 +19,4 @@ export function Checks({ children }: { children: ReactNode }) {
 }
 
 /** Markdown and prompts are edited as code. */
-export const CODE_AREA = "resize-y font-mono text-[12.5px] leading-[1.65]";
+export const CODE_AREA = "resize-y font-mono text-sm leading-[1.65]";

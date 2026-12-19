@@ -163,7 +163,7 @@ export function ExpertToggle() {
       <span
         id="expert-toggle-tip"
         role="tooltip"
-        className="pointer-events-none invisible absolute right-0 top-[calc(100%+10px)] z-50 w-[260px] rounded-card border border-line bg-surface px-3 py-2.5 opacity-0 shadow-pop transition-opacity delay-0 group-hover/expert:visible group-hover/expert:opacity-100 group-hover/expert:delay-300 group-has-[:focus-visible]/expert:visible group-has-[:focus-visible]/expert:opacity-100"
+        className="pointer-events-none invisible absolute right-0 top-[calc(100%+10px)] z-popover w-[260px] rounded-card border border-line bg-surface px-3 py-2.5 opacity-0 shadow-pop transition-opacity delay-0 group-hover/expert:visible group-hover/expert:opacity-100 group-hover/expert:delay-300 group-has-[:focus-visible]/expert:visible group-has-[:focus-visible]/expert:opacity-100"
       >
         <span className="block text-sm font-semibold text-fg">Expert mode · {on ? "on" : "off"}</span>
         <span className="mt-1 block text-xs text-fg-2">

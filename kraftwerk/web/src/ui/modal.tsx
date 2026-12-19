@@ -39,14 +39,14 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return createPortal(
-    <div className={cn("fixed inset-0 z-40 flex animate-fade items-start justify-center bg-black/38 px-4 pb-4", page ? "pt-[6vh] max-[800px]:p-0" : "pt-[12vh]")} onMouseDown={onClose}>
+    <div className={cn("fixed inset-0 z-modal flex animate-fade items-start justify-center bg-black/38 px-4 pb-4", page ? "pt-[6vh] phone:p-0" : "pt-[12vh]")} onMouseDown={onClose}>
       <div
         role="dialog"
         aria-label={label}
         style={{ width: `min(${width ?? (page ? 960 : 600)}px, 100%)` }}
         className={cn(
           "relative animate-modal rounded-card border border-line bg-surface shadow-modal",
-          page ? "max-h-[88dvh] overflow-y-auto max-[800px]:max-h-dvh max-[800px]:rounded-none" : "flex flex-col gap-4 p-5",
+          page ? "max-h-[88dvh] overflow-y-auto phone:max-h-dvh phone:rounded-none" : "flex flex-col gap-4 p-5",
           className,
         )}
         onMouseDown={(e) => e.stopPropagation()}

@@ -232,13 +232,13 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
       {p.status === "running" && p.lastActivity && (
         <div>
           <Eyebrow className="mb-1 block">doing now</Eyebrow>
-          <div className="font-mono text-[11.5px] [overflow-wrap:anywhere] text-accent">▸ {p.lastActivity}</div>
+          <div className="font-mono text-xs [overflow-wrap:anywhere] text-accent">▸ {p.lastActivity}</div>
         </div>
       )}
       {p.summary && (
         <div>
           <Eyebrow className="mb-1 block">result</Eyebrow>
-          <div className="text-[13px] leading-normal [overflow-wrap:anywhere] text-fg">{p.summary}</div>
+          <div className="text-sm leading-normal [overflow-wrap:anywhere] text-fg">{p.summary}</div>
         </div>
       )}
 

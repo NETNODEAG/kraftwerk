@@ -48,7 +48,7 @@ export function Popover({
           // A link picked in a menu of places closes it at once, with the click: the address follows a moment later.
           onClick={closeOnMove ? (e) => (e.target as HTMLElement).closest?.("a[href]") && setOpen(false) : undefined}
           className={cn(
-            "absolute top-[calc(100%+6px)] z-50 min-w-[260px] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-pop",
+            "absolute top-[calc(100%+6px)] z-popover min-w-[260px] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-pop",
             align === "end" ? "right-0" : "left-0",
             className
           )}

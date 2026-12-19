@@ -31,7 +31,7 @@ export function Section({
     return (
       <section className={cn("mt-4 border-t border-line pt-4 first:mt-0 first:border-t-0 first:pt-0", className)}>
         <div className="flex items-center gap-2 px-2.5 pb-1.5">
-          <h3 className="m-0 text-[17px] leading-tight font-[750] tracking-[-0.01em] text-fg first-letter:uppercase">{title}</h3>
+          <h3 className="m-0 text-title leading-tight font-[750] tracking-[-0.01em] text-fg first-letter:uppercase">{title}</h3>
           {count !== undefined && <span className="rounded-full bg-surface-2 px-2 py-px text-xs font-semibold tabular-nums text-fg-2">{count}</span>}
           <span className="flex-1" />
           {action}
@@ -154,7 +154,7 @@ export function PanelRow({
     <div className={cn("flex items-center gap-3.5 px-[18px] py-3", className)} {...data}>
       <RowIcon name={icon} />
       <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span className="flex items-center gap-2 text-[13.5px] font-medium text-fg">{title}</span>
+        <span className="flex items-center gap-2 text-base font-medium text-fg">{title}</span>
         {children}
       </span>
       {action}
@@ -185,7 +185,7 @@ export function Fact({ label, dim, mono, children }: { label: ReactNode; dim?: b
       <span
         className={cn(
           "flex min-w-0 flex-wrap items-center gap-2 break-words",
-          compact ? "text-xs" : "text-[12.5px]",
+          compact ? "text-xs" : "text-sm",
           dim ? "text-fg-2" : "text-fg",
           mono && "font-mono break-all"
         )}
@@ -216,7 +216,7 @@ export function Pre({ children, boxed, className }: { children: ReactNode; boxed
     <pre
       className={cn(
         "m-0 overflow-auto font-mono leading-[1.55] break-words whitespace-pre-wrap text-fg-2",
-        boxed ? "rounded-control bg-surface-2 px-3 py-2 text-[11.5px]" : "px-[18px] py-3.5 text-xs",
+        boxed ? "rounded-control bg-surface-2 px-3 py-2 text-xs" : "px-[18px] py-3.5 text-xs",
         className,
       )}
     >

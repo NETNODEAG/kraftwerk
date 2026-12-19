@@ -9,6 +9,7 @@ import { ProjectPicker, RALV, useOwner, useStartSettings, WhoPicker } from "./st
 import { Icon, PROJECT_ASSISTANT } from "./shared";
 import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
+import { kept } from "./storage";
 
 /**
  * A thing at full width ("focus" in the code): the thing with the room and
@@ -36,11 +37,7 @@ export const FOCUS_TOOLS = "kw-focus-tools";
 
 const FOLD_KEY = "kw-focus-chat";
 const folds = (): Record<string, boolean> => {
-  try {
-    return JSON.parse(localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>;
-  } catch {
-    return {};
-  }
+  return kept.json(FOLD_KEY, {}) as Record<string, boolean>;
 };
 
 /** The chat beside a thing in focus mode: which one, and whether its panel shows. */
@@ -113,11 +110,7 @@ export function useFocusChat(thing: string): FocusChat {
     open,
     setOpen: (o) => {
       setOpenState(o);
-      try {
-        localStorage.setItem(FOLD_KEY, JSON.stringify({ ...folds(), [kind]: o }));
-      } catch {
-        /* not remembered */
-      }
+      kept.setJson(FOLD_KEY, { ...folds(), [kind]: o });
     },
     pick: (id) => {
       setPicked(id);

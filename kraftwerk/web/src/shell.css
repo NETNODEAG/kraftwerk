@@ -12,6 +12,8 @@
 /* ---------- a page on its own (global pages under the top bar) ---------- */
 .shell { max-width: 1240px; margin: 0 auto; padding: 32px 24px 96px; }
 .shell:has(.runs-screen) { max-width: none; padding: 0; }
+/* A page is under the top bar and its own bar (the title row as a bar, place-title.tsx): what sticks in it, and what takes the window's height, counts both. */
+.shell-global { --topbar-h: var(--page-top); }
 .shell-global > * { animation: var(--animate-rise); }
 
 /* ---------- the sidebar | chat | beside the chat; the place's title above them, its name heading the sidebar ---------- */
@@ -30,8 +32,9 @@
   height: calc(100vh - var(--topbar-h));
   min-height: 0;
   margin: 0;
-  padding: 14px 20px 20px;
-  row-gap: 10px;
+  /* The title row and the room around it: the same as a page's bar (tokens.css). */
+  padding: var(--title-pt) 20px 20px;
+  row-gap: var(--title-pb);
   background: var(--bg);
 }
 .shell.cols[hidden] { display: none; }
@@ -44,26 +47,26 @@
 .col-chat { grid-area: chat; }
 .ctx { grid-area: ctx; }
 .ctx[hidden] { display: none; }
-.places, .nav-scrim { display: none; }
+.places { display: none; }
 
 /*
- * A sidebar that is not a column — folded away from the title row, or the window has no room for it — is out
- * (data-list: app.tsx decides): the workpane has the window, and the title row's menu opens the sidebar as a
- * drawer over it.
+ * Where the sidebar is (data-side: app.tsx decides). `in`: a column. Not a column — folded away from the title row,
+ * or the window has no room for it — it is `out`: the workpane has the window, and the title row's menu opens the
+ * sidebar as a drawer over it (`open`). Under a page the columns are `away`, or `over` a thing at full width (below).
  */
-.shell.cols[data-list="out"] {
+.shell.cols:is([data-side="out"], [data-side="open"]) {
   --list-w: 0px;
   grid-template-columns: minmax(0, 1fr) clamp(320px, var(--ctx-w, 58%), calc(100% - 340px));
   grid-template-areas: "title title" "chat ctx";
 }
-.shell.cols[data-list="out"] > .col-list { display: none; }
-.shell.cols[data-list="out"] .place-head { flex: 0 1 auto; max-width: 340px; }
-.shell.cols[data-drawer="open"][data-list="out"] > .col-list {
+.shell.cols:is([data-side="out"], [data-side="open"]) > .col-list { display: none; }
+.shell.cols:is([data-side="out"], [data-side="open"]) .place-head { flex: 0 1 auto; max-width: 340px; }
+.shell.cols[data-side="open"] > .col-list {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  z-index: 31;
+  z-index: var(--z-drawer);
   display: flex;
   width: 332px;
   margin: 0;
@@ -73,7 +76,8 @@
   border-right: 1px solid var(--line);
   box-shadow: 12px 0 32px rgb(0 0 0 / 0.1);
 }
-.shell.cols[data-drawer="open"] > .nav-scrim { position: absolute; inset: 0; z-index: 30; display: block; border: 0; background: rgb(0 0 0 / 0.12); }
+/* Under the sidebar as a drawer, over everything else below the top bar: a click on it closes the drawer. */
+.side-scrim { position: fixed; inset: var(--topbar-h) 0 0 0; z-index: var(--z-scrim); border: 0; background: rgb(0 0 0 / 0.12); }
 
 /*
  * The workpane shows what is open (data-pane, app.tsx): the chat or the thing, whichever tab is in front, or both
@@ -115,28 +119,27 @@
 }
 
 /*
- * A thing is at full width (data-pane="page", app.tsx): its own address, a page that has the window and scrolls
- * with it as every page does. Its bar opens the sidebar over it (data-over), with a scrim that closes it; the
- * workpane waits hidden as it was.
+ * A thing is at full width: its own address, a page that has the window and scrolls with it as every page does.
+ * The columns wait hidden as they were; its bar opens the sidebar over it (data-side="over") — the place's name
+ * and its list, nothing of the workpane.
  */
-.shell.cols[data-pane="page"] {
+.shell.cols[data-side="over"] {
   position: fixed;
   top: var(--topbar-h);
   bottom: 0;
   left: 0;
-  z-index: 8;
+  z-index: var(--z-drawer);
   width: calc(var(--side-w) + 20px);
   height: auto;
   padding-right: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "title" "list";
   border-right: 1px solid var(--line);
+  box-shadow: 12px 0 32px rgb(0 0 0 / 0.1);
 }
-.shell.cols[data-pane="page"] > :not(.space-title):not(.col-list) { display: none; }
-.shell.cols[data-pane="page"] > .col-list { margin-right: 6px; }
-.shell.cols[data-pane="page"] .place-head { flex: 1 1 auto; }
-.shell.cols[data-pane="page"][data-over] { z-index: 41; background: var(--bg); box-shadow: 12px 0 32px rgb(0 0 0 / 0.1); }
-.page-scrim { position: fixed; inset: var(--topbar-h) 0 0 0; z-index: 40; border: 0; background: rgb(0 0 0 / 0.12); }
+.shell.cols[data-side="over"] > :not(.space-title):not(.col-list) { display: none; }
+.shell.cols[data-side="over"] > .col-list { margin-right: 6px; }
+.shell.cols[data-side="over"] .place-head { flex: 1 1 auto; }
 
 /* The conversation and its context are one framed panel, divided by a line. */
 .col-chat {
@@ -216,7 +219,7 @@ body.kw-resizing iframe { pointer-events: none; }
   position: fixed;
   top: 60px;
   right: 14px;
-  z-index: 5;
+  z-index: var(--z-head);
   padding: 4px 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -284,10 +287,10 @@ body.kw-resizing iframe { pointer-events: none; }
 @media (max-width: 900px) {
   .agents-screen, .agents-screen.has-knowledge { grid-template-columns: 1fr; }
 }
-/* Phone: one column at a time, picked from the bar at the bottom (data-focus). */
+/* Phone (`phone:` in styles.css is the same width): one column at a time, picked from the bar at the bottom (data-focus). */
 @media (max-width: 800px) {
   .shell.cols,
-  .shell.cols[data-list="out"] {
+  .shell.cols:is([data-side="out"], [data-side="open"]) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "title" "main";
     height: calc(100vh - var(--topbar-h) - 52px);
@@ -312,7 +315,7 @@ body.kw-resizing iframe { pointer-events: none; }
   .places {
     position: sticky;
     bottom: 0;
-    z-index: 10;
+    z-index: var(--z-topbar);
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 1fr;

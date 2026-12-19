@@ -335,7 +335,7 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
             <Icon
               name={MODES[m].icon}
               className={cn(
-                "text-[22px]",
+                "text-xl",
                 m === "cloud" ? "text-accent" : "text-fg-2",
               )}
             />

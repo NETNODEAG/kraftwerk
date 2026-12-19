@@ -35,7 +35,7 @@ export function ChatAsideHost({ children }: { children: ReactNode }) {
       {children}
       {chat && (
         <aside
-          className="chat-aside fixed top-[var(--topbar-h)] right-0 bottom-0 z-20 flex w-[min(560px,100vw)] animate-rise flex-col border-l border-line bg-bg shadow-[-8px_0_32px_rgb(0_0_0/0.08)]"
+          className="chat-aside fixed top-[var(--topbar-h)] right-0 bottom-0 z-aside flex w-[min(560px,100vw)] animate-rise flex-col border-l border-line bg-bg shadow-[-8px_0_32px_rgb(0_0_0/0.08)]"
           aria-label="Chat started here"
           data-chat={chat.id}
         >

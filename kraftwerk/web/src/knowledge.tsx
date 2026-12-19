@@ -189,7 +189,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
     <div className={cn("agent-view @container flex flex-col", embedded ? "gap-2.5" : "gap-4")}>
       <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", embedded ? "mb-0.5" : "mx-0.5 mt-1 mb-2")}>
         <Title size={embedded ? "md" : "lg"}>{name}</Title>
-        <span className={cn("text-fg-2", embedded ? "text-[12.5px]" : "text-base")}>{concepts.length} pages</span>
+        <span className={cn("text-fg-2", embedded ? "text-sm" : "text-base")}>{concepts.length} pages</span>
         <Tabs
           bare
           className="self-end"
@@ -333,7 +333,7 @@ function ActivityPanel({ name, log }: { name: string; log: string }) {
               {d.entries.map((e, i) => (
                 <div key={i} className="flex items-baseline gap-2.5 px-[18px] py-1">
                   <Tag tone={e.kind === "verification" ? "ok" : e.kind === "creation" || e.kind === "initialization" ? "accent" : "neutral"}>{e.kind}</Tag>
-                  <span className="min-w-0 text-[12.5px] leading-[1.55] break-words text-fg-2 [&_a]:text-accent">{logText(name, e.text)}</span>
+                  <span className="min-w-0 text-sm leading-[1.55] break-words text-fg-2 [&_a]:text-accent">{logText(name, e.text)}</span>
                 </div>
               ))}
             </Fragment>
@@ -426,7 +426,7 @@ function TreeLevel({
             aria-current={on ? "page" : undefined}
             className={cn(
               "wiki-page flex items-center gap-2 rounded-control px-2.5 py-1.5 leading-[1.35] no-underline transition-colors",
-              embedded ? "text-[12.5px]" : "text-sm",
+              embedded ? "text-sm" : "text-sm",
               on ? "active bg-accent-soft font-medium text-on-accent-soft" : "text-fg hover:bg-surface-2"
             )}
             title={`${c.id}.md`}
@@ -456,7 +456,7 @@ function TreeLevel({
             >
               <Icon name="chevron_right" className={cn("ms-sm flex-none text-[16px] transition-transform", open && "rotate-90", !holds && "text-fg-2")} />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
-              <span className="text-[10.5px] font-medium tracking-normal text-fg-2 tabular-nums opacity-70">{f.total}</span>
+              <span className="text-2xs font-medium tracking-normal text-fg-2 tabular-nums opacity-70">{f.total}</span>
             </button>
             {open && (
               <div className="wiki-branch ml-[9px] flex flex-col gap-0.5 border-l border-line pl-1">
@@ -662,7 +662,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
           title="content"
           actions={
             <>
-              <span className="min-w-0 truncate font-mono text-[10.5px] text-fg-2">
+              <span className="min-w-0 truncate font-mono text-2xs text-fg-2">
                 {bundle}/{concept.id}.md
               </span>
               {mode === "markdown" ? (
@@ -698,7 +698,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
             <>
               <textarea
                 // concept-edit: the hook the editor test reads.
-                className="concept-edit block w-full resize-y border-0 border-b border-line bg-surface px-[18px] py-3.5 font-mono text-[12.5px] leading-[1.65] text-fg outline-none"
+                className="concept-edit block w-full resize-y border-0 border-b border-line bg-surface px-[18px] py-3.5 font-mono text-sm leading-[1.65] text-fg outline-none"
                 value={draft}
                 rows={Math.min(40, Math.max(18, draft.split("\n").length + 2))}
                 onChange={(e) => setDraft(e.target.value)}
@@ -774,7 +774,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
             <Panel title="sources">
               <Facts compact={embedded}>
                 {concept.sources.map((s, i) => (
-                  <div key={i} className={cn("flex flex-col gap-[3px] break-words", embedded ? "px-3.5 py-1.5 text-xs" : "px-[18px] py-2.5 text-[12.5px]")}>
+                  <div key={i} className={cn("flex flex-col gap-[3px] break-words", embedded ? "px-3.5 py-1.5 text-xs" : "px-[18px] py-2.5 text-sm")}>
                     <span className="text-fg [&_a]:text-accent">
                       {s.resource?.startsWith("http") ? (
                         <a href={s.resource} target="_blank" rel="noreferrer">
