@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
 import { fmtAgo } from "./shared";
+import { t, tn } from "./i18n";
 import { Button, Tag, Tr, TitleCell, AgentLinks, AdminList } from "./ui";
 
 type App = ApiResult<"vibeables.list">["vibeables"][number];
@@ -25,19 +26,19 @@ export function AppsAdmin() {
   return (
     <AdminList
       icon="web"
-      title="Apps"
-      sub={data ? `${all.length} app${all.length === 1 ? "" : "s"}${broken ? ` · ${broken} unreadable` : ""}` : undefined}
-      filterLabel="filter apps"
+      title={t("Apps")}
+      sub={data ? `${tn(all.length, "{n} app", "{n} apps")}${broken ? ` · ${t("{n} unreadable", { n: broken })}` : ""}` : undefined}
+      filterLabel={t("filter apps")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/vibeables/new">new app</Button>}
+      action={<Button variant="primary" icon="add" href="/vibeables/new">{t("new app")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
-      empty={data?.error ?? 'No apps yet. Create the first one with "new app".'}
-      noMatch={<>No app matches "{q}".</>}
+      empty={data?.error ?? t("No apps yet. Create the first one with \"new app\".")}
+      noMatch={t("No app matches \"{q}\".", { q })}
       name="apps-admin"
-      columns={["app", "preview", "used by", "changed"]}
+      columns={[t("app"), t("preview"), t("used by"), t("changed")]}
     >
       {shown.map((v) => (
         <Row key={v.slug} v={v} usedBy={agents ? usedBy(v) : undefined} />
@@ -49,17 +50,17 @@ export function AppsAdmin() {
 function Row({ v, usedBy }: { v: App; usedBy?: Agent[] }) {
   return (
     <Tr data-app={v.slug}>
-      <TitleCell href={`/vibeables/${encodeURIComponent(v.slug)}`} title={v.slug} tags={v.configError && <Tag tone="bad" title={v.configError}>error</Tag>} sub={v.path} subTitle={v.path} />
+      <TitleCell href={`/vibeables/${encodeURIComponent(v.slug)}`} title={v.slug} tags={v.configError && <Tag tone="bad" title={v.configError}>{t("error")}</Tag>} sub={v.path} subTitle={v.path} />
       <td className="whitespace-nowrap">
         {v.dev ? (
           <>
-            dev server
+            {t("dev server")}
             <div className="text-xs text-fg-2"><code>{v.dev}</code></div>
           </>
         ) : v.hasIndex ? (
-          "static page"
+          t("static page")
         ) : (
-          <span className="text-fg-2" title="no index.html in the served folder and no dev command">nothing to show yet</span>
+          <span className="text-fg-2" title={t("no index.html in the served folder and no dev command")}>{t("nothing to show yet")}</span>
         )}
       </td>
       <td className="text-xs text-fg-2">

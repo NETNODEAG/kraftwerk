@@ -11,9 +11,13 @@ import { Icon, useFeatures } from "../shared";
 import { Button, cn, IconButton, Notice } from "../ui";
 import { useFieldDictation } from "./dictation-ui";
 import { useSpeaker } from "./helpers";
+import { t } from "../i18n";
 
 /** How long after asking for the chat's agent the composer asks again (chats.warm). */
 const WARM_AGAIN_MS = 5 * 60_000;
+
+/** Where a skill in the / menu comes from (SkillInfo.source), and "agent" for the agent's own commands. */
+const SOURCE: Record<string, string> = { workspace: t("workspace"), project: t("project"), user: t("user"), agent: t("agent") };
 
 export function Composer({
   id,
@@ -64,10 +68,10 @@ export function Composer({
           body: f,
         });
         if (typeof r.data !== "object" || !r.data) throw new Error("not json");
-        if (!r.ok) setProblem(r.error ?? `upload failed (${r.status})`);
+        if (!r.ok) setProblem(r.error ?? t("upload failed ({status})", { status: r.status }));
         else setFiles((prev) => [...prev, { ...r.data, ...(f.type.startsWith("image/") ? { preview: URL.createObjectURL(f) } : {}) }]);
       } catch {
-        setProblem("upload failed");
+        setProblem(t("upload failed"));
       } finally {
         setUploading((n) => n - 1);
       }
@@ -158,7 +162,7 @@ export function Composer({
     ...deckMatches.map((d) => ({
       id: `presentation:${d.project ?? ""}/${d.name}`,
       label: `▶ presentation:${d.name}`,
-      hint: `${d.title}${d.project ? ` · ${d.project}` : ""} · ${d.slides} slides`,
+      hint: `${d.title}${d.project ? ` · ${d.project}` : ""} · ${t("{n} slides", { n: d.slides })}`,
       pick: () => {
         const before = text.slice(0, caret).replace(/presentation:[a-z0-9-]*$/, `presentation:${d.name} `);
         setText(before + text.slice(caret));
@@ -176,17 +180,17 @@ export function Composer({
   const selIdx = Math.min(sel, matches.length - 1);
 
   async function send() {
-    const t = text.trim();
-    if ((!t && files.length === 0) || locked || uploading > 0) return;
+    const msg = text.trim();
+    if ((!msg && files.length === 0) || locked || uploading > 0) return;
     const attachments = files.map(({ preview: _p, ...a }) => a);
     setText("");
     setFiles([]);
     setProblem(null);
-    const body = { text: t, ...(attachments.length ? { attachments } : {}) };
+    const body = { text: msg, ...(attachments.length ? { attachments } : {}) };
     const r = await (steering ? api.request("chats.steer", { id, body }) : api.request("chats.message", { id, body })).catch(() => null);
     if (r && !r.ok) {
-      setProblem(r.error ?? `not sent (${r.status})`);
-      setText(t);
+      setProblem(r.error ?? t("not sent ({status})", { status: r.status }));
+      setText(msg);
       setFiles(files);
     }
   }
@@ -217,15 +221,15 @@ export function Composer({
               <button
                 type="button"
                 className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-inherit hover:text-fg"
-                title="remove"
-                aria-label={`remove ${f.name}`}
+                title={t("remove")}
+                aria-label={t("remove {name}", { name: f.name })}
                 onClick={() => setFiles((prev) => prev.filter((x) => x.name !== f.name))}
               >
                 <Icon name="close" className="ms-sm" />
               </button>
             </span>
           ))}
-          {uploading > 0 && <span className={FILE_CHIP}>uploading…</span>}
+          {uploading > 0 && <span className={FILE_CHIP}>{t("uploading…")}</span>}
         </div>
       )}
       {menuOpen && (
@@ -245,7 +249,7 @@ export function Composer({
             >
               <b className="max-w-[42%] flex-none truncate font-mono text-sm font-medium">{s.label}</b>
               {s.hint && <span className="min-w-0 flex-1 truncate text-xs text-fg-2">— {s.hint}</span>}
-              {s.src && <span className="ml-auto flex-none text-2xs tracking-[0.04em] text-fg-2 uppercase">{s.src}</span>}
+              {s.src && <span className="ml-auto flex-none text-2xs tracking-[0.04em] text-fg-2 uppercase">{SOURCE[s.src] ?? s.src}</span>}
             </button>
           ))}
         </div>
@@ -268,8 +272,8 @@ export function Composer({
           ref={taRef}
           value={text}
           className={cn(FIELD_TEXT, "resize-none rounded-none border-0 bg-transparent shadow-none outline-none [field-sizing:content] placeholder:text-fg-2", dictation.active && "hidden")}
-          placeholder={locked ? `${name} is working…` : steering ? `Add to what ${name} is doing…` : `Message ${name}…`}
-          title={`Enter to send · Shift+Enter for a newline · / for skills · drop or paste files${account ? `\nruns as ${account}` : ""}`}
+          placeholder={locked ? t("{name} is working…", { name }) : steering ? t("Add to what {name} is doing…", { name }) : t("Message {name}…", { name })}
+          title={account ? t("Enter to send · Shift+Enter for a newline · / for skills · drop or paste files\nruns as {account}", { account }) : t("Enter to send · Shift+Enter for a newline · / for skills · drop or paste files")}
           rows={Math.min(6, Math.max(1, text.split("\n").length))}
           onChange={(e) => {
             setText(e.target.value);
@@ -318,11 +322,11 @@ export function Composer({
         <div className="composer-details flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 self-center">{footer}</div>
         {busy && (
           <Button size="sm" variant="danger" icon="stop" className="mr-1 self-center" onClick={() => api.request("chats.cancel", { id }).catch(() => {})}>
-            stop
+            {t("stop")}
           </Button>
         )}
         {dictation.button}
-        {!locked && <IconButton icon="attach_file" label="attach files (or drop / paste them)" className="size-8 rounded-full [&_.ms]:text-[19px]" onClick={() => fileRef.current?.click()} />}
+        {!locked && <IconButton icon="attach_file" label={t("attach files (or drop / paste them)")} className="size-8 rounded-full [&_.ms]:text-[19px]" onClick={() => fileRef.current?.click()} />}
         <input
           ref={fileRef}
           type="file"
@@ -339,8 +343,8 @@ export function Composer({
             className="inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-accent p-0 text-on-accent transition-[filter,opacity] hover:enabled:brightness-110 active:enabled:scale-95 disabled:cursor-default disabled:opacity-30"
             disabled={(!text.trim() && files.length === 0) || uploading > 0}
             onClick={send}
-            aria-label={steering ? "steer" : "send"}
-            title={steering ? "steer: hand this into the running turn (Enter)" : "send (Enter)"}
+            aria-label={steering ? t("steer") : t("send")}
+            title={steering ? t("steer: hand this into the running turn (Enter)") : t("send (Enter)")}
           >
             <Icon name={steering ? "alt_route" : "arrow_upward"} className="text-[19px]" />
           </button>

@@ -3,9 +3,10 @@ import { ReactFlow, Background, Controls, Handle, MarkerType, Position, type Edg
 import "@xyflow/react/dist/style.css";
 import type { PhaseView, RunDetail } from "./types";
 import { useIsDark } from "./editor";
-import { RunStatus, runTone } from "./runs";
+import { RunStatus, runStateWord, runTone } from "./runs";
 import { Elapsed, Icon, fmtCost, fmtDuration, fmtTokens } from "./shared";
 import { cn, Dot, Eyebrow, Hint, Pre, Stat, Tag } from "./ui";
+import { t } from "./i18n";
 
 /*
  * A run as a flow diagram: one node per phase, in the order the run takes
@@ -40,8 +41,8 @@ function followed(phases: PhaseView[]): string | null {
 }
 
 function who(p: PhaseView): string {
-  if (p.kind !== "agent") return "script";
-  return [p.agent, p.model].filter(Boolean).join(" · ") || "agent";
+  if (p.kind !== "agent") return t("script");
+  return [p.agent, p.model].filter(Boolean).join(" · ") || t("agent");
 }
 
 const HANDLE = "!h-px !min-h-0 !w-px !min-w-0 !border-0 !bg-transparent !opacity-0";
@@ -71,19 +72,19 @@ function PhaseNodeView({ data }: NodeProps<PhaseNode>) {
       <Handle id="s-r" type="source" position={Position.Right} className={HANDLE} isConnectable={false} />
       <Handle id="s-b" type="source" position={Position.Bottom} className={HANDLE} isConnectable={false} />
       <div className="flex items-center gap-2">
-        <Dot tone={runTone(p.status)} title={p.status} />
+        <Dot tone={runTone(p.status)} title={runStateWord(p.status)} />
         <span className="min-w-0 flex-1 truncate text-base font-medium text-fg">{p.phase}</span>
         <span className="font-mono text-2xs tabular-nums text-fg-2">{n}</span>
       </div>
       <div className="flex items-center gap-2 text-2xs text-fg-2">
         <span className={cn("min-w-0 flex-1 truncate", p.kind === "agent" && "text-accent")}>{who(p)}</span>
         {p.gates.length > 0 && (
-          <span className={cn("font-mono tabular-nums", passed < p.gates.length ? "text-bad" : "text-ok")} title="checks passed">
+          <span className={cn("font-mono tabular-nums", passed < p.gates.length ? "text-bad" : "text-ok")} title={t("checks passed")}>
             {passed}/{p.gates.length}
           </span>
         )}
         <span className="font-mono tabular-nums">
-          {p.status === "running" ? <Elapsed since={p.startedAt} /> : p.status === "skipped" ? "skipped" : p.durationMs != null ? fmtDuration(p.durationMs) : ""}
+          {p.status === "running" ? <Elapsed since={p.startedAt} /> : p.status === "skipped" ? t("skipped") : p.durationMs != null ? fmtDuration(p.durationMs) : ""}
         </span>
       </div>
     </div>
@@ -144,7 +145,7 @@ export default function RunFlow({ run }: { run: RunDetail }) {
     [run.phases],
   );
 
-  if (run.phases.length === 0) return <Hint className="px-[18px] py-4">no phases yet</Hint>;
+  if (run.phases.length === 0) return <Hint className="px-[18px] py-4">{t("no phases yet")}</Hint>;
 
   const rows = Math.ceil(run.phases.length / COLS);
   const height = Math.min(640, Math.max(260, rows * (NODE_H + GAP_Y) + 90));
@@ -179,7 +180,7 @@ export default function RunFlow({ run }: { run: RunDetail }) {
         style={{ maxHeight: height }}
         className="overflow-auto border-l border-line max-[1100px]:max-h-none! max-[1100px]:border-t max-[1100px]:border-l-0"
       >
-        {phase ? <PhaseDetail p={phase} n={run.phases.indexOf(phase) + 1} of={run.phases.length} following={!picked} /> : <Hint className="px-[18px] py-4">select a phase</Hint>}
+        {phase ? <PhaseDetail p={phase} n={run.phases.indexOf(phase) + 1} of={run.phases.length} following={!picked} /> : <Hint className="px-[18px] py-4">{t("select a phase")}</Hint>}
       </aside>
     </div>
   );
@@ -191,12 +192,12 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
       <div>
         <div className="mb-1.5 flex items-center gap-2 text-2xs text-fg-2">
           <span className="font-mono tabular-nums">
-            phase {n} / {of}
+            {t("phase {n} / {of}", { n, of })}
           </span>
-          {following && p.status === "running" && <span>· following the run</span>}
+          {following && p.status === "running" && <span>· {t("following the run")}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Dot tone={runTone(p.status)} title={p.status} />
+          <Dot tone={runTone(p.status)} title={runStateWord(p.status)} />
           <span className="text-lg font-semibold text-fg">{p.phase}</span>
           <RunStatus status={p.status} />
         </div>
@@ -208,43 +209,43 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
               {p.protocol ? ` · ${p.protocol}` : ""}
             </Tag>
           ) : (
-            <Tag>script</Tag>
+            <Tag>{t("script")}</Tag>
           )}
           {p.harness && <Tag>{p.harness}</Tag>}
         </div>
       </div>
 
       {p.status === "pending" ? (
-        <Hint>Not started yet.</Hint>
+        <Hint>{t("Not started yet.")}</Hint>
       ) : (
         <div className="flex flex-wrap gap-x-6 gap-y-3">
-          <Stat label="duration">{p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null ? fmtDuration(p.durationMs) : "–"}</Stat>
-          {p.attempts > 1 && <Stat label="attempts">{p.attempts}</Stat>}
+          <Stat label={t("duration")}>{p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null ? fmtDuration(p.durationMs) : "–"}</Stat>
+          {p.attempts > 1 && <Stat label={t("attempts")}>{p.attempts}</Stat>}
           {p.kind === "agent" && p.tokensIn != null && (
-            <Stat label="tokens in / out">
+            <Stat label={t("tokens in / out")}>
               {fmtTokens(p.tokensIn)} / {fmtTokens(p.tokensOut)}
             </Stat>
           )}
-          {p.costUsd != null && p.costUsd > 0 && <Stat label="cost">{fmtCost(p.costUsd)}</Stat>}
+          {p.costUsd != null && p.costUsd > 0 && <Stat label={t("cost")}>{fmtCost(p.costUsd)}</Stat>}
         </div>
       )}
 
       {p.status === "running" && p.lastActivity && (
         <div>
-          <Eyebrow className="mb-1 block">doing now</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("doing now")}</Eyebrow>
           <div className="font-mono text-xs [overflow-wrap:anywhere] text-accent">▸ {p.lastActivity}</div>
         </div>
       )}
       {p.summary && (
         <div>
-          <Eyebrow className="mb-1 block">result</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("result")}</Eyebrow>
           <div className="text-sm leading-normal [overflow-wrap:anywhere] text-fg">{p.summary}</div>
         </div>
       )}
 
       {p.gates.length > 0 && (
         <div>
-          <Eyebrow className="mb-1.5 block">checks</Eyebrow>
+          <Eyebrow className="mb-1.5 block">{t("checks")}</Eyebrow>
           <div className="flex flex-col gap-1.5">
             {p.gates.map((g) => (
               <div key={g.gate}>
@@ -265,13 +266,13 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
 
       {p.stdout && (
         <div>
-          <Eyebrow className="mb-1 block">output</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("output")}</Eyebrow>
           <Pre boxed className="max-h-56">{p.stdout}</Pre>
         </div>
       )}
       {p.stderr && (
         <div>
-          <Eyebrow className="mb-1 block">errors</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("errors")}</Eyebrow>
           <Pre boxed className="max-h-56">{p.stderr}</Pre>
         </div>
       )}

@@ -1,5 +1,6 @@
 import type { ApiResult } from "./api";
 import { kept } from "./storage";
+import { t } from "./i18n";
 
 /**
  * What the machine's page (machine-home.tsx) makes of hub.activity: what
@@ -213,20 +214,26 @@ export const isNew = (x: Item, mem: Memory): boolean => x.cls === "idle" && x.ki
 
 /** The day group of the list of recent work. */
 export function dayOf(x: Item, now = new Date()): string {
-  if (x.cls === "working") return "Working now";
-  const t = Date.parse(x.at);
+  if (x.cls === "working") return t("Working now");
+  const at = Date.parse(x.at);
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return t >= start ? "Today" : t >= start - 864e5 ? "Yesterday" : t >= start - 6 * 864e5 ? "This week" : "Earlier";
+  return at >= start ? t("Today") : at >= start - 864e5 ? t("Yesterday") : at >= start - 6 * 864e5 ? t("This week") : t("Earlier");
 }
 
 /** "3 min ago", "just now". */
 export function agoLong(iso: string): string {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
+  return s < 60
+    ? t("just now")
+    : s < 3600
+      ? t("{n} min ago", { n: Math.floor(s / 60) })
+      : s < 86400
+        ? t("{n} h ago", { n: Math.floor(s / 3600) })
+        : t("{n} d ago", { n: Math.floor(s / 86400) });
 }
 
 /** "now", "5m", "3h", "2d". */
 export function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  return s < 60 ? "now" : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+  return s < 60 ? t("now") : s < 3600 ? t("{n}m", { n: Math.floor(s / 60) }) : s < 86400 ? t("{n}h", { n: Math.floor(s / 3600) }) : t("{n}d", { n: Math.floor(s / 86400) });
 }

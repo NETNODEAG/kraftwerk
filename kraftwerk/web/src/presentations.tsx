@@ -7,6 +7,7 @@ import { keptInTab } from "./storage";
 import { PresentMode } from "./deck-present";
 import { DeckEditor, briefKey, isHidden } from "./deck-editor";
 import { enc, DeckAt, deckHref, queryOf, assetOf } from "./deck-shared";
+import { t, tn, tr } from "./i18n";
 
 /**
  * Presentations in the browser. The list is the side column; a deck opens
@@ -41,7 +42,7 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
   useEffect(() => {
     if (elsewhere?.project) navigate(`/projects/${enc(elsewhere.project)}/presentations/${enc(elsewhere.name)}${rest}`, { replace: true });
   }, [elsewhere?.project, elsewhere?.name, rest]);
-  if (elsewhere) return <EmptyState icon="slideshow">opening the deck…</EmptyState>;
+  if (elsewhere) return <EmptyState icon="slideshow">{t("opening the deck…")}</EmptyState>;
 
   if (name && presenting) return <PresentMode key={`${project ?? ""}/${name}`} {...at(name)} presenter={seg[1] === "presenter"} start={Number(seg[2]) || 1} />;
   // An open deck is in focus mode: the editor with its chat beside it, the list of decks one step back.
@@ -54,9 +55,7 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
         {data.error && !/are off/.test(data.error) ? (
           <span className="text-bad">{data.error}</span>
         ) : (
-          <>
-            Presentations are off. Turn them on in <a href="#/settings">settings</a> or add a <code>presentations:</code> block to kraftwerk.yml.
-          </>
+          tr("Presentations are off. Turn them on in <1>settings</1> or add a <2>presentations:</2> block to kraftwerk.yml.", null, <a href="#/settings" />, <code />)
         )}
       </EmptyState>
     );
@@ -74,11 +73,11 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
         icon="slideshow"
         action={
           <Button variant="primary" icon="add" href={`${base}/new`}>
-            new presentation
+            {t("new presentation")}
           </Button>
         }
       >
-        {project ? "The project's slide decks: each a folder with a deck.md and its pictures." : "Workspace presentations: decks that belong to no project. A project's decks live with the project."}
+        {project ? t("The project's slide decks: each a folder with a deck.md and its pictures.") : t("Workspace presentations: decks that belong to no project. A project's decks live with the project.")}
       </EmptyState>
     );
 
@@ -86,17 +85,17 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
     <div className="runs-screen">
       <aside className="runs-side">
         <SideHead
-          title={project ? `${project} · presentations` : "presentations"}
+          title={project ? `${project} · ${t("presentations")}` : t("presentations")}
           count={data?.enabled ? decks.length : undefined}
           action={
             data?.enabled && (
               <Button size="sm" variant="quiet" icon="add" href={`${base}/new`}>
-                new
+                {t("new")}
               </Button>
             )
           }
         />
-        <SideList label="presentations">
+        <SideList label={t("presentations")}>
           {decks.map((d) => (
             <ListRow
               key={d.name}
@@ -105,13 +104,13 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
               size="sm"
               leading={<Icon name="slideshow" className="ms-sm" />}
               title={d.title}
-              sub={d.error ? "unreadable deck.md" : `${d.slides} ${d.slides === 1 ? "slide" : "slides"} · ${d.template}`}
+              sub={d.error ? t("unreadable deck.md") : `${tn(d.slides, "{n} slide", "{n} slides")} · ${d.template}`}
               subTone={d.error ? "bad" : "plain"}
               meta={d.updatedAt && <span title={d.updatedAt}>{fmtAgo(d.updatedAt)}</span>}
             />
           ))}
           {data && !data.enabled && <SideNote>{data.error}</SideNote>}
-          {data?.enabled && decks.length === 0 && <SideNote>no {project ? "" : "workspace "}presentations yet</SideNote>}
+          {data?.enabled && decks.length === 0 && <SideNote>{project ? t("no presentations yet") : t("no workspace presentations yet")}</SideNote>}
         </SideList>
       </aside>
       <div className="runs-main">{main}</div>
@@ -130,7 +129,7 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
   const addFiles = async (files: FileList | null) => {
     for (const f of [...(files ?? [])]) {
       if (f.size > 400_000 || !/^text\/|json|csv|xml|markdown/.test(f.type || "text/plain") && !/\.(md|txt|csv|json|html?|ya?ml)$/i.test(f.name)) {
-        setError(`${f.name}: only text files (md, txt, csv, json, html, yaml) up to 400 KB go into the brief`);
+        setError(t("{name}: only text files (md, txt, csv, json, html, yaml) up to 400 KB go into the brief", { name: f.name }));
         continue;
       }
       const text = await f.text();
@@ -139,11 +138,11 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
     }
   };
   const create = async () => {
-    const t = title.trim();
-    if (!t || busy) return;
+    const name = title.trim();
+    if (!name || busy) return;
     setBusy(true);
     setError("");
-    const r = await api.request("presentations.create", { body: { title: t, template, ...(project ? { project } : {}) } });
+    const r = await api.request("presentations.create", { body: { title: name, template, ...(project ? { project } : {}) } });
     setBusy(false);
     if (!r.ok) return setError(failure(r));
     const at: DeckAt = { ...(project ? { project } : {}), name: r.data.name };
@@ -156,7 +155,7 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
     <Page>
       <div className="flex items-center gap-3">
         <Icon name="slideshow" className="text-[26px] text-fg-2" />
-        <Title>new presentation</Title>
+        <Title>{t("new presentation")}</Title>
       </div>
       <Panel>
         <form
@@ -166,40 +165,42 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
           }}
         >
           <FormStack className="max-w-[680px]">
-            <Field label="title">
-              <TextField value={title} aria-label="presentation title" autoFocus placeholder="e.g. Quarterly review" onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t("title")}>
+              <TextField value={title} aria-label={t("presentation title")} autoFocus placeholder={t("e.g. Quarterly review")} onChange={(e) => setTitle(e.target.value)} />
             </Field>
-            <Field label="template">
-              <Select value={template} aria-label="template" onChange={(e) => setTemplate(e.target.value)}>
-                {(templates?.templates ?? [{ slug: "default", name: "Default", layouts: [] }]).map((t) => (
-                  <option key={t.slug} value={t.slug} disabled={"error" in t && !!t.error}>
-                    {t.name} ({t.slug}
-                    {"layouts" in t && t.layouts.length ? `, ${t.layouts.length} layouts` : ""})
+            <Field label={t("template")}>
+              <Select value={template} aria-label={t("template")} onChange={(e) => setTemplate(e.target.value)}>
+                {(templates?.templates ?? [{ slug: "default", name: "Default", layouts: [] }]).map((tp) => (
+                  <option key={tp.slug} value={tp.slug} disabled={"error" in tp && !!tp.error}>
+                    {tp.name} ({tp.slug}
+                    {"layouts" in tp && tp.layouts.length ? `, ${t("{n} layouts", { n: tp.layouts.length })}` : ""})
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="what it is about (optional)">
+            <Field label={t("what it is about (optional)")}>
               <div className="flex flex-col gap-1.5">
-                <TextArea value={brief} aria-label="brief" rows={6} placeholder={"Who it is for, what it should get across, the points, numbers and sources — or drop notes here.\nAn agent writes the outline and the slides in the theme while you watch."} onChange={(e) => setBrief(e.target.value)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void addFiles(e.dataTransfer.files))} />
+                <TextArea value={brief} aria-label={t("brief")} rows={6} placeholder={t("Who it is for, what it should get across, the points, numbers and sources — or drop notes here.\nAn agent writes the outline and the slides in the theme while you watch.")} onChange={(e) => setBrief(e.target.value)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void addFiles(e.dataTransfer.files))} />
                 <label className="flex w-fit cursor-pointer items-center gap-1 text-xs text-fg-2 hover:text-fg">
                   <Icon name="attach_file" className="ms-sm" />
-                  add notes from text files
-                  <input type="file" multiple accept=".md,.txt,.csv,.json,.html,.htm,.yml,.yaml,text/*" aria-label="notes files" className="hidden" onChange={(e) => void addFiles(e.target.files)} />
+                  {t("add notes from text files")}
+                  <input type="file" multiple accept={".md,.txt,.csv,.json,.html,.htm,.yml,.yaml,text/\u002a"} aria-label={t("notes files")} className="hidden" onChange={(e) => void addFiles(e.target.files)} />
                 </label>
               </div>
             </Field>
             <FieldRow>
               <Button variant="primary" type="submit" icon={brief.trim() ? "auto_awesome" : "add"} busy={busy} disabled={!title.trim() || busy}>
-                {brief.trim() ? "create with an agent" : "create presentation"}
+                {brief.trim() ? t("create with an agent") : t("create presentation")}
               </Button>
               <Button variant="quiet" href={project ? `/projects/${enc(project)}/presentations` : "/presentations"}>
-                cancel
+                {t("cancel")}
               </Button>
               {error && <span className="text-sm text-bad">{error}</span>}
             </FieldRow>
             <Hint>
-              One folder {project ? <>under the project's <code>presentations/</code></> : <>under <code title={root}>{root ?? "the presentations root"}</code></>} with deck.md and an assets/ folder for pictures; it starts with a title slide and one content slide.
+              {project
+                ? tr("One folder under the project's <1>presentations/</1> with deck.md and an assets/ folder for pictures; it starts with a title slide and one content slide.", null, <code />)
+                : tr("One folder under <1/> with deck.md and an assets/ folder for pictures; it starts with a title slide and one content slide.", null, <code title={root}>{root ?? t("the presentations root")}</code>)}
             </Hint>
           </FormStack>
         </form>
@@ -233,9 +234,9 @@ export function DeckGlance({ project, name }: DeckAt) {
   const slides = detail?.deck.slides ?? [];
   const numbers = detail?.deck.numbers !== false;
   return (
-    <div ref={box} className="deck-glance flex flex-col gap-3" aria-label="slides">
+    <div ref={box} className="deck-glance flex flex-col gap-3" aria-label={t("slides")}>
       {!detail && <Loading />}
-      {detail && slides.length === 0 && <EmptyState icon="slideshow">No slides yet.</EmptyState>}
+      {detail && slides.length === 0 && <EmptyState icon="slideshow">{t("No slides yet.")}</EmptyState>}
       {theme &&
         w > 0 &&
         slides.map((s, i) => (
@@ -243,7 +244,7 @@ export function DeckGlance({ project, name }: DeckAt) {
             key={i}
             href={deckHref(at)}
             className={cn("block overflow-hidden rounded-lg border border-line no-underline shadow-sm transition-shadow hover:shadow-md", isHidden(s) && "opacity-40")}
-            title={`slide ${i + 1}`}
+            title={t("slide {n}", { n: i + 1 })}
             data-slide={i + 1}
           >
             <Thumb slide={s} theme={theme} asset={asset} width={w - 2} number={numbers ? { n: i + 1, of: slides.length } : undefined} />

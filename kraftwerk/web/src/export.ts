@@ -2,6 +2,7 @@ import { marked } from "marked";
 import { safeHtml } from "./safe-html";
 import { api } from "./api";
 import type { ConceptDetail } from "./types";
+import { t } from "./i18n";
 
 /**
  * Export a knowledge bundle as PDF: open a print-styled document in a new
@@ -15,7 +16,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
   if (!win) return;
   const label = conceptId ? `${bundle}/${conceptId}` : bundle;
   win.document.write(
-    `<title>${escapeHtml(label)}</title><body style="font-family:system-ui;padding:40px;color:#555">preparing ${escapeHtml(label)}…</body>`
+    `<title>${escapeHtml(label)}</title><body style="font-family:system-ui;padding:40px;color:#555">${escapeHtml(t("preparing {name}…", { name: label }))}</body>`
   );
 
   let parts: ConceptDetail[];
@@ -33,7 +34,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
     );
     if (parts.some((c) => typeof c?.id !== "string")) throw new Error("missing concept");
   } catch {
-    win.document.body.textContent = `could not load "${label}"`;
+    win.document.body.textContent = t("could not load \"{name}\"", { name: label });
     return;
   }
 
@@ -44,7 +45,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
         c.type,
         c.generated?.at ? `updated ${c.generated.at.slice(0, 10)}` : "",
         c.trustTier === "human-reviewed" ? "human-reviewed" : "",
-        (c.tags ?? []).map((t) => `#${t}`).join(" "),
+        (c.tags ?? []).map((tag) => `#${tag}`).join(" "),
       ]
         .filter(Boolean)
         .join(" · ");
@@ -186,8 +187,8 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
 </head>
 <body>
   <div class="no-print">
-    <span>Use “Save as PDF” in the print dialog.</span>
-    <button id="print">print / save as PDF</button>
+    <span>${escapeHtml(t("Use “Save as PDF” in the print dialog."))}</span>
+    <button id="print">${escapeHtml(t("print / save as PDF"))}</button>
   </div>
   <table class="sheet">
     <thead><tr><td>
@@ -279,9 +280,9 @@ function tidyForPrint(
   const header = doc.createElement("header");
   header.innerHTML = `<h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(opts.meta)}</div>`;
   doc.body.prepend(header);
-  for (const t of doc.querySelectorAll("table")) {
-    t.classList.add("md");
-    for (const cell of t.querySelectorAll("th, td")) {
+  for (const table of doc.querySelectorAll("table")) {
+    table.classList.add("md");
+    for (const cell of table.querySelectorAll("th, td")) {
       if ((cell.textContent ?? "").trim().length <= 14) cell.classList.add("nw");
     }
   }

@@ -10,6 +10,7 @@ import type {
   StoredChatEvent,
 } from "../types";
 import { PROJECT_ASSISTANT } from "../shared";
+import { t } from "../i18n";
 
 /**
  * What the agent last announced about itself: its plan, context and cost
@@ -45,7 +46,7 @@ export function liveState(events: StoredChatEvent[]) {
  * The waiting line, the approval and question cards and the composer all
  * name the agent instead of saying "the agent".
  */
-export const SpeakerContext = createContext<() => string>(() => "The agent");
+export const SpeakerContext = createContext<() => string>(() => t("The agent"));
 export const useSpeaker = () => useContext(SpeakerContext);
 
 /** The agent asked for an approval or an answer that nobody gave yet. */
@@ -66,5 +67,5 @@ export function mainSpeaker(scope: ChatScope, agents: Agent[], agentName?: strin
   }
   if (scope.kind === "general" || scope.kind === "kraftwerk") return "🎩 Ralv";
   if (scope.kind === "project") return `${PROJECT_ASSISTANT.emoji} ${PROJECT_ASSISTANT.name}`;
-  return "The assistant";
+  return t("The assistant");
 }

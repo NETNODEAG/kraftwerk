@@ -5,6 +5,7 @@ import { ChatCard, startChat, useOpen } from "./chat-card";
 import { Icon, Link, fmtWhen, navigate, PROJECT_ASSISTANT, useFeatures } from "./shared";
 import { QUIET_SELECT, RALV, WhoPicker } from "./start-settings";
 import { Button, EmptyState, Notice, Select, Tag, TextArea, TextField, Loading } from "./ui";
+import { t } from "./i18n";
 
 /**
  * A routine on Artifacts' right column and in the routines overview,
@@ -24,11 +25,19 @@ export const NEW_ROUTINE = "new";
 
 /** Who gets the prompt, in a few words: the agent, else the project's assistant, else Ralv. */
 export const routineWho = (r: Pick<ListedRoutine, "agent" | "project">): string =>
-  r.agent ? `${r.agent.emoji ? `${r.agent.emoji} ` : ""}${r.agent.name}` : r.project ? "🧭 Assistant" : "🎩 Ralv";
+  r.agent ? `${r.agent.emoji ? `${r.agent.emoji} ` : ""}${r.agent.name}` : r.project ? `🧭 ${t("Assistant")}` : "🎩 Ralv";
 
 /** When it fires next, or why it does not. */
 export const routineWhen = (r: ListedRoutine): string =>
-  !r.enabled ? "paused" : r.nextRunAt ? `next ${fmtWhen(r.nextRunAt)}` : r.runner === "unassigned" ? "no runner" : r.runner === "elsewhere" ? `runs on ${r.runsOn}` : r.schedule;
+  !r.enabled
+    ? t("paused")
+    : r.nextRunAt
+      ? t("next {when}", { when: fmtWhen(r.nextRunAt) })
+      : r.runner === "unassigned"
+        ? t("no runner")
+        : r.runner === "elsewhere"
+          ? t("runs on {machine}", { machine: r.runsOn ?? "" })
+          : r.schedule;
 
 /** Where a run's chat opens: in its project, else with its agent, else with Ralv. */
 export const runHref = (r: Pick<ListedRoutine, "agent" | "project">, chatId: string): string =>
@@ -65,25 +74,25 @@ function State({ r, error }: { r: ListedRoutine; error?: string }) {
       <code>{r.schedule}</code>
       <span>· {routineWhen(r)}</span>
       {r.runner === "here" ? (
-        <Tag title={`runs_on: ${r.runsOn} — this machine fires it`}>runs here</Tag>
+        <Tag title={t("runs_on: {machine} — this machine fires it", { machine: r.runsOn ?? "" })}>{t("runs here")}</Tag>
       ) : r.runner === "unassigned" ? (
-        <Tag tone={r.enabled ? "ask" : "neutral"} title="no runs_on — it fires on no machine until one adopts it">
-          no runner
+        <Tag tone={r.enabled ? "ask" : "neutral"} title={t("no runs_on — it fires on no machine until one adopts it")}>
+          {t("no runner")}
         </Tag>
       ) : (
-        <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? "a retired identity of this machine — it fires nowhere until reassigned" : "another machine fires it, not this one"}>
-          runs on {r.runsOn}
+        <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? t("a retired identity of this machine — it fires nowhere until reassigned") : t("another machine fires it, not this one")}>
+          {t("runs on {machine}", { machine: r.runsOn ?? "" })}
         </Tag>
       )}
-      {r.lastChatId ? <Link href={runHref(r, r.lastChatId)}>last run {fmtWhen(r.lastRunAt)}</Link> : <span>never ran</span>}
+      {r.lastChatId ? <Link href={runHref(r, r.lastChatId)}>{t("last run {when}", { when: fmtWhen(r.lastRunAt) })}</Link> : <span>{t("never ran")}</span>}
       {r.awaitingApproval && r.lastChatId && (
-        <Tag href={runHref(r, r.lastChatId)} tone="bad" title="the last run asked for a permission nobody has answered yet">
-          needs approval
+        <Tag href={runHref(r, r.lastChatId)} tone="bad" title={t("the last run asked for a permission nobody has answered yet")}>
+          {t("needs approval")}
         </Tag>
       )}
       {(error || r.lastError) && (
         <span title={error || r.lastError}>
-          <Tag tone="bad">error</Tag>
+          <Tag tone="bad">{t("error")}</Tag>
         </span>
       )}
     </div>
@@ -114,7 +123,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
     setNote("");
   }, [owner, id, !!r]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!isNew && !r) return <EmptyState className="my-auto">{data ? "That routine is gone." : "loading…"}</EmptyState>;
+  if (!isNew && !r) return <EmptyState className="my-auto">{data ? t("That routine is gone.") : t("loading…")}</EmptyState>;
 
   async function act(what: string, fn: () => Promise<void>) {
     setBusy(what);
@@ -150,7 +159,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
         ? await api.request("agents.saveRoutine", { slug: owner, body: { ...rest, ...runner } })
         : await api.request("routines.save", { body: { ...rest, project: project || null, agent: agent || null, ...runner } });
       if (!res.ok) throw new Error(failure(res));
-      setNote("saved");
+      setNote(t("saved"));
       if (isNew) onOpen(`routines:${WORKSPACE_ROUTINES}:${res.data.id}`);
     });
   const adopt = () =>
@@ -158,13 +167,13 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
       const res = agentOwn ? await api.request("agents.adoptRoutine", { slug: owner, id }) : await api.request("routines.adoptOne", { id });
       if (!res.ok) throw new Error(failure(res));
       const c = res.data.commit;
-      if (c && !c.ok) throw new Error(`runs on ${res.data.runsOn} — routines.yml written, but not committed: ${c.error ?? "git failed"}`);
-      setNote(`runs on ${res.data.runsOn} now${c ? " — committed" : ""}`);
+      if (c && !c.ok) throw new Error(c.error ? t("runs on {machine} — routines.yml written, but not committed: {error}", { machine: res.data.runsOn, error: c.error }) : t("runs on {machine} — routines.yml written, but not committed: git failed", { machine: res.data.runsOn }));
+      setNote(c ? t("runs on {machine} now — committed", { machine: res.data.runsOn }) : t("runs on {machine} now", { machine: res.data.runsOn }));
       set({ runsOn: res.data.runsOn });
       refreshAttention();
     });
   const remove = () => {
-    if (!window.confirm(`Delete the routine "${form.name}"?`)) return;
+    if (!window.confirm(t("Delete the routine \"{name}\"?", { name: form.name }))) return;
     void act("delete", async () => {
       const res = agentOwn ? await api.request("agents.deleteRoutine", { slug: owner, id }) : await api.request("routines.delete", { id });
       if (!res.ok) throw new Error(failure(res));
@@ -196,14 +205,14 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
     <div className="routine-form flex flex-col gap-3 p-3">
       <input
         value={form.name}
-        aria-label="name"
-        placeholder="Name the routine, e.g. Morning report"
+        aria-label={t("name")}
+        placeholder={t("Name the routine, e.g. Morning report")}
         className="w-full border-0 bg-transparent p-0 font-[inherit] text-xl font-semibold text-fg shadow-none outline-none placeholder:font-normal placeholder:text-fg-2 focus:shadow-none focus:outline-none"
         onChange={(e) => set({ name: e.target.value })}
       />
       {r && <State r={r} />}
       <ChatCard
-        label="what the routine asks"
+        label={t("what the routine asks")}
         chip={
           <>
             <Icon name="schedule" className="ms-sm" /> {scheduleWords(form.schedule)}
@@ -212,27 +221,27 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
         chipTitle={`cron: ${form.schedule}`}
         value={form.prompt}
         onChange={(prompt) => set({ prompt })}
-        inputLabel="prompt — what to ask on each run"
-        placeholder="What to ask on each run, e.g. Check … and summarize what changed."
+        inputLabel={t("prompt — what to ask on each run")}
+        placeholder={t("What to ask on each run, e.g. Check … and summarize what changed.")}
         onSend={() => void save()}
-        sendLabel={isNew ? "add the routine" : "save"}
+        sendLabel={isNew ? t("add the routine") : t("save")}
         sendIcon="check"
         busy={busy === "save"}
         disabled={!form.name.trim() || !form.prompt.trim() || !!busy}
         skills
         who={form.agent}
-        hint={form.agent ? "in a new session each time" : form.project ? "asks the project's assistant" : "asks Ralv"}
+        hint={form.agent ? t("in a new session each time") : form.project ? t("asks the project's assistant") : t("asks Ralv")}
         controls={
           agentOwn ? (
-            <Link href={`/agents/${encodeURIComponent(owner)}/info`} className="inline-flex h-8 items-center px-2 text-sm font-medium text-fg no-underline hover:text-accent" title="an agent's own routine always asks its agent — it lives on the agent's profile">
+            <Link href={`/agents/${encodeURIComponent(owner)}/info`} className="inline-flex h-8 items-center px-2 text-sm font-medium text-fg no-underline hover:text-accent" title={t("an agent's own routine always asks its agent — it lives on the agent's profile")}>
               {r?.agent ? routineWho(r) : owner}
             </Link>
           ) : (
           <>
-            <WhoPicker label="who" value={form.agent} onChange={(agent) => set({ agent })} agents={team} byDefault={form.project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />
+            <WhoPicker label={t("who")} value={form.agent} onChange={(agent) => set({ agent })} agents={team} byDefault={form.project ? { ...PROJECT_ASSISTANT, sub: t("the project's assistant") } : RALV} />
             {features.projects && (
-              <Select aria-label="runs in" value={form.project} onChange={(e) => set({ project: e.target.value })} className={QUIET} title={form.project ? "its runs are filed under the project" : "not tied to a project"}>
-                <option value="">the whole workspace</option>
+              <Select aria-label={t("runs in")} value={form.project} onChange={(e) => set({ project: e.target.value })} className={QUIET} title={form.project ? t("its runs are filed under the project") : t("not tied to a project")}>
+                <option value="">{t("the whole workspace")}</option>
                 {(projects?.projects ?? []).map((p) => (
                   <option key={p.slug} value={p.slug}>
                     📁 {p.title}
@@ -247,70 +256,70 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
       >
         {/* When: in words, with the cron line for what the words cannot say. */}
         <div className="routine-when flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-line px-2.5 py-1.5 text-sm text-fg-2">
-          <Select aria-label="repeats" value={sched.kind} onChange={(e) => setSched({ kind: e.target.value as Sched["kind"] })} className={QUIET}>
-            <option value="weekdays">every weekday</option>
-            <option value="daily">every day</option>
-            <option value="weekly">every week</option>
-            <option value="hourly">every hour</option>
-            <option value="custom">custom (cron)</option>
+          <Select aria-label={t("repeats")} value={sched.kind} onChange={(e) => setSched({ kind: e.target.value as Sched["kind"] })} className={QUIET}>
+            <option value="weekdays">{t("every weekday")}</option>
+            <option value="daily">{t("every day")}</option>
+            <option value="weekly">{t("every week")}</option>
+            <option value="hourly">{t("every hour")}</option>
+            <option value="custom">{t("custom (cron)")}</option>
           </Select>
           {sched.kind === "weekly" && (
-            <Select aria-label="weekday" value={sched.day} onChange={(e) => setSched({ day: e.target.value })} className={QUIET}>
+            <Select aria-label={t("weekday")} value={sched.day} onChange={(e) => setSched({ day: e.target.value })} className={QUIET}>
               {DAYS.map((d, i) => (
                 <option key={d} value={String(i)}>
-                  on {d}
+                  {ON_DAY[i]}
                 </option>
               ))}
             </Select>
           )}
           {(sched.kind === "weekdays" || sched.kind === "daily" || sched.kind === "weekly") && (
             <label className="inline-flex items-center gap-1.5 px-1">
-              at
-              <input type="time" aria-label="time" value={sched.time} className="h-8 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => e.target.value && setSched({ time: e.target.value })} />
+              {t("at")}
+              <input type="time" aria-label={t("time")} value={sched.time} className="h-8 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => e.target.value && setSched({ time: e.target.value })} />
             </label>
           )}
           {sched.kind === "hourly" && (
             <label className="inline-flex items-center gap-1.5 px-1">
-              at minute
-              <input type="number" min={0} max={59} aria-label="minute" value={sched.minute} className="h-8 w-16 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => setSched({ minute: String(Math.min(59, Math.max(0, Number(e.target.value) || 0))) })} />
+              {t("at minute")}
+              <input type="number" min={0} max={59} aria-label={t("minute")} value={sched.minute} className="h-8 w-16 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => setSched({ minute: String(Math.min(59, Math.max(0, Number(e.target.value) || 0))) })} />
             </label>
           )}
           {sched.kind === "custom" && (
-            <TextField className="h-8 w-[180px] font-mono text-sm" aria-label="schedule (cron)" value={form.schedule} placeholder="0 9 * * 1-5" title="minute hour day month weekday, this machine's time" onChange={(e) => set({ schedule: e.target.value })} />
+            <TextField className="h-8 w-[180px] font-mono text-sm" aria-label={t("schedule (cron)")} value={form.schedule} placeholder="0 9 * * 1-5" title={t("minute hour day month weekday, this machine's time")} onChange={(e) => set({ schedule: e.target.value })} />
           )}
           <span className="flex-1" />
-          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title="a paused routine keeps its schedule and fires nowhere">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title={t("a paused routine keeps its schedule and fires nowhere")}>
             <input type="checkbox" className="accent-accent" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-            enabled
+            {t("enabled")}
           </label>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title="its runs stay off what remote members and paired devices see">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title={t("its runs stay off what remote members and paired devices see")}>
             <input type="checkbox" className="accent-accent" checked={form.private} onChange={(e) => set({ private: e.target.checked })} />
-            private
+            {t("private")}
           </label>
         </div>
       </ChatCard>
       {note && <p className="routine-note m-0 px-3 text-xs text-fg-2" role="status">{note}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-fg-2">
-        <label className="inline-flex min-w-0 items-center gap-1.5" title={`the one machine that fires it${identity ? ` — this machine is ${identity.identity}` : ""}; empty: no runner, it fires nowhere`}>
-          runs on
-          <TextField className="h-7 w-[200px] font-mono text-xs" aria-label="runs on" value={form.runsOn ?? identity?.identity ?? ""} placeholder="<handle>@<machine>" onChange={(e) => set({ runsOn: e.target.value })} />
+        <label className="inline-flex min-w-0 items-center gap-1.5" title={identity ? t("the one machine that fires it — this machine is {machine}; empty: no runner, it fires nowhere", { machine: identity.identity }) : t("the one machine that fires it; empty: no runner, it fires nowhere")}>
+          {t("runs on")}
+          <TextField className="h-7 w-[200px] font-mono text-xs" aria-label={t("runs on")} value={form.runsOn ?? identity?.identity ?? ""} placeholder="<handle>@<machine>" onChange={(e) => set({ runsOn: e.target.value })} />
         </label>
         <span className="flex-1" />
         {r && (
           <>
             {r.runner !== "here" && (
-              <Button size="sm" variant="quiet" busy={busy === "adopt"} disabled={!!busy} onClick={() => void adopt()} title={`make ${identity?.identity ?? "this machine"} its runner and commit routines.yml`}>
-                run here
+              <Button size="sm" variant="quiet" busy={busy === "adopt"} disabled={!!busy} onClick={() => void adopt()} title={identity ? t("make {machine} its runner and commit routines.yml", { machine: identity.identity }) : t("make this machine its runner and commit routines.yml")}>
+                {t("run here")}
               </Button>
             )}
-            <Button size="sm" variant="quiet" icon="forum" disabled={!!busy} onClick={() => setAsk(ask === null ? "" : null)} title={`describe the change; ${agentOwn ? routineWho(r) : "an assistant"} makes it in a new chat`}>
-              change in a chat
+            <Button size="sm" variant="quiet" icon="forum" disabled={!!busy} onClick={() => setAsk(ask === null ? "" : null)} title={agentOwn ? t("describe the change; {name} makes it in a new chat", { name: routineWho(r) }) : t("describe the change; an assistant makes it in a new chat")}>
+              {t("change in a chat")}
             </Button>
-            <Button size="sm" icon="play_arrow" busy={busy === "run"} disabled={!!busy} onClick={() => void runNow()} title="start a run with the saved prompt, now">
-              {busy === "run" ? "starting…" : "run now"}
+            <Button size="sm" icon="play_arrow" busy={busy === "run"} disabled={!!busy} onClick={() => void runNow()} title={t("start a run with the saved prompt, now")}>
+              {busy === "run" ? t("starting…") : t("run now")}
             </Button>
             <Button size="sm" variant="quiet" icon="delete" disabled={!!busy} onClick={remove}>
-              delete
+              {t("delete")}
             </Button>
           </>
         )}
@@ -320,8 +329,8 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
           <TextArea
             autoFocus
             rows={2}
-            aria-label="what should change"
-            placeholder={`What should change? ${agentOwn ? routineWho(r) : "The assistant"} updates the routine in a new chat, e.g. "run it at 7:00 and add Avia to the providers"`}
+            aria-label={t("what should change")}
+            placeholder={agentOwn ? t("What should change? {name} updates the routine in a new chat, e.g. \"run it at 7:00 and add Avia to the providers\"", { name: routineWho(r) }) : t("What should change? The assistant updates the routine in a new chat, e.g. \"run it at 7:00 and add Avia to the providers\"")}
             value={ask}
             onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => {
@@ -332,10 +341,10 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
           />
           <div className="flex items-center justify-end gap-2">
             <Button size="sm" variant="quiet" onClick={() => setAsk(null)}>
-              cancel
+              {t("cancel")}
             </Button>
             <Button size="sm" variant="primary" icon="send" busy={busy === "chat"} disabled={!ask.trim() || !!busy} onClick={() => void changeInChat()}>
-              open the chat
+              {t("open the chat")}
             </Button>
           </div>
         </div>
@@ -355,7 +364,7 @@ export function routineChangeMessage(r: ListedRoutine, change: string): string {
   return [
     `Change the routine "${r.name}" (id \`${r.id}\`, ${own ? `${r.agent?.name ?? r.owner}'s own routine` : "a workspace routine"}): ${change}`,
     "",
-    `As it is now: schedule \`${r.schedule}\` (${scheduleWords(r.schedule)}), ${r.enabled ? "enabled" : "paused"}${r.project ? `, runs in project ${r.project}` : ""}${!own ? `, asks ${routineWho(r)}` : ""}. Its prompt:`,
+    `As it is now: schedule \`${r.schedule}\` (${scheduleWordsEn(r.schedule)}), ${r.enabled ? "enabled" : "paused"}${r.project ? `, runs in project ${r.project}` : ""}${!own ? `, asks ${routineWho(r)}` : ""}. Its prompt:`,
     "",
     r.prompt
       .split("\n")
@@ -369,6 +378,11 @@ export function routineChangeMessage(r: ListedRoutine, change: string): string {
 /* ---------- the schedule in words ---------- */
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** "on Monday", for the weekday picker. */
+const ON_DAY = [t("on Sunday"), t("on Monday"), t("on Tuesday"), t("on Wednesday"), t("on Thursday"), t("on Friday"), t("on Saturday")];
+/** "Mondays 08:30". */
+const weeklyWords = (day: number, time: string): string =>
+  [t("Sundays {time}", { time }), t("Mondays {time}", { time }), t("Tuesdays {time}", { time }), t("Wednesdays {time}", { time }), t("Thursdays {time}", { time }), t("Fridays {time}", { time }), t("Saturdays {time}", { time })][day] ?? time;
 interface Sched {
   kind: "weekdays" | "daily" | "weekly" | "hourly" | "custom";
   /** HH:MM, for the daily kinds. */
@@ -408,9 +422,19 @@ export function cronOf(s: Sched): string {
 /** "weekdays 09:00", "Mondays 08:30", "hourly at :15" — or the cron line itself. */
 export function scheduleWords(cron: string): string {
   const s = readCron(cron);
+  if (s.kind === "weekdays") return t("weekdays {time}", { time: s.time });
+  if (s.kind === "daily") return t("daily {time}", { time: s.time });
+  if (s.kind === "weekly") return weeklyWords(Number(s.day), s.time);
+  if (s.kind === "hourly") return t("hourly at :{minute}", { minute: s.minute.padStart(2, "0") });
+  return cron.trim() || t("no schedule");
+}
+
+/** The same in English, for what is sent to an agent (a message stays English, whatever the page's language). */
+function scheduleWordsEn(cron: string): string {
+  const s = readCron(cron);
   if (s.kind === "weekdays") return `weekdays ${s.time}`;
   if (s.kind === "daily") return `daily ${s.time}`;
-  if (s.kind === "weekly") return `${DAYS[Number(s.day)]}s ${s.time}`;
+  if (s.kind === "weekly") return `${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][Number(s.day)] ?? ""}s ${s.time}`;
   if (s.kind === "hourly") return `hourly at :${s.minute.padStart(2, "0")}`;
   return cron.trim() || "no schedule";
 }

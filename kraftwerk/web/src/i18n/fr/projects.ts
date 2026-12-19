@@ -1,0 +1,30 @@
+/** Français: src/projects.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "could not load projects": "impossible de charger les projets",
+  "Projects are off. Turn them on in <1>settings</1> or add a <2>projects:</2> block to kraftwerk.yml.": "Les projets sont désactivés. Active-les dans les <1>paramètres</1> ou ajoute un bloc <2>projects:</2> à kraftwerk.yml.",
+  "no project named {slug}": "aucun projet nommé {slug}",
+  "projects": "projets",
+  "new": "nouveau",
+  "no projects yet": "pas encore de projets",
+  "Projects are off. Turn them on in <1>settings</1>.": "Les projets sont désactivés. Active-les dans les <1>paramètres</1>.",
+  "new project": "nouveau projet",
+  "title": "titre",
+  "e.g. Relaunch netnode.ch": "p. ex. Relance de netnode.ch",
+  "project title": "titre du projet",
+  "goal (one line)": "objectif (une ligne)",
+  "e.g. Ship the new site on NodeHive by November": "p. ex. Mettre en ligne le nouveau site sur NodeHive d'ici novembre",
+  "project goal": "objectif du projet",
+  "creating…": "création…",
+  "create project": "créer le projet",
+  "One folder each under <1/> with project.yml, brief.md, state.md and log.md; part of the workspace, commit it from the git screen. Chats opened in the project carry all of it as context.": "Un dossier chacun sous <1/> avec project.yml, brief.md, state.md et log.md ; il fait partie de l'espace de travail, fais-en un commit depuis l'écran git. Les chats ouverts dans le projet ont tout cela comme contexte.",
+  "New session in {title}": "Nouvelle session dans {title}",
+  "the project's assistant": "l'assistant du projet",
+  "agents of the project": "agents du projet",
+  "works with the project's context": "travaille avec le contexte du projet",
+  "pinned apps": "apps épinglées",
+  "Apps": "Apps",
+  "open {app} beside the project's chat": "ouvrir {app} à côté du chat du projet",
+  "chat not found": "chat introuvable",
+};
+
+export default d;

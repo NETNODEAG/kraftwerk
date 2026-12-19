@@ -8,6 +8,7 @@ import { attentionFor, attentionIcon, attentionLabel, openAttention, useAttentio
 import { filesHref } from "./files";
 import { statusLine } from "../../src/core/status-line";
 import type { Agent, AgentDetail, AgentStatus, AttentionItem, ProjectDetail } from "./types";
+import { locale, t } from "./i18n";
 
 /**
  * The context column's first tab: the place at a glance, in plain words.
@@ -28,9 +29,12 @@ export type OverviewOf =
 let mine = "";
 /** Markdown for reading: a leading "# Title" is the section's own heading here, and your own actor (or the old human:user) is you. */
 const plain = (text: string): string => {
-  const out = text.replace(/^# .*\n+/, "").replace(/\(human:user\)/g, "(you)");
-  return mine ? out.split(`(${mine})`).join("(you)") : out;
+  const you = t("(you)");
+  const out = text.replace(/^# .*\n+/, "").replace(/\(human:user\)/g, you);
+  return mine ? out.split(`(${mine})`).join(you) : out;
 };
+/** A project's status, in words. */
+const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t("paused"), done: t("done"), archived: t("archived") };
 // The overview's own pieces, so its sections read the same in every place.
 const OV = "flex flex-col gap-1.5 px-1.5 pb-6 pt-3";
 const GOAL = "m-0 px-2.5 pb-0.5 text-md leading-[1.45] text-fg";
@@ -55,7 +59,7 @@ function recentEntries(log: string, n: number): { day: string; text: string }[] 
 function NeedsYou({ items }: { items: AttentionItem[] }) {
   if (items.length === 0) return null;
   return (
-    <Section size="lg" title="needs you" count={items.length}>
+    <Section size="lg" title={t("needs you")} count={items.length}>
       {items.map((i) => (
         <ListRow
           key={i.id}
@@ -70,7 +74,7 @@ function NeedsYou({ items }: { items: AttentionItem[] }) {
 }
 
 /** Agents with the line under their name (what they are doing now). */
-function Team({ slugs, agents, status, title = "team" }: { slugs: string[]; agents: Agent[]; status?: Record<string, AgentStatus>; title?: string }) {
+function Team({ slugs, agents, status, title = t("team") }: { slugs: string[]; agents: Agent[]; status?: Record<string, AgentStatus>; title?: string }) {
   const team = slugs.map((s) => agents.find((a) => a.slug === s)).filter((a): a is Agent => !!a);
   if (team.length === 0) return null;
   return (
@@ -96,7 +100,7 @@ function RecentFiles({ scope }: { scope: string }) {
   const data = useApi("files.recent", { query: { scope } }, { interval: 20_000 });
   if (!data || data.count === 0) return null;
   return (
-    <Section size="lg" title="files" count={data.count} action={<Button variant="quiet" size="sm" href={filesHref(scope)}>all <Icon name="arrow_forward" className="ms-sm" /></Button>}>
+    <Section size="lg" title={t("files")} count={data.count} action={<Button variant="quiet" size="sm" href={filesHref(scope)}>{t("all")} <Icon name="arrow_forward" className="ms-sm" /></Button>}>
       {data.recent.map((f) => {
         const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
         return (
@@ -126,11 +130,11 @@ export function Overview({ of }: { of: OverviewOf }) {
     const log = recentEntries(p.log, 5);
     return (
       <div className={OV}>
-        <Section size="lg" title="goal">
-          <p className={GOAL}>{p.goal || <span className="text-fg-2">No goal written yet.</span>}{p.status !== "active" && <span className="text-fg-2"> · {p.status}</span>}</p>
+        <Section size="lg" title={t("goal")}>
+          <p className={GOAL}>{p.goal || <span className="text-fg-2">{t("No goal written yet.")}</span>}{p.status !== "active" && <span className="text-fg-2"> · {PROJECT_STATUS[p.status] ?? p.status}</span>}</p>
         </Section>
         {log.length > 0 && (
-          <Section size="lg" title="lately">
+          <Section size="lg" title={t("lately")}>
             {log.map((e, i) => (
               <div key={i} className="grid grid-cols-[74px_minmax(0,1fr)] gap-2 px-2.5 py-1 text-sm">
                 <span className="pt-px text-xs tabular-nums text-fg-2">{e.day}</span>
@@ -141,12 +145,12 @@ export function Overview({ of }: { of: OverviewOf }) {
         )}
         <NeedsYou items={attentionFor.project(waiting, p.slug, team)} />
         <Team slugs={team} agents={agents} status={status} />
-        <Section size="lg" title="where it stands">
-          {p.state.trim() ? <div className={MD} dangerouslySetInnerHTML={{ __html: md(p.state) }} /> : <p className={DIM}>Nothing recorded yet: the project's chat writes this down at the end of a session that changed something.</p>}
+        <Section size="lg" title={t("where it stands")}>
+          {p.state.trim() ? <div className={MD} dangerouslySetInnerHTML={{ __html: md(p.state) }} /> : <p className={DIM}>{t("Nothing recorded yet: the project's chat writes this down at the end of a session that changed something.")}</p>}
         </Section>
         <RecentFiles scope={`project:${p.slug}`} />
         {p.records.length > 0 && (
-          <Section size="lg" title="systems of record">
+          <Section size="lg" title={t("systems of record")}>
             {p.records.map((r, i) => (
               <ListRow
                 key={i}
@@ -176,31 +180,31 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
   const mine = projects.filter((p) => p.agents.includes(a.slug));
   return (
     <div className={OV}>
-      <p className={GOAL}>{a.description || <span className="text-fg-2">No description yet.</span>}</p>
+      <p className={GOAL}>{a.description || <span className="text-fg-2">{t("No description yet.")}</span>}</p>
       {line && line.text !== a.description && <p className={`m-0 px-2.5 text-sm ${line.tone === "waiting" ? "text-bad" : line.tone === "working" ? "text-accent" : "text-fg-2"}`}>{line.text}</p>}
       <NeedsYou items={attentionFor.agent(waiting, a.slug)} />
       {mine.length > 0 && (
-        <Section size="lg" title="works on">
+        <Section size="lg" title={t("works on")}>
           {mine.map((p) => (
             <ListRow key={p.slug} href={`/projects/${encodeURIComponent(p.slug)}`} leading={<span aria-hidden>📁</span>} title={p.title} sub={p.goal || undefined} />
           ))}
         </Section>
       )}
       {routines.length > 0 && (
-        <Section size="lg" title="schedule">
+        <Section size="lg" title={t("schedule")}>
           {routines.map((r) => (
             <ListRow
               key={r.id}
               leading={<Icon name="schedule" className="ms-sm" />}
               title={r.name}
-              sub={`${!r.enabled ? "paused" : r.nextRunAt ? `next ${new Date(r.nextRunAt).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : r.schedule}${r.lastRunAt ? ` · last ${fmtAgo(r.lastRunAt)}` : ""}`}
+              sub={`${!r.enabled ? t("paused") : r.nextRunAt ? t("next {when}", { when: new Date(r.nextRunAt).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) : r.schedule}${r.lastRunAt ? ` · ${t("last {ago}", { ago: fmtAgo(r.lastRunAt) })}` : ""}`}
             />
           ))}
         </Section>
       )}
-      <Section size="lg" title="journal">
+      <Section size="lg" title={t("journal")}>
         <JournalNote slug={a.slug} onAdded={setText} />
-        <div className={MD} dangerouslySetInnerHTML={{ __html: md(plain(text) || "_Nothing yet: the agent notes what it learns, decides and promises here, and reads it back at the start of every session._") }} />
+        <div className={MD} dangerouslySetInnerHTML={{ __html: md(plain(text) || t("_Nothing yet: the agent notes what it learns, decides and promises here, and reads it back at the start of every session._")) }} />
       </Section>
     </div>
   );
@@ -213,8 +217,8 @@ function WorkspaceOverview({ waiting, agents, status, brief }: { waiting: Attent
     <div className={OV}>
       {!brief && <NeedsYou items={waiting} />}
       {projects?.enabled && (
-        <Section size="lg" title="projects" count={active.length}>
-          {active.length === 0 && <p className={DIM}>No active projects.</p>}
+        <Section size="lg" title={t("projects")} count={active.length}>
+          {active.length === 0 && <p className={DIM}>{t("No active projects.")}</p>}
           {active.map((p) => {
             const n = attentionFor.project(waiting, p.slug, p.agents).length;
             return (
@@ -223,14 +227,14 @@ function WorkspaceOverview({ waiting, agents, status, brief }: { waiting: Attent
                 href={`/projects/${encodeURIComponent(p.slug)}`}
                 leading={<span aria-hidden>📁</span>}
                 title={p.title}
-                sub={n ? `${n} waiting for you` : p.goal || "no goal yet"}
+                sub={n ? t("{n} waiting for you", { n }) : p.goal || t("no goal yet")}
                 subTone={n ? "bad" : "plain"}
               />
             );
           })}
         </Section>
       )}
-      <Team slugs={agents.filter((a) => !a.archived).map((a) => a.slug)} agents={agents} status={status} title="agents" />
+      <Team slugs={agents.filter((a) => !a.archived).map((a) => a.slug)} agents={agents} status={status} title={t("agents")} />
       <RecentFiles scope="workspace" />
     </div>
   );
@@ -250,7 +254,7 @@ export function JournalNote({ slug, onAdded }: { slug: string; onAdded: (journal
       .then((r) => (r.ok ? { error: undefined, journal: r.data?.journal } : { error: failure(r), journal: undefined }))
       .catch((err: Error) => ({ error: err.message, journal: undefined }));
     setBusy(false);
-    if (d.error || d.journal === undefined) return setError(d.error ?? "could not save");
+    if (d.error || d.journal === undefined) return setError(d.error ?? t("could not save"));
     setText("");
     onAdded(d.journal);
   };
@@ -259,7 +263,7 @@ export function JournalNote({ slug, onAdded }: { slug: string; onAdded: (journal
       <TextField
         className="h-8 text-sm"
         value={text}
-        placeholder="add a note for the agent to remember"
+        placeholder={t("add a note for the agent to remember")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && void add()}
         disabled={busy}

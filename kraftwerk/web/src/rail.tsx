@@ -11,6 +11,10 @@ import { Badge, Button, EmptyState, ListRow, Loading, Tag, cn } from "./ui";
 import { LiveSignal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 import { kept } from "./storage";
+import { t, tn, tr } from "./i18n";
+
+/** A project's state (projects.ts `PROJECT_STATUSES`), in words. */
+const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t("paused"), done: t("done"), archived: t("archived") };
 
 /** The head of the title row: the space's tile and the place's name beside it, in the title's type — at the head of the sidebar and of a page that has none. */
 export const PLACE_HEAD = "flex min-w-0 items-center gap-1 text-title leading-[1.15] font-[750] tracking-[-0.015em]";
@@ -49,9 +53,9 @@ export function PlaceName({
         // place-home: the tests go Home by it.
         <Link
           href="/"
-          aria-label="Home"
+          aria-label={t("Home")}
           aria-current={home ? "page" : undefined}
-          title={home ? "Home" : "Home: the workspace's start"}
+          title={home ? t("Home") : t("Home: the workspace's start")}
           className={cn(!page && "place-home", "flex-none rounded-full no-underline outline-offset-2 transition-[box-shadow,scale] hover:ring-2 hover:ring-line active:scale-96")}
         >
           {lead}
@@ -61,7 +65,7 @@ export function PlaceName({
       <Link
         href={href}
         className={cn(page ? "space-home phone:hidden" : "place-name", "flex min-w-0 flex-col rounded-control px-1 py-0.5 text-fg no-underline hover:bg-surface-2")}
-        title={page ? `${title}: Home` : `${title}: its start, with nothing open`}
+        title={page ? t("{title}: Home", { title }) : t("{title}: its start, with nothing open", { title })}
       >
         {/* place-space: the tests read which space a project's or an agent's place is in by it. */}
         {over && <span className="place-space truncate pb-px text-2xs leading-none font-medium tracking-normal text-fg-2">{over}</span>}
@@ -102,16 +106,16 @@ export function SideNav() {
   const row = "[&>a]:gap-2 [&>a]:pl-1.5";
   return (
     // side-nav: the tests go to a place by it.
-    <nav className="side-nav flex flex-none flex-col gap-0.5 border-b border-line px-2.5 pt-1 pb-2" aria-label="Places">
+    <nav className="side-nav flex flex-none flex-col gap-0.5 border-b border-line px-2.5 pt-1 pb-2" aria-label={t("Places")}>
       <ListRow
         size="sm"
         className={row}
         href={to()}
         active={!inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
         leading={icon("home")}
-        title="Home"
-        titleExtra={<Badge n={attentionFor.general(waiting).length} title="waiting for you in the workspace's chats" />}
-        innerProps={{ "data-nav": "home", title: "The workspace: what needs you, what happened, and everything in it" }}
+        title={t("Home")}
+        titleExtra={<Badge n={attentionFor.general(waiting).length} title={t("waiting for you in the workspace's chats")} />}
+        innerProps={{ "data-nav": "home", title: t("The workspace: what needs you, what happened, and everything in it") }}
       />
       {features.projects && (
         <ListRow
@@ -120,9 +124,9 @@ export function SideNav() {
           href={to(PROJECTS_KEY)}
           active={inProjects}
           leading={icon("folder")}
-          title="Projects"
-          titleExtra={<Badge n={waiting.filter((i) => i.owner.project).length} title="waiting for you in the projects" />}
-          innerProps={{ "data-nav": "projects", title: "Every project: what it is about, what waits there, who works on it" }}
+          title={t("Projects")}
+          titleExtra={<Badge n={waiting.filter((i) => i.owner.project).length} title={t("waiting for you in the projects")} />}
+          innerProps={{ "data-nav": "projects", title: t("Every project: what it is about, what waits there, who works on it") }}
         />
       )}
       <ListRow
@@ -131,9 +135,9 @@ export function SideNav() {
         href={to(AGENTS_KEY)}
         active={inAgents}
         leading={icon("smart_toy")}
-        title="Agents"
-        titleExtra={<Badge n={waiting.filter((i) => i.owner.agent).length} title="waiting for you with an agent" />}
-        innerProps={{ "data-nav": "agents", title: "Every agent: what it does, and what it is doing now" }}
+        title={t("Agents")}
+        titleExtra={<Badge n={waiting.filter((i) => i.owner.agent).length} title={t("waiting for you with an agent")} />}
+        innerProps={{ "data-nav": "agents", title: t("Every agent: what it does, and what it is doing now") }}
       />
       <ListRow
         size="sm"
@@ -141,9 +145,9 @@ export function SideNav() {
         href={to(WORKFLOWS_KEY)}
         active={inWorkflows}
         leading={icon("account_tree")}
-        title="Workflows"
+        title={t("Workflows")}
         titleExtra={<WorkflowsBadge />}
-        innerProps={{ "data-nav": "workflows", title: "Every workflow: what it does, what runs and what waits for a decision" }}
+        innerProps={{ "data-nav": "workflows", title: t("Every workflow: what it does, what runs and what waits for a decision") }}
       />
       <ListRow
         size="sm"
@@ -151,9 +155,9 @@ export function SideNav() {
         href={to(ROUTINES_KEY)}
         active={inRoutines}
         leading={icon("schedule")}
-        title="Routines"
+        title={t("Routines")}
         titleExtra={<RoutinesBadge />}
-        innerProps={{ "data-nav": "routines", title: "Every routine: what runs by itself, when, and what waits for your approval" }}
+        innerProps={{ "data-nav": "routines", title: t("Every routine: what runs by itself, when, and what waits for your approval") }}
       />
       <ListRow
         size="sm"
@@ -161,8 +165,8 @@ export function SideNav() {
         href={to(ARTIFACTS_KEY)}
         active={inArtifacts}
         leading={icon("category")}
-        title="Artifacts"
-        innerProps={{ "data-nav": "artifacts", title: "What was made: slides, apps, boards, knowledge" }}
+        title={t("Artifacts")}
+        innerProps={{ "data-nav": "artifacts", title: t("What was made: slides, apps, boards, knowledge") }}
       />
     </nav>
   );
@@ -227,20 +231,20 @@ export function ProjectsView() {
         titleExtra={
           <>
             {p.status !== "active" && (
-              <span className="project-state flex-none text-xs" title={p.status} aria-label={p.status}>
+              <span className="project-state flex-none text-xs" title={PROJECT_STATUS[p.status] ?? p.status} aria-label={PROJECT_STATUS[p.status] ?? p.status}>
                 {p.status === "done" ? "✅" : "⏸️"}
               </span>
             )}
-            <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title="waiting for you" />
+            <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title={t("waiting for you")} />
             {/* An agent of the project is at work: the signal, and a check for a moment when it is through. */}
-            <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title="an agent is working" label={working ? "an agent is working" : undefined} />
+            <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title={t("an agent is working")} label={working ? t("an agent is working") : undefined} />
           </>
         }
         sub={p.goal || undefined}
         meta={
           <span className="flex items-center gap-2">
             {team.length > 0 && (
-              <span className="project-team" title={team.map((a) => a.name).join(", ")} aria-label={`agents: ${team.map((a) => a.name).join(", ")}`}>
+              <span className="project-team" title={team.map((a) => a.name).join(", ")} aria-label={t("agents: {names}", { names: team.map((a) => a.name).join(", ") })}>
                 {team.map((a) => a.emoji || "🤖").join(" ")}
               </span>
             )}
@@ -255,15 +259,15 @@ export function ProjectsView() {
   return (
     // places-view: the tests find the projects and the agents by it.
     <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title="Projects" count={projects?.enabled ? projectList.length : undefined}>
+      <ViewHead title={t("Projects")} count={projects?.enabled ? projectList.length : undefined}>
         {projects?.layout && projectList.length > 0 && (
-          <Button variant="quiet" size="sm" icon="create_new_folder" title="new section: drag projects into it" onClick={() => void addSection()}>
-            new section
+          <Button variant="quiet" size="sm" icon="create_new_folder" title={t("new section: drag projects into it")} onClick={() => void addSection()}>
+            {t("new section")}
           </Button>
         )}
         {projects?.enabled && (
           <Button variant="primary" size="sm" icon="add" href="/projects/new">
-            new project
+            {t("new project")}
           </Button>
         )}
       </ViewHead>
@@ -271,12 +275,12 @@ export function ProjectsView() {
         <Loading />
       ) : off ? (
         <EmptyState icon="folder_off">
-          Projects are off. Turn them on in <a href="#/settings">settings</a>.
+          {tr("Projects are off. Turn them on in <1>settings</1>.", null, <a href="#/settings" />)}
         </EmptyState>
       ) : projectList.length === 0 ? (
-        <EmptyState icon="folder">No projects yet. A project keeps a goal, its chats, its files and its agents together.</EmptyState>
+        <EmptyState icon="folder">{t("No projects yet. A project keeps a goal, its chats, its files and its agents together.")}</EmptyState>
       ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label="Projects">
+        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Projects")}>
           {projects.layout ? (
             <SortableProjects
               layout={projects.layout}
@@ -308,17 +312,17 @@ export function AgentsView() {
   const list = (agents?.agents ?? []).filter((a) => !a.archived);
   return (
     <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title="Agents" count={agents ? list.length : undefined}>
+      <ViewHead title={t("Agents")} count={agents ? list.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href="/agents/new">
-          new agent
+          {t("new agent")}
         </Button>
       </ViewHead>
       {!agents ? (
         <Loading />
       ) : list.length === 0 ? (
-        <EmptyState icon="smart_toy">No agents yet. An agent is a coworker with a profile, its own memory and its own chats.</EmptyState>
+        <EmptyState icon="smart_toy">{t("No agents yet. An agent is a coworker with a profile, its own memory and its own chats.")}</EmptyState>
       ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label="Agents">
+        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Agents")}>
           {list.map((a) => {
             const line = statusLine(status?.[a.slug], a.description);
             return (
@@ -344,7 +348,7 @@ export function AgentsView() {
 function WorkflowsBadge() {
   const runs = useApi("runs.list", {}, { fast: true });
   const n = (runs?.runs ?? []).filter((r) => r.status === "running" && r.awaitingDecision).length;
-  return <Badge n={n} title="runs waiting for a decision" />;
+  return <Badge n={n} title={t("runs waiting for a decision")} />;
 }
 
 /**
@@ -363,24 +367,24 @@ export function WorkflowsView() {
     (runs?.runs ?? []).filter((r) => r.workflow === w.slug || (!!w.name && r.workflow === w.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
     <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title="Workflows" count={wfs ? list.length : undefined}>
-        <Button variant="primary" size="sm" icon="add" href="/agents/chats" title="describe a workflow and Ralv makes it">
-          new workflow
+      <ViewHead title={t("Workflows")} count={wfs ? list.length : undefined}>
+        <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("describe a workflow and Ralv makes it")}>
+          {t("new workflow")}
         </Button>
       </ViewHead>
       {!wfs ? (
         <Loading />
       ) : list.length === 0 ? (
-        <EmptyState icon="account_tree">No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.</EmptyState>
+        <EmptyState icon="account_tree">{t("No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.")}</EmptyState>
       ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label="Workflows">
+        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Workflows")}>
           {list.map((w) => {
             const mine = runsOf(w);
             const going = mine.filter((r) => r.status === "running");
             const asks = going.filter((r) => r.awaitingDecision).length;
             const last = mine[0];
             const state = asks ? "waiting" : going.length ? "working" : undefined;
-            const says = asks ? "decision needed" : going.length > 1 ? `${going.length} running` : going.length ? "running" : !last ? "never ran" : last.status === "failed" ? `failed ${fmtAgo(last.updatedAt)}` : `ran ${fmtAgo(last.updatedAt)}`;
+            const says = asks ? t("decision needed") : going.length > 1 ? t("{n} running", { n: going.length }) : going.length ? t("running") : !last ? t("never ran") : last.status === "failed" ? t("failed {when}", { when: fmtAgo(last.updatedAt) }) : t("ran {when}", { when: fmtAgo(last.updatedAt) });
             return (
               <ListRow
                 key={w.slug}
@@ -389,15 +393,15 @@ export function WorkflowsView() {
                 title={w.name || w.slug}
                 titleExtra={
                   <>
-                    {w.error && <Tag tone="bad" title={w.error}>error</Tag>}
-                    <Badge n={asks} title="waiting for a decision" />
+                    {w.error && <Tag tone="bad" title={w.error}>{t("error")}</Tag>}
+                    <Badge n={asks} title={t("waiting for a decision")} />
                     <LiveSignal glyph="workflows" state={state} size={18} title={says} label={state ? says : undefined} />
                   </>
                 }
                 sub={w.description || undefined}
                 meta={
                   <span className="flex items-center gap-2">
-                    {mine.length > 0 && <span className="tabular-nums">{mine.length} run{mine.length === 1 ? "" : "s"}</span>}
+                    {mine.length > 0 && <span className="tabular-nums">{tn(mine.length, "{n} run", "{n} runs")}</span>}
                     <span className={asks ? "text-accent" : last?.status === "failed" && !going.length ? "text-on-bad-soft" : undefined} title={last?.updatedAt}>
                       {says}
                     </span>
@@ -416,7 +420,7 @@ export function WorkflowsView() {
 function RoutinesBadge() {
   const list = useApi("routines.list", {}, { interval: 30_000 });
   const n = (list?.routines ?? []).filter((r) => r.awaitingApproval).length;
-  return <Badge n={n} title="routines waiting for your approval" />;
+  return <Badge n={n} title={t("routines waiting for your approval")} />;
 }
 
 /**
@@ -434,23 +438,23 @@ export function RoutinesView() {
   const rows = [...(list?.routines ?? [])].sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
   return (
     <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title="Routines" count={list ? rows.length : undefined}>
-        <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title="a prompt that runs by itself, on a schedule">
-          new routine
+      <ViewHead title={t("Routines")} count={list ? rows.length : undefined}>
+        <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("a prompt that runs by itself, on a schedule")}>
+          {t("new routine")}
         </Button>
       </ViewHead>
       {!list ? (
         <Loading />
       ) : rows.length === 0 ? (
-        <EmptyState icon="schedule">No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.</EmptyState>
+        <EmptyState icon="schedule">{t("No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.")}</EmptyState>
       ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label="Routines">
+        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Routines")}>
           {rows.map((r) => {
             const key = `routines:${r.owner}:${r.id}`;
             const running = !!r.lastChatId && busy.has(r.lastChatId);
             const due = r.enabled && r.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : NaN;
             const state = r.awaitingApproval ? "waiting" : running ? "working" : due > 0 && due <= ROUTINE_SOON_MS ? "queued" : undefined;
-            const says = r.awaitingApproval ? "needs approval" : running ? "running" : routineWhen(r);
+            const says = r.awaitingApproval ? t("needs approval") : running ? t("running") : routineWhen(r);
             return (
               <ListRow
                 key={key}
@@ -459,15 +463,15 @@ export function RoutinesView() {
                 title={r.name}
                 titleExtra={
                   <>
-                    {r.lastError && <Tag tone="bad" title={r.lastError}>last run failed</Tag>}
-                    <Badge n={r.awaitingApproval ? 1 : 0} title="waiting for your approval" />
+                    {r.lastError && <Tag tone="bad" title={r.lastError}>{t("last run failed")}</Tag>}
+                    <Badge n={r.awaitingApproval ? 1 : 0} title={t("waiting for your approval")} />
                     <LiveSignal glyph="routines" state={state} size={18} title={says} label={state ? says : undefined} />
                   </>
                 }
                 sub={routineWho(r)}
                 meta={
                   <span className="flex items-center gap-2">
-                    {r.lastRunAt && <span title={r.lastRunAt}>ran {fmtAgo(r.lastRunAt)}</span>}
+                    {r.lastRunAt && <span title={r.lastRunAt}>{t("ran {when}", { when: fmtAgo(r.lastRunAt) })}</span>}
                     <span className={r.awaitingApproval ? "text-accent" : !r.enabled ? "text-fg-2" : undefined}>{says}</span>
                   </span>
                 }
@@ -484,8 +488,8 @@ export function RoutinesView() {
 function AgentMarks({ n, st }: { n: number; st?: AgentStatus }) {
   return (
     <>
-      <Badge n={n} title="waiting for you" />
-      <LiveSignal glyph="chats" state={!n && st?.working.length && !st.waiting.length ? "working" : undefined} size={18} title="working" label={!n && st?.working.length && !st.waiting.length ? "working" : undefined} />
+      <Badge n={n} title={t("waiting for you")} />
+      <LiveSignal glyph="chats" state={!n && st?.working.length && !st.waiting.length ? "working" : undefined} size={18} title={t("working")} label={!n && st?.working.length && !st.waiting.length ? t("working") : undefined} />
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./shared";
 import { cn, IconButton, FileTabs } from "./ui";
 import { keptInTab } from "./storage";
+import { t, tr } from "./i18n";
 
 /** Ask the context column to show a url in its browser (a new tab, or the tab that already has this exact url). */
 export const BROWSE_EVENT = "kw-browse";
@@ -26,8 +27,8 @@ export function withBrowseIcons(html: string): string {
       "md-browse ml-0.5 inline-grid size-[18px] place-items-center rounded-[5px] align-[-3px] text-fg-2 no-underline opacity-55 transition " +
       "hover:bg-surface-2 hover:text-accent hover:opacity-100 [&_.ms]:align-[0] [&_.ms]:text-[14px]";
     icon.href = a.getAttribute("href") ?? "";
-    icon.title = "Open beside the conversation";
-    icon.setAttribute("aria-label", "Open beside the conversation");
+    icon.title = t("Open beside the conversation");
+    icon.setAttribute("aria-label", t("Open beside the conversation"));
     icon.innerHTML = '<span class="ms material-symbols-rounded ms-sm" aria-hidden="true">open_in_new</span>';
     a.after(icon);
   }
@@ -81,7 +82,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
   const [tabs, setTabs] = useState<Tab[]>(() => {
     try {
       const v = keptInTab.json(store, []) as Tab[];
-      return Array.isArray(v) ? v.filter((t) => typeof t.url === "string" && typeof t.id === "number") : [];
+      return Array.isArray(v) ? v.filter((x) => typeof x.url === "string" && typeof x.id === "number") : [];
     } catch {
       return [];
     }
@@ -89,7 +90,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
   const [active, setActive] = useState<number | null>(() => tabs[0]?.id ?? null);
   const [address, setAddress] = useState("");
   const [reloadKey, setReloadKey] = useState<Record<number, number>>({});
-  const nextId = useRef(Math.max(0, ...tabs.map((t) => t.id)) + 1);
+  const nextId = useRef(Math.max(0, ...tabs.map((x) => x.id)) + 1);
 
   useEffect(() => {
     keptInTab.setJson(store, tabs);
@@ -98,7 +99,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
 
   const open = (url: string) => {
     setTabs((prev) => {
-      const hit = prev.find((t) => t.url === url);
+      const hit = prev.find((x) => x.url === url);
       if (hit) {
         setActive(hit.id);
         return prev;
@@ -115,13 +116,13 @@ export function ContextBrowser({ storeKey, onTabs }: {
     return () => window.removeEventListener(BROWSE_EVENT, onBrowse);
   }, []);
 
-  const current = tabs.find((t) => t.id === active) ?? null;
+  const current = tabs.find((x) => x.id === active) ?? null;
   useEffect(() => setAddress(current?.url ?? ""), [current?.url]);
 
   const close = (id: number) => {
     setTabs((prev) => {
-      const i = prev.findIndex((t) => t.id === id);
-      const next = prev.filter((t) => t.id !== id);
+      const i = prev.findIndex((x) => x.id === id);
+      const next = prev.filter((x) => x.id !== id);
       if (active === id) setActive(next[Math.min(i, next.length - 1)]?.id ?? null);
       return next;
     });
@@ -130,7 +131,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
   const go = () => {
     const url = normalize(address);
     if (!url) return;
-    if (current) setTabs((prev) => prev.map((t) => (t.id === current.id ? { ...t, url } : t)));
+    if (current) setTabs((prev) => prev.map((x) => (x.id === current.id ? { ...x, url } : x)));
     else open(url);
   };
 
@@ -138,17 +139,17 @@ export function ContextBrowser({ storeKey, onTabs }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-surface">
       <FileTabs
-        label="Browser tabs"
+        label={t("Browser tabs")}
         className="flex-none"
         value={active}
         onChange={setActive}
         onClose={close}
-        items={tabs.map((t) => ({ id: t.id, label: hostOf(t.url), title: t.url, closeLabel: `Close ${hostOf(t.url)}` }))}
+        items={tabs.map((x) => ({ id: x.id, label: hostOf(x.url), title: x.url, closeLabel: t("Close {name}", { name: hostOf(x.url) }) }))}
         end={
           <IconButton
             icon="add"
             size="sm"
-            label="New tab"
+            label={t("New tab")}
             className="m-1 flex-none"
             onClick={() => {
               setActive(null);
@@ -167,8 +168,8 @@ export function ContextBrowser({ storeKey, onTabs }: {
         <button
           type="button"
           className={cn(bar, "cursor-pointer border-0 bg-transparent disabled:pointer-events-none disabled:opacity-40")}
-          title="Reload"
-          aria-label="Reload"
+          title={t("Reload")}
+          aria-label={t("Reload")}
           disabled={!current}
           onClick={() => current && setReloadKey((k) => ({ ...k, [current.id]: (k[current.id] ?? 0) + 1 }))}
         >
@@ -178,11 +179,11 @@ export function ContextBrowser({ storeKey, onTabs }: {
           className="h-[30px] min-w-0 flex-1 rounded-full border border-line bg-surface px-3 font-sans text-sm text-fg focus:border-fg focus:outline-none"
           value={address}
           placeholder="https://…"
-          aria-label="Address"
+          aria-label={t("Address")}
           spellCheck={false}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <button type="submit" className={cn(bar, "cursor-pointer border-0 bg-transparent")} title="Go" aria-label="Go">
+        <button type="submit" className={cn(bar, "cursor-pointer border-0 bg-transparent")} title={t("Go")} aria-label={t("Go")}>
           <Icon name="arrow_forward" />
         </button>
         <a
@@ -190,21 +191,21 @@ export function ContextBrowser({ storeKey, onTabs }: {
           href={current?.url}
           target="_blank"
           rel="noopener noreferrer"
-          title="Open in a window"
-          aria-label="Open in a window"
+          title={t("Open in a window")}
+          aria-label={t("Open in a window")}
         >
           <Icon name="open_in_new" />
         </a>
       </form>
       {/* The page itself stays white whatever the theme: sites expect a white canvas. */}
       <div className="relative min-h-0 flex-1 bg-white">
-        {tabs.map((t) => (
+        {tabs.map((x) => (
           <iframe
-            key={`${t.id}:${reloadKey[t.id] ?? 0}`}
+            key={`${x.id}:${reloadKey[x.id] ?? 0}`}
             className="block size-full border-0 bg-white [&[hidden]]:hidden"
-            src={t.url}
-            title={hostOf(t.url)}
-            hidden={t.id !== active}
+            src={x.url}
+            title={hostOf(x.url)}
+            hidden={x.id !== active}
             sandbox="allow-scripts allow-forms allow-popups allow-same-origin allow-downloads"
             referrerPolicy="no-referrer-when-downgrade"
           />
@@ -213,7 +214,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-surface p-6 text-center text-fg-2">
             <Icon name="public" className="text-[32px]" />
             <p className="m-0 max-w-[36ch] text-base">
-              Read a page beside the conversation: type an address, or click the <Icon name="open_in_new" className="ms-sm align-[-3px]" /> next to a link in the chat.
+              {tr("Read a page beside the conversation: type an address, or click the <1/> next to a link in the chat.", null, <Icon name="open_in_new" className="ms-sm align-[-3px]" />)}
             </p>
           </div>
         )}

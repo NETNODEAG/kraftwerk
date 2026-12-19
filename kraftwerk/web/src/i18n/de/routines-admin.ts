@@ -1,0 +1,33 @@
+/** Deutsch: src/routines-admin.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "Routines": "Routinen",
+  "{n} routine": "{n} Routine",
+  "{n} routines": "{n} Routinen",
+  "{n} scheduled on this machine": "{n} auf dieser Maschine geplant",
+  "filter routines": "Routinen filtern",
+  "new routine": "neue Routine",
+  "No routines yet. Create the first one with \"new routine\".": "Noch keine Routinen. Erstelle die erste mit «neue Routine».",
+  "No routine matches \"{q}\".": "Keine Routine passt zu «{q}».",
+  "routine": "Routine",
+  "who": "wer",
+  "project": "Projekt",
+  "schedule": "Zeitplan",
+  "runs on": "läuft auf",
+  "last run": "letzter Lauf",
+  "New routine": "Neue Routine",
+  "Routine": "Routine",
+  "paused": "pausiert",
+  "private": "privat",
+  "the agent's own": "die des Agenten",
+  "runs_on: {machine} — this machine fires it": "runs_on: {machine} – diese Maschine löst sie aus",
+  "here": "hier",
+  "no runs_on — it fires on no machine until one adopts it": "kein runs_on – sie läuft auf keiner Maschine, bis eine sie übernimmt",
+  "no runner": "kein Runner",
+  "a retired identity of this machine — it fires nowhere until reassigned": "eine stillgelegte Identität dieser Maschine – sie läuft nirgends, bis sie neu zugeteilt wird",
+  "another machine fires it, not this one": "eine andere Maschine löst sie aus, nicht diese",
+  "never ran": "noch nie gelaufen",
+  "needs approval": "braucht Freigabe",
+  "error": "Fehler",
+};
+
+export default d;

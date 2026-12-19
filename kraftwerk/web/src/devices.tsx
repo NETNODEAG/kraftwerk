@@ -3,6 +3,7 @@ import qrcode from "qrcode-generator";
 import { api, failure, useApi, usePairingNeeded } from "./api";
 import { fmtAgo, Icon } from "./shared";
 import { Button, EmptyState, Field, FormStack, Notice, Panel, PanelRow, PanelRows, TextField, Title } from "./ui";
+import { locale, t, tn, tr } from "./i18n";
 
 /**
  * Paired devices in the web UI: the pairing screen a browser on the network
@@ -14,7 +15,7 @@ import { Button, EmptyState, Field, FormStack, Notice, Panel, PanelRow, PanelRow
 /** A guess at the device's name for the list: "iPhone · Safari". Editable before pairing. */
 function deviceGuess(): string {
   const ua = navigator.userAgent;
-  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "device";
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : t("device");
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
   return browser ? `${os} · ${browser}` : os;
 }
@@ -30,16 +31,19 @@ function PairScreen() {
     const r = await api.request("devices.pair", { body: { code, name } }).catch(() => null);
     if (r?.ok) return location.reload();
     setBusy(false);
-    setError(r ? failure(r) : "could not reach kraftwerk");
+    setError(r ? failure(r) : t("could not reach kraftwerk"));
   };
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[420px] flex-col justify-center gap-5 px-4">
       <div className="flex flex-col gap-2">
         <Icon name="phonelink_lock" className="text-[32px] text-fg-2" />
-        <Title size="lg">Pair this device</Title>
+        <Title size="lg">{t("Pair this device")}</Title>
         <p className="m-0 text-sm leading-relaxed text-fg-2">
-          This kraftwerk runs on another machine. On that machine, run <code>kraftwerk devices pair</code> or open settings → devices, and enter the code
-          here. You pair once; it stays paired until it is removed there.
+          {tr(
+            "This kraftwerk runs on another machine. On that machine, run <1/> or open settings → devices, and enter the code here. You pair once; it stays paired until it is removed there.",
+            null,
+            <code>kraftwerk devices pair</code>
+          )}
         </p>
       </div>
       <form
@@ -49,7 +53,7 @@ function PairScreen() {
           void pair();
         }}
       >
-        <Field label="pairing code">
+        <Field label={t("pairing code")}>
           <TextField
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -57,16 +61,16 @@ function PairScreen() {
             autoFocus
             autoComplete="one-time-code"
             autoCapitalize="characters"
-            aria-label="pairing code"
+            aria-label={t("pairing code")}
             className="font-mono tracking-widest"
           />
         </Field>
-        <Field label="name of this device" hint="how it shows in the list of paired devices">
-          <TextField value={name} onChange={(e) => setName(e.target.value)} aria-label="device name" />
+        <Field label={t("name of this device")} hint={t("how it shows in the list of paired devices")}>
+          <TextField value={name} onChange={(e) => setName(e.target.value)} aria-label={t("device name")} />
         </Field>
         {error && <Notice tone="bad">{error}</Notice>}
         <Button variant="primary" type="submit" busy={busy} disabled={!code.trim()}>
-          pair
+          {t("pair")}
         </Button>
       </form>
     </main>
@@ -90,7 +94,7 @@ function QrCode({ text, size = 176 }: { text: string; size?: number }) {
     return { d, n: n + 8 };
   }, [text]);
   return (
-    <svg viewBox={`0 0 ${path.n} ${path.n}`} width={size} height={size} role="img" aria-label="pairing QR code" className="rounded-lg bg-white text-black" shapeRendering="crispEdges">
+    <svg viewBox={`0 0 ${path.n} ${path.n}`} width={size} height={size} role="img" aria-label={t("pairing QR code")} className="rounded-lg bg-white text-black" shapeRendering="crispEdges">
       <path d={path.d} fill="currentColor" />
     </svg>
   );
@@ -111,29 +115,32 @@ function RemoteAccess({ onError }: { onError: (e: string) => void }) {
     if (r && !r.ok) onError(failure(r));
   };
   const state = !relay.enabled
-    ? "off — no device can reach this machine"
+    ? t("off — no device can reach this machine")
     : !relay.daemon
-      ? "on — the daemon connects it (this kraftwerk is not the daemon: `kraftwerk daemon`)"
+      ? t("on — the daemon connects it (this kraftwerk is not the daemon: `kraftwerk daemon`)")
       : relay.state === "connected"
-        ? `connected${relay.clients ? ` · ${relay.clients} device${relay.clients === 1 ? "" : "s"} now` : ""}`
+        ? relay.clients
+          ? tn(relay.clients, "connected · {n} device now", "connected · {n} devices now")
+          : t("connected")
         : relay.state === "error"
-          ? `not connected: ${relay.error ?? "unknown error"}`
-          : "connecting…";
+          ? t("not connected: {error}", { error: relay.error ?? t("unknown error") })
+          : t("connecting…");
   return (
     <PanelRows>
       <PanelRow
         icon={relay.enabled ? "public" : "public_off"}
-        title="reach this machine from anywhere"
+        title={t("reach this machine from anywhere")}
         data-relay={relay.enabled ? relay.state : "off"}
         action={
           <Button size="sm" busy={busy} variant={relay.enabled ? undefined : "primary"} onClick={() => void toggle()}>
-            {relay.enabled ? "turn off" : "turn on"}
+            {relay.enabled ? t("turn off") : t("turn on")}
           </Button>
         }
       >
         <span className="text-xs text-fg-2">
-          {state}
-          {relay.enabled && relay.fingerprint && <> · machine key <code>{relay.fingerprint}</code></>} — through the kraftwerk relay, end to end encrypted: it cannot read along
+          {relay.enabled && relay.fingerprint
+            ? tr("{state} · machine key <1/> — through the kraftwerk relay, end to end encrypted: it cannot read along", { state }, <code>{relay.fingerprint}</code>)
+            : t("{state} — through the kraftwerk relay, end to end encrypted: it cannot read along", { state })}
         </span>
       </PanelRow>
     </PanelRows>
@@ -152,10 +159,10 @@ export function DevicesPanel() {
   // On a paired device the panel says what this browser is, nothing more.
   if (!local) {
     return (
-      <Panel title="devices">
+      <Panel title={t("devices")}>
         <PanelRows>
-          <PanelRow icon="phonelink_lock" title={`this browser is paired as “${self.device?.name}”`}>
-            <span className="text-xs text-fg-2">devices are managed on the machine kraftwerk runs on</span>
+          <PanelRow icon="phonelink_lock" title={t("this browser is paired as “{name}”", { name: self.device?.name ?? "" })}>
+            <span className="text-xs text-fg-2">{t("devices are managed on the machine kraftwerk runs on")}</span>
           </PanelRow>
         </PanelRows>
       </Panel>
@@ -166,41 +173,44 @@ export function DevicesPanel() {
     setError("");
     const r = await api.request("devices.code").catch(() => null);
     if (r?.ok) setPairing(r.data);
-    else setError(r ? failure(r) : "could not make a code");
+    else setError(r ? failure(r) : t("could not make a code"));
   };
   const revoke = async (id: string, name: string) => {
-    if (!window.confirm(`Unpair “${name}”? It loses access at once.`)) return;
+    if (!window.confirm(t("Unpair “{name}”? It loses access at once.", { name }))) return;
     const r = await api.request("devices.revoke", { id }).catch(() => null);
     if (r && !r.ok) setError(failure(r));
   };
 
   return (
-    <Panel title="devices" actions={<Button size="sm" icon="add_link" onClick={() => void newCode()}>pair a device</Button>}>
+    <Panel title={t("devices")} actions={<Button size="sm" icon="add_link" onClick={() => void newCode()}>{t("pair a device")}</Button>}>
       {pairing && (
         <FormStack className="border-b border-line">
           <div className="flex flex-wrap items-baseline gap-3">
-            <span className="font-mono text-xl font-semibold tracking-widest text-fg" aria-label="pairing code">{pairing.code}</span>
-            <span className="text-xs text-fg-2">once, until {new Date(pairing.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+            <span className="font-mono text-xl font-semibold tracking-widest text-fg" aria-label={t("pairing code")}>{pairing.code}</span>
+            <span className="text-xs text-fg-2">{t("once, until {time}", { time: new Date(pairing.expiresAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })}</span>
           </div>
           {pairing.remote && (
             <div className="flex flex-wrap items-center gap-4">
               <QrCode text={pairing.remote} />
               <span className="max-w-[28ch] text-sm text-fg-2">
-                From anywhere: scan this with the phone's camera, or open <a href={pairing.remote} target="_blank" rel="noreferrer">the pairing link</a> on it. It
-                carries the code — treat it like a password.
+                {tr(
+                  "From anywhere: scan this with the phone's camera, or open <1>the pairing link</1> on it. It carries the code — treat it like a password.",
+                  null,
+                  <a href={pairing.remote} target="_blank" rel="noreferrer" />
+                )}
               </span>
             </div>
           )}
           {!pairing.remote && (
             <span className="text-sm text-fg-2">
-              For a link and a QR code that pair a device from anywhere, turn on “reach this machine from anywhere” below, then pair again.
+              {t("For a link and a QR code that pair a device from anywhere, turn on “reach this machine from anywhere” below, then pair again.")}
             </span>
           )}
         </FormStack>
       )}
       <RemoteAccess onError={setError} />
       {error && <div className="px-[18px] pt-3"><Notice tone="bad">{error}</Notice></div>}
-      {list && list.devices.length === 0 && !pairing && <EmptyState icon="devices">no paired devices — a phone or another computer can use this kraftwerk once paired</EmptyState>}
+      {list && list.devices.length === 0 && !pairing && <EmptyState icon="devices">{t("no paired devices — a phone or another computer can use this kraftwerk once paired")}</EmptyState>}
       {list && list.devices.length > 0 && (
         <PanelRows>
           {list.devices.map((d) => (
@@ -209,10 +219,10 @@ export function DevicesPanel() {
               icon="devices"
               title={d.name}
               data-device={d.id}
-              action={<Button size="sm" variant="danger" icon="link_off" onClick={() => void revoke(d.id, d.name)} aria-label={`unpair ${d.name}`}>unpair</Button>}
+              action={<Button size="sm" variant="danger" icon="link_off" onClick={() => void revoke(d.id, d.name)} aria-label={t("unpair {name}", { name: d.name })}>{t("unpair")}</Button>}
             >
               <span className="text-xs text-fg-2">
-                paired {fmtAgo(d.createdAt)} · {d.lastSeenAt ? `last seen ${fmtAgo(d.lastSeenAt)}` : "not used yet"}
+                {t("paired {ago}", { ago: fmtAgo(d.createdAt) })} · {d.lastSeenAt ? t("last seen {ago}", { ago: fmtAgo(d.lastSeenAt) }) : t("not used yet")}
               </span>
             </PanelRow>
           ))}

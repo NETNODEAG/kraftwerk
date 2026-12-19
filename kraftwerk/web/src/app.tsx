@@ -27,6 +27,7 @@ import { SpaceMenu, type SwitcherEntry } from "./space-menu";
 import { kept, keptInTab } from "./storage";
 import { ArtifactPreview } from "./artifact-preview";
 import { ArtifactsList } from "./artifacts-list";
+import { t } from "./i18n";
 
 const CHAT_PATH_KEY = COLUMNS_KEY;
 /** Width of the context column in px, set by dragging the divider; absent = two thirds. */
@@ -47,8 +48,8 @@ function SplitHandle({ onResize }: { onResize: (px: number | null) => void }) {
       className={`split-handle${drag ? " dragging" : ""}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label="resize chat and context"
-      title="drag to resize · double-click for the usual split"
+      aria-label={t("resize chat and context")}
+      title={t("drag to resize · double-click for the usual split")}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         const shell = e.currentTarget.closest(".shell") as HTMLElement | null;
@@ -322,7 +323,7 @@ export function App() {
         <ExpertToggle />
         <TopbarTools path={path} />
         <ModeChip />
-        <IconButton icon="settings" label="settings" href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />
+        <IconButton icon="settings" label={t("settings")} href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />
         <NextButton />
         <NotificationBell />
         <PersonMenu />
@@ -345,7 +346,7 @@ export function App() {
         </main>
       )}
       {/* The sidebar as a drawer, over the columns or over a thing at full width: a click beside it closes it. */}
-      {(side === "open" || side === "over") && <button type="button" className="side-scrim" aria-label="close the list" onClick={() => setDrawer(false)} />}
+      {(side === "open" || side === "over") && <button type="button" className="side-scrim" aria-label={t("close the list")} onClick={() => setDrawer(false)} />}
       <main className="shell cols" data-focus={focus} data-pane={pane} data-side={side} hidden={side === "away"} style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as CSSProperties) : undefined}>
         <PlaceLocation.Provider value={effLoc}>
           <PlaceTitle
@@ -356,12 +357,12 @@ export function App() {
           />
           {/* A board is up: its columns take the workpane's room, the open task is beside them. The chat and what is beside it wait under it as they were. */}
           {boardUp && <BoardPlace key={`${boardUp.project ?? ""}/${boardUp.board}`} {...boardUp} />}
-          <section className="col-list" aria-label="Contents">
+          <section className="col-list" aria-label={t("Contents")}>
             <SideNav />
             <ArtifactsList />
           </section>
           {chatIn && (
-            <section className="col-chat" aria-label="Conversation" onClickCapture={openRef}>
+            <section className="col-chat" aria-label={t("Conversation")} onClickCapture={openRef}>
               {/* What the agent makes or changes in the open chat marks its tab, or shows beside the chat (workpane-tabs.tsx). */}
               {at.chatId && <ChatWatch key={at.chatId} chatId={at.chatId} />}
               <OpenHere.Provider value={openBeside}>{chatScreenOf(effPath)}</OpenHere.Provider>
@@ -377,17 +378,17 @@ export function App() {
       </main>
       {/* Phones show one column at a time; this picks which. */}
       {!page && (
-        <nav className="places" aria-label="Sections">
-          <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
+        <nav className="places" aria-label={t("Sections")}>
+          <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> {t("list")}</button>
           {boardUp ? (
             <>
-              <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="view_kanban" /> board</button>
-              {boardUp.task && <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="task_alt" /> task</button>}
+              <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="view_kanban" /> {t("board")}</button>
+              {boardUp.task && <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="task_alt" /> {t("task")}</button>}
             </>
           ) : (
             <>
-              <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="forum" /> chat</button>
-              <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> beside</button>
+              <button className={focus === "chat" ? "active" : ""} onClick={() => setFocus("chat")}><Icon name="forum" /> {t("chat")}</button>
+              <button className={focus === "context" ? "active" : ""} onClick={() => setFocus("context")}><Icon name="account_tree" /> {t("beside")}</button>
             </>
           )}
         </nav>

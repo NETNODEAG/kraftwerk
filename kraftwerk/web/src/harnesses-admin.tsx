@@ -2,21 +2,33 @@ import { useState } from "react";
 import { api, ApiRequestError, useApi, type ApiResult } from "./api";
 import { fmtAgo, Icon } from "./shared";
 import { Button, Hint, Notice, Page, PageHeader, Panel, Select, Tag, TextField, Loading } from "./ui";
+import { t, tr } from "./i18n";
 
 type Harness = ApiResult<"harnesses.list">["harnesses"][number];
 type Kind = Harness["accepts"][number]["kind"];
 type Scope = NonNullable<Harness["credential"]>["scope"];
 
-const SCOPE: Record<Scope, string> = { workspace: "this workspace", machine: "every workspace on this machine" };
-const KIND: Record<Kind, string> = { api_key: "API key", subscription_token: "subscription token" };
+const KIND: Record<Kind, string> = { api_key: t("API key"), subscription_token: t("subscription token") };
+
+/** The stored credential in one line: what it is, how it ends, and where it applies (each a whole sentence). */
+function storedLine(kind: Kind, scope: Scope, ending: string): string {
+  if (kind === "api_key") return scope === "machine" ? t("API key ending in {ending}, for every workspace on this machine", { ending }) : t("API key ending in {ending}, for this workspace", { ending });
+  return scope === "machine" ? t("subscription token ending in {ending}, for every workspace on this machine", { ending }) : t("subscription token ending in {ending}, for this workspace", { ending });
+}
+
+/** The remove button's tooltip, by what is stored and where. */
+function forgetTitle(kind: Kind, scope: Scope): string {
+  if (kind === "api_key") return scope === "machine" ? t("forget the API key stored for every workspace on this machine") : t("forget the API key stored for this workspace");
+  return scope === "machine" ? t("forget the subscription token stored for every workspace on this machine") : t("forget the subscription token stored for this workspace");
+}
 
 /** What a harness will sign in with, in one line — and whether that is a problem. */
 function signIn(h: Harness): { tone: "ok" | "neutral" | "bad"; text: string } {
-  if (h.credential) return { tone: "ok", text: `${KIND[h.credential.kind]} ending in ${h.credential.ending}, for ${SCOPE[h.credential.scope]}` };
-  if (h.env.length) return { tone: "ok", text: `${h.env.join(", ")} from the shell or the workspace's .env` };
-  if (h.login === "present") return { tone: "ok", text: "its own login on this machine" };
-  if (h.login === "absent") return { tone: "bad", text: "nothing: no key, no token, and its CLI is not logged in here" };
-  return { tone: "neutral", text: "its own login on this machine, if there is one — a chat on it says who" };
+  if (h.credential) return { tone: "ok", text: storedLine(h.credential.kind, h.credential.scope, h.credential.ending) };
+  if (h.env.length) return { tone: "ok", text: t("{vars} from the shell or the workspace's .env", { vars: h.env.join(", ") }) };
+  if (h.login === "present") return { tone: "ok", text: t("its own login on this machine") };
+  if (h.login === "absent") return { tone: "bad", text: t("nothing: no key, no token, and its CLI is not logged in here") };
+  return { tone: "neutral", text: t("its own login on this machine, if there is one — a chat on it says who") };
 }
 
 /**
@@ -36,8 +48,8 @@ export function HarnessesAdmin() {
     <Page className="max-w-[860px] px-6 py-6">
       <PageHeader
         icon={<Icon name="key" className="text-[28px] text-fg-2" />}
-        title="Harnesses"
-        sub={data ? `${usable} of ${all.length} usable here · keys stay on this machine` : undefined}
+        title={t("Harnesses")}
+        sub={data ? t("{usable} of {total} usable here · keys stay on this machine", { usable, total: all.length }) : undefined}
       />
       {!data ? (
         <Panel>
@@ -61,33 +73,35 @@ function HarnessCard({ h, onChanged }: { h: Harness; onChanged: () => void }) {
       title={h.label}
       actions={
         <>
-          {h.adapter && <Tag title="its adapter comes with kraftwerk: chats and agents with protocol: acp">bundled {h.adapter.version}</Tag>}
-          {h.cli && <Tag title={h.cli.path}>{h.cli.command} on the PATH</Tag>}
-          {!h.available && <Tag tone="bad">not installed</Tag>}
+          {h.adapter && <Tag title={t("its adapter comes with kraftwerk: chats and agents with protocol: acp")}>{t("bundled {version}", { version: h.adapter.version })}</Tag>}
+          {h.cli && <Tag title={h.cli.path}>{t("{command} on the PATH", { command: h.cli.command })}</Tag>}
+          {!h.available && <Tag tone="bad">{t("not installed")}</Tag>}
         </>
       }
     >
       <div className="flex flex-col gap-3 px-[18px] py-3.5" data-harness={h.id}>
         {!h.available && (
           <Notice tone="bad">
-            Not usable on this machine: install its CLI (<code>{h.needs}</code>) and log in with it.
+            {tr("Not usable on this machine: install its CLI (<1>{needs}</1>) and log in with it.", { needs: h.needs ?? "" }, <code />)}
           </Notice>
         )}
         <div className="flex flex-col gap-1">
-          <span className="text-2xs tracking-[0.5px] text-fg-2 uppercase">signs in with</span>
+          <span className="text-2xs tracking-[0.5px] text-fg-2 uppercase">{t("signs in with")}</span>
           <span className="flex flex-wrap items-center gap-2 text-sm">
-            <Tag tone={s.tone}>{h.credential ? KIND[h.credential.kind] : h.env.length ? "environment" : h.login === "absent" ? "not signed in" : "CLI login"}</Tag>
+            <Tag tone={s.tone}>{h.credential ? KIND[h.credential.kind] : h.env.length ? t("environment") : h.login === "absent" ? t("not signed in") : t("CLI login")}</Tag>
             <span>{s.text}</span>
-            {h.credential && <span className="text-fg-2">· set {fmtAgo(new Date(h.credential.setAt).toISOString())}</span>}
+            {h.credential && <span className="text-fg-2">· {t("set {ago}", { ago: fmtAgo(new Date(h.credential.setAt).toISOString()) })}</span>}
           </span>
           {h.seen && (
             <span className="text-xs text-fg-2">
-              Last chat ({fmtAgo(new Date(h.seen.at).toISOString())}): {h.seen.kind === "none" ? "not signed in" : [h.seen.email ?? h.seen.label, h.seen.organization, h.seen.plan].filter(Boolean).join(" · ")}
+              {h.seen.kind === "none"
+                ? t("Last chat ({ago}): not signed in", { ago: fmtAgo(new Date(h.seen.at).toISOString()) })
+                : t("Last chat ({ago}): {who}", { ago: fmtAgo(new Date(h.seen.at).toISOString()), who: [h.seen.email ?? h.seen.label, h.seen.organization, h.seen.plan].filter(Boolean).join(" · ") })}
               {h.seen.detail ? ` — ${h.seen.detail}` : ""}
             </span>
           )}
         </div>
-        {h.accepts.length > 0 ? <CredentialForm h={h} onChanged={onChanged} /> : <Hint>It signs in with its own CLI only; there is nothing to store for it here.</Hint>}
+        {h.accepts.length > 0 ? <CredentialForm h={h} onChanged={onChanged} /> : <Hint>{t("It signs in with its own CLI only; there is nothing to store for it here.")}</Hint>}
       </div>
     </Panel>
   );
@@ -109,7 +123,7 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
       setValue("");
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : "could not save");
+      setError(err instanceof ApiRequestError ? err.message : t("could not save"));
     } finally {
       setBusy(false);
     }
@@ -125,7 +139,7 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
     >
       <div className="flex flex-wrap items-center gap-2">
         {h.accepts.length > 1 && (
-          <Select aria-label="what to store" value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="w-auto">
+          <Select aria-label={t("what to store")} value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="w-auto">
             {h.accepts.map((a) => (
               <option key={a.kind} value={a.kind}>{a.label}</option>
             ))}
@@ -135,29 +149,29 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
           type="password"
           autoComplete="off"
           spellCheck={false}
-          aria-label={`${spec.label} for ${h.label}`}
-          placeholder={h.credential ? "paste a new one" : `paste the ${spec.label}`}
+          aria-label={t("{what} for {harness}", { what: spec.label, harness: h.label })}
+          placeholder={h.credential ? t("paste a new one") : t("paste the {what}", { what: spec.label })}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           className="min-w-[220px] flex-1 font-mono"
         />
-        <Select aria-label="where it applies" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="w-auto">
-          <option value="workspace">this workspace</option>
-          <option value="machine">every workspace here</option>
+        <Select aria-label={t("where it applies")} value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="w-auto">
+          <option value="workspace">{t("this workspace")}</option>
+          <option value="machine">{t("every workspace here")}</option>
         </Select>
-        <Button variant="primary" type="submit" disabled={busy || !value.trim()}>{h.credential ? "replace" : "save"}</Button>
+        <Button variant="primary" type="submit" disabled={busy || !value.trim()}>{h.credential ? t("replace") : t("save")}</Button>
         {h.credential && (
           <Button
             type="button"
             disabled={busy}
             onClick={() => void run(() => api.call("harnesses.removeCredential", { id: h.id, query: { scope: h.credential!.scope } }))}
-            title={`forget the ${KIND[h.credential.kind]} stored for ${SCOPE[h.credential.scope]}`}
+            title={forgetTitle(h.credential.kind, h.credential.scope)}
           >
-            remove
+            {t("remove")}
           </Button>
         )}
       </div>
-      <Hint>{spec.hint} It is kept on this machine, outside the workspace's files, and used by the next chat or run.</Hint>
+      <Hint>{spec.hint} {t("It is kept on this machine, outside the workspace's files, and used by the next chat or run.")}</Hint>
       {error && <Notice tone="bad">{error}</Notice>}
     </form>
   );

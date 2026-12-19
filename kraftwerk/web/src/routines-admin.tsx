@@ -3,6 +3,7 @@ import { useApi } from "./api";
 import { fmtWhen, Link, navigate, useHashPath } from "./shared";
 import { NEW_ROUTINE, RoutinePreview, WORKSPACE_ROUTINES, routineWhen, routineWho, runHref, type ListedRoutine } from "./routines";
 import { Button, Modal, Tag, Tr, TitleCell, AdminList } from "./ui";
+import { t, tn } from "./i18n";
 
 const HERE = "/settings/routines";
 /** Where a routine opens: in a window over this list, so the overview stays. */
@@ -34,26 +35,26 @@ export function RoutinesAdmin() {
     <>
       <AdminList
         icon="schedule"
-        title="Routines"
-        sub={data ? `${all.length} routine${all.length === 1 ? "" : "s"} · ${firing} scheduled on this machine` : undefined}
-        filterLabel="filter routines"
+        title={t("Routines")}
+        sub={data ? `${tn(all.length, "{n} routine", "{n} routines")} · ${t("{n} scheduled on this machine", { n: firing })}` : undefined}
+        filterLabel={t("filter routines")}
         q={q}
         onQ={setQ}
-        action={<Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>new routine</Button>}
+        action={<Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>{t("new routine")}</Button>}
         loading={!data}
         total={all.length}
         shown={shown.length}
-        empty={<>No routines yet. Create the first one with "new routine".</>}
-        noMatch={<>No routine matches "{q}".</>}
+        empty={t("No routines yet. Create the first one with \"new routine\".")}
+        noMatch={t("No routine matches \"{q}\".", { q })}
         name="routines-admin"
-        columns={["routine", "who", "project", "schedule", "runs on", "last run"]}
+        columns={[t("routine"), t("who"), t("project"), t("schedule"), t("runs on"), t("last run")]}
       >
         {shown.map((r) => (
           <Row key={`${r.owner}:${r.id}`} r={r} projectTitle={r.project ? title(r.project) : undefined} />
         ))}
       </AdminList>
       {owner && id && (
-        <Modal label="routine" title={id === NEW_ROUTINE && owner === WORKSPACE_ROUTINES ? "New routine" : (all.find((r) => r.owner === owner && r.id === id)?.name ?? "Routine")} onClose={() => navigate(HERE)}>
+        <Modal label={t("routine")} title={id === NEW_ROUTINE && owner === WORKSPACE_ROUTINES ? t("New routine") : (all.find((r) => r.owner === owner && r.id === id)?.name ?? t("Routine"))} onClose={() => navigate(HERE)}>
           <div className="-m-3">
             <RoutinePreview
               owner={owner}
@@ -73,10 +74,10 @@ export function RoutinesAdmin() {
 function Row({ r, projectTitle }: { r: ListedRoutine; projectTitle?: string }) {
   return (
     <Tr dim={!r.enabled} data-routine={`${r.owner}:${r.id}`}>
-      <TitleCell href={openHref(r.owner, r.id)} title={r.name} tags={<>{!r.enabled && <Tag>paused</Tag>} {r.private && <Tag>private</Tag>}</>} sub={r.prompt} />
+      <TitleCell href={openHref(r.owner, r.id)} title={r.name} tags={<>{!r.enabled && <Tag>{t("paused")}</Tag>} {r.private && <Tag>{t("private")}</Tag>}</>} sub={r.prompt} />
       <td className="whitespace-nowrap">
         {routineWho(r)}
-        {r.owner !== WORKSPACE_ROUTINES && <div className="text-xs text-fg-2">the agent's own</div>}
+        {r.owner !== WORKSPACE_ROUTINES && <div className="text-xs text-fg-2">{t("the agent's own")}</div>}
       </td>
       <td className="whitespace-nowrap text-fg-2">
         {r.project ? <Link href={`/projects/${encodeURIComponent(r.project)}`}>{projectTitle}</Link> : "—"}
@@ -87,17 +88,17 @@ function Row({ r, projectTitle }: { r: ListedRoutine; projectTitle?: string }) {
       </td>
       <td className="whitespace-nowrap text-xs">
         {r.runner === "here" ? (
-          <Tag title={`runs_on: ${r.runsOn} — this machine fires it`}>here</Tag>
+          <Tag title={t("runs_on: {machine} — this machine fires it", { machine: r.runsOn ?? "" })}>{t("here")}</Tag>
         ) : r.runner === "unassigned" ? (
-          <Tag tone={r.enabled ? "ask" : "neutral"} title="no runs_on — it fires on no machine until one adopts it">no runner</Tag>
+          <Tag tone={r.enabled ? "ask" : "neutral"} title={t("no runs_on — it fires on no machine until one adopts it")}>{t("no runner")}</Tag>
         ) : (
-          <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? "a retired identity of this machine — it fires nowhere until reassigned" : "another machine fires it, not this one"}>{r.runsOn}</Tag>
+          <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? t("a retired identity of this machine — it fires nowhere until reassigned") : t("another machine fires it, not this one")}>{r.runsOn}</Tag>
         )}
       </td>
       <td className="whitespace-nowrap text-xs text-fg-2">
-        {r.lastChatId ? <Link href={runHref(r, r.lastChatId)}>{fmtWhen(r.lastRunAt)}</Link> : "never ran"}
-        {r.awaitingApproval && r.lastChatId && <div><Tag href={runHref(r, r.lastChatId)} tone="bad">needs approval</Tag></div>}
-        {r.lastError && <div title={r.lastError}><Tag tone="bad">error</Tag></div>}
+        {r.lastChatId ? <Link href={runHref(r, r.lastChatId)}>{fmtWhen(r.lastRunAt)}</Link> : t("never ran")}
+        {r.awaitingApproval && r.lastChatId && <div><Tag href={runHref(r, r.lastChatId)} tone="bad">{t("needs approval")}</Tag></div>}
+        {r.lastError && <div title={r.lastError}><Tag tone="bad">{t("error")}</Tag></div>}
       </td>
     </Tr>
   );

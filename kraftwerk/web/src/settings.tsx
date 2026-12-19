@@ -5,6 +5,7 @@ import { GitRemoteSummary } from "./git";
 import { api, useApi } from "./api";
 import { Icon } from "./shared";
 import { Button, EmptyState, FormStack, Hint, IconButton, Notice, PageHeader, Panel, Select, Tag, TextField, Switch } from "./ui";
+import { locale, t, tr } from "./i18n";
 
 /**
  * Workspace settings (#/settings): edits the UI-manageable subset of
@@ -132,11 +133,32 @@ function entityForms(d: SettingsData): EntityForms {
   };
   return { contacts: one("contacts"), places: one("places"), events: one("events") };
 }
-const ENTITY_COPY: Record<EntityKind, { icon: string; what: string; files: string }> = {
-  contacts: { icon: "person", what: "keep people and organisations as contacts, referenced as contact:<slug>", files: "one Markdown file per contact (frontmatter: role, org, email, phone, place, records; notes below)" },
-  places: { icon: "location_on", what: "keep addresses and points of interest as places, referenced as place:<slug>", files: "one Markdown file per place (frontmatter: address, lat, lng, url, records; notes below); a Google Maps link derives from coordinates or the address" },
-  events: { icon: "event", what: "keep dated one-off entries as events, referenced as event:<slug>", files: "one Markdown file per event, named by its date (frontmatter: start, end, place, contacts, project, records; notes below)" },
+const ENTITY_COPY: Record<EntityKind, { icon: string; title: string; what: string; files: string; open: string }> = {
+  contacts: {
+    icon: "person",
+    title: t("Contacts"),
+    what: t("keep people and organisations as contacts, referenced as contact:<slug>"),
+    files: t("One Markdown file per contact (frontmatter: role, org, email, phone, place, records; notes below). Agents use `kraftwerk contacts`."),
+    open: t("open contacts"),
+  },
+  places: {
+    icon: "location_on",
+    title: t("Places"),
+    what: t("keep addresses and points of interest as places, referenced as place:<slug>"),
+    files: t("One Markdown file per place (frontmatter: address, lat, lng, url, records; notes below); a Google Maps link derives from coordinates or the address. Agents use `kraftwerk places`."),
+    open: t("open places"),
+  },
+  events: {
+    icon: "event",
+    title: t("Events"),
+    what: t("keep dated one-off entries as events, referenced as event:<slug>"),
+    files: t("One Markdown file per event, named by its date (frontmatter: start, end, place, contacts, project, records; notes below). Agents use `kraftwerk events`."),
+    open: t("open events"),
+  },
 };
+
+/** The cloud's word for the machine's state, in words. */
+const CLOUD_WORD: Record<string, string> = { claimed: t("claimed"), unclaimed: t("unclaimed"), off: t("off"), connecting: t("connecting"), error: t("error") };
 
 interface CloudMeta {
   url: string;
@@ -180,16 +202,16 @@ export function CloudPanel() {
         .then((m) => alive && m.cloud && setCloud(m.cloud))
         .catch(() => {});
     void load();
-    const t = setInterval(load, 10_000);
+    const timer = setInterval(load, 10_000);
     return () => {
       alive = false;
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, []);
   useEffect(() => {
     if (!waiting) return;
     if (cloud?.account) return void setWaiting(false);
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       api
         .call("cloud.sync")
         .then((s) => {
@@ -200,7 +222,7 @@ export function CloudPanel() {
     }, 2_000);
     const stop = setTimeout(() => setWaiting(false), 600_000);
     return () => {
-      clearInterval(t);
+      clearInterval(timer);
       clearTimeout(stop);
     };
   }, [waiting, cloud?.account]);
@@ -211,13 +233,13 @@ export function CloudPanel() {
     <Panel
       title={
         <span className="inline-flex items-center gap-2">
-          this machine in the cloud <Tag tone={tone}>{word}</Tag>
+          {t("this machine in the cloud")} <Tag tone={tone}>{CLOUD_WORD[word] ?? word}</Tag>
         </span>
       }
       actions={
         cloud.url && (
           <Button external variant="secondary" size="sm" href={cloud.webUrl ?? cloud.url}>
-            <Icon name="cloud" className="ms-sm" /> open the cloud
+            <Icon name="cloud" className="ms-sm" /> {t("open the cloud")}
           </Button>
         )
       }
@@ -225,21 +247,45 @@ export function CloudPanel() {
       <FormStack>
         {cloud.state === "off" && (
           <Hint>
-            Off — {cloud.reason ?? "turned off for this machine"}. The daemon registers the machine with the kraftwerk cloud, so its owner sees its
-            workspaces running from anywhere; <code>kraftwerk cloud on</code> and <code>kraftwerk login</code> in a terminal turn it on and claim it.
+            {cloud.reason
+              ? tr(
+                  "Off — {reason}. The daemon registers the machine with the kraftwerk cloud, so its owner sees its workspaces running from anywhere; <1>kraftwerk cloud on</1> and <2>kraftwerk login</2> in a terminal turn it on and claim it.",
+                  { reason: cloud.reason },
+                  <code />,
+                  <code />
+                )
+              : tr(
+                  "Off — turned off for this machine. The daemon registers the machine with the kraftwerk cloud, so its owner sees its workspaces running from anywhere; <1>kraftwerk cloud on</1> and <2>kraftwerk login</2> in a terminal turn it on and claim it.",
+                  null,
+                  <code />,
+                  <code />
+                )}
           </Hint>
         )}
-        {cloud.state === "connecting" && <Hint>Registering with {cloud.url} …</Hint>}
+        {cloud.state === "connecting" && <Hint>{t("Registering with {url} …", { url: cloud.url })}</Hint>}
         {cloud.state === "error" && (
           <Hint>
-            Could not reach {cloud.url}: {cloud.error}. Retrying every {cloud.interval ?? 60}s — the UI works as before meanwhile.
+            {t("Could not reach {url}: {error}. Retrying every {n}s — the UI works as before meanwhile.", { url: cloud.url, error: cloud.error ?? "", n: cloud.interval ?? 60 })}
           </Hint>
         )}
         {cloud.state === "connected" && cloud.account && (
           <>
             <Hint>
-              This machine{cloud.machine ? <> (<code>{cloud.machine}</code>)</> : null} is registered at <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer">{cloud.webUrl ?? cloud.url}</a> under <strong>{cloud.account}</strong>.
-              Last heartbeat {cloud.lastSeen ? new Date(cloud.lastSeen).toLocaleTimeString() : "pending"}.
+              {cloud.machine
+                ? tr(
+                    "This machine (<1>{machine}</1>) is registered at <2>{url}</2> under <3>{account}</3>.",
+                    { machine: cloud.machine, url: cloud.webUrl ?? cloud.url, account: cloud.account },
+                    <code />,
+                    <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer" />,
+                    <strong />
+                  )
+                : tr(
+                    "This machine is registered at <1>{url}</1> under <2>{account}</2>.",
+                    { url: cloud.webUrl ?? cloud.url, account: cloud.account },
+                    <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer" />,
+                    <strong />
+                  )}{" "}
+              {cloud.lastSeen ? t("Last heartbeat {time}.", { time: new Date(cloud.lastSeen).toLocaleTimeString(locale) }) : t("Last heartbeat pending.")}
             </Hint>
             <div>
               <Button
@@ -247,14 +293,14 @@ export function CloudPanel() {
                 variant="secondary"
                 icon="logout"
                 onClick={() => {
-                  if (!confirm(`Sign this machine out of ${cloud.account}? It stays registered, unclaimed, and sends no folder paths until claimed again.`)) return;
+                  if (!confirm(t("Sign this machine out of {account}? It stays registered, unclaimed, and sends no folder paths until claimed again.", { account: cloud.account ?? "" }))) return;
                   void api
                     .call("cloud.unlink")
                     .then((s) => setCloud((c) => (c ? { ...c, ...s, account: null } : c)))
                     .catch(() => {});
                 }}
               >
-                sign out
+                {t("sign out")}
               </Button>
             </div>
           </>
@@ -262,8 +308,12 @@ export function CloudPanel() {
         {cloud.state === "connected" && !cloud.account && (
           <>
             <Hint>
-              This machine is registered at <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer">{cloud.webUrl ?? cloud.url}</a>, not yet under an account (no folder
-              paths are sent until it is). Sign in there and enter this code — or open the link, or run <code>kraftwerk login</code>:
+              {tr(
+                "This machine is registered at <1>{url}</1>, not yet under an account (no folder paths are sent until it is). Sign in there and enter this code — or open the link, or run <2>kraftwerk login</2>:",
+                { url: cloud.webUrl ?? cloud.url },
+                <a href={cloud.webUrl ?? cloud.url} target="_blank" rel="noreferrer" />,
+                <code />
+              )}
             </Hint>
             <div className="flex flex-wrap items-center gap-2.5">
               <code className="rounded-control border border-line bg-surface-2 px-3 py-1.5 font-mono text-lg tracking-[0.12em] text-fg">{cloud.claimCode ?? "…"}</code>
@@ -277,25 +327,28 @@ export function CloudPanel() {
                     setTimeout(() => setCopied(false), 1500);
                   }}
                 >
-                  {copied ? "copied" : "copy"}
+                  {copied ? t("copied") : t("copy")}
                 </Button>
               )}
               {cloud.claimUrl && (
                 <Button external variant="primary" size="sm" href={cloud.claimUrl} onClick={() => setWaiting(true)}>
-                  <Icon name="link" className="ms-sm" /> sign in &amp; claim
+                  <Icon name="link" className="ms-sm" /> {t("sign in & claim")}
                 </Button>
               )}
-              {waiting && <span className="text-fg-dim text-sm">waiting for the claim …</span>}
+              {waiting && <span className="text-fg-dim text-sm">{t("waiting for the claim …")}</span>}
             </div>
             <Hint>
-              A claim made there reaches this machine with the next heartbeat (every {cloud.interval ?? 60}s). To keep this workspace out of the
-              cloud, set <code>cloud.enabled: false</code> in kraftwerk.yml.
+              {tr(
+                "A claim made there reaches this machine with the next heartbeat (every {n}s). To keep this workspace out of the cloud, set <1>cloud.enabled: false</1> in kraftwerk.yml.",
+                { n: cloud.interval ?? 60 },
+                <code />
+              )}
             </Hint>
           </>
         )}
         {cloud.state !== "off" && cloud.included === false && (
           <Hint>
-            This workspace is left out of the machine's record: <code>cloud.enabled: false</code> in kraftwerk.yml.
+            {tr("This workspace is left out of the machine's record: <1>cloud.enabled: false</1> in kraftwerk.yml.", null, <code />)}
           </Hint>
         )}
       </FormStack>
@@ -351,7 +404,7 @@ export function SettingsScreen() {
         setWhiteboards(whiteboardsForm(d));
         setEntities(entityForms(d));
       })
-      .catch(() => setError("could not load settings"));
+      .catch(() => setError(t("could not load settings")));
   }, []);
   useEffect(() => load(), [load]);
 
@@ -381,7 +434,7 @@ export function SettingsScreen() {
           ...entities,
         },
       });
-      if (!r.ok) throw new Error(r.error || "save failed");
+      if (!r.ok) throw new Error(r.error || t("save failed"));
       const d = r.data;
       setData(d);
       setSwitcher(d.config.switcher ?? []);
@@ -440,31 +493,32 @@ export function SettingsScreen() {
     touch();
   };
 
-  if (!data) return <EmptyState>{error || "loading…"}</EmptyState>;
+  if (!data) return <EmptyState>{error || t("loading…")}</EmptyState>;
 
   const paths: [string, string | undefined, string][] = [
-    ["identity", identity?.identity ?? "…", "this machine — the runner routines name in runs_on (kraftwerk whoami to rename)"],
-    ["port", String(data.resolved.port), "kraftwerk ui listens here (CLI --port wins)"],
-    ["workflows", data.resolved.workflowsRoot ?? "— none found", "workflow definitions"],
-    ["output", data.resolved.outputDir, "run artifacts"],
-    ["knowledge", data.config.knowledge ?? "knowledge", "OKF knowledge bundles"],
-    ["agents", data.config.agents ?? "agents", "agent definitions"],
-    ["skills", data.config.skills ?? "skills", "workspace skills"],
+    ["identity", identity?.identity ?? "…", t("this machine — the runner routines name in runs_on (kraftwerk whoami to rename)")],
+    ["port", String(data.resolved.port), t("kraftwerk ui listens here (CLI --port wins)")],
+    ["workflows", data.resolved.workflowsRoot ?? t("— none found"), t("workflow definitions")],
+    ["output", data.resolved.outputDir, t("run artifacts")],
+    ["knowledge", data.config.knowledge ?? "knowledge", t("OKF knowledge bundles")],
+    ["agents", data.config.agents ?? "agents", t("agent definitions")],
+    ["skills", data.config.skills ?? "skills", t("workspace skills")],
   ];
 
-  const features: Array<{ key: string; icon: string; title: string; what: string; files: string; href: string; form: ReposForm; set: (patch: Partial<ReposForm>) => void; placeholder: string }> = [
-    { key: "repos", icon: "source", title: "Repositories", what: "keep git repositories the agents work on under one folder", files: "Saving creates the folder and adds it to .gitignore; every agent gets the list of clones as context and can add more with `kraftwerk repos add`.", href: "/repos", form: repos, set: setReposField, placeholder: "repos" },
-    { key: "vibeables", icon: "web", title: "Apps", what: "build small apps live in a chat, with a preview pane next to the thread", files: "One folder per app, versioned with the workspace. Every chat gets a vibeable button; the agent then works inside the app folder.", href: "/vibeables", form: vibeables, set: setVibeablesField, placeholder: "kraftwerk-data/vibeables" },
-    { key: "projects", icon: "folder_special", title: "Projects", what: "gather a goal, its brief and its links in one folder, and chat inside it", files: "One folder per project (project.yml, brief.md, state.md, log.md), versioned with the workspace. A chat opened in a project starts with all of it as context.", href: "/projects", form: projects, set: setProjectsField, placeholder: "kraftwerk-data/projects" },
-    { key: "boards", icon: "view_kanban", title: "Boards", what: "keep the work as boards of tasks; an assigned agent wakes up", files: "One folder per workspace board; a project's boards live in projects/<slug>/boards/. Each task is a folder with task.md, log.md and its files. Agents use `kraftwerk tasks`.", href: "/boards", form: boards, set: setBoardsField, placeholder: "kraftwerk-data/boards" },
-    { key: "presentations", icon: "slideshow", title: "Presentations", what: "make slide decks from markdown, presented and exported as PowerPoint or PDF", files: "One folder per deck (deck.md and its pictures), templates under templates/<slug>/template.yml; a project's decks live in projects/<slug>/presentations/. Agents use `kraftwerk presentations`.", href: "/presentations", form: decks, set: setDecksField, placeholder: "kraftwerk-data/presentations" },
-    { key: "whiteboards", icon: "draw", title: "Whiteboards", what: "think on a free canvas of sticky notes, shapes and arrows, together with the agents", files: "One folder per whiteboard (whiteboard.json); a project's whiteboards live in projects/<slug>/whiteboards/. Agents write the file and use `kraftwerk whiteboards`.", href: "/whiteboards", form: whiteboards, set: setWhiteboardsField, placeholder: "kraftwerk-data/whiteboards" },
+  const features: Array<{ key: string; icon: string; title: string; what: string; files: string; open: string; href: string; form: ReposForm; set: (patch: Partial<ReposForm>) => void; placeholder: string }> = [
+    { key: "repos", icon: "source", title: t("Repositories"), what: t("keep git repositories the agents work on under one folder"), files: t("Saving creates the folder and adds it to .gitignore; every agent gets the list of clones as context and can add more with `kraftwerk repos add`."), open: t("open repositories"), href: "/repos", form: repos, set: setReposField, placeholder: "repos" },
+    { key: "vibeables", icon: "web", title: t("Apps"), what: t("build small apps live in a chat, with a preview pane next to the thread"), files: t("One folder per app, versioned with the workspace. Every chat gets a vibeable button; the agent then works inside the app folder."), open: t("open apps"), href: "/vibeables", form: vibeables, set: setVibeablesField, placeholder: "kraftwerk-data/vibeables" },
+    { key: "projects", icon: "folder_special", title: t("Projects"), what: t("gather a goal, its brief and its links in one folder, and chat inside it"), files: t("One folder per project (project.yml, brief.md, state.md, log.md), versioned with the workspace. A chat opened in a project starts with all of it as context."), open: t("open projects"), href: "/projects", form: projects, set: setProjectsField, placeholder: "kraftwerk-data/projects" },
+    { key: "boards", icon: "view_kanban", title: t("Boards"), what: t("keep the work as boards of tasks; an assigned agent wakes up"), files: t("One folder per workspace board; a project's boards live in projects/<slug>/boards/. Each task is a folder with task.md, log.md and its files. Agents use `kraftwerk tasks`."), open: t("open boards"), href: "/boards", form: boards, set: setBoardsField, placeholder: "kraftwerk-data/boards" },
+    { key: "presentations", icon: "slideshow", title: t("Presentations"), what: t("make slide decks from markdown, presented and exported as PowerPoint or PDF"), files: t("One folder per deck (deck.md and its pictures), templates under templates/<slug>/template.yml; a project's decks live in projects/<slug>/presentations/. Agents use `kraftwerk presentations`."), open: t("open presentations"), href: "/presentations", form: decks, set: setDecksField, placeholder: "kraftwerk-data/presentations" },
+    { key: "whiteboards", icon: "draw", title: t("Whiteboards"), what: t("think on a free canvas of sticky notes, shapes and arrows, together with the agents"), files: t("One folder per whiteboard (whiteboard.json); a project's whiteboards live in projects/<slug>/whiteboards/. Agents write the file and use `kraftwerk whiteboards`."), open: t("open whiteboards"), href: "/whiteboards", form: whiteboards, set: setWhiteboardsField, placeholder: "kraftwerk-data/whiteboards" },
     ...ENTITY_KINDS.map((kind) => ({
       key: kind,
       icon: ENTITY_COPY[kind].icon,
-      title: kind[0].toUpperCase() + kind.slice(1),
+      title: ENTITY_COPY[kind].title,
       what: ENTITY_COPY[kind].what,
-      files: `${ENTITY_COPY[kind].files[0].toUpperCase()}${ENTITY_COPY[kind].files.slice(1)}. Agents use \`kraftwerk ${kind}\`.`,
+      files: ENTITY_COPY[kind].files,
+      open: ENTITY_COPY[kind].open,
       href: `/${kind}`,
       form: entities[kind],
       set: (patch: Partial<ReposForm>) => setEntityField(kind, patch),
@@ -476,12 +530,12 @@ export function SettingsScreen() {
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3">
       <PageHeader
         icon={<Icon name="settings" className="text-[24px] text-fg-2" />}
-        title="Settings"
+        title={t("Settings")}
         sub={
           running && (
-            <span className="settings-version font-mono text-xs" title="the kraftwerk version serving this workspace">
+            <span className="settings-version font-mono text-xs" title={t("the kraftwerk version serving this workspace")}>
               kraftwerk {running.version}
-              {running.diskVersion && running.diskVersion !== running.version ? ` · ${running.diskVersion} installed, runs after a restart` : ""}
+              {running.diskVersion && running.diskVersion !== running.version ? ` · ${t("{version} installed, runs after a restart", { version: running.diskVersion })}` : ""}
             </span>
           )
         }
@@ -490,20 +544,20 @@ export function SettingsScreen() {
             {error && <Notice tone="bad">{error}</Notice>}
             {saved && !dirty && (
               <span className="inline-flex items-center gap-1 text-sm text-ok">
-                <Icon name="check" className="ms-sm" /> saved
+                <Icon name="check" className="ms-sm" /> {t("saved")}
               </span>
             )}
             <Button variant="primary" size="sm" busy={saving} disabled={!dirty} onClick={() => void save()}>
-              {saving ? "saving…" : "save changes"}
+              {saving ? t("saving…") : t("save changes")}
             </Button>
           </>
         }
       />
 
-      <Panel title="workspace">
-        <SettingRow title="Name" sub="In the header, the browser tab and the workspace switcher.">
+      <Panel title={t("workspace")}>
+        <SettingRow title={t("Name")} sub={t("In the header, the browser tab and the workspace switcher.")}>
           <TextField
-            aria-label="icon"
+            aria-label={t("icon")}
             className="h-8 w-12 flex-none px-0 text-center"
             value={icon}
             placeholder="🤖"
@@ -513,20 +567,20 @@ export function SettingsScreen() {
             }}
           />
           <TextField
-            aria-label="name"
+            aria-label={t("name")}
             className="h-8 text-sm"
             value={name}
-            placeholder="my workspace"
+            placeholder={t("my workspace")}
             onChange={(e) => {
               setName(e.target.value);
               touch();
             }}
           />
         </SettingRow>
-        <SettingRow title="Color" sub="Accent in the workspace switcher; empty derives one from the folder.">
+        <SettingRow title={t("Color")} sub={t("Accent in the workspace switcher; empty derives one from the folder.")}>
           <input
             type="color"
-            aria-label="pick a color"
+            aria-label={t("pick a color")}
             className="h-8 w-9 flex-none cursor-pointer rounded-control border border-line bg-surface p-0.5"
             value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#888888"}
             onChange={(e) => {
@@ -535,17 +589,17 @@ export function SettingsScreen() {
             }}
           />
           <TextField
-            aria-label="color"
+            aria-label={t("color")}
             className="h-8 w-28 font-mono text-xs"
             value={color}
-            placeholder="auto"
+            placeholder={t("auto")}
             onChange={(e) => {
               setColor(e.target.value);
               touch();
             }}
           />
         </SettingRow>
-        <SettingRow title="Switcher entries" sub="Workspaces running on this machine appear by themselves; add remote instances or extra links.">
+        <SettingRow title={t("Switcher entries")} sub={t("Workspaces running on this machine appear by themselves; add remote instances or extra links.")}>
           <Button
             size="sm"
             icon="add"
@@ -554,17 +608,17 @@ export function SettingsScreen() {
               touch();
             }}
           >
-            add entry
+            {t("add entry")}
           </Button>
         </SettingRow>
         {switcher.map((row, i) => (
           <div key={i} className="flex items-center gap-2 border-t border-line/55 px-[18px] py-2">
-            <TextField aria-label="entry icon" className="h-8 w-12 flex-none px-0 text-center" value={row.icon ?? ""} placeholder="•" onChange={(e) => setRow(i, { icon: e.target.value })} />
-            <TextField aria-label="entry name" className="h-8 text-sm" value={row.name} placeholder="other workspace" onChange={(e) => setRow(i, { name: e.target.value })} />
-            <TextField aria-label="entry url" className="h-8 font-mono text-xs" value={row.url} placeholder="http://localhost:1982" onChange={(e) => setRow(i, { url: e.target.value })} />
+            <TextField aria-label={t("entry icon")} className="h-8 w-12 flex-none px-0 text-center" value={row.icon ?? ""} placeholder="•" onChange={(e) => setRow(i, { icon: e.target.value })} />
+            <TextField aria-label={t("entry name")} className="h-8 text-sm" value={row.name} placeholder={t("other workspace")} onChange={(e) => setRow(i, { name: e.target.value })} />
+            <TextField aria-label={t("entry url")} className="h-8 font-mono text-xs" value={row.url} placeholder="http://localhost:1982" onChange={(e) => setRow(i, { url: e.target.value })} />
             <IconButton
               icon="close"
-              label="remove entry"
+              label={t("remove entry")}
               onClick={() => {
                 setSwitcher((rows) => rows.filter((_, j) => j !== i));
                 touch();
@@ -574,46 +628,46 @@ export function SettingsScreen() {
         ))}
       </Panel>
 
-      <Panel title="git sync" actions={<Button size="sm" icon="account_tree" href="/git">open git</Button>}>
-        <ToggleRow id="set-git" icon="sync" title="Sync with a git remote" what="sync workflows, knowledge, agents and skills with a git remote" checked={git.enabled} onChange={(on) => setGitField({ enabled: on })} />
+      <Panel title={t("git sync")} actions={<Button size="sm" icon="account_tree" href="/git">{t("open git")}</Button>}>
+        <ToggleRow id="set-git" icon="sync" title={t("Sync with a git remote")} what={t("sync workflows, knowledge, agents and skills with a git remote")} checked={git.enabled} onChange={(on) => setGitField({ enabled: on })} />
         <GitRemoteSummary onSetup={load} />
         {git.enabled && (
           <>
-            <SettingRow title="Remote" sub="The remote to fetch from and push to.">
-              <TextField aria-label="remote" className="h-8 w-56 font-mono text-xs" value={git.remote} placeholder="origin" onChange={(e) => setGitField({ remote: e.target.value })} />
+            <SettingRow title={t("Remote")} sub={t("The remote to fetch from and push to.")}>
+              <TextField aria-label={t("remote")} className="h-8 w-56 font-mono text-xs" value={git.remote} placeholder="origin" onChange={(e) => setGitField({ remote: e.target.value })} />
             </SettingRow>
-            <SettingRow title="Branch" sub="Empty follows the checked-out branch.">
-              <TextField aria-label="branch" className="h-8 w-56 font-mono text-xs" value={git.branch} placeholder="checked-out branch" onChange={(e) => setGitField({ branch: e.target.value })} />
+            <SettingRow title={t("Branch")} sub={t("Empty follows the checked-out branch.")}>
+              <TextField aria-label={t("branch")} className="h-8 w-56 font-mono text-xs" value={git.branch} placeholder={t("checked-out branch")} onChange={(e) => setGitField({ branch: e.target.value })} />
             </SettingRow>
-            <SettingRow title="Interval" sub="Seconds between background fetches; 0 turns the timer off.">
-              <TextField aria-label="interval (s)" className="h-8 w-24 text-sm tabular-nums" type="number" min={0} step={1} value={git.interval} placeholder="300" onChange={(e) => setGitField({ interval: e.target.value })} />
+            <SettingRow title={t("Interval")} sub={t("Seconds between background fetches; 0 turns the timer off.")}>
+              <TextField aria-label={t("interval (s)")} className="h-8 w-24 text-sm tabular-nums" type="number" min={0} step={1} value={git.interval} placeholder="300" onChange={(e) => setGitField({ interval: e.target.value })} />
             </SettingRow>
-            <SettingRow title="Autosync" sub="Pull fast-forwards when behind and clean; push also pushes commits. Sync commits what changed as well, and where both sides changed a file the remote's version wins and this machine's is kept beside it (name.konflikt-<handle>.ext).">
-              <Select aria-label="autosync" className="h-8 w-64 text-sm" value={git.autosync} onChange={(e) => setGitField({ autosync: e.target.value as "off" | "pull" | "push" | "sync" })}>
-                <option value="pull">fetch and pull</option>
-                <option value="push">fetch, pull and push</option>
-                <option value="sync">sync: commit, pull and push</option>
-                <option value="off">fetch only</option>
+            <SettingRow title={t("Autosync")} sub={t("Pull fast-forwards when behind and clean; push also pushes commits. Sync commits what changed as well, and where both sides changed a file the remote's version wins and this machine's is kept beside it (name.konflikt-<handle>.ext).")}>
+              <Select aria-label={t("autosync")} className="h-8 w-64 text-sm" value={git.autosync} onChange={(e) => setGitField({ autosync: e.target.value as "off" | "pull" | "push" | "sync" })}>
+                <option value="pull">{t("fetch and pull")}</option>
+                <option value="push">{t("fetch, pull and push")}</option>
+                <option value="sync">{t("sync: commit, pull and push")}</option>
+                <option value="off">{t("fetch only")}</option>
               </Select>
             </SettingRow>
           </>
         )}
       </Panel>
 
-      <Panel title="features">
+      <Panel title={t("features")}>
         {features.map((f) => (
           <ToggleRow key={f.key} id={`set-${f.key}`} icon={f.icon} title={f.title} what={f.what} checked={f.form.enabled} onChange={(on) => f.set({ enabled: on })}>
             {f.form.enabled && (
               <div className="flex items-center gap-2">
                 <TextField
-                  aria-label={`${f.key === "vibeables" ? "vibeables" : f.key} root`}
-                  title={`Folder, relative to the workspace root. ${f.files}`}
+                  aria-label={t("{key} root", { key: f.key })}
+                  title={t("Folder, relative to the workspace root. {files}", { files: f.files })}
                   className="h-7 w-[230px] font-mono text-xs max-[700px]:w-full"
                   value={f.form.root}
                   placeholder={f.placeholder}
                   onChange={(e) => f.set({ root: e.target.value })}
                 />
-                <IconButton icon="arrow_forward" label={`open ${f.title.toLowerCase()}`} href={f.href} />
+                <IconButton icon="arrow_forward" label={f.open} href={f.href} />
               </div>
             )}
           </ToggleRow>
@@ -624,10 +678,10 @@ export function SettingsScreen() {
       <DevicesPanel />
 
       <Panel
-        title="paths & port"
+        title={t("paths & port")}
         actions={
           <code className="max-w-[60%] truncate text-2xs text-fg-2" title={data.configPath}>
-            {data.exists ? data.configPath : `${data.configPath} (not created yet)`}
+            {data.exists ? data.configPath : t("{path} (not created yet)", { path: data.configPath })}
           </code>
         }
       >
@@ -641,7 +695,7 @@ export function SettingsScreen() {
           ))}
         </div>
         <Hint className="border-t border-line/55 px-[18px] py-2.5">
-          Read-only here — edit <code>kraftwerk.yml</code> directly to change these.
+          {tr("Read-only here — edit <1>kraftwerk.yml</1> directly to change these.", null, <code />)}
         </Hint>
       </Panel>
     </div>

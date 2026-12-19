@@ -4,6 +4,7 @@ import { Icon, navigate, useFeatures } from "./shared";
 import { cn, Notice } from "./ui";
 import type { Agent, Attachment, ChatAgentId, SkillInfo } from "./types";
 import { useFieldDictation } from "./chat/dictation-ui";
+import { t } from "./i18n";
 
 /**
  * The chat window every "do something" starts from: what it is about as a
@@ -176,7 +177,7 @@ export function ChatCard({
               autoFocus={autoFocus}
               aria-label={inputLabel}
               placeholder={placeholder}
-              title={[skills && "/ for skills", onWho && "@ picks an agent", attach && "drop or paste files", "Enter sends · Shift+Enter for a newline"].filter(Boolean).join(" · ")}
+              title={[skills && t("/ for skills"), onWho && t("@ picks an agent"), attach && t("drop or paste files"), t("Enter sends · Shift+Enter for a newline")].filter(Boolean).join(" · ")}
               className={cn(FIELD, minRows === 1 ? "min-h-[28px]" : "min-h-[48px]", dictation.active && "hidden")}
               onChange={(e) => {
                 onChange(e.target.value);
@@ -219,7 +220,7 @@ export function ChatCard({
                 <button
                   type="button"
                   className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-inherit hover:text-fg"
-                  aria-label={`remove ${f.file.name}`}
+                  aria-label={t("remove {name}", { name: f.file.name })}
                   onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
                 >
                   <Icon name="close" className="ms-sm" />
@@ -240,8 +241,8 @@ export function ChatCard({
             <>
               <button
                 type="button"
-                aria-label="attach files"
-                title="attach files (or drop / paste them)"
+                aria-label={t("attach files")}
+                title={t("attach files (or drop / paste them)")}
                 className="inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg"
                 onClick={() => fileRef.current?.click()}
               >
@@ -259,7 +260,7 @@ export function ChatCard({
               />
             </>
           )}
-          <button type="button" aria-label={sendLabel} title={`${sendLabel}${hint ? ` — ${hint}` : ""} (Enter)`} className={CARD_SEND} disabled={busy || disabled} onClick={() => void send()}>
+          <button type="button" aria-label={sendLabel} title={hint ? t("{label} — {hint} (Enter)", { label: sendLabel, hint }) : t("{label} (Enter)", { label: sendLabel })} className={CARD_SEND} disabled={busy || disabled} onClick={() => void send()}>
             <Icon name={busy ? "progress_activity" : sendIcon} className="ms-sm" />
           </button>
         </div>
@@ -365,7 +366,7 @@ export async function sendFirst(id: string, message?: string, files: File[] = []
     const r = await api
       .request("chats.attach", { id, headers: { "content-type": f.type || "application/octet-stream", "x-file-name": enc(f.name || "pasted.png") }, body: f })
       .catch(() => null);
-    if (!r?.ok || typeof r.data !== "object" || !r.data) return `${f.name}: upload failed`;
+    if (!r?.ok || typeof r.data !== "object" || !r.data) return t("{name}: upload failed", { name: f.name });
     attachments.push(r.data as Attachment);
   }
   const text = message?.trim() ?? "";

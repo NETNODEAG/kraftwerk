@@ -4,6 +4,7 @@ import { ChatCard, sendFirst, useOpen, useProjectChoices } from "./chat-card";
 import { PROJECT_ASSISTANT } from "./shared";
 import { ProjectPicker, useOwner, useStartSettings, WhoPicker, type Owner } from "./start-settings";
 import type { ChatAgentId } from "./types";
+import { t } from "./i18n";
 
 /**
  * A place's composer — at the head of its info while nothing is open in it
@@ -68,7 +69,7 @@ export function SessionHome({
   const choices = useProjectChoices();
   const inProject = pickProject ? choices.find((p) => p.slug === project) : undefined;
   const assistant = inProject && pickProject === "assistant";
-  if (assistant) byDefault = { ...PROJECT_ASSISTANT, sub: `the assistant of ${inProject.title}`, hint: `in ${inProject.title}` };
+  if (assistant) byDefault = { ...PROJECT_ASSISTANT, sub: t("the assistant of {project}", { project: inProject.title }), hint: t("in {project}", { project: inProject.title }) };
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -106,14 +107,14 @@ export function SessionHome({
     // session-home: where it sits — the middle of the chat column, the head of a place's info — is the shell's (shell.css).
     <div className="session-home flex animate-rise flex-col gap-7">
       <ChatCard
-        label="start a session"
+        label={t("start a session")}
         value={text}
         onChange={setText}
         inputRef={input}
-        inputLabel="new session"
+        inputLabel={t("new session")}
         placeholder={placeholder}
         onSend={start}
-        sendLabel="start session"
+        sendLabel={t("start session")}
         busy={busy}
         error={error}
         skills
@@ -123,7 +124,7 @@ export function SessionHome({
         hint={picked ? agentHint : byDefault.hint}
         controls={
           <>
-            <WhoPicker label="session with" value={who} onChange={setWho} agents={all} byDefault={byDefault} firstGroup={firstGroup} />
+            <WhoPicker label={t("session with")} value={who} onChange={setWho} agents={all} byDefault={byDefault} firstGroup={firstGroup} />
             {pickProject && <ProjectPicker value={project} onChange={setProject} projects={choices} />}
           </>
         }

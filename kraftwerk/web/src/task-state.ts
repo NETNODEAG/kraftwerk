@@ -5,6 +5,8 @@
  * the task view (boards.tsx) only lays it out; test/unit/task-state.test.ts.
  */
 
+import { t, tn } from "./i18n";
+
 export interface LogLine {
   day: string;
   time: string;
@@ -139,14 +141,13 @@ export function stagesOf<C extends ColumnLike>(columns: C[], status: string, eve
 
 /** How long, in words a person says: "less than an hour", "5 hours", "3 days", "2 weeks", "4 months". */
 export function span(ms: number): string {
-  const n = (v: number, unit: string) => `${v} ${unit}${v === 1 ? "" : "s"}`;
   const h = Math.floor(ms / 3600e3);
-  if (h < 1) return "less than an hour";
-  if (h < 24) return n(h, "hour");
+  if (h < 1) return t("less than an hour");
+  if (h < 24) return tn(h, "{n} hour", "{n} hours");
   const d = Math.floor(h / 24);
-  if (d < 14) return n(d, "day");
-  if (d < 60) return n(Math.floor(d / 7), "week");
-  return n(Math.floor(d / 30), "month");
+  if (d < 14) return tn(d, "{n} day", "{n} days");
+  if (d < 60) return tn(Math.floor(d / 7), "{n} week", "{n} weeks");
+  return tn(Math.floor(d / 30), "{n} month", "{n} months");
 }
 
 /* ---------- what happens next ---------- */
@@ -164,7 +165,7 @@ export interface Standing {
  * Whose move it is, in the order a person asks: is somebody on it right now;
  * does it wait for me; is it finished; has anybody got it; has it stalled.
  */
-export function standingOf(t: {
+export function standingOf(s: {
   column?: ColumnLike;
   /** The assignee as a name, and whether that is the reader or an agent. */
   assignee?: { name: string; me?: boolean; agent?: boolean };
@@ -175,13 +176,14 @@ export function standingOf(t: {
   lastAt?: number;
   now: number;
 }): Standing {
-  const quiet = t.lastAt !== undefined && !Number.isNaN(t.lastAt) ? span(Math.max(0, t.now - t.lastAt)) : "";
-  if (t.working) return { tone: "live", text: `${t.working} is working on it right now.`, act: "watch" };
-  if (t.column?.done) return { tone: "ok", text: "Finished. Nothing left to do.", act: "none" };
-  if (t.column?.review) return { tone: "ask", text: "It waits for your review: approve it, or say what to change.", act: "review" };
-  if (!t.assignee) return { tone: "neutral", text: "Nobody has it yet. Hand it to an agent, or take it yourself.", act: "start" };
-  if (t.assignee.me) return { tone: "neutral", text: "It is yours.", act: "start" };
-  if (!t.assignee.agent) return { tone: "neutral", text: `${t.assignee.name} has it.`, act: "none" };
-  if (t.stale) return { tone: "ask", text: `Stalled: ${t.assignee.name} has it${quiet ? `, but nothing was logged for ${quiet}` : " and logged nothing lately"}.`, act: "continue" };
-  return { tone: "neutral", text: `${t.assignee.name} has it and is not working on it right now${quiet ? ` (last entry ${quiet} ago)` : ""}.`, act: "continue" };
+  const quiet = s.lastAt !== undefined && !Number.isNaN(s.lastAt) ? span(Math.max(0, s.now - s.lastAt)) : "";
+  if (s.working) return { tone: "live", text: t("{name} is working on it right now.", { name: s.working }), act: "watch" };
+  if (s.column?.done) return { tone: "ok", text: t("Finished. Nothing left to do."), act: "none" };
+  if (s.column?.review) return { tone: "ask", text: t("It waits for your review: approve it, or say what to change."), act: "review" };
+  if (!s.assignee) return { tone: "neutral", text: t("Nobody has it yet. Hand it to an agent, or take it yourself."), act: "start" };
+  if (s.assignee.me) return { tone: "neutral", text: t("It is yours."), act: "start" };
+  const name = s.assignee.name;
+  if (!s.assignee.agent) return { tone: "neutral", text: t("{name} has it.", { name }), act: "none" };
+  if (s.stale) return { tone: "ask", text: quiet ? t("Stalled: {name} has it, but nothing was logged for {span}.", { name, span: quiet }) : t("Stalled: {name} has it and logged nothing lately.", { name }), act: "continue" };
+  return { tone: "neutral", text: quiet ? t("{name} has it and is not working on it right now (last entry {span} ago).", { name, span: quiet }) : t("{name} has it and is not working on it right now.", { name }), act: "continue" };
 }

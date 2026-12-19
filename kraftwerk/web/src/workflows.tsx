@@ -3,6 +3,7 @@ import { FocusPage } from "./focus-page";
 import { navigate } from "./shared";
 import { WorkflowView, type WorkflowTab } from "./workflow-view";
 import { Loading } from "./ui";
+import { t } from "./i18n";
 
 /**
  * A workflow's page (#/workflows/<slug>) is its focus mode: its own view
@@ -19,9 +20,9 @@ export function WorkflowsScreen({ slug, tab }: { slug?: string; tab: WorkflowTab
     <FocusPage
       key={slug}
       thing={`workflows:${slug}`}
-      label={`Workflow ${slug}`}
+      label={t("Workflow {slug}", { slug })}
       about={`This chat is about the workflow "${slug}" (workflow:${slug}).`}
-      empty="Say what to change in this workflow or ask how it works: “add a review step”, “why did the last run fail?”."
+      empty={t("Say what to change in this workflow or ask how it works: “add a review step”, “why did the last run fail?”.")}
     >
       <WorkflowView key={slug} slug={slug} tab={tab} />
     </FocusPage>

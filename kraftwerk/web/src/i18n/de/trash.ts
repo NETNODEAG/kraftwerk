@@ -1,0 +1,33 @@
+/** Deutsch: src/trash.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "agents": "Agenten",
+  "agent skills": "Agent-Skills",
+  "projects": "Projekte",
+  "boards": "Boards",
+  "tasks": "Aufgaben",
+  "presentations": "Präsentationen",
+  "whiteboards": "Whiteboards",
+  "workflows": "Workflows",
+  "knowledge bundles": "Wissenssammlungen",
+  "apps": "Apps",
+  "repositories": "Repositorys",
+  "chats": "Chats",
+  "runs": "Läufe",
+  "this server has no trash yet — restart it after updating": "dieser Server hat noch keinen Papierkorb – starte ihn nach dem Update neu",
+  "could not load the trash": "Papierkorb konnte nicht geladen werden",
+  "Trash": "Papierkorb",
+  "{n} item": "{n} Eintrag",
+  "{n} items": "{n} Einträge",
+  "empty trash": "Papierkorb leeren",
+  "delete all {n} for good": "alle {n} endgültig löschen",
+  "cancel": "abbrechen",
+  "The trash is empty. What you delete lands here first.": "Der Papierkorb ist leer. Was du löschst, landet zuerst hier.",
+  "deleted {ago}": "gelöscht {ago}",
+  "Put it back at {path}": "Zurücklegen nach {path}",
+  "restore": "wiederherstellen",
+  "delete": "löschen",
+  "delete for good": "endgültig löschen",
+  "The trash lives in <1/>, kept out of the workspace git. From the terminal: <2/>, <3/>, <4/>.": "Der Papierkorb liegt in <1/>, ausserhalb des Workspace-Git. Im Terminal: <2/>, <3/>, <4/>.",
+};
+
+export default d;

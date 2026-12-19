@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Signal, SIGNAL_GLYPHS, type SignalGlyph, type SignalGrid, type SignalState } from "./signal";
 import { Button, Checkbox, cn, PageHeader, Panel } from "./ui";
+import { t } from "./i18n";
 
 /**
  * #/signal: the lab of the signal (signal.tsx). Every glyph, every state
@@ -10,39 +11,39 @@ import { Button, Checkbox, cn, PageHeader, Panel } from "./ui";
  */
 
 const STATES: { state: SignalState; name: string; means: string }[] = [
-  { state: "idle", name: "at rest", means: "Nothing is going on: the glyph, dimmed. (The logo's K is always lit.)" },
-  { state: "thinking", name: "thinking", means: "The model thinks. A chat: the three dots of someone about to answer." },
-  { state: "working", name: "working", means: "Something runs — a tool, a run, a routine: a tail of light goes round the edge." },
-  { state: "writing", name: "writing", means: "An answer is being written: lines are typed and scroll." },
-  { state: "progress", name: "progress", means: "A known share is done (a run's steps): the glyph fills up." },
-  { state: "waiting", name: "needs you", means: "An approval or a question is open." },
-  { state: "queued", name: "about to", means: "Its turn comes: a routine that fires in a few minutes." },
-  { state: "done", name: "done", means: "Finished: a check, then back to rest." },
-  { state: "failed", name: "failed", means: "It broke: a cross." },
-  { state: "changed", name: "just changed", means: "Made or changed a moment ago: light sweeps across and leaves the glyph lit." },
-  { state: "off", name: "off", means: "No dot lit." },
+  { state: "idle", name: t("at rest"), means: t("Nothing is going on: the glyph, dimmed. (The logo's K is always lit.)") },
+  { state: "thinking", name: t("thinking"), means: t("The model thinks. A chat: the three dots of someone about to answer.") },
+  { state: "working", name: t("working"), means: t("Something runs — a tool, a run, a routine: a tail of light goes round the edge.") },
+  { state: "writing", name: t("writing"), means: t("An answer is being written: lines are typed and scroll.") },
+  { state: "progress", name: t("progress"), means: t("A known share is done (a run's steps): the glyph fills up.") },
+  { state: "waiting", name: t("needs you"), means: t("An approval or a question is open.") },
+  { state: "queued", name: t("about to"), means: t("Its turn comes: a routine that fires in a few minutes.") },
+  { state: "done", name: t("done"), means: t("Finished: a check, then back to rest.") },
+  { state: "failed", name: t("failed"), means: t("It broke: a cross.") },
+  { state: "changed", name: t("just changed"), means: t("Made or changed a moment ago: light sweeps across and leaves the glyph lit.") },
+  { state: "off", name: t("off"), means: t("No dot lit.") },
 ];
 /** The states that play once: replayed every few seconds, so they can be watched. */
 const ONCE = new Set<SignalState>(["done", "failed", "changed"]);
 
 const NAMES: Record<SignalGlyph, string> = {
   k: "Kraftwerk AI",
-  chats: "Chat",
-  workflows: "Workflow",
-  skills: "Skill",
-  routines: "Routine",
-  boards: "Board",
-  runs: "Run",
-  tasks: "Task",
-  presentations: "Slides",
-  whiteboards: "Whiteboard",
-  vibeables: "App",
-  knowledge: "Knowledge",
-  repos: "Repository",
-  contacts: "Contact",
-  places: "Place",
-  events: "Event",
-  home: "Home",
+  chats: t("Chat"),
+  workflows: t("Workflow"),
+  skills: t("Skill"),
+  routines: t("Routine"),
+  boards: t("Board"),
+  runs: t("Run"),
+  tasks: t("Task"),
+  presentations: t("Slides"),
+  whiteboards: t("Whiteboard"),
+  vibeables: t("App"),
+  knowledge: t("Knowledge"),
+  repos: t("Repository"),
+  contacts: t("Contact"),
+  places: t("Place"),
+  events: t("Event"),
+  home: t("Home"),
 };
 
 const SIZES = [16, 20, 24, 28, 32, 40];
@@ -86,18 +87,18 @@ export function SignalLab() {
   return (
     <div className="signal-lab mx-auto flex max-w-[1180px] flex-col gap-4 p-6">
       <PageHeader
-        title="Signal study"
-        sub="One dot matrix as a window into a thing: its glyph at rest, and what goes on in it. The K is the logo's."
+        title={t("Signal study")}
+        sub={t("One dot matrix as a window into a thing: its glyph at rest, and what goes on in it. The K is the logo's.")}
         actions={
           <Button icon="replay" onClick={() => setRound((r) => r + 1)}>
-            replay
+            {t("replay")}
           </Button>
         }
       />
 
-      <Panel title="Glyphs · one per kind of thing, and the logo">
+      <Panel title={t("Glyphs · one per kind of thing, and the logo")}>
         {/* signal-glyph: one glyph of the study; the tests count them and pick one. */}
-        <div className="grid grid-cols-5 gap-px bg-line max-[900px]:grid-cols-3" role="group" aria-label="glyphs">
+        <div className="grid grid-cols-5 gap-px bg-line max-[900px]:grid-cols-3" role="group" aria-label={t("glyphs")}>
           {SIGNAL_GLYPHS.map((g) => (
             <button
               key={g}
@@ -107,7 +108,7 @@ export function SignalLab() {
               data-glyph={g}
               onClick={() => setGlyph(g)}
             >
-              <Signal glyph={g} state="idle" size={64} label={`${NAMES[g]}, at rest`} />
+              <Signal glyph={g} state="idle" size={64} label={t("{name}, at rest", { name: NAMES[g] })} />
               <span className="flex min-w-0 flex-col gap-1.5">
                 <span className="truncate text-sm font-medium text-fg">{NAMES[g]}</span>
                 <span className="flex items-end gap-1.5">
@@ -121,28 +122,28 @@ export function SignalLab() {
         </div>
       </Panel>
 
-      <Panel title="Controls">
+      <Panel title={t("Controls")}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4 text-sm">
-          <Checkbox checked={colours} onChange={setColours} hint="green for done, red for failed; off: amber only">
-            status colours
+          <Checkbox checked={colours} onChange={setColours} hint={t("green for done, red for failed; off: amber only")}>
+            {t("status colours")}
           </Checkbox>
           <label className="flex items-center gap-2">
-            speed
-            <input type="range" min={0.25} max={2} step={0.25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="speed" />
+            {t("speed")}
+            <input type="range" min={0.25} max={2} step={0.25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label={t("speed")} />
             <span className="w-8 tabular-nums text-fg-2">{speed}×</span>
           </label>
           <label className="flex items-center gap-2">
-            progress
-            <input type="range" min={0} max={1} step={0.05} value={progress} onChange={(e) => (setAuto(false), setProgress(Number(e.target.value)))} aria-label="progress" />
+            {t("progress")}
+            <input type="range" min={0} max={1} step={0.05} value={progress} onChange={(e) => (setAuto(false), setProgress(Number(e.target.value)))} aria-label={t("progress")} />
             <span className="w-9 tabular-nums text-fg-2">{Math.round(progress * 100)}%</span>
           </label>
           <Checkbox checked={auto} onChange={setAuto}>
-            let the progress run
+            {t("let the progress run")}
           </Checkbox>
         </div>
       </Panel>
 
-      <Panel title={`States · ${NAMES[glyph]}`}>
+      <Panel title={`${t("States")} · ${NAMES[glyph]}`}>
         <div className="grid grid-cols-2 gap-px bg-line max-[900px]:grid-cols-1">
           {STATES.map(({ state, name, means }) => (
             // signal-state: one state of the study; the tests count them.
@@ -153,7 +154,7 @@ export function SignalLab() {
                   <div className="text-sm font-semibold text-fg">{name}</div>
                   <div className="text-xs text-fg-2">{means}</div>
                 </div>
-                <div className="flex items-end gap-2" title={`at ${SIZES.join(", ")} px`}>
+                <div className="flex items-end gap-2" title={t("at {sizes} px", { sizes: SIZES.join(", ") })}>
                   {SIZES.map((size) => (
                     <Signal key={size} glyph={glyph} state={state} size={size} progress={progress} colours={colours} speed={speed} />
                   ))}
@@ -170,7 +171,7 @@ export function SignalLab() {
       </Panel>
 
       <div className="grid grid-cols-2 gap-4 max-[900px]:grid-cols-1">
-        <Panel title="In a list · what is going on">
+        <Panel title={t("In a list · what is going on")}>
           <div className="flex flex-col p-2">
             <Row colours={colours} glyph="chats" state="thinking" title="Draft the Q3 review deck" sub="Chat · Ralv" when="thinking" />
             <Row colours={colours} glyph="chats" state="working" title="Fix the failing checkout test" sub="Chat · Dev" when="working" />
@@ -186,7 +187,7 @@ export function SignalLab() {
             <Row key={`know-${round}`} colours={colours} glyph="knowledge" state="changed" title="customer-support" sub="Knowledge bundle · 13 concepts" when="now" />
           </div>
         </Panel>
-        <Panel title="In a list · at rest">
+        <Panel title={t("In a list · at rest")}>
           <div className="flex flex-col p-2">
             <Row colours={colours} glyph="chats" state="idle" title="Kickoff notes" sub="Chat · Ralv" when="3h" />
             <Row colours={colours} glyph="workflows" state="idle" title="helpdesk-triage" sub="Workflow" when="1d" />
@@ -204,11 +205,11 @@ export function SignalLab() {
         </Panel>
       </div>
 
-      <Panel title="As the logo · always named Kraftwerk AI">
+      <Panel title={t("As the logo · always named Kraftwerk AI")}>
         <div className="flex flex-wrap items-center gap-10 rounded-b-card p-8" style={{ background: "#ffd1ab" }}>
-          <Signal state="idle" grid={8} size={200} label="Kraftwerk AI, 8 by 8" />
-          <Signal state="idle" grid={16} size={200} label="Kraftwerk AI, 16 by 16" />
-          <Signal state="thinking" grid={16} size={200} speed={speed} label="Kraftwerk AI, thinking" />
+          <Signal state="idle" grid={8} size={200} label={t("Kraftwerk AI, 8 by 8")} />
+          <Signal state="idle" grid={16} size={200} label={t("Kraftwerk AI, 16 by 16")} />
+          <Signal state="thinking" grid={16} size={200} speed={speed} label={t("Kraftwerk AI, thinking")} />
           <span className="flex items-center gap-3 text-2xl font-semibold" style={{ color: "#221c2b" }}>
             <Signal state="working" grid={16} size={44} speed={speed} />
             Kraftwerk AI

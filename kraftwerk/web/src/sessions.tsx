@@ -5,6 +5,7 @@ import { LiveSignal, type SignalState } from "./signal";
 import { api, useApi } from "./api";
 import { Icon, navigate } from "./shared";
 import { cn, Popover, MenuItem } from "./ui";
+import { t } from "./i18n";
 
 /**
  * Pieces of a conversation context's sessions (a project, an agent, Ralv):
@@ -18,9 +19,11 @@ export type Session = ChatMeta & { busy: boolean; awaitingApproval?: boolean; ac
 /** What a chat's signal shows while something is going on in it: it waits for you, or what its agent is doing. Undefined at rest. */
 export const chatSignal = (c: { busy: boolean; awaitingApproval?: boolean; activity?: ChatActivity }): SignalState | undefined =>
   c.awaitingApproval ? "waiting" : c.busy ? (c.activity ?? "thinking") : undefined;
+/** What a chat's agent is doing, in words. */
+const ACTIVITY: Record<string, string> = { thinking: t("thinking"), working: t("working"), writing: t("writing") };
 /** The same in words, for a tooltip and a screen reader. */
 export const chatSignalTitle = (c: { busy: boolean; awaitingApproval?: boolean; activity?: ChatActivity }): string | undefined =>
-  c.awaitingApproval ? "waiting for you" : c.busy ? (c.activity ?? "thinking") : undefined;
+  c.awaitingApproval ? t("waiting for you") : c.busy ? (c.activity ? (ACTIVITY[c.activity] ?? c.activity) : ACTIVITY.thinking) : undefined;
 
 /** The crumb's right end: the open chat puts its own actions there (`StripEnd`). */
 const STRIP_END_ID = "kw-strip-end";
@@ -43,7 +46,7 @@ export function ChatNameInput({ name, className, onDone }: { name: string; class
     <input
       autoFocus
       value={value}
-      aria-label="chat name"
+      aria-label={t("chat name")}
       maxLength={80}
       className={cn("min-w-0 rounded-control border border-accent bg-surface px-2 py-1 font-[inherit] text-fg outline-none", className)}
       onFocus={(e) => e.currentTarget.select()}
@@ -81,9 +84,9 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
         <ChatNameInput
           name={title}
           className="w-[280px] text-base font-semibold"
-          onDone={(t) => {
+          onDone={(name) => {
             setRenaming(false);
-            if (t) void api.request("chats.rename", { id, body: { title: t } }).catch(() => null);
+            if (name) void api.request("chats.rename", { id, body: { title: name } }).catch(() => null);
           }}
         />
       ) : (
@@ -93,7 +96,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               type="button"
               aria-haspopup="menu"
               aria-expanded={open}
-              aria-label="session menu"
+              aria-label={t("session menu")}
               className="session-crumb inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-title font-semibold text-fg transition-colors hover:bg-surface-2"
               title={title}
               onClick={() => {
@@ -112,7 +115,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
             <>
               <MenuItem
                 icon="edit"
-                title="rename"
+                title={t("rename")}
                 onClick={() => {
                   close();
                   setRenaming(true);
@@ -120,7 +123,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               />
               <MenuItem
                 icon="delete"
-                title={confirming ? "confirm delete" : "delete"}
+                title={confirming ? t("confirm delete") : t("delete")}
                 danger
                 onClick={async () => {
                   if (!confirming) return setConfirming(true);

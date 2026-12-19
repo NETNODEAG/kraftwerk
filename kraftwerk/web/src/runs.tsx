@@ -20,6 +20,7 @@ import {
 } from "./shared";
 import { Button, cn, Dot, EmptyState, Hint, Panel, Pre, Stat, Tabs, Tag, Title, type DotTone, Loading } from "./ui";
 import { kept } from "./storage";
+import { t, tr } from "./i18n";
 
 // The flow diagram brings its own library; it loads when the tab is first opened.
 const RunFlow = lazy(() => import("./run-flow"));
@@ -37,12 +38,25 @@ export function runTone(status?: string): DotTone {
   return "idle";
 }
 
+/** A run or phase status in words; an unknown one as it is. */
+const RUN_STATE: Record<string, string> = {
+  running: t("running"),
+  ok: t("ok"),
+  failed: t("failed"),
+  blocked: t("blocked"),
+  pending: t("pending"),
+  skipped: t("skipped"),
+  stopped: t("stopped"),
+  aborted: t("aborted"),
+};
+export const runStateWord = (status?: string): string => (status ? (RUN_STATE[status] ?? status) : "");
+
 /** A run status as a word in a tag; `data-ui="status"` is the hook tests read. */
 export function RunStatus({ status }: { status: string }) {
   const tone = status === "ok" ? "ok" : status === "failed" || status === "blocked" ? "bad" : status === "running" ? "accent" : "neutral";
   return (
     <span data-ui="status" data-status={status} className="inline-flex">
-      <Tag tone={tone}>{status}</Tag>
+      <Tag tone={tone}>{runStateWord(status)}</Tag>
     </span>
   );
 }
@@ -51,7 +65,7 @@ export function RunStatus({ status }: { status: string }) {
 export function DecisionTag() {
   return (
     <span data-ui="decision" className="inline-flex">
-      <Tag tone="accent">decision needed</Tag>
+      <Tag tone="accent">{t("decision needed")}</Tag>
     </span>
   );
 }
@@ -69,15 +83,15 @@ export function RunsScreen({ id }: { id: string }) {
     <FocusPage
       key={id}
       thing={`runs:${id}`}
-      label={`Workflow run ${id}`}
+      label={t("Workflow run {id}", { id })}
       start={async (text, files) => {
         const r = await startChat({ scope: { kind: "run", runId: id }, text, files });
         if ("error" in r) throw new Error(r.error);
         return r.id;
       }}
-      hint="has the run's trace"
-      empty="Ask about this run: “why did it stop?”, “summarise what it produced”. The agent has the run's trace and files."
-      placeholder="Ask about this run (optional)"
+      hint={t("has the run's trace")}
+      empty={t("Ask about this run: “why did it stop?”, “summarise what it produced”. The agent has the run's trace and files.")}
+      placeholder={t("Ask about this run (optional)")}
     >
       <RunDetailView key={id} id={id} />
     </FocusPage>
@@ -106,66 +120,66 @@ export function RunDetailView({ id }: { id: string }) {
     const r = await api.request("runs.stop", { id }).catch(() => null);
     if (!r?.ok) {
       setStopping(false);
-      setBusy(r?.error ?? "stop failed");
+      setBusy(r?.error ?? t("stop failed"));
     }
   }
 
   async function remove() {
-    if (!window.confirm(`Move run ${id} to the trash?`)) return;
+    if (!window.confirm(t("Move run {id} to the trash?", { id }))) return;
     setBusy(null);
     const r = await api.request("runs.delete", { id }).catch(() => null);
     if (r?.ok) {
       navigate(run?.workflow ? `/workflows/${encodeURIComponent(run.workflow)}` : "/?kind=runs");
       return;
     }
-    setBusy(r?.error ?? "remove failed");
+    setBusy(r?.error ?? t("remove failed"));
   }
 
   return (
     <>
       <header className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
-        <Dot tone={runTone(run.status)} title={run.status} />
+        <Dot tone={runTone(run.status)} title={runStateWord(run.status)} />
         <Title size="lg">
           {run.workflow ? (
-            <Link href={`/workflows/${encodeURIComponent(run.workflow)}`} title="open workflow" className="text-inherit no-underline hover:text-accent">
+            <Link href={`/workflows/${encodeURIComponent(run.workflow)}`} title={t("open workflow")} className="text-inherit no-underline hover:text-accent">
               {run.workflow}
             </Link>
           ) : (
-            "unknown workflow"
+            t("unknown workflow")
           )}
         </Title>
         <RunStatus status={run.status} />
         {sandboxed && (
           <Tag>
-            <Icon name="science" className="ms-sm mr-1" /> sandbox
+            <Icon name="science" className="ms-sm mr-1" /> {t("sandbox")}
           </Tag>
         )}
         <span className="font-mono text-xs text-fg-2">{id.replace(/^run-/, "")}</span>
         {live ? (
           <Button size="sm" variant="danger" icon="stop" busy={stopping} onClick={stop}>
-            {stopping ? "stopping…" : "stop"}
+            {stopping ? t("stopping…") : t("stop")}
           </Button>
         ) : (
-          <Button size="sm" variant="danger" icon="delete" onClick={remove} title="delete this run's folder">
-            remove
+          <Button size="sm" variant="danger" icon="delete" onClick={remove} title={t("delete this run's folder")}>
+            {t("remove")}
           </Button>
         )}
         {busy && <span className="text-xs text-bad">{busy}</span>}
         <span className="flex-1" />
         {/* In focus mode the chat about the run is the panel beside it. */}
         {!focused && (
-          <Button size="sm" variant="quiet" title="chat with an agent about this run" onClick={() => void createChatAndOpen("claude", { kind: "run", runId: id })}>
-            ⌬ discuss
+          <Button size="sm" variant="quiet" title={t("chat with an agent about this run")} onClick={() => void createChatAndOpen("claude", { kind: "run", runId: id })}>
+            ⌬ {t("discuss")}
           </Button>
         )}
         <Tabs
           className="border-b-0 px-0"
-          label="run sections"
+          label={t("run sections")}
           value={active}
           onChange={setTab}
           items={[
-            { id: "run", label: "run" },
-            { id: "artifacts", label: "artifacts", count: fileCount },
+            { id: "run", label: t("run") },
+            { id: "artifacts", label: t("artifacts"), count: fileCount },
           ]}
         />
       </header>
@@ -191,13 +205,13 @@ function RunTab({ run, live }: { run: RunDetail; live: boolean }) {
     <div className={view === "flow" ? "max-w-[1500px]" : "max-w-[1080px]"}>
       {run.decision && <DecisionPanel runId={run.id} decision={run.decision} />}
       <div className={STATS}>
-        <Stat label="phases">
+        <Stat label={t("phases")}>
           {run.phasesDone}
           {run.phasesTotal != null ? ` / ${run.phasesTotal}` : ""}
         </Stat>
-        <Stat label="duration">{live ? <Elapsed since={run.startedAt} /> : fmtDuration(run.durationMs)}</Stat>
-        <Stat label="cost">{fmtCost(run.costUsd ?? sumCost(run.phases))}</Stat>
-        <Stat label="tokens in / out">
+        <Stat label={t("duration")}>{live ? <Elapsed since={run.startedAt} /> : fmtDuration(run.durationMs)}</Stat>
+        <Stat label={t("cost")}>{fmtCost(run.costUsd ?? sumCost(run.phases))}</Stat>
+        <Stat label={t("tokens in / out")}>
           {fmtTokens(sum(run.phases, "tokensIn"))} / {fmtTokens(sum(run.phases, "tokensOut"))}
         </Stat>
       </div>
@@ -205,26 +219,26 @@ function RunTab({ run, live }: { run: RunDetail; live: boolean }) {
       <Tabs
         className="mb-3.5"
         bare
-        label="run view"
+        label={t("run view")}
         value={view}
         onChange={pick}
         items={[
-          { id: "timeline", label: "timeline" },
-          { id: "flow", label: "flow" },
+          { id: "timeline", label: t("timeline") },
+          { id: "flow", label: t("flow") },
         ]}
       />
       <Panel
-        title={view === "flow" ? "phase flow" : "phase timeline"}
+        title={view === "flow" ? t("phase flow") : t("phase timeline")}
         actions={
           live && (
             <span className="inline-flex items-center gap-[7px] text-2xs text-fg-2">
-              <Dot tone="working" /> live · polling
+              <Dot tone="working" /> {t("live · polling")}
             </span>
           )
         }
       >
         {view === "flow" ? (
-          <Suspense fallback={<Hint className="px-[18px] py-4">loading the diagram…</Hint>}>
+          <Suspense fallback={<Hint className="px-[18px] py-4">{t("loading the diagram…")}</Hint>}>
             <RunFlow run={run} />
           </Suspense>
         ) : (
@@ -255,7 +269,7 @@ function PhaseRow({ p }: { p: PhaseView }) {
   return (
     <div className={cn(TIMELINE_ROW, "py-2.5 pr-[18px] pl-[42px] before:left-[23px] first:before:top-4 last:before:h-4")}>
       <span className="absolute top-4 left-[19px] z-1 grid">
-        <Dot tone={runTone(p.status)} title={p.status} />
+        <Dot tone={runTone(p.status)} title={runStateWord(p.status)} />
       </span>
       <div className="flex flex-wrap items-baseline gap-2.5">
         <span className="text-base font-medium text-fg">{p.phase}</span>
@@ -266,11 +280,11 @@ function PhaseRow({ p }: { p: PhaseView }) {
             {p.protocol ? ` · ${p.protocol}` : ""}
           </Tag>
         ) : (
-          <Tag>script</Tag>
+          <Tag>{t("script")}</Tag>
         )}
         {p.status === "skipped" && <RunStatus status="skipped" />}
         <span className="ml-auto flex gap-3.5 font-mono text-xs tabular-nums text-fg-2">
-          {p.attempts > 1 && <span>att {p.attempts}</span>}
+          {p.attempts > 1 && <span>{t("att {n}", { n: p.attempts })}</span>}
           {p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null && <span>{fmtDuration(p.durationMs)}</span>}
           {p.kind === "agent" && p.tokensIn != null && (
             <span>
@@ -349,7 +363,7 @@ function ArtifactsTab({ id, files, live }: { id: string; files: FileView[]; live
 
   return (
     <div className="grid h-[calc(100vh-172px)] min-h-[420px] grid-cols-[280px_minmax(0,1fr)] gap-3.5 max-[940px]:h-auto max-[940px]:grid-cols-1">
-      <Panel title={<>files <span className="tabular-nums">({visible.length})</span></>} className="flex min-h-0 flex-col">
+      <Panel title={tr("files <1>({n})</1>", { n: visible.length }, <span className="tabular-nums" />)} className="flex min-h-0 flex-col">
         <div className="min-h-0 flex-1 overflow-auto max-[940px]:max-h-60">
           {visible.map((f) => (
             <button
@@ -366,23 +380,23 @@ function ArtifactsTab({ id, files, live }: { id: string; files: FileView[]; live
             </button>
           ))}
           {visible.length === 0 && (
-            <Hint className="px-[18px] py-3">{files.length > 0 ? "no result files — raw run files live in expert mode" : "no files yet"}</Hint>
+            <Hint className="px-[18px] py-3">{files.length > 0 ? t("no result files — raw run files live in expert mode") : t("no files yet")}</Hint>
           )}
         </div>
       </Panel>
 
       <Panel
-        title={selected ?? "viewer"}
+        title={selected ?? t("viewer")}
         className="flex min-h-0 flex-col"
         actions={
           selected && (
             <Button external size="sm" variant="quiet" href={api.url("runs.file", { id, query: { name: selected, raw: true } })}>
-              open raw ↗
+              {t("open raw ↗")}
             </Button>
           )
         }
       >
-        {selected ? <Viewer id={id} name={selected} live={live} /> : <EmptyState className="flex-1 justify-center">select a file</EmptyState>}
+        {selected ? <Viewer id={id} name={selected} live={live} /> : <EmptyState className="flex-1 justify-center">{t("select a file")}</EmptyState>}
       </Panel>
     </div>
   );
@@ -446,23 +460,23 @@ function MarkdownViewer({ id, name, live }: { id: string; name: string; live: bo
       <div className={VIEWER_NOTE}>
         <Tabs
           className="border-b-0 px-0"
-          label="markdown view"
+          label={t("markdown view")}
           value={mode}
           onChange={setMode}
           items={[
-            { id: "rendered", label: "rendered" },
-            { id: "source", label: "source" },
+            { id: "rendered", label: t("rendered") },
+            { id: "source", label: t("source") },
           ]}
         />
-        {data?.truncated && <span>large file — showing the last {fmtSize(400_000)}</span>}
+        {data?.truncated && <span>{t("large file — showing the last {size}", { size: fmtSize(400_000) })}</span>}
       </div>
       <div className={cn(VIEWER_BODY, "overflow-auto")}>
         {!data ? (
-          <Pre className="h-full">loading…</Pre>
+          <Pre className="h-full">{t("loading…")}</Pre>
         ) : mode === "rendered" ? (
           <div className="md-body" dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
-          <Pre className="h-full">{data.content || "(empty)"}</Pre>
+          <Pre className="h-full">{data.content || t("(empty)")}</Pre>
         )}
       </div>
     </div>
@@ -473,9 +487,9 @@ function TextViewer({ id, name, live }: { id: string; name: string; live: boolea
   const data = useApi("runs.fileText", { id, query: { name } }, { fast: live });
   return (
     <div className={VIEWER}>
-      {data?.truncated && <div className={VIEWER_NOTE}>large file — showing the last {fmtSize(400_000)}</div>}
+      {data?.truncated && <div className={VIEWER_NOTE}>{t("large file — showing the last {size}", { size: fmtSize(400_000) })}</div>}
       <div className={VIEWER_BODY}>
-        <Pre className="h-full">{data ? data.content || "(empty)" : "loading…"}</Pre>
+        <Pre className="h-full">{data ? data.content || t("(empty)") : t("loading…")}</Pre>
       </div>
     </div>
   );

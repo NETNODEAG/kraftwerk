@@ -3,6 +3,7 @@ import { api, failure, useApi } from "./api";
 import { Icon, Link, navigate, useFeatures } from "./shared";
 import { Button, Checkbox, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, Notice, Page, Panel, Select, TextArea, TextField, Title, Loading } from "./ui";
 import type { BoardSummary } from "./types";
+import { t, tr } from "./i18n";
 
 import { BoardAt, queryOf, boardHref, enc } from "./board-shared";
 
@@ -105,43 +106,43 @@ export function BoardSettings({ project, board }: BoardAt) {
           <Link href={boardHref(at)} className="inline-flex items-center gap-1 text-sm text-fg-2 no-underline hover:text-fg">
             <Icon name="arrow_back" className="ms-sm" /> {loaded.title}
           </Link>
-          <Title>board settings</Title>
+          <Title>{t("board settings")}</Title>
           <span className="flex-1" />
           {error && <span className="text-sm text-bad">{error}</span>}
-          {saved && !dirty && <span className="text-sm text-fg-2">saved</span>}
+          {saved && !dirty && <span className="text-sm text-fg-2">{t("saved")}</span>}
           <Button variant="primary" icon="save" busy={saving} disabled={!dirty || saving || !title.trim() || columns.length === 0} onClick={() => void save()}>
-            save
+            {t("save")}
           </Button>
         </div>
-        {loaded.configError && <Notice tone="bad">board.md: {loaded.configError} — the values below are defaults; saving overwrites the file.</Notice>}
+        {loaded.configError && <Notice tone="bad">{t("board.md: {error} — the values below are defaults; saving overwrites the file.", { error: loaded.configError })}</Notice>}
 
-        <Panel title="board">
+        <Panel title={t("board")}>
           <FormStack className="max-w-[760px]">
-            <Field label="title">
-              <TextField value={title} aria-label="board title" onChange={(e) => { setTitle(e.target.value); touch(); }} />
+            <Field label={t("title")}>
+              <TextField value={title} aria-label={t("board title")} onChange={(e) => { setTitle(e.target.value); touch(); }} />
             </Field>
             {!loaded.cloud && <FieldRow>
-              <Field label="default agent" hint="a task entering the pick column without an assignee goes to this agent, which is woken" className="flex-1">
-                <Select value={agent} aria-label="default agent" onChange={(e) => { setAgent(e.target.value); touch(); }}>
-                  <option value="">none</option>
+              <Field label={t("default agent")} hint={t("a task entering the pick column without an assignee goes to this agent, which is woken")} className="flex-1">
+                <Select value={agent} aria-label={t("default agent")} onChange={(e) => { setAgent(e.target.value); touch(); }}>
+                  <option value="">{t("none")}</option>
                   {agent && !team.some((a) => a.slug === agent) && <option value={agent}>{agent}</option>}
                   {team.map((a) => (
                     <option key={a.slug} value={a.slug}>{a.emoji ? `${a.emoji} ` : ""}{a.name}</option>
                   ))}
                 </Select>
               </Field>
-              <Field label="stale after" hint="a task in a work column with nothing logged for this long is marked stale (default 1d)">
-                <TextField value={staleAfter} placeholder="1d" aria-label="stale after" className="w-[120px]" onChange={(e) => { setStaleAfter(e.target.value); touch(); }} />
+              <Field label={t("stale after@@task")} hint={t("a task in a work column with nothing logged for this long is marked stale (default 1d)")}>
+                <TextField value={staleAfter} placeholder="1d" aria-label={t("stale after@@task")} className="w-[120px]" onChange={(e) => { setStaleAfter(e.target.value); touch(); }} />
               </Field>
             </FieldRow>}
           </FormStack>
         </Panel>
 
         {!project && !loaded.cloud && features.projects && (
-          <Panel title="linked projects">
+          <Panel title={t("linked projects")}>
             <FormStack>
               {linkable.length === 0 ? (
-                <Hint>No projects yet.</Hint>
+                <Hint>{t("No projects yet.")}</Hint>
               ) : (
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {linkable.map((p) => (
@@ -159,38 +160,40 @@ export function BoardSettings({ project, board }: BoardAt) {
                 </div>
               )}
               <Hint>
-                The board stays a workspace board. Each linked project lists it with its own boards, shows it in its context column, and its chats are briefed with it.
+                {t("The board stays a workspace board. Each linked project lists it with its own boards, shows it in its context column, and its chats are briefed with it.")}
               </Hint>
             </FormStack>
           </Panel>
         )}
 
-        <Panel title="columns" actions={<Button size="sm" variant="quiet" icon="add" onClick={() => { setColumns((cs) => [...cs, { slug: "", label: "", limit: "", review: false, done: false }]); touch(); }}>column</Button>}>
+        <Panel title={t("columns")} actions={<Button size="sm" variant="quiet" icon="add" onClick={() => { setColumns((cs) => [...cs, { slug: "", label: "", limit: "", review: false, done: false }]); touch(); }}>{t("column")}</Button>}>
           <div className="flex flex-col divide-y divide-line">
             {columns.map((c, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2 px-[18px] py-2" data-column-row={i}>
-                <TextField value={c.slug} placeholder="slug" aria-label={`column ${i + 1} slug`} className="h-8 w-[130px] font-mono text-xs" onChange={(e) => setCol(i, { slug: e.target.value })} />
-                <TextField value={c.label} placeholder="label" aria-label={`column ${i + 1} label`} className="h-8 w-[160px] text-sm" onChange={(e) => setCol(i, { label: e.target.value })} />
-                <TextField value={c.limit} placeholder="limit" inputMode="numeric" aria-label={`column ${i + 1} limit`} className="h-8 w-[70px] text-sm" onChange={(e) => setCol(i, { limit: e.target.value.replace(/\D/g, "") })} />
-                <Checkbox checked={c.review} onChange={(on) => setCol(i, { review: on })} className="text-xs">review</Checkbox>
-                <Checkbox checked={c.done} onChange={(on) => setCol(i, { done: on })} className="text-xs">done</Checkbox>
+                <TextField value={c.slug} placeholder={t("slug")} aria-label={t("column {n} slug", { n: i + 1 })} className="h-8 w-[130px] font-mono text-xs" onChange={(e) => setCol(i, { slug: e.target.value })} />
+                <TextField value={c.label} placeholder={t("label")} aria-label={t("column {n} label", { n: i + 1 })} className="h-8 w-[160px] text-sm" onChange={(e) => setCol(i, { label: e.target.value })} />
+                <TextField value={c.limit} placeholder={t("limit")} inputMode="numeric" aria-label={t("column {n} limit", { n: i + 1 })} className="h-8 w-[70px] text-sm" onChange={(e) => setCol(i, { limit: e.target.value.replace(/\D/g, "") })} />
+                <Checkbox checked={c.review} onChange={(on) => setCol(i, { review: on })} className="text-xs">{t("review")}</Checkbox>
+                <Checkbox checked={c.done} onChange={(on) => setCol(i, { done: on })} className="text-xs">{t("done")}</Checkbox>
                 <span className="flex-1" />
-                <IconButton size="sm" icon="arrow_upward" label={`move column ${c.label || c.slug || i + 1} up`} disabled={i === 0} onClick={() => moveCol(i, -1)} />
-                <IconButton size="sm" icon="arrow_downward" label={`move column ${c.label || c.slug || i + 1} down`} disabled={i === columns.length - 1} onClick={() => moveCol(i, 1)} />
-                <IconButton size="sm" icon="close" label={`remove column ${c.label || c.slug || i + 1}`} onClick={() => { setColumns((cs) => cs.filter((_, j) => j !== i)); touch(); }} />
+                <IconButton size="sm" icon="arrow_upward" label={t("move column {name} up", { name: c.label || c.slug || i + 1 })} disabled={i === 0} onClick={() => moveCol(i, -1)} />
+                <IconButton size="sm" icon="arrow_downward" label={t("move column {name} down", { name: c.label || c.slug || i + 1 })} disabled={i === columns.length - 1} onClick={() => moveCol(i, 1)} />
+                <IconButton size="sm" icon="close" label={t("remove column {name}", { name: c.label || c.slug || i + 1 })} onClick={() => { setColumns((cs) => cs.filter((_, j) => j !== i)); touch(); }} />
               </div>
             ))}
           </div>
           <Hint className="px-[18px] py-3">
-            In order, left to right. The first column is where drafts sit; agents pick from <code>todo</code> (else the second column); a <b>review</b> column waits for a human and counts as attention; a <b>done</b> column is finished work. Tasks in a removed column keep their status and show under "No column".
+            {tr("In order, left to right. The first column is where drafts sit; agents pick from <1>todo</1> (else the second column); a <2>review</2> column waits for a human and counts as attention; a <3>done</3> column is finished work. Tasks in a removed column keep their status and show under \"No column\".", null, <code />, <b />, <b />)}
           </Hint>
         </Panel>
 
-        {!loaded.cloud && <Panel title="rules">
+        {!loaded.cloud && <Panel title={t("rules")}>
           <FormStack>
-            <TextArea value={notes} aria-label="rules" rows={8} className="font-mono text-sm" placeholder="What the board is for and the rules agents follow — Markdown, the body of board.md" onChange={(e) => { setNotes(e.target.value); touch(); }} />
+            <TextArea value={notes} aria-label={t("rules")} rows={8} className="font-mono text-sm" placeholder={t("What the board is for and the rules agents follow — Markdown, the body of board.md")} onChange={(e) => { setNotes(e.target.value); touch(); }} />
             <Hint>
-              Everything here is <code>board.md</code> in <code title={loaded.path}>{loaded.path}</code>: frontmatter (title, columns, agent, stale_after{project ? "" : ", projects"}) and these rules as its body. The file can be edited by hand just as well.
+              {project
+                ? tr("Everything here is <1>board.md</1> in <2/>: frontmatter (title, columns, agent, stale_after) and these rules as its body. The file can be edited by hand just as well.", null, <code />, <code title={loaded.path}>{loaded.path}</code>)
+                : tr("Everything here is <1>board.md</1> in <2/>: frontmatter (title, columns, agent, stale_after, projects) and these rules as its body. The file can be edited by hand just as well.", null, <code />, <code title={loaded.path}>{loaded.path}</code>)}
             </Hint>
           </FormStack>
         </Panel>}
@@ -224,7 +227,7 @@ export function BoardsScreen({ seg, project }: { seg: string[]; project?: string
   else if (data && !data.enabled)
     main = (
       <EmptyState icon="view_kanban">
-        {data.error && !/are off/.test(data.error) ? <span className="text-bad">{data.error}</span> : <>Boards are off. Turn them on in <a href="#/settings">settings</a> or add a <code>boards:</code> block to kraftwerk.yml.</>}
+        {data.error && !/are off/.test(data.error) ? <span className="text-bad">{data.error}</span> : tr("Boards are off. Turn them on in <1>settings</1> or add a <2>boards:</2> block to kraftwerk.yml.", null, <a href="#/settings" />, <code />)}
       </EmptyState>
     );
   else if (!data) main = <Loading />;
@@ -264,11 +267,11 @@ function LinkBoard({ project }: { project: string }) {
     navigate(boardHref({ board: b.board }));
   };
   return (
-    <Panel title="or use a workspace board">
+    <Panel title={t("or use a workspace board")}>
       <FormStack className="max-w-[680px]">
-        <Field label="workspace board" hint="a board that belongs to no project can be linked to several: it shows with this project's boards">
-          <Select value="" disabled={busy} aria-label="link a workspace board" onChange={(e) => void linkTo(e.target.value)}>
-            <option value="">link a workspace board…</option>
+        <Field label={t("workspace board")} hint={t("a board that belongs to no project can be linked to several: it shows with this project's boards")}>
+          <Select value="" disabled={busy} aria-label={t("link a workspace board")} onChange={(e) => void linkTo(e.target.value)}>
+            <option value="">{t("link a workspace board…")}</option>
             {free.map((b) => (
               <option key={b.board} value={b.board}>{b.title}</option>
             ))}
@@ -283,7 +286,7 @@ function LinkBoard({ project }: { project: string }) {
 /** Go somewhere else as soon as this renders (a bare boards route that has a board to show). */
 function Redirect({ to }: { to: string }) {
   useEffect(() => navigate(to, { replace: true }), [to]);
-  return <EmptyState>opening the board…</EmptyState>;
+  return <EmptyState>{t("opening the board…")}</EmptyState>;
 }
 
 function NewBoard({ root, project, cloudState }: { root?: string; project?: string; cloudState?: { local?: boolean; offline?: boolean; error?: string } }) {
@@ -294,11 +297,11 @@ function NewBoard({ root, project, cloudState }: { root?: string; project?: stri
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const create = async () => {
-    const t = title.trim();
-    if (!t || busy) return;
+    const name = title.trim();
+    if (!name || busy) return;
     setBusy(true);
     setError("");
-    const r = await api.request("boards.create", { body: { title: t, ...(project ? { project } : {}), ...(where === "cloud" ? { cloud: true } : {}) } });
+    const r = await api.request("boards.create", { body: { title: name, ...(project ? { project } : {}), ...(where === "cloud" ? { cloud: true } : {}) } });
     setBusy(false);
     if (!r.ok) return setError(failure(r));
     navigate(boardHref({ ...(project ? { project } : {}), board: r.data.board }), { replace: true });
@@ -307,7 +310,7 @@ function NewBoard({ root, project, cloudState }: { root?: string; project?: stri
     <Page>
       <div className="flex items-center gap-3">
         <Icon name="view_kanban" className="text-[26px] text-fg-2" />
-        <Title>new board</Title>
+        <Title>{t("new board")}</Title>
       </div>
       <Panel>
         <form
@@ -317,33 +320,44 @@ function NewBoard({ root, project, cloudState }: { root?: string; project?: stri
           }}
         >
           <FormStack className="max-w-[680px]">
-            <Field label="title">
-              <TextField value={title} aria-label="board title" autoFocus placeholder="e.g. Marketing" onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t("title")}>
+              <TextField value={title} aria-label={t("board title")} autoFocus placeholder={t("e.g. Marketing")} onChange={(e) => setTitle(e.target.value)} />
             </Field>
             {!project && (
-              <Field label="where">
-                <Select value={where} aria-label="where the board lives" onChange={(e) => setWhere(e.target.value as "local" | "cloud")}>
-                  <option value="local">this workspace's files — single player</option>
-                  <option value="cloud" disabled={!cloudOk}>kraftwerk cloud — shared with everyone on the workspace{cloudOk ? "" : cloudState?.local ? " (needs cloud mode)" : cloudState?.offline ? " (offline)" : " (not available)"}</option>
+              <Field label={t("where")}>
+                <Select value={where} aria-label={t("where the board lives")} onChange={(e) => setWhere(e.target.value as "local" | "cloud")}>
+                  <option value="local">{t("this workspace's files — single player")}</option>
+                  <option value="cloud" disabled={!cloudOk}>
+                    {cloudOk
+                      ? t("kraftwerk cloud — shared with everyone on the workspace")
+                      : cloudState?.local
+                        ? t("kraftwerk cloud — shared with everyone on the workspace (needs cloud mode)")
+                        : cloudState?.offline
+                          ? t("kraftwerk cloud — shared with everyone on the workspace (offline)")
+                          : t("kraftwerk cloud — shared with everyone on the workspace (not available)")}
+                  </option>
                 </Select>
                 {cloudState?.local && (
                   <Hint className="mt-1.5">
-                    <Icon name="cloud" className="ms-sm align-[-3px] text-accent" /> Want to share a board with others? Cloud boards need the workspace in cloud mode —{" "}
-                    <a href="#/settings/cloud" className="text-accent">switch to cloud</a>.
+                    <Icon name="cloud" className="ms-sm align-[-3px] text-accent" />{" "}
+                    {tr("Want to share a board with others? Cloud boards need the workspace in cloud mode — <1>switch to cloud</1>.", null, <a href="#/settings/cloud" className="text-accent" />)}
                   </Hint>
                 )}
               </Field>
             )}
             <FieldRow>
               <Button variant="primary" type="submit" icon="add" busy={busy} disabled={!title.trim() || busy}>
-                create board
+                {t("create board")}
               </Button>
-              <Button variant="quiet" href={project ? `/projects/${enc(project)}/boards` : "/boards"}>cancel</Button>
+              <Button variant="quiet" href={project ? `/projects/${enc(project)}/boards` : "/boards"}>{t("cancel")}</Button>
               {error && <span className="text-sm text-bad">{error}</span>}
             </FieldRow>
             <Hint>
-              {where === "cloud" ? <>Kept in kraftwerk cloud, not in this workspace's files: everyone on the workspace sees and edits it, here or in the cloud's web app. Tasks go to people on the workspace or to agents.</> : <>
-              One folder {project ? <>under the project's <code>boards/</code></> : <>under <code title={root}>{root ?? "the boards root"}</code></>} with board.md and a tasks/ folder; the columns start as Draft, Todo, In progress, Review, Done and are changed in the board's settings.</>}
+              {where === "cloud"
+                ? t("Kept in kraftwerk cloud, not in this workspace's files: everyone on the workspace sees and edits it, here or in the cloud's web app. Tasks go to people on the workspace or to agents.")
+                : project
+                  ? tr("One folder under the project's <1>boards/</1> with board.md and a tasks/ folder; the columns start as Draft, Todo, In progress, Review, Done and are changed in the board's settings.", null, <code />)
+                  : tr("One folder under <1/> with board.md and a tasks/ folder; the columns start as Draft, Todo, In progress, Review, Done and are changed in the board's settings.", null, <code title={root}>{root ?? t("the boards root")}</code>)}
             </Hint>
           </FormStack>
         </form>
@@ -373,5 +387,5 @@ export function ProjectBoardsLanding({ slug }: { slug: string }) {
         <span className="text-bad">{error}</span>
       </EmptyState>
     );
-  return <EmptyState>opening the board…</EmptyState>;
+  return <EmptyState>{t("opening the board…")}</EmptyState>;
 }

@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseLog, readLog, span, stagesOf, standingOf, stepsOf, toggleStep } from "../../web/src/task-state.js";
+// Loaded by a path tsc does not follow: the module imports the web UI's i18n (vite's import.meta.glob), which this package does not compile.
+const where = "../../web/src/task-state.js";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const { parseLog, readLog, span, stagesOf, standingOf, stepsOf, toggleStep } = (await import(where)) as Record<string, (...a: any[]) => any>;
 
 /**
  * Where a task stands is read from its own text (web/src/task-state.ts): the
@@ -37,7 +40,7 @@ describe("a task's log as what happened", () => {
 
   it("tells the server's own lines (made, moved, handed over) from what somebody wrote down", () => {
     const events = readLog(LOG);
-    assert.deepEqual(events.map((e) => e.kind), ["moved", "note", "moved", "assigned", "moved", "created"]);
+    assert.deepEqual(events.map((e: { kind: string }) => e.kind), ["moved", "note", "moved", "assigned", "moved", "created"]);
     assert.deepEqual([events[0].from, events[0].to, events[0].note], ["In progress", "Review", "Steps 2 to 4 built: see chat.md"]);
     assert.deepEqual([events[2].from, events[2].to, events[2].note], ["Todo", "In progress", ""]);
     assert.deepEqual([events[3].who, events[3].note], ["developer", "Start with step 1"]);
@@ -54,13 +57,13 @@ describe("a task's log as what happened", () => {
 describe("the way through the board", () => {
   it("names the column it is in, those behind it, and when it came into each", () => {
     const stages = stagesOf(COLUMNS, "review", readLog(LOG));
-    assert.deepEqual(stages.map((s) => s.state), ["passed", "passed", "passed", "current", "ahead"]);
-    assert.deepEqual(stages.map((s) => (s.since ? new Date(s.since).getDate() : null)), [5, 6, 6, 6, null]);
+    assert.deepEqual(stages.map((s: { state: string }) => s.state), ["passed", "passed", "passed", "current", "ahead"]);
+    assert.deepEqual(stages.map((s: { since?: string }) => (s.since ? new Date(s.since).getDate() : null)), [5, 6, 6, 6, null]);
     assert.equal(new Date(stages[3].since!).getMinutes(), 5);
   });
 
   it("has no current step for a status that is no column of the board", () => {
-    assert.deepEqual(stagesOf(COLUMNS, "parked", []).map((s) => s.state), ["ahead", "ahead", "ahead", "ahead", "ahead"]);
+    assert.deepEqual(stagesOf(COLUMNS, "parked", []).map((s: { state: string }) => s.state), ["ahead", "ahead", "ahead", "ahead", "ahead"]);
   });
 
   it("says how long in words", () => {

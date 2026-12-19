@@ -1,0 +1,33 @@
+/** Français: src/trash.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "agents": "agents",
+  "agent skills": "skills d'agent",
+  "projects": "projets",
+  "boards": "tableaux",
+  "tasks": "tâches",
+  "presentations": "présentations",
+  "whiteboards": "tableaux blancs",
+  "workflows": "workflows",
+  "knowledge bundles": "ensembles de connaissances",
+  "apps": "apps",
+  "repositories": "dépôts",
+  "chats": "chats",
+  "runs": "exécutions",
+  "this server has no trash yet — restart it after updating": "ce serveur n'a pas encore de corbeille – redémarre-le après la mise à jour",
+  "could not load the trash": "impossible de charger la corbeille",
+  "Trash": "Corbeille",
+  "{n} item": "{n} élément",
+  "{n} items": "{n} éléments",
+  "empty trash": "vider la corbeille",
+  "delete all {n} for good": "supprimer les {n} définitivement",
+  "cancel": "annuler",
+  "The trash is empty. What you delete lands here first.": "La corbeille est vide. Ce que tu supprimes arrive d'abord ici.",
+  "deleted {ago}": "supprimé {ago}",
+  "Put it back at {path}": "Remettre à {path}",
+  "restore": "restaurer",
+  "delete": "supprimer",
+  "delete for good": "supprimer définitivement",
+  "The trash lives in <1/>, kept out of the workspace git. From the terminal: <2/>, <3/>, <4/>.": "La corbeille se trouve dans <1/>, hors du git de l'espace de travail. Depuis le terminal : <2/>, <3/>, <4/>.",
+};
+
+export default d;

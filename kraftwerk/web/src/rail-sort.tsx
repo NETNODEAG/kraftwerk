@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEve
 import { Icon } from "./shared";
 import { IconButton, cn } from "./ui";
 import type { ProjectLayout } from "./types";
+import { t } from "./i18n";
 
 /**
  * The rail's projects in their order, with named sections (the layout lives
@@ -17,7 +18,7 @@ import type { ProjectLayout } from "./types";
 
 type Token = { slug: string } | { section: string };
 type Drag = { slug: string } | { section: string };
-const isHead = (t: Token): t is { section: string } => "section" in t;
+const isHead = (tok: Token): tok is { section: string } => "section" in tok;
 
 function toTokens(l: ProjectLayout): Token[] {
   return [...l.top.map((slug) => ({ slug })), ...l.sections.flatMap((s) => [{ section: s.name }, ...s.projects.map((slug) => ({ slug }))])];
@@ -25,9 +26,9 @@ function toTokens(l: ProjectLayout): Token[] {
 
 function fromTokens(tokens: Token[]): ProjectLayout {
   const out: ProjectLayout = { top: [], sections: [] };
-  for (const t of tokens) {
-    if (isHead(t)) out.sections.push({ name: t.section, projects: [] });
-    else (out.sections.at(-1)?.projects ?? out.top).push(t.slug);
+  for (const tok of tokens) {
+    if (isHead(tok)) out.sections.push({ name: tok.section, projects: [] });
+    else (out.sections.at(-1)?.projects ?? out.top).push(tok.slug);
   }
   return out;
 }
@@ -36,7 +37,7 @@ const same = (a: Token, b: Drag) => (isHead(a) ? "section" in b && a.section ===
 
 /** Take `what` (a project, or a section with its projects) out and put it back in before token `at` (an index in the original list). */
 function move(tokens: Token[], what: Drag, at: number): Token[] {
-  const from = tokens.findIndex((t) => same(t, what));
+  const from = tokens.findIndex((tok) => same(tok, what));
   if (from < 0) return tokens;
   let end = from + 1;
   if ("section" in what) while (end < tokens.length && !isHead(tokens[end])) end++;
@@ -92,8 +93,8 @@ export function SortableProjects({
   const target = (e: DragEvent, i: number): number => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const lower = e.clientY > r.top + r.height / 2;
-    const t = tokens[i];
-    if (drag && "slug" in drag && isHead(t)) return i + 1;
+    const tok = tokens[i];
+    if (drag && "slug" in drag && isHead(tok)) return i + 1;
     if (drag && "section" in drag) {
       // A section goes before a heading, or after the whole block of the section below the pointer.
       let k = i;
@@ -139,7 +140,7 @@ export function SortableProjects({
   const keys = (slug: string) => (e: KeyboardEvent) => {
     if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault();
-    const i = tokens.findIndex((t) => !isHead(t) && t.slug === slug);
+    const i = tokens.findIndex((tok) => !isHead(tok) && tok.slug === slug);
     const at = e.key === "ArrowUp" ? i - 1 : i + 2;
     if (at < 0 || at > tokens.length) return;
     void commit(move(tokens, { slug }, at));
@@ -154,11 +155,11 @@ export function SortableProjects({
 
   const rows: ReactNode[] = [];
   let section: string | undefined;
-  tokens.forEach((t, i) => {
+  tokens.forEach((tok, i) => {
     rows.push(<Fragment key={`line:${i}`}>{line(i)}</Fragment>);
-    if (isHead(t)) {
-      section = t.section;
-      const name = t.section;
+    if (isHead(tok)) {
+      section = tok.section;
+      const name = tok.section;
       const folded = collapsed(name);
       let n = 0;
       for (let k = i + 1; k < tokens.length && !isHead(tokens[k]); k++) n++;
@@ -186,7 +187,7 @@ export function SortableProjects({
                 type="button"
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 border-0 bg-transparent px-1 py-1 text-left font-[inherit] text-xs font-semibold text-fg-2 hover:text-fg"
                 aria-expanded={!folded}
-                title={folded ? `show the projects in ${name}` : `fold ${name}`}
+                title={folded ? t("show the projects in {name}", { name }) : t("fold {name}", { name })}
                 onClick={() => onCollapse(name)}
               >
                 <Icon name="chevron_right" className={cn("ms-sm flex-none text-[15px] transition-transform", !folded && "rotate-90")} />
@@ -195,12 +196,12 @@ export function SortableProjects({
                 {folded && <span className="section-count font-normal tabular-nums opacity-70">{n}</span>}
               </button>
               <span className="flex items-center opacity-0 transition-opacity group-hover/sec:opacity-100 group-focus-within/sec:opacity-100 pointer-coarse:opacity-100">
-                <IconButton size="sm" icon="edit" label={`rename section ${name}`} onClick={() => setRenaming(name)} />
+                <IconButton size="sm" icon="edit" label={t("rename section {name}", { name })} onClick={() => setRenaming(name)} />
                 <IconButton
                   size="sm"
                   icon="close"
-                  label={`remove section ${name}`}
-                  title="remove the section; its projects move up"
+                  label={t("remove section {name}", { name })}
+                  title={t("remove the section; its projects move up")}
                   onClick={() => void commit(tokens.filter((x) => !(isHead(x) && x.section === name)))}
                 />
               </span>
@@ -210,17 +211,17 @@ export function SortableProjects({
       );
       return;
     }
-    if (section && collapsed(section) && !visible(t.slug)) return;
+    if (section && collapsed(section) && !visible(tok.slug)) return;
     rows.push(
       <div
-        key={t.slug}
+        key={tok.slug}
         {...dropProps(i)}
-        {...dragProps({ slug: t.slug })}
-        onKeyDown={keys(t.slug)}
-        className={cn("flex flex-col gap-0.5", drag && "slug" in drag && drag.slug === t.slug && "opacity-40")}
-        data-sort={t.slug}
+        {...dragProps({ slug: tok.slug })}
+        onKeyDown={keys(tok.slug)}
+        className={cn("flex flex-col gap-0.5", drag && "slug" in drag && drag.slug === tok.slug && "opacity-40")}
+        data-sort={tok.slug}
       >
-        {render(t.slug)}
+        {render(tok.slug)}
       </div>
     );
   });
@@ -244,7 +245,7 @@ function SectionName({ name, taken, onDone }: { name: string; taken: string[]; o
     <input
       ref={ref}
       value={value}
-      aria-label="section name"
+      aria-label={t("section name")}
       maxLength={60}
       className={cn(
         "min-w-0 flex-1 rounded-control border bg-surface px-2 py-1 font-[inherit] text-xs font-semibold text-fg outline-none",
@@ -263,7 +264,7 @@ function SectionName({ name, taken, onDone }: { name: string; taken: string[]; o
 /** A section name not yet in the layout: "New section", "New section 2", … */
 export function freshSectionName(layout: ProjectLayout): string {
   const names = new Set(layout.sections.map((s) => s.name));
-  let name = "New section";
-  for (let n = 2; names.has(name); n++) name = `New section ${n}`;
+  let name = t("New section");
+  for (let n = 2; names.has(name); n++) name = t("New section {n}", { n });
   return name;
 }

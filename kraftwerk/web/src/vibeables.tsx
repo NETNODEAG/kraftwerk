@@ -5,6 +5,7 @@ import { Icon, navigate } from "./shared";
 import { Button, cn, Dot, EmptyState, Hint, IconButton, Notice, TextField, type DotTone, Loading } from "./ui";
 import type { ChatAgentId, ChatMeta, VibeableStatus } from "./types";
 import { kept } from "./storage";
+import { t, tr } from "./i18n";
 
 /**
  * Vibeable: an app folder rendered live next to a chat. The picker opens one
@@ -79,7 +80,7 @@ export function VibePane({
         | { type: "dev"; dev: VibeableStatus["dev"] }
         | { type: "error"; message: string };
       if (ev.type === "change") {
-        setTick((t) => t + 1);
+        setTick((v) => v + 1);
         setFlash(ev.files.slice(0, 3).join(", ") + (ev.files.length > 3 ? ` +${ev.files.length - 3}` : ""));
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => setFlash(""), 2_500);
@@ -100,8 +101,8 @@ export function VibePane({
   const devRunning = !!status?.dev?.running;
   useEffect(() => {
     if (!devRunning || !showLog) return;
-    const t = setInterval(() => void load(), 2_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void load(), 2_000);
+    return () => clearInterval(timer);
   }, [devRunning, showLog, load]);
 
   // Both modes go through the inspector's own origin: static files served
@@ -109,7 +110,7 @@ export function VibePane({
   // what a container or reverse proxy exposes; a random host port is not.
   const src = status ? `${withBase(status.url)}?v=${tick}` : "";
 
-  const reload = () => setTick((t) => t + 1);
+  const reload = () => setTick((v) => v + 1);
 
   const dev = async (verb: "start" | "stop") => {
     setBusy(verb);
@@ -142,10 +143,10 @@ export function VibePane({
   const modeChip: { tone: DotTone; text: string } = d?.running
     ? d.ready
       ? { tone: "ok", text: `dev :${d.port}` }
-      : { tone: "working", text: "starting…" }
+      : { tone: "working", text: t("starting…") }
     : d && d.exitCode !== undefined
-      ? { tone: "bad", text: `dev exited${d.exitCode == null ? "" : ` (${d.exitCode})`}` }
-      : { tone: "ok", text: "static" };
+      ? { tone: "bad", text: d.exitCode == null ? t("dev exited") : t("dev exited ({code})", { code: d.exitCode }) }
+      : { tone: "ok", text: t("static") };
 
   return (
     <aside className={PANE} data-vibe={slug}>
@@ -155,18 +156,18 @@ export function VibePane({
         <Mode tone={modeChip.tone} title={d?.command ? `dev: ${d.command}` : status?.dir}>{modeChip.text}</Mode>
         {flash && (
           <span className="inline-flex animate-vibe-flash items-center gap-1 text-2xs whitespace-nowrap text-accent" title={flash}>
-            <Icon name="bolt" className="ms-sm" /> reloaded
+            <Icon name="bolt" className="ms-sm" /> {t("reloaded")}
           </span>
         )}
         <span className="flex-1" />
         {status?.config.dev &&
           (d?.running ? (
-            <IconButton icon={busy === "stop" ? "progress_activity" : "stop"} label="stop dev server" title={`Stop the dev server (${status.config.dev})`} onClick={() => void dev("stop")} disabled={!!busy} />
+            <IconButton icon={busy === "stop" ? "progress_activity" : "stop"} label={t("stop dev server")} title={t("Stop the dev server ({command})", { command: status.config.dev })} onClick={() => void dev("stop")} disabled={!!busy} />
           ) : (
             <IconButton
               icon={busy === "start" ? "progress_activity" : "play_arrow"}
-              label="start dev server"
-              title={`Start the dev server: ${status.config.dev}`}
+              label={t("start dev server")}
+              title={t("Start the dev server: {command}", { command: status.config.dev })}
               className="text-accent"
               onClick={() => void dev("start")}
               disabled={!!busy}
@@ -175,20 +176,20 @@ export function VibePane({
         {d && (
           <IconButton
             icon="terminal"
-            label="dev server output"
-            title="Dev server output"
+            label={t("dev server output")}
+            title={t("Dev server output")}
             className={showLog ? "bg-accent-soft text-on-accent-soft" : undefined}
             aria-pressed={showLog}
             onClick={() => setShowLog((v) => !v)}
           />
         )}
-        <IconButton icon="refresh" label="reload preview" title="Reload the preview" onClick={reload} />
-        <IconButton icon="open_in_new" label="open in new tab" title="Open in a new tab" onClick={() => window.open(status ? withBase(status.url) : "", "_blank", "noopener")} disabled={!status} />
+        <IconButton icon="refresh" label={t("reload preview")} title={t("Reload the preview")} onClick={reload} />
+        <IconButton icon="open_in_new" label={t("open in new tab")} title={t("Open in a new tab")} onClick={() => window.open(status ? withBase(status.url) : "", "_blank", "noopener")} disabled={!status} />
         {chatId && onClosed && (
           <IconButton
             icon={busy === "close" ? "progress_activity" : "close"}
-            label="close preview"
-            title={agentBusy ? "The agent is working — close the preview when the turn is done" : "Close the preview (the agent returns to the project root)"}
+            label={t("close preview")}
+            title={agentBusy ? t("The agent is working — close the preview when the turn is done") : t("Close the preview (the agent returns to the project root)")}
             onClick={() => void close()}
             disabled={!!busy || agentBusy}
           />
@@ -197,12 +198,12 @@ export function VibePane({
       {(error || status?.configError) && (
         <div className={ERR}>
           <span className="flex-1">{error || status?.configError}</span>
-          {error && <IconButton icon="close" label="dismiss" size="sm" className="rounded-full text-inherit hover:bg-transparent hover:text-inherit" onClick={() => setError("")} />}
+          {error && <IconButton icon="close" label={t("dismiss")} size="sm" className="rounded-full text-inherit hover:bg-transparent hover:text-inherit" onClick={() => setError("")} />}
         </div>
       )}
       {status?.config.dev && !d?.running && !error && (
         <Hint className="flex-none border-b border-line px-3.5 py-1.5">
-          This app has a dev command (<code>{status.config.dev}</code>). Showing the static folder until you start it.
+          {tr("This app has a dev command (<1/>). Showing the static folder until you start it.", null, <code>{status.config.dev}</code>)}
         </Hint>
       )}
       {src && (
@@ -210,18 +211,18 @@ export function VibePane({
           ref={frame}
           className="vibeable-frame block min-h-0 w-full flex-1 border-0 bg-white"
           src={src}
-          title={`vibeable ${slug}`}
+          title={t("vibeable {slug}", { slug })}
           sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
           allow="clipboard-write"
         />
       )}
-      {!src && !error && <EmptyState className="m-auto">loading…</EmptyState>}
+      {!src && !error && <EmptyState className="m-auto">{t("loading…")}</EmptyState>}
       {showLog && d && (
         <pre
           className="m-0 max-h-[180px] flex-none overflow-auto border-t border-line bg-surface-2 px-3.5 py-2 font-mono text-xs leading-[1.5] break-words whitespace-pre-wrap text-fg-2"
-          aria-label="dev server log"
+          aria-label={t("dev server log")}
         >
-          {d.log.length ? d.log.join("\n") : "(no output yet)"}
+          {d.log.length ? d.log.join("\n") : t("(no output yet)")}
         </pre>
       )}
     </aside>
@@ -261,17 +262,17 @@ export function VibeOffNote({ chatId, slug, onClosed }: { chatId: string; slug: 
       <div className={BAR}>
         <Icon name="web" className="text-fg-2" />
         <span className="truncate text-base font-medium">{slug}</span>
-        <Mode tone="bad">vibeables are off</Mode>
+        <Mode tone="bad">{t("vibeables are off")}</Mode>
         <span className="flex-1" />
         <IconButton
           icon="close"
-          label="close preview"
-          title="Detach the app from this chat"
+          label={t("close preview")}
+          title={t("Detach the app from this chat")}
           onClick={() => setVibeable(chatId, null).then(onClosed).catch((e: Error) => setError(e.message))}
         />
       </div>
       <Hint className="flex-none border-b border-line px-3.5 py-1.5">
-        This chat has <b>{slug}</b> open, but vibeables were switched off in <a href="#/settings">settings</a>. Turn them back on to see the preview, or detach the app.
+        {tr("This chat has <1>{slug}</1> open, but vibeables were switched off in <2>settings</2>. Turn them back on to see the preview, or detach the app.", { slug }, <b />, <a href="#/settings" />)}
       </Hint>
       {error && <div className={ERR}><span className="flex-1">{error}</span></div>}
     </aside>
@@ -361,9 +362,7 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
         {view.error && !/are off/.test(view.error) ? (
           <Notice tone="bad">{view.error}</Notice>
         ) : (
-          <>
-            Apps are off. Turn them on in <a href="#/settings">settings</a> or add a <code>vibeables:</code> block to kraftwerk.yml.
-          </>
+          tr("Apps are off. Turn them on in <1>settings</1> or add a <2>vibeables:</2> block to kraftwerk.yml.", null, <a href="#/settings" />, <code />)
         )}
       </EmptyState>
     );
@@ -372,14 +371,14 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
     main = (
       <form className="mx-auto flex w-full max-w-[560px] flex-col gap-2.5 px-4 py-10" onSubmit={(e) => void create(e)}>
         <div className="flex gap-2.5">
-          <TextField className="flex-1 font-mono text-sm" value={name} placeholder="e.g. team-dashboard" aria-label="new app name" onChange={(e) => setName(e.target.value)} autoFocus />
+          <TextField className="flex-1 font-mono text-sm" value={name} placeholder={t("e.g. team-dashboard")} aria-label={t("new app name")} onChange={(e) => setName(e.target.value)} autoFocus />
           <Button type="submit" variant="primary" icon="add" busy={busy} disabled={!name.trim()}>
-            {busy ? "creating…" : "new app"}
+            {busy ? t("creating…") : t("new app")}
           </Button>
         </div>
         {error && <Notice tone="bad">{error}</Notice>}
         <p className="m-0 text-xs text-fg-2">
-          A small app built live with an agent. One folder each under <code title={view.root}>{view.root}</code>; part of the workspace, commit it from the git screen.
+          {tr("A small app built live with an agent. One folder each under <1/>; part of the workspace, commit it from the git screen.", null, <code title={view.root}>{view.root}</code>)}
         </p>
       </form>
     );

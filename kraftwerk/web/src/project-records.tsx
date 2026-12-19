@@ -6,17 +6,18 @@ import { Button, Field, FieldRow, FormStack, Hint, IconButton, Panel, PanelRow, 
 import type { LinkKind, Option } from "./project-page";
 
 import { kindLabel, RECORD_KINDS } from "./project-shared";
+import { t } from "./i18n";
 
 /** Fetch the workspace's candidates for one link kind, lazily when the picker opens. */
 async function loadOptions(kind: LinkKind): Promise<Option[]> {
   switch (kind) {
     case "knowledge": {
       const d = await api.call("knowledge.list");
-      return d.bundles.map((b) => ({ slug: b.name, hint: `${b.concepts} concepts` }));
+      return d.bundles.map((b) => ({ slug: b.name, hint: t("{n} concepts", { n: b.concepts }) }));
     }
     case "vibeables": {
       const d = await api.call("vibeables.list");
-      return d.vibeables.map((v) => ({ slug: v.slug, hint: v.dev ? "dev" : "static" }));
+      return d.vibeables.map((v) => ({ slug: v.slug, hint: v.dev ? t("dev") : t("static") }));
     }
     case "repos": {
       const d = await api.call("repos.list");
@@ -92,16 +93,16 @@ export function LinkRow({
       action={
         !adding && (
           <Button size="sm" icon="add" onClick={() => setAdding(true)}>
-            link
+            {t("link")}
           </Button>
         )
       }
     >
-        {links.length === 0 && !adding && <span className="text-xs text-fg-2">none linked</span>}
+        {links.length === 0 && !adding && <span className="text-xs text-fg-2">{t("none linked")}</span>}
         {links.length > 0 && (
           <span className="flex flex-wrap gap-1.5">
             {links.map((l) => (
-              <Tag key={l.slug} tone={l.found ? "neutral" : "bad"} title={l.found ? l.label : "configured but not found in this workspace"}>
+              <Tag key={l.slug} tone={l.found ? "neutral" : "bad"} title={l.found ? l.label : t("configured but not found in this workspace")}>
                 {href && l.found ? (
                   <Link href={href(l.slug)} className="text-inherit no-underline hover:underline">
                     {l.slug}
@@ -109,11 +110,11 @@ export function LinkRow({
                 ) : (
                   l.slug
                 )}
-                {!l.found && " · not found"}
+                {!l.found && ` · ${t("not found")}`}
                 <button
                   type="button"
                   className="-mr-1 ml-1 inline-grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-inherit opacity-70 hover:bg-surface hover:opacity-100 disabled:cursor-default [&_.ms]:text-[13px]"
-                  aria-label={`unlink ${l.slug}`}
+                  aria-label={t("unlink {slug}", { slug: l.slug })}
                   disabled={saving}
                   onClick={() => onChange(l.slug, true)}
                 >
@@ -126,11 +127,11 @@ export function LinkRow({
         {adding && (
           <span className="mt-1.5 flex flex-wrap items-center gap-2">
             {options === null ? (
-              <span className="text-xs text-fg-2">loading…</span>
+              <span className="text-xs text-fg-2">{t("loading…")}</span>
             ) : (
               <>
-                <Select className="w-auto max-w-full min-w-48 flex-1" aria-label={`link ${label}`} value={pick} onChange={(e) => setPick(e.target.value)}>
-                  <option value="">{free.length ? `pick ${label}…` : `nothing to link`}</option>
+                <Select className="w-auto max-w-full min-w-48 flex-1" aria-label={t("link {label}", { label })} value={pick} onChange={(e) => setPick(e.target.value)}>
+                  <option value="">{free.length ? t("pick {label}…", { label }) : t("nothing to link")}</option>
                   {free.map((o) => (
                     <option key={o.slug} value={o.slug}>
                       {o.slug}{o.hint ? ` — ${o.hint}` : ""}
@@ -146,10 +147,10 @@ export function LinkRow({
                     setAdding(false);
                   }}
                 >
-                  link
+                  {t("link")}
                 </Button>
                 <Button variant="quiet" onClick={() => setAdding(false)}>
-                  cancel
+                  {t("cancel")}
                 </Button>
               </>
             )}
@@ -184,7 +185,7 @@ export function BoardLinkRow({ project, saving, onError }: { project: string; sa
     try {
       // The board as it is now: its list of projects may have changed since this page loaded.
       const b = (await workspaceBoards()).find((x) => x.board === board);
-      if (!b) throw new Error(`no workspace board "${board}"`);
+      if (!b) throw new Error(t("no workspace board \"{board}\"", { board }));
       const projects = remove ? (b.projects ?? []).filter((p) => p !== project) : [...new Set([...(b.projects ?? []), project])];
       const r = await api.request("boards.save", { board, query: {}, body: { projects } });
       if (!r.ok) throw new Error(failure(r));
@@ -199,7 +200,7 @@ export function BoardLinkRow({ project, saving, onError }: { project: string; sa
   return (
     <LinkRow
       kind="boards"
-      label="boards"
+      label={t("boards")}
       icon="view_kanban"
       href={(s) => `/boards/${encodeURIComponent(s)}`}
       links={(boards ?? []).filter((b) => b.projects?.includes(project)).map((b) => ({ slug: b.board, found: true, label: b.title }))}
@@ -230,14 +231,14 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
 
   return (
     <Panel
-      title="systems of record"
+      title={t("systems of record")}
       className="flex-none"
       actions={
         <>
-          <span className="text-xs text-fg-2">where the truth is managed outside kraftwerk — context for the agent, not a credential</span>
+          <span className="text-xs text-fg-2">{t("where the truth is managed outside kraftwerk — context for the agent, not a credential")}</span>
           {!draft && (
             <Button size="sm" icon="add" onClick={() => setDraft({ ...EMPTY_RECORD })}>
-              add
+              {t("add")}
             </Button>
           )}
         </>
@@ -253,10 +254,10 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
               <>
                 {kindLabel(r.kind)}
                 {r.title && <span className="text-xs font-normal text-fg-2">{r.title}</span>}
-                {r.workspace && <Tag>workspace {r.workspace}</Tag>}
+                {r.workspace && <Tag>{t("workspace {workspace}", { workspace: r.workspace })}</Tag>}
               </>
             }
-            action={<IconButton icon="close" size="sm" label={`remove record ${r.title ?? r.kind}`} disabled={saving} onClick={() => void onSave(records.filter((_, j) => j !== i))} />}
+            action={<IconButton icon="close" size="sm" label={t("remove record {name}", { name: r.title ?? r.kind })} disabled={saving} onClick={() => void onSave(records.filter((_, j) => j !== i))} />}
           >
               {(r.url || r.note) && (
                 <span className="text-xs leading-normal text-fg-2">
@@ -267,17 +268,17 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
               )}
           </PanelRow>
         ))}
-        {records.length === 0 && !draft && <Hint className="px-[18px] py-3">none yet — e.g. a my.netnode.ch workspace, a Google Drive folder, a board</Hint>}
+        {records.length === 0 && !draft && <Hint className="px-[18px] py-3">{t("none yet — e.g. a my.netnode.ch workspace, a Google Drive folder, a board")}</Hint>}
         {draft && (
           <FormStack className="max-w-[680px]">
             <FieldRow>
-              <Field label="kind">
+              <Field label={t("kind")}>
                 {customKind ? (
-                  <TextField value={draft.kind} aria-label="record kind" placeholder="e.g. jira" onChange={(e) => set({ kind: e.target.value })} />
+                  <TextField value={draft.kind} aria-label={t("record kind")} placeholder={t("e.g. jira")} onChange={(e) => set({ kind: e.target.value })} />
                 ) : (
                   <Select
                     value={draft.kind}
-                    aria-label="record kind"
+                    aria-label={t("record kind")}
                     onChange={(e) => {
                       if (e.target.value === "__other") {
                         setCustomKind(true);
@@ -288,23 +289,23 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
                     {Object.entries(RECORD_KINDS).map(([k, l]) => (
                       <option key={k} value={k}>{l}</option>
                     ))}
-                    <option value="__other">other…</option>
+                    <option value="__other">{t("other…")}</option>
                   </Select>
                 )}
               </Field>
-              <Field label="title" className="flex-1">
-                <TextField value={draft.title ?? ""} aria-label="record title" placeholder="e.g. Contracts folder" onChange={(e) => set({ title: e.target.value })} />
+              <Field label={t("title")} className="flex-1">
+                <TextField value={draft.title ?? ""} aria-label={t("record title")} placeholder={t("e.g. Contracts folder")} onChange={(e) => set({ title: e.target.value })} />
               </Field>
-              <Field label="workspace / id">
-                <TextField value={draft.workspace ?? ""} aria-label="record workspace" placeholder="e.g. 22" onChange={(e) => set({ workspace: e.target.value })} />
+              <Field label={t("workspace / id")}>
+                <TextField value={draft.workspace ?? ""} aria-label={t("record workspace")} placeholder={t("e.g. 22")} onChange={(e) => set({ workspace: e.target.value })} />
               </Field>
             </FieldRow>
-            <Field label="url">
-              <TextField value={draft.url ?? ""} aria-label="record url" placeholder="https://…" onChange={(e) => set({ url: e.target.value })} />
+            <Field label={t("url")}>
+              <TextField value={draft.url ?? ""} aria-label={t("record url")} placeholder="https://…" onChange={(e) => set({ url: e.target.value })} />
             </Field>
             <FieldRow>
-              <Field label="note — what lives there and how it is usually reached" className="flex-1">
-                <TextField value={draft.note ?? ""} aria-label="record note" placeholder="e.g. tickets and roadmap; the my CLI" onChange={(e) => set({ note: e.target.value })} />
+              <Field label={t("note — what lives there and how it is usually reached")} className="flex-1">
+                <TextField value={draft.note ?? ""} aria-label={t("record note")} placeholder={t("e.g. tickets and roadmap; the my CLI")} onChange={(e) => set({ note: e.target.value })} />
               </Field>
               <Button
                 disabled={saving || !draft.kind.trim()}
@@ -314,10 +315,10 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
                   setCustomKind(false);
                 }}
               >
-                add record
+                {t("add record")}
               </Button>
               <Button variant="quiet" onClick={() => { setDraft(null); setCustomKind(false); }}>
-                cancel
+                {t("cancel")}
               </Button>
             </FieldRow>
           </FormStack>

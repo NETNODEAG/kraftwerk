@@ -1,0 +1,33 @@
+/** Français: src/routines-admin.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "Routines": "Routines",
+  "{n} routine": "{n} routine",
+  "{n} routines": "{n} routines",
+  "{n} scheduled on this machine": "planifiées sur cette machine : {n}",
+  "filter routines": "filtrer les routines",
+  "new routine": "nouvelle routine",
+  "No routines yet. Create the first one with \"new routine\".": "Pas encore de routines. Crée la première avec « nouvelle routine ».",
+  "No routine matches \"{q}\".": "Aucune routine ne correspond à « {q} ».",
+  "routine": "routine",
+  "who": "qui",
+  "project": "projet",
+  "schedule": "planification",
+  "runs on": "s'exécute sur",
+  "last run": "dernière exécution",
+  "New routine": "Nouvelle routine",
+  "Routine": "Routine",
+  "paused": "en pause",
+  "private": "privée",
+  "the agent's own": "celle de l'agent",
+  "runs_on: {machine} — this machine fires it": "runs_on : {machine} – cette machine la déclenche",
+  "here": "ici",
+  "no runs_on — it fires on no machine until one adopts it": "pas de runs_on – elle ne se déclenche sur aucune machine tant qu'aucune ne la reprend",
+  "no runner": "aucun runner",
+  "a retired identity of this machine — it fires nowhere until reassigned": "une identité retirée de cette machine – elle ne se déclenche nulle part tant qu'elle n'est pas réassignée",
+  "another machine fires it, not this one": "une autre machine la déclenche, pas celle-ci",
+  "never ran": "jamais exécutée",
+  "needs approval": "à approuver",
+  "error": "erreur",
+};
+
+export default d;

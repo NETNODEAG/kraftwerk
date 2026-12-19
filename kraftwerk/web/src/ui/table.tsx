@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ReactNode } from "react";
 import { Link } from "../shared";
 import { cn } from "./cn";
@@ -15,7 +16,7 @@ export function Table({ name, columns, children }: { name?: string; columns: str
       <table className={cn(name, "w-full border-collapse text-sm")}>
         <thead>
           <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-            {columns.map((c, i) => (c ? <th key={i}>{c}</th> : <th key={i} aria-label="actions" />))}
+            {columns.map((c, i) => (c ? <th key={i}>{c}</th> : <th key={i} aria-label={t("actions")} />))}
           </tr>
         </thead>
         <tbody>{children}</tbody>

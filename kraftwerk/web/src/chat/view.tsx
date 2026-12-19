@@ -12,6 +12,7 @@ import { liveState, mainSpeaker, SpeakerContext } from "./helpers";
 import { Thread } from "./thread";
 import { Composer } from "./composer";
 import { AgentStatus } from "./agent-status";
+import { t } from "../i18n";
 
 export function ChatThread({
   id,
@@ -84,9 +85,9 @@ export function ChatThread({
   // One turn at a time: the user's message opens it, turn_end or an error closes it.
   const busy = useMemo(() => {
     for (let i = events.length - 1; i >= 0; i--) {
-      const t = events[i].type;
-      if (t === "user_message") return true;
-      if (t === "turn_end" || t === "error") return false;
+      const type = events[i].type;
+      if (type === "user_message") return true;
+      if (type === "turn_end" || type === "error") return false;
     }
     return false;
   }, [events]);
@@ -106,12 +107,12 @@ export function ChatThread({
   useEffect(() => {
     if (!meta) return;
     const who = agentName ?? (meta.scope.kind === "agent" ? meta.scope.slug : meta.agent);
-    setPageTitle([title || "new chat", who].filter(Boolean).join(" · "));
+    setPageTitle([title || t("new chat"), who].filter(Boolean).join(" · "));
     return () => setPageTitle("");
   }, [meta, title, agentName]);
 
-  if (gone) return <EmptyState icon="chat_error">chat not found</EmptyState>;
-  if (!meta) return <EmptyState>loading…</EmptyState>;
+  if (gone) return <EmptyState icon="chat_error">{t("chat not found")}</EmptyState>;
+  if (!meta) return <EmptyState>{t("loading…")}</EmptyState>;
 
   // The chat names itself in its tab, and the tab's dot says whether it works or waits: no header of
   // its own. Expert detail keeps a quiet line here; the agent and model to pick are there for everyone.
@@ -128,18 +129,18 @@ export function ChatThread({
             className={noFork ? "opacity-50" : undefined}
             disabled={busy}
             aria-disabled={noFork}
-            title={noFork ? `not supported: ${meta.agent} has no session fork` : "Branch this conversation: a new chat with the same history, the original stays as it is"}
+            title={noFork ? t("not supported: {agent} has no session fork", { agent: meta.agent }) : t("Branch this conversation: a new chat with the same history, the original stays as it is")}
             onClick={async () => {
-              if (noFork) return setForkNote(`fork is not supported by ${meta.agent}`);
+              if (noFork) return setForkNote(t("fork is not supported by {agent}", { agent: meta.agent }));
               setForking(true);
               const r = await api.request("chats.fork", { id });
               setForking(false);
-              if (!r.ok || !r.data?.id) return alert(r.error ?? `fork failed (${r.status})`);
+              if (!r.ok || !r.data?.id) return alert(r.error ?? t("fork failed ({status})", { status: r.status }));
               const body = r.data;
               navigate(body.scope?.kind === "agent" ? `/agents/${encodeURIComponent(body.scope.slug)}/chat/${body.id}` : `/agents/chats/${body.id}`);
             }}
           >
-            {forking ? "forking…" : "fork"}
+            {forking ? t("forking…") : t("fork")}
           </Button>
         )}
         {expert && forkNote && <span className="text-2xs text-fg-2">{forkNote}</span>}
@@ -147,7 +148,7 @@ export function ChatThread({
         <AgentSwitch id={id} agent={meta.agent} busy={busy} onSwitched={setMeta} />
         <AgentStatus id={id} live={live} />
         {expert && meta.scope.kind === "run" && <TagLink href={`/runs/${meta.scope.runId}`}>{meta.scope.runId}</TagLink>}
-        {expert && meta.scope.kind === "kraftwerk" && <Tag>kraftwerk-aware</Tag>}
+        {expert && meta.scope.kind === "kraftwerk" && <Tag>{t("kraftwerk-aware")}</Tag>}
         {expert && meta.scope.kind === "knowledge" && (
           <TagLink href={meta.scope.bundle ? `/knowledge/${encodeURIComponent(meta.scope.bundle)}` : "/knowledge"}>
             knowledge{meta.scope.bundle ? `:${meta.scope.bundle}` : ""}
@@ -198,14 +199,14 @@ function AgentSwitch({ id, agent, busy, onSwitched }: { id: string; agent: ChatA
       className="h-7 w-auto rounded-full border-transparent bg-transparent px-2 pr-6 text-xs text-fg-2 shadow-none hover:bg-surface-2"
       value={agent}
       disabled={busy || switching}
-      aria-label="Agent"
-      title={busy ? "wait for the turn to finish to switch the agent" : "Go on with another agent: it starts fresh and reads the conversation so far"}
+      aria-label={t("Agent")}
+      title={busy ? t("wait for the turn to finish to switch the agent") : t("Go on with another agent: it starts fresh and reads the conversation so far")}
       onChange={async (e) => {
         setSwitching(true);
         const r = await api.request("chats.setAgent", { id, body: { agent: e.target.value } }).catch(() => null);
         setSwitching(false);
         if (r?.ok) onSwitched(r.data);
-        else alert(r?.error ?? "could not switch the agent");
+        else alert(r?.error ?? t("could not switch the agent"));
       }}
     >
       {HARNESSES.map((a) => (
@@ -237,10 +238,10 @@ function ChatProject({ id, project, onFiled }: { id: string; project?: string; o
   const list = projects?.enabled === false ? [] : (projects?.projects ?? []);
   if (!list.length && !project) return null;
   return (
-    <label className="inline-flex items-center gap-1 text-fg-2" title="file this chat under a project: the agent works in its context">
+    <label className="inline-flex items-center gap-1 text-fg-2" title={t("file this chat under a project: the agent works in its context")}>
       <Icon name="folder" className="ms-sm" />
       <Select
-        aria-label="project"
+        aria-label={t("project")}
         className="h-7 w-auto max-w-[180px] py-0 pl-2 text-sm"
         value={project ?? ""}
         disabled={saving}
@@ -252,7 +253,7 @@ function ChatProject({ id, project, onFiled }: { id: string; project?: string; o
           if (r?.ok) onFiled(next ?? undefined);
         }}
       >
-        <option value="">no project</option>
+        <option value="">{t("no project")}</option>
         {list.map((p) => (
           <option key={p.slug} value={p.slug}>
             {p.title}

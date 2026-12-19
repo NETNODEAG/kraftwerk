@@ -16,6 +16,18 @@ import { Button, Tabs, cn } from "./ui";
 import { VIBE_ATTACH_EVENT, VIBE_SLOT_ID, VibePane, type VibeAttachment } from "./vibeables";
 import { BROWSE_EVENT, ContextBrowser } from "./context-browser";
 import type { AgentDetail, ProjectDetail } from "./types";
+import { t } from "./i18n";
+
+/** The views by name, for the region's label (`current` is a view id). */
+const VIEW_LABEL: Record<string, string> = {
+  overview: t("overview"),
+  files: t("files"),
+  projects: t("projects"),
+  agents: t("agents"),
+  workflows: t("workflows"),
+  routines: t("routines"),
+  artifacts: t("artifacts"),
+};
 
 /** What the middle column talks to, read off its route. */
 type Context =
@@ -132,8 +144,8 @@ export function ContextPanel({ chatPath, hidden, compose }: {
     placeView ?? (appParam && appPath ? VIBE_VIEW : view === VIBE_VIEW && appPath ? VIBE_VIEW : view === "browser" ? view : OVERVIEW_KEY);
   // Tabs only between what the chat brought, when it brought both; the place's info and files are the list's links.
   const brought = [
-    ...(appPath ? [{ id: VIBE_VIEW, label: "app" }] : []),
-    ...(browserTabs > 0 || view === "browser" ? [{ id: "browser", label: "browser", count: browserTabs }] : []),
+    ...(appPath ? [{ id: VIBE_VIEW, label: t("app") }] : []),
+    ...(browserTabs > 0 || view === "browser" ? [{ id: "browser", label: t("browser"), count: browserTabs }] : []),
   ];
   const tabs = brought.length > 1 ? brought : [];
   const attachedShown = !!attached && current === VIBE_VIEW && appPath === `/vibeables/${encodeURIComponent(attached.slug)}`;
@@ -141,8 +153,8 @@ export function ContextPanel({ chatPath, hidden, compose }: {
 
   // Links change when an agent or project is edited: reload with the route and every 15s.
   useEffect(() => {
-    const t = setInterval(() => setVersion((v) => v + 1), 15_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setVersion((v) => v + 1), 15_000);
+    return () => clearInterval(timer);
   }, []);
   // The editing happens in a modal over this very conversation, so the route
   // key does not change: reload the moment the modal closes instead of
@@ -175,19 +187,19 @@ export function ContextPanel({ chatPath, hidden, compose }: {
 
   return (
     <>
-      <aside className="ctx" aria-label="Context" hidden={hidden}>
-        {tabs.length > 0 && <Tabs className="flex-none gap-y-0.5 pt-2" label="Beside the chat" items={tabs} value={current} onChange={pickTab} />}
+      <aside className="ctx" aria-label={t("Context")} hidden={hidden}>
+        {tabs.length > 0 && <Tabs className="flex-none gap-y-0.5 pt-2" label={t("Beside the chat")} items={tabs} value={current} onChange={pickTab} />}
         {appOpen && appPath && (
           <div className="flex items-center gap-2 px-3 pb-1 pt-2">
             <span className="min-w-0 truncate text-sm font-medium text-fg">{decodeURIComponent(appPath.split("/").filter(Boolean)[1] ?? "")}</span>
             <span className="flex-1" />
             {/* More room and everything that runs the app is one step: the app at full width. */}
             <AsIs>
-              <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title="full width: the app takes the room, with its chat and what runs it">
-                full width
+              <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title={t("full width: the app takes the room, with its chat and what runs it")}>
+                {t("full width")}
               </Button>
             </AsIs>
-            <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label="close the app" title={attached ? "close the pane; the app stays with the chat" : "close the app"} />
+            <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label={t("close the app")} title={attached ? t("close the pane; the app stays with the chat") : t("close the app")} />
           </div>
         )}
         {appOpen && appPath && !attachedShown && (
@@ -200,7 +212,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
         <div className="ctx-body ctx-embed ctx-browser" hidden={current !== "browser"}>
           <ContextBrowser key={key} storeKey={key} onTabs={setBrowserTabs} />
         </div>
-        <div key={current} className={cn("ctx-body", current === FILES_KEY && "ctx-files")} role={tabs.length > 0 ? "tabpanel" : "region"} aria-label={current} hidden={current === "browser" || appOpen}>
+        <div key={current} className={cn("ctx-body", current === FILES_KEY && "ctx-files")} role={tabs.length > 0 ? "tabpanel" : "region"} aria-label={VIEW_LABEL[current] ?? current} hidden={current === "browser" || appOpen}>
           {current === "overview" && (
             // place-info: a column that reads — the info alone has the whole workpane (shell.css).
             <div className="place-info">

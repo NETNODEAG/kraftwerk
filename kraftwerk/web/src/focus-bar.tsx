@@ -7,6 +7,7 @@ import { chatHref } from "./dashboard";
 import { FOCUS_TOOLS, useFocusShown } from "./focus-page";
 import { Button, IconButton } from "./ui";
 import { TitleRow } from "./place-title";
+import { t } from "./i18n";
 
 const enc = encodeURIComponent;
 
@@ -69,7 +70,7 @@ export function FocusBar({ path, columns, nav }: { path: string; /** Where the c
 
   return (
     // thing-bar: the tests find a thing at full width by it.
-    <TitleRow bar as="nav" className="thing-bar gap-3 phone:gap-2" aria-label="Full width">
+    <TitleRow bar as="nav" className="thing-bar gap-3 phone:gap-2" aria-label={t("Full width")}>
       {nav}
       <span className="flex min-w-0 items-center gap-1 text-sm text-fg-2">
         <span className="truncate">{where}</span>
@@ -80,10 +81,10 @@ export function FocusBar({ path, columns, nav }: { path: string; /** Where the c
       {/* What the page switches: its chat panel (focus-page.tsx renders into it). */}
       <span id={FOCUS_TOOLS} className="flex flex-none items-center gap-1" />
       {/* On: the same button the thing has in the workpane, and the way back to it. */}
-      <Button variant="secondary" size="sm" icon="close_fullscreen" href={exit} className="text-accent" title={`Full width is on. Back to ${project ? projectTitle : "the workpane"}, with this beside its chat (Esc)`}>
-        full width
+      <Button variant="secondary" size="sm" icon="close_fullscreen" href={exit} className="text-accent" title={project ? t("Full width is on. Back to {project}, with this beside its chat (Esc)", { project: projectTitle }) : t("Full width is on. Back to the workpane, with this beside its chat (Esc)")}>
+        {t("full width")}
       </Button>
-      <IconButton size="sm" icon="close" label="close" href={shut} />
+      <IconButton size="sm" icon="close" label={t("close")} href={shut} />
     </TitleRow>
   );
 }

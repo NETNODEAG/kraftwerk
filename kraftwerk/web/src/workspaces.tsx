@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
 import { fmtAgo, Icon, WorkspaceTile, workspaceHref } from "./shared";
 import { Button, buttonClass, cn, EmptyState, Notice, Page, PageHeader, Panel } from "./ui";
+import { t, tn, tr } from "./i18n";
 
 /**
  * Workspaces admin (#/workspaces, expert mode): every project this machine
@@ -36,11 +37,11 @@ interface Workspace {
 
 /** State → the badge text and the explanation next to it. */
 const STATE_LABEL: Record<State, { label: string; note?: string }> = {
-  running: { label: "running" },
-  stopped: { label: "stopped" },
-  died: { label: "died", note: "was killed or crashed" },
-  missing: { label: "missing", note: "folder is gone" },
-  orphaned: { label: "orphaned", note: "no kraftwerk.yml any more" },
+  running: { label: t("running") },
+  stopped: { label: t("stopped") },
+  died: { label: t("died"), note: t("was killed or crashed") },
+  missing: { label: t("missing"), note: t("folder is gone") },
+  orphaned: { label: t("orphaned"), note: t("no kraftwerk.yml any more") },
 };
 
 /** The state word's colour, and how much a workspace that is not up fades. */
@@ -78,11 +79,11 @@ export function WorkspacesScreen() {
       // spinning on "loading…" forever.
       setLoadError(
         r.status === 404
-          ? "This workspace runs a kraftwerk without the workspaces API. Update it and restart its UI."
-          : `Could not load the workspace registry (HTTP ${r.status}).`
+          ? t("This workspace runs a kraftwerk without the workspaces API. Update it and restart its UI.")
+          : t("Could not load the workspace registry (HTTP {status}).", { status: r.status })
       );
     } catch (err) {
-      setLoadError((err as Error).message || "Could not reach this workspace's server.");
+      setLoadError((err as Error).message || t("Could not reach this workspace's server."));
     }
   }, []);
 
@@ -111,7 +112,7 @@ export function WorkspacesScreen() {
       const body = verb === "stop" ? { root: w.root, url: w.url } : { root: w.root };
       const r = await api.request(`workspaces.${verb}`, { body });
       if (!r.ok) throw new Error(failure(r));
-      if (!r.data.ok) throw new Error("failed");
+      if (!r.data.ok) throw new Error(t("failed"));
     } catch (err) {
       setErrors((e) => ({ ...e, [key]: (err as Error).message }));
     } finally {
@@ -133,12 +134,12 @@ export function WorkspacesScreen() {
     <Page>
       <PageHeader
         icon={<Icon name="hub" className="text-[28px] text-fg-2" />}
-        title="Workspaces"
+        title={t("Workspaces")}
         actions={
           <>
             {rows && (
               <span className="text-xs text-fg-2">
-                {rows.length} known · {running} running
+                {t("{known} known · {running} running", { known: rows.length, running })}
               </span>
             )}
             {rows && loadError && <Notice tone="bad">{loadError}</Notice>}
@@ -147,20 +148,20 @@ export function WorkspacesScreen() {
       />
 
       <Panel
-        title="workspaces on this machine"
+        title={t("workspaces on this machine")}
         actions={
           <span className="text-xs text-fg-2">
-            registry: <code className="text-2xs">~/.kraftwerk/workspaces</code>
+            {tr("registry: <1/>", null, <code className="text-2xs">~/.kraftwerk/workspaces</code>)}
           </span>
         }
       >
-        {!rows && !loadError && <EmptyState className="py-6">loading…</EmptyState>}
+        {!rows && !loadError && <EmptyState className="py-6">{t("loading…")}</EmptyState>}
         {!rows && loadError && (
           <div className="px-[18px] py-4">
             <Notice tone="bad">{loadError}</Notice>
           </div>
         )}
-        {rows && rows.length === 0 && <EmptyState className="py-6">No workspaces known yet.</EmptyState>}
+        {rows && rows.length === 0 && <EmptyState className="py-6">{t("No workspaces known yet.")}</EmptyState>}
         {rows?.map((w) => {
           const key = keyOf(w);
           const verb = busy[key];
@@ -182,7 +183,7 @@ export function WorkspacesScreen() {
                   ) : (
                     <span className={nameCls}>{w.name}</span>
                   )}
-                  {w.current && <span className="text-2xs font-semibold tracking-[0.4px] text-fg-2 uppercase">current</span>}
+                  {w.current && <span className="text-2xs font-semibold tracking-[0.4px] text-fg-2 uppercase">{t("current")}</span>}
                   <span className={cn("inline-flex items-center gap-1.5 text-2xs font-semibold tracking-[0.4px] uppercase", STATE_TONE[w.state])}>
                     {w.live && <span className="inline-block size-2 rounded-full bg-ok" />}
                     {STATE_LABEL[w.state].label}
@@ -190,53 +191,53 @@ export function WorkspacesScreen() {
                   {STATE_LABEL[w.state].note && <span className="text-xs text-fg-2">{STATE_LABEL[w.state].note}</span>}
                 </div>
                 <div className="font-mono text-xs [overflow-wrap:anywhere] text-fg-2" title={w.root}>
-                  {w.rootLabel ?? <span className="font-sans opacity-70">no root recorded (started by an older version)</span>}
+                  {w.rootLabel ?? <span className="font-sans opacity-70">{t("no root recorded (started by an older version)")}</span>}
                 </div>
                 <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-fg-2">
                   {w.state !== "missing" && w.state !== "orphaned" && <span>{w.url.replace(/^https?:\/\//, "")}</span>}
                   {w.counts && (
                     <>
-                      <span>{w.counts.agents} agents</span>
-                      <span>{w.counts.workflows} workflows</span>
-                      <span>{w.counts.runs} runs</span>
-                      <span>{w.counts.chats} chats</span>
+                      <span>{tn(w.counts.agents, "{n} agent", "{n} agents")}</span>
+                      <span>{tn(w.counts.workflows, "{n} workflow", "{n} workflows")}</span>
+                      <span>{tn(w.counts.runs, "{n} run", "{n} runs")}</span>
+                      <span>{tn(w.counts.chats, "{n} chat", "{n} chats")}</span>
                     </>
                   )}
-                  {w.lastStarted && <span title={w.lastStarted}>started {fmtAgo(w.lastStarted)}</span>}
-                  {!w.live && w.lastStopped && <span title={w.lastStopped}>stopped {fmtAgo(w.lastStopped)}</span>}
-                  {w.startCount != null && <span>{w.startCount}× launched</span>}
-                  {w.firstSeen && <span title={w.firstSeen}>first seen {fmtAgo(w.firstSeen)}</span>}
+                  {w.lastStarted && <span title={w.lastStarted}>{t("started {ago}", { ago: fmtAgo(w.lastStarted) })}</span>}
+                  {!w.live && w.lastStopped && <span title={w.lastStopped}>{t("stopped {ago}", { ago: fmtAgo(w.lastStopped) })}</span>}
+                  {w.startCount != null && <span>{t("{n}× launched", { n: w.startCount })}</span>}
+                  {w.firstSeen && <span title={w.firstSeen}>{t("first seen {ago}", { ago: fmtAgo(w.firstSeen) })}</span>}
                 </div>
                 {errors[key] && <Notice tone="bad">{errors[key]}</Notice>}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {w.live && !w.current && (
-                  <a className={buttonClass("secondary", "sm")} href={workspaceHref(w)} title="Open this workspace">
-                    <Icon name="open_in_new" className="ms-sm" /> open
+                  <a className={buttonClass("secondary", "sm")} href={workspaceHref(w)} title={t("Open this workspace")}>
+                    <Icon name="open_in_new" className="ms-sm" /> {t("open")}
                   </a>
                 )}
                 {!w.live && w.root && w.exists !== false && !w.dirGone && (
                   <Button size="sm" variant="primary" icon="play_arrow" busy={verb === "start"} disabled={!!verb} onClick={() => void act(w, "start")}>
-                    {verb === "start" ? "starting…" : "start"}
+                    {verb === "start" ? t("starting…") : t("start")}
                   </Button>
                 )}
                 {w.live && !w.current && (
                   <Button size="sm" variant="danger" icon="stop" busy={verb === "stop"} disabled={!!verb} onClick={() => void act(w, "stop")}>
-                    {verb === "stop" ? "stopping…" : "stop"}
+                    {verb === "stop" ? t("stopping…") : t("stop")}
                   </Button>
                 )}
                 {removable && confirmRemove !== key && (
-                  <Button size="sm" icon="delete" disabled={!!verb} title="Drop this project from the registry (files untouched)" onClick={() => setConfirmRemove(key)}>
-                    remove
+                  <Button size="sm" icon="delete" disabled={!!verb} title={t("Drop this project from the registry (files untouched)")} onClick={() => setConfirmRemove(key)}>
+                    {t("remove")}
                   </Button>
                 )}
                 {removable && confirmRemove === key && (
                   <>
                     <Button size="sm" variant="danger" icon="delete" onClick={() => void act(w, "forget")}>
-                      confirm remove
+                      {t("confirm remove")}
                     </Button>
                     <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(null)}>
-                      cancel
+                      {t("cancel")}
                     </Button>
                   </>
                 )}
@@ -247,10 +248,14 @@ export function WorkspacesScreen() {
       </Panel>
 
       <p className="m-0 text-xs text-fg-2 [&_code]:text-2xs">
-        Start launches <code>kraftwerk ui</code> detached in the project root (log in <code>~/.kraftwerk/logs</code>).
-        Stop sends SIGTERM to the running server. Remove is offered only for records whose root no
-        longer holds a <code>kraftwerk.yml</code> — the same from the terminal:{" "}
-        <code>kraftwerk workspaces</code>.
+        {tr(
+          "Start launches <1/> detached in the project root (log in <2/>). Stop sends SIGTERM to the running server. Remove is offered only for records whose root no longer holds a <3/> — the same from the terminal: <4/>.",
+          null,
+          <code>kraftwerk ui</code>,
+          <code>~/.kraftwerk/logs</code>,
+          <code>kraftwerk.yml</code>,
+          <code>kraftwerk workspaces</code>
+        )}
       </p>
     </Page>
   );

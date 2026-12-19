@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ReactNode } from "react";
 import { Icon } from "../shared";
 import { EmptyState, Loading } from "./feedback";
@@ -65,7 +66,7 @@ export function AdminList({
         actions={
           <>
             {tools}
-            {total > 0 && <TextField aria-label={filterLabel} placeholder="filter" value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
+            {total > 0 && <TextField aria-label={filterLabel} placeholder={t("filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
             {action}
           </>
         }

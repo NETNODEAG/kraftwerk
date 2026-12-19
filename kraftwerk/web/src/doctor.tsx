@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, failure, type ApiResult } from "./api";
 import { useHashPath } from "./shared";
 import { Button, Checkbox, cn, Dot, EmptyState, Fact, Facts, Hint, Loading, Page, PageHeader, Panel, PanelRow, PanelRows, Pre, Stat, Table, Tabs, Tag, TextField, Tr } from "./ui";
+import { locale, t, tn } from "./i18n";
 
 /**
  * The daemon looking at itself, at /doctor of its own address — this
@@ -23,54 +24,108 @@ const SECTIONS: Section[] = ["overview", "workspaces", "daemon", "log"];
 
 const LOG_MAX = 3000;
 const SIGN = { ok: "check", info: "info", warn: "warning", fail: "error" } as const;
+/** A check's level, said to a screen reader. */
+const LEVEL: Record<string, string> = { ok: t("ok"), info: t("info"), warn: t("warn"), fail: t("fail") };
 // The words for a workspace's state, the same as on the way in: it runs (and who serves it), or it does not.
-const STATE = { running: "running", stopped: "not running", missing: "folder gone" } as const;
-const SERVED = { daemon: "in this daemon", standalone: "on a server of its own" } as const;
-const CLOUD = { connected: "connected", ready: "not now", off: "off" } as const;
-const GIT = { kraftwerk: "kraftwerk sync", custom: "own git", none: "none" } as const;
+// The copied report (`report`) stays in English, for an issue: the *_EN words are its own.
+const STATE_EN = { running: "running", stopped: "not running", missing: "folder gone" } as const;
+const SERVED_EN = { daemon: "in this daemon", standalone: "on a server of its own" } as const;
+const CLOUD_EN = { connected: "connected", ready: "not now", off: "off" } as const;
+const GIT_EN = { kraftwerk: "kraftwerk sync", custom: "own git", none: "none" } as const;
+const STATE: Record<keyof typeof STATE_EN, string> = { running: t("running"), stopped: t("not running"), missing: t("folder gone") };
+const SERVED: Record<keyof typeof SERVED_EN, string> = { daemon: t("in this daemon"), standalone: t("on a server of its own") };
+const CLOUD: Record<keyof typeof CLOUD_EN, string> = { connected: t("connected"), ready: t("not now"), off: t("off") };
+const GIT: Record<keyof typeof GIT_EN, string> = { kraftwerk: "kraftwerk sync", custom: t("own git"), none: t("none") };
 
-const ago = (iso?: string) => {
+/** How long ago; `en`: in English, for the report. */
+const ago = (iso?: string, en = false) => {
   if (!iso) return "–";
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-  return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`;
+  if (en) return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`;
+  return s < 60
+    ? t("just now")
+    : s < 3600
+      ? t("{n}m ago", { n: Math.floor(s / 60) })
+      : s < 86400
+        ? t("{n}h ago", { n: Math.floor(s / 3600) })
+        : t("{n}d ago", { n: Math.floor(s / 86400) });
 };
-const since = (iso: string) => {
+/** How long since; `en`: in English, for the report. */
+const since = (iso: string, en = false) => {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m` : "just now";
+  if (en) return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m` : "just now";
+  return d ? t("{d}d {h}h", { d, h }) : h ? t("{h}h {m}m", { h, m }) : m ? t("{m}m", { m }) : t("just now");
 };
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const answer = (w: Ws) => (w.answerError ? w.answerError : w.answerMs != null ? `${w.answerMs} ms` : "–");
 const chats = (w: Ws) => (w.chats == null ? "–" : `${w.chats}${w.working ? ` · ${w.working} working` : ""}${w.waiting ? ` · ${w.waiting} waiting` : ""}`);
 const cloudWhy = (w: Ws) =>
   w.cloud === "connected"
-    ? "this daemon is connected to kraftwerk cloud and lists this workspace there"
+    ? t("this daemon is connected to kraftwerk cloud and lists this workspace there")
     : w.cloud === "off"
-      ? "its kraftwerk.yml leaves it out (cloud.enabled: false)"
+      ? t("its kraftwerk.yml leaves it out (cloud.enabled: false)")
       : w.served === "daemon"
-        ? "it would be listed, but this daemon is not connected to kraftwerk cloud"
-        : "it is listed in kraftwerk cloud while it runs in a connected daemon";
-const gitWhy = (w: Ws) =>
-  (w.git!.hosting === "kraftwerk" ? "its repository is in kraftwerk cloud" : w.git!.hosting === "custom" ? `its remote is ${w.git!.remote}` : "no git remote") +
-  (w.git!.hosting !== "none" && !w.git!.sync ? " — but git sync is off in its kraftwerk.yml" : "");
+        ? t("it would be listed, but this daemon is not connected to kraftwerk cloud")
+        : t("it is listed in kraftwerk cloud while it runs in a connected daemon");
+const gitWhy = (w: Ws) => {
+  const off = !w.git!.sync;
+  if (w.git!.hosting === "kraftwerk") return off ? t("its repository is in kraftwerk cloud — but git sync is off in its kraftwerk.yml") : t("its repository is in kraftwerk cloud");
+  if (w.git!.hosting === "custom")
+    return off ? t("its remote is {remote} — but git sync is off in its kraftwerk.yml", { remote: w.git!.remote ?? "" }) : t("its remote is {remote}", { remote: w.git!.remote ?? "" });
+  return t("no git remote");
+};
 
-/** What the daemon says of itself, in groups of label and value: the Daemon section and the copied report. */
-function facts(R: Report): [string, [string, string][]][] {
+/** What the daemon says of itself, in groups of label and value: the Daemon section and (`en`, in English) the copied report. */
+function facts(R: Report, en = false): [string, [string, string][]][] {
   const d = R.daemon;
+  const w = (english: string, shown: string) => (en ? english : shown);
   return [
-    ["Process", [["pid", String(d.pid)], ["port", String(d.port)], ["kind", d.daemon ? "daemon" : "standalone"], ["up", since(d.startedAt)], ["memory", `${d.rssMb} MB`], ["held up", `at most ${d.loopMaxMs} ms since the last look (mean ${d.loopMeanMs} ms)`]]],
     [
-      "Code",
+      w("Process", t("Process")),
       [
-        ["version", d.version + (d.diskVersion && d.diskVersion !== d.version ? ` (its folder holds ${d.diskVersion})` : "")],
-        ["runs from", d.codeRoot],
-        ["as", d.source ? "source, through tsx" : "a build"],
-        ["kraftwerk command", d.cli ? (d.cli.root || d.cli.bin) + (d.cli.version ? ` · ${d.cli.version}` : "") : "none on its PATH"],
+        ["pid", String(d.pid)],
+        [w("port", t("port")), String(d.port)],
+        [w("kind", t("kind")), d.daemon ? w("daemon", t("daemon")) : w("standalone", t("standalone"))],
+        [w("up", t("up")), since(d.startedAt, en)],
+        [w("memory", t("memory")), `${d.rssMb} MB`],
+        [
+          w("held up", t("held up")),
+          en ? `at most ${d.loopMaxMs} ms since the last look (mean ${d.loopMeanMs} ms)` : t("at most {max} ms since the last look (mean {mean} ms)", { max: d.loopMaxMs, mean: d.loopMeanMs }),
+        ],
       ],
     ],
-    ["Runtime", [["node", `${d.node} · ${d.arch}${d.rosetta ? " (Rosetta)" : ""}`], ["node path", d.nodePath], ["system", d.platform]]],
-    ["Start and stop", [["started again by", d.supervisor ? `supervisor pid ${d.supervisor}` : "nothing while it runs"], ["login item", d.loginItem ? "installed" : "not installed"], ["daemon file", d.filePid ? `names pid ${d.filePid}` : "missing"], ["log", d.logPath]]],
-    ["Cloud", [["state", d.cloud.state], ["address", d.cloud.url || "–"], ["account", d.cloud.account || "–"], ["machine", d.cloud.machine || "–"], ...(d.cloud.error ? [["error", d.cloud.error] as [string, string]] : [])]],
+    [
+      w("Code", t("Code")),
+      [
+        [
+          w("version", t("version")),
+          d.version + (d.diskVersion && d.diskVersion !== d.version ? ` ${en ? `(its folder holds ${d.diskVersion})` : t("(its folder holds {version})", { version: d.diskVersion })}` : ""),
+        ],
+        [w("runs from", t("runs from")), d.codeRoot],
+        [w("as", t("as")), d.source ? w("source, through tsx", t("source, through tsx")) : w("a build", t("a build"))],
+        [w("kraftwerk command", t("kraftwerk command")), d.cli ? (d.cli.root || d.cli.bin) + (d.cli.version ? ` · ${d.cli.version}` : "") : w("none on its PATH", t("none on its PATH"))],
+      ],
+    ],
+    [w("Runtime", t("Runtime")), [["node", `${d.node} · ${d.arch}${d.rosetta ? " (Rosetta)" : ""}`], [w("node path", t("node path")), d.nodePath], [w("system", t("system")), d.platform]]],
+    [
+      w("Start and stop", t("Start and stop")),
+      [
+        [w("started again by", t("started again by")), d.supervisor ? (en ? `supervisor pid ${d.supervisor}` : t("supervisor pid {pid}", { pid: d.supervisor })) : w("nothing while it runs", t("nothing while it runs"))],
+        [w("login item", t("login item")), d.loginItem ? w("installed", t("installed")) : w("not installed", t("not installed"))],
+        [w("daemon file", t("daemon file")), d.filePid ? (en ? `names pid ${d.filePid}` : t("names pid {pid}", { pid: d.filePid })) : w("missing", t("missing"))],
+        [w("log", t("log")), d.logPath],
+      ],
+    ],
+    [
+      w("Cloud", t("Cloud")),
+      [
+        [w("state", t("state")), d.cloud.state],
+        [w("address", t("address")), d.cloud.url || "–"],
+        [w("account", t("account")), d.cloud.account || "–"],
+        [w("machine", t("machine")), d.cloud.machine || "–"],
+        ...(d.cloud.error ? [[w("error", t("error")), d.cloud.error] as [string, string]] : []),
+      ],
+    ],
   ];
 }
 
@@ -78,19 +133,19 @@ function facts(R: Report): [string, [string, string][]][] {
 function report(R: Report, log: string[]): string {
   const out = [`kraftwerk doctor · ${R.at}`, "", "Checks"];
   for (const c of R.checks) out.push(`  [${c.level}] ${c.label}${c.detail ? ` — ${c.detail}` : ""}`);
-  for (const [group, rows] of facts(R)) {
+  for (const [group, rows] of facts(R, true)) {
     out.push("", group);
     for (const [k, v] of rows) out.push(`  ${k}: ${v}`);
   }
   out.push("", "Workspaces");
   for (const w of R.workspaces)
     out.push(
-      `  ${w.name} (${w.slug}) · ${STATE[w.state]}${w.served ? ` (${SERVED[w.served]})` : ""}` +
+      `  ${w.name} (${w.slug}) · ${STATE_EN[w.state]}${w.served ? ` (${SERVED_EN[w.served]})` : ""}` +
         (w.served === "daemon"
-          ? ` · ${w.url}${w.aliasPort ? ` · also :${w.aliasPort}` : ""} · answers ${answer(w)} · registry ${w.registered ? "yes" : "NO"} · chats ${chats(w)} · active ${ago(w.lastActive)}`
-          : `${w.url ? ` · ${w.url}` : ""} · last started ${ago(w.lastStarted)}`) +
-        (w.cloud ? ` · cloud ${CLOUD[w.cloud]}${w.cloudSignIn ? " (cloud sign-in)" : ""}` : "") +
-        (w.git ? ` · git ${GIT[w.git.hosting]}${w.git.remote ? ` (${w.git.remote})` : ""}${w.git.hosting !== "none" && !w.git.sync ? ", sync off" : ""}` : "") +
+          ? ` · ${w.url}${w.aliasPort ? ` · also :${w.aliasPort}` : ""} · answers ${answer(w)} · registry ${w.registered ? "yes" : "NO"} · chats ${chats(w)} · active ${ago(w.lastActive, true)}`
+          : `${w.url ? ` · ${w.url}` : ""} · last started ${ago(w.lastStarted, true)}`) +
+        (w.cloud ? ` · cloud ${CLOUD_EN[w.cloud]}${w.cloudSignIn ? " (cloud sign-in)" : ""}` : "") +
+        (w.git ? ` · git ${GIT_EN[w.git.hosting]}${w.git.remote ? ` (${w.git.remote})` : ""}${w.git.hosting !== "none" && !w.git.sync ? ", sync off" : ""}` : "") +
         ` · ${w.rootLabel}${w.configError ? ` · kraftwerk.yml: ${w.configError}` : ""}`,
     );
   out.push("", "Log", ...(log.length ? log : R.log).map((l) => `  ${l}`));
@@ -113,28 +168,28 @@ export function DoctorScreen() {
       if (r.ok) {
         setR(r.data);
         setTrouble("");
-      } else setTrouble(`the daemon answered ${r.status}`);
+      } else setTrouble(t("the daemon answered {status}", { status: r.status }));
     } catch {
-      setTrouble("the daemon does not answer");
+      setTrouble(t("the daemon does not answer"));
     } finally {
       busy.current = false;
     }
   }, []);
   useEffect(() => {
     void refresh();
-    const t = setInterval(() => void refresh(), 5000);
+    const id = setInterval(() => void refresh(), 5000);
     const again = () => void refresh();
     document.addEventListener("visibilitychange", again);
     return () => {
-      clearInterval(t);
+      clearInterval(id);
       document.removeEventListener("visibilitychange", again);
     };
   }, [refresh]);
   // A note says what happened, then goes.
   useEffect(() => {
     if (!note) return;
-    const t = setTimeout(() => setNote(""), 4000);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setNote(""), 4000);
+    return () => clearTimeout(id);
   }, [note]);
 
   const log = useLog(tab === "log");
@@ -143,7 +198,7 @@ export function DoctorScreen() {
   const bad = R.checks.filter((c) => c.level === "fail").length;
   const warn = R.checks.filter((c) => c.level === "warn").length;
   const running = R.workspaces.filter((w) => w.state === "running").length;
-  const verdict = trouble ? "no answer" : bad ? plural(bad, "problem") : warn ? plural(warn, "warning") : "all well";
+  const verdict = trouble ? t("no answer") : bad ? tn(bad, "{n} problem", "{n} problems") : warn ? tn(warn, "{n} warning", "{n} warnings") : t("all well");
   const tone = trouble || bad ? "bad" : warn ? "ask" : "ok";
   const looks = R.checks.filter((c) => c.level !== "ok").length && bad + warn ? bad + warn : undefined;
 
@@ -151,14 +206,14 @@ export function DoctorScreen() {
     <Page>
       <PageHeader
         icon="health_and_safety"
-        title={{ overview: "Health", workspaces: "Workspaces", daemon: "Daemon", log: "Log" }[tab]}
+        title={{ overview: t("Health"), workspaces: t("Workspaces"), daemon: t("Daemon"), log: t("Log") }[tab]}
         sub={
           <span className="inline-flex flex-wrap items-center gap-2">
             {/* doctor-verdict: the tests read the verdict by it. */}
             <span data-ui="doctor-verdict">
               <Tag tone={tone}>{verdict}</Tag>
             </span>
-            <span>{trouble || `checked ${new Date(R.at).toLocaleTimeString()}`}</span>
+            <span>{trouble || t("checked {time}", { time: new Date(R.at).toLocaleTimeString(locale) })}</span>
             <span>· kraftwerk {R.daemon.version}</span>
           </span>
         }
@@ -168,31 +223,31 @@ export function DoctorScreen() {
               {note}
             </span>
             <Button size="sm" icon="refresh" onClick={() => void refresh()}>
-              Check again
+              {t("Check again")}
             </Button>
             <Button
               size="sm"
               icon="content_copy"
               onClick={() =>
                 void navigator.clipboard.writeText(report(R, log.lines)).then(
-                  () => setNote("report copied"),
-                  () => setNote("could not copy"),
+                  () => setNote(t("report copied")),
+                  () => setNote(t("could not copy")),
                 )
               }
             >
-              Copy report
+              {t("Copy report")}
             </Button>
           </>
         }
       />
       <Tabs
-        label="doctor"
+        label={t("doctor")}
         value={tab}
         items={[
-          { id: "overview", label: "Health", href: "/overview", count: looks },
-          { id: "workspaces", label: "Workspaces", href: "/workspaces", count: running },
-          { id: "daemon", label: "Daemon", href: "/daemon" },
-          { id: "log", label: "Log", href: "/log" },
+          { id: "overview", label: t("Health"), href: "/overview", count: looks },
+          { id: "workspaces", label: t("Workspaces"), href: "/workspaces", count: running },
+          { id: "daemon", label: t("Daemon"), href: "/daemon" },
+          { id: "log", label: t("Log"), href: "/log" },
         ]}
       />
       {tab === "overview" && <Overview R={R} bad={bad} warn={warn} running={running} onNote={setNote} onRefresh={refresh} />}
@@ -235,7 +290,7 @@ function Card({ label, value, sub, tone, to }: { label: string; value: string; s
   );
 }
 
-function Overview({ R, bad, warn, running, onNote, onRefresh }: { R: Report; bad: number; warn: number; running: number; onNote: (t: string) => void; onRefresh: () => Promise<void> }) {
+function Overview({ R, bad, warn, running, onNote, onRefresh }: { R: Report; bad: number; warn: number; running: number; onNote: (text: string) => void; onRefresh: () => Promise<void> }) {
   const [passed, setPassed] = useState(false);
   const [fixing, setFixing] = useState(false);
   const d = R.daemon;
@@ -247,26 +302,26 @@ function Overview({ R, bad, warn, running, onNote, onRefresh }: { R: Report; bad
     <>
       <div className="grid grid-cols-4 gap-3.5 max-[900px]:grid-cols-2">
         <Card
-          label="Health"
-          value={bad ? plural(bad, "problem") : warn ? plural(warn, "warning") : "All well"}
-          sub={bad && warn ? `and ${plural(warn, "warning")}` : `${ok.length} checks passed`}
+          label={t("Health")}
+          value={bad ? tn(bad, "{n} problem", "{n} problems") : warn ? tn(warn, "{n} warning", "{n} warnings") : t("All well")}
+          sub={bad && warn ? tn(warn, "and {n} warning", "and {n} warnings") : t("{n} checks passed", { n: ok.length })}
           tone={bad ? "fail" : warn ? "warn" : "ok"}
         />
-        <Card label="Version" value={d.version} sub={`${d.source ? "from source" : "installed"}${d.diskVersion && d.diskVersion !== d.version ? ` · ${d.diskVersion} on disk` : ""} · node ${d.node}`} to="daemon" />
-        <Card label="Workspaces" value={`${running} running`} sub={`of ${R.workspaces.length} known${working ? ` · ${plural(working, "chat")} working` : ""}`} to="workspaces" />
-        <Card label="Daemon" value={`up ${since(d.startedAt)}`} sub={`${d.rssMb} MB · held up ≤ ${d.loopMaxMs} ms`} tone={d.loopMaxMs > 400 ? "warn" : undefined} to="daemon" />
+        <Card label={t("Version")} value={d.version} sub={`${d.source ? t("from source") : t("installed")}${d.diskVersion && d.diskVersion !== d.version ? ` · ${t("{version} on disk", { version: d.diskVersion })}` : ""} · node ${d.node}`} to="daemon" />
+        <Card label={t("Workspaces")} value={t("{n} running", { n: running })} sub={`${t("of {n} known", { n: R.workspaces.length })}${working ? ` · ${tn(working, "{n} chat working", "{n} chats working")}` : ""}`} to="workspaces" />
+        <Card label={t("Daemon")} value={t("up {time}", { time: since(d.startedAt) })} sub={`${d.rssMb} MB · ${t("held up ≤ {ms} ms", { ms: d.loopMaxMs })}`} tone={d.loopMaxMs > 400 ? "warn" : undefined} to="daemon" />
       </div>
       <Panel
-        title="Needs a look"
+        title={t("Needs a look")}
         actions={
           ok.length > 0 && (
             <Button size="sm" variant="quiet" onClick={() => setPassed(!passed)}>
-              {passed ? `hide the ${ok.length} that passed` : `show the ${ok.length} that passed`}
+              {passed ? t("hide the {n} that passed", { n: ok.length }) : t("show the {n} that passed", { n: ok.length })}
             </Button>
           )
         }
       >
-        {!open.length && !passed && <EmptyState className="py-6">Nothing needs a look.</EmptyState>}
+        {!open.length && !passed && <EmptyState className="py-6">{t("Nothing needs a look.")}</EmptyState>}
         {shown.length > 0 && (
           <PanelRows>
             {shown.map((c, i) => (
@@ -278,7 +333,7 @@ function Overview({ R, bad, warn, running, onNote, onRefresh }: { R: Report; bad
                 className={cn(c.level === "fail" && "bg-bad-soft/40", c.level === "warn" && "bg-ask-soft/40")}
                 title={
                   <>
-                    <span className="sr-only">{c.level}: </span>
+                    <span className="sr-only">{LEVEL[c.level] ?? c.level}: </span>
                     {c.label}
                   </>
                 }
@@ -291,12 +346,12 @@ function Overview({ R, bad, warn, running, onNote, onRefresh }: { R: Report; bad
                       onClick={async () => {
                         setFixing(true);
                         const r = await api.request("hub.repair").catch(() => null);
-                        onNote(r?.ok ? "written again" : "that did not work");
+                        onNote(r?.ok ? t("written again") : t("that did not work"));
                         setFixing(false);
                         void onRefresh();
                       }}
                     >
-                      write them again
+                      {t("write them again")}
                     </Button>
                   )
                 }
@@ -311,7 +366,7 @@ function Overview({ R, bad, warn, running, onNote, onRefresh }: { R: Report; bad
   );
 }
 
-function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) => void; onRefresh: () => Promise<void> }) {
+function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (text: string) => void; onRefresh: () => Promise<void> }) {
   const [show, setShow] = useState<"all" | "running" | "stopped">("all");
   const [find, setFind] = useState("");
   // Stopping one with chats at work asks once more: their turns end with it.
@@ -319,8 +374,8 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
   const [doing, setDoing] = useState<string | null>(null);
   useEffect(() => {
     if (!armed) return;
-    const t = setTimeout(() => setArmed(null), 4000);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setArmed(null), 4000);
+    return () => clearTimeout(id);
   }, [armed]);
   const ws = R.workspaces;
   const running = ws.filter((w) => w.state === "running").length;
@@ -331,31 +386,31 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
     setArmed(null);
     setDoing(w.root);
     const r = await api.request(verb === "start" ? "hub.open" : "hub.close", { body: { root: w.root } }).catch(() => null);
-    onNote(r?.ok ? `${w.name}${verb === "start" ? " runs" : " is stopped"}` : `${w.name}: ${(r && failure(r)) || "that did not work"}`);
+    onNote(r?.ok ? (verb === "start" ? t("{name} runs", { name: w.name }) : t("{name} is stopped", { name: w.name })) : `${w.name}: ${(r && failure(r)) || t("that did not work")}`);
     setDoing(null);
     void onRefresh();
   };
   return (
     <Panel
-      title="Workspaces"
+      title={t("Workspaces")}
       actions={
         <>
           <Tabs
             bare
-            label="which workspaces"
+            label={t("which workspaces")}
             value={show}
             onChange={setShow}
             items={[
-              { id: "all", label: "All", count: ws.length },
-              { id: "running", label: "Running", count: running },
-              { id: "stopped", label: "Not running", count: ws.length - running },
+              { id: "all", label: t("All"), count: ws.length },
+              { id: "running", label: t("Running"), count: running },
+              { id: "stopped", label: t("Not running"), count: ws.length - running },
             ]}
           />
-          <TextField className="h-8 w-48" type="search" placeholder="Filter…" aria-label="filter the workspaces" value={find} onChange={(e) => setFind(e.target.value)} />
+          <TextField className="h-8 w-48" type="search" placeholder={t("Filter…")} aria-label={t("filter the workspaces")} value={find} onChange={(e) => setFind(e.target.value)} />
         </>
       }
     >
-      <Table columns={["Workspace", "Status", "Cloud", "Git", "Chats", "Last active", "Answers in", ""]}>
+      <Table columns={[t("Workspace"), t("Status"), t("Cloud"), "Git", t("Chats"), t("Last active"), t("Answers in"), ""]}>
         {rows.map((w) => {
           const here = w.served === "daemon";
           const sure = armed === w.root;
@@ -363,7 +418,7 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
             <Tr key={w.root} dim={w.state !== "running"} data-ui="doctor-workspace">
               <td className="min-w-[220px]">
                 {w.url ? (
-                  <a href={`${w.url}/`} target="_blank" rel="noopener" className="font-semibold text-fg no-underline hover:underline" title={w.url + (w.aliasPort ? ` · also on port ${w.aliasPort}` : "")}>
+                  <a href={`${w.url}/`} target="_blank" rel="noopener" className="font-semibold text-fg no-underline hover:underline" title={w.url + (w.aliasPort ? ` · ${t("also on port {port}", { port: w.aliasPort })}` : "")}>
                     {w.name}
                   </a>
                 ) : (
@@ -382,13 +437,13 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
                 {/* Only what is wrong is said: a record missing from the registry, a kraftwerk.yml that does not load. */}
                 {here && !w.registered && (
                   <span className="mt-1 ml-4 block">
-                    <Tag tone="bad">not in the registry</Tag>
+                    <Tag tone="bad">{t("not in the registry")}</Tag>
                   </span>
                 )}
                 {w.configError && (
                   <span className="mt-1 ml-4 block">
                     <Tag tone="bad" title={w.configError}>
-                      kraftwerk.yml does not load
+                      {t("kraftwerk.yml does not load")}
                     </Tag>
                   </span>
                 )}
@@ -405,7 +460,7 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
                         {CLOUD[w.cloud]}
                       </span>
                     )}
-                    {w.cloudSignIn && <Hint>cloud sign-in</Hint>}
+                    {w.cloudSignIn && <Hint>{t("cloud sign-in")}</Hint>}
                   </>
                 ) : (
                   <span className="text-fg-2">–</span>
@@ -420,7 +475,7 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
                       {GIT[w.git.hosting]}
                     </Tag>
                     {w.git.remote && <Hint className="max-w-[230px] truncate font-mono">{w.git.remote}</Hint>}
-                    {!w.git.sync && <Hint>sync off</Hint>}
+                    {!w.git.sync && <Hint>{t("sync off")}</Hint>}
                   </>
                 )}
               </td>
@@ -430,18 +485,18 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
                 ) : (
                   <span className="inline-flex items-center gap-1.5">
                     {w.chats}
-                    {!!w.working && <Tag tone="accent">{w.working} working</Tag>}
-                    {!!w.waiting && <Tag tone="ask">{w.waiting} waiting</Tag>}
+                    {!!w.working && <Tag tone="accent">{t("{n} working", { n: w.working })}</Tag>}
+                    {!!w.waiting && <Tag tone="ask">{t("{n} waiting", { n: w.waiting })}</Tag>}
                   </span>
                 )}
               </td>
-              <td className="whitespace-nowrap text-fg-2">{here ? ago(w.lastActive) : w.lastStarted ? `ran ${ago(w.lastStarted)}` : "–"}</td>
+              <td className="whitespace-nowrap text-fg-2">{here ? ago(w.lastActive) : w.lastStarted ? t("ran {ago}", { ago: ago(w.lastStarted) }) : "–"}</td>
               <td className={cn("whitespace-nowrap tabular-nums", w.answerError || (w.answerMs ?? 0) > 400 ? "text-bad" : "text-fg-2")}>{here ? answer(w) : "–"}</td>
               <td className="w-px text-right whitespace-nowrap">
                 {/* Start one that is not running, stop one this daemon serves (a server of its own is stopped where it was started). */}
                 {w.state === "stopped" && (
-                  <Button size="sm" variant="primary" busy={doing === w.root} title={`serve ${w.name} in this daemon: its address works, its routines fire`} onClick={() => void turn(w, "start")}>
-                    {doing === w.root ? "starting…" : "start"}
+                  <Button size="sm" variant="primary" busy={doing === w.root} title={t("serve {name} in this daemon: its address works, its routines fire", { name: w.name })} onClick={() => void turn(w, "start")}>
+                    {doing === w.root ? t("starting…") : t("start")}
                   </Button>
                 )}
                 {w.state === "running" && here && (
@@ -449,10 +504,10 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
                     size="sm"
                     variant={sure ? "danger" : "secondary"}
                     busy={doing === w.root}
-                    title={`stop serving ${w.name}: its address, routines and git sync stop; the other workspaces keep running`}
+                    title={t("stop serving {name}: its address, routines and git sync stop; the other workspaces keep running", { name: w.name })}
                     onClick={() => void turn(w, "stop")}
                   >
-                    {doing === w.root ? "stopping…" : sure ? `stop ${w.working} working?` : "stop"}
+                    {doing === w.root ? t("stopping…") : sure ? t("stop {n} working?", { n: w.working ?? 0 }) : t("stop")}
                   </Button>
                 )}
               </td>
@@ -460,7 +515,7 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
           );
         })}
       </Table>
-      {!rows.length && <EmptyState className="py-6">No workspace matches.</EmptyState>}
+      {!rows.length && <EmptyState className="py-6">{t("No workspace matches.")}</EmptyState>}
     </Panel>
   );
 }
@@ -491,8 +546,8 @@ function useLog(on: boolean) {
       }
     };
     void pull();
-    const t = setInterval(() => void pull(), 1000);
-    return () => clearInterval(t);
+    const id = setInterval(() => void pull(), 1000);
+    return () => clearInterval(id);
   }, [on]);
   return { lines, live, loaded: next.current != null };
 }
@@ -510,15 +565,15 @@ function Log({ lines, live, loaded }: { lines: string[]; live: boolean; loaded: 
     <Panel
       title={
         <span className="inline-flex items-center gap-2">
-          Daemon log <Dot tone={live ? "live" : "idle"} title={live ? "following the log" : "the daemon does not answer"} />
+          {t("Daemon log")} <Dot tone={live ? "live" : "idle"} title={live ? t("following the log") : t("the daemon does not answer")} />
         </span>
       }
       actions={
         <>
           <Checkbox checked={follow} onChange={setFollow}>
-            Follow
+            {t("Follow")}
           </Checkbox>
-          <TextField className="h-8 w-48" type="search" placeholder="Filter lines…" aria-label="filter the log lines" value={find} onChange={(e) => setFind(e.target.value)} />
+          <TextField className="h-8 w-48" type="search" placeholder={t("Filter lines…")} aria-label={t("filter the log lines")} value={find} onChange={(e) => setFind(e.target.value)} />
         </>
       }
     >
@@ -542,8 +597,8 @@ function Log({ lines, live, loaded }: { lines: string[]; live: boolean; loaded: 
               ))
             : loaded
               ? lines.length
-                ? "no line matches"
-                : "no log yet"
+                ? t("no line matches")
+                : t("no log yet")
               : "…"}
         </Pre>
       </div>

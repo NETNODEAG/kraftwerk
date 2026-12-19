@@ -10,6 +10,261 @@ import { cn, Eyebrow, IconButton, ListRow, Popover } from "./ui";
 import { LiveSignal, Signal } from "./signal";
 import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, ofTrigger, TRIGGER_KINDS, startedBy, NEW_TITLES, dayOf, RECENT_MIN, justMade, specOf, GROUPS, short, TASK_ACTIVE_MS } from "./artifacts";
 import { kept } from "./storage";
+import { t, tn, tr } from "./i18n";
+
+/** What the filter's kinds say, in whole sentences: by kind, and by the place the list is of. */
+type Where = "project" | "agent" | "workspace";
+interface KindText {
+  /** While nothing is loaded: "show only chats". */
+  only: string;
+  /** The row's name for a screen reader. */
+  onlyLabel: string;
+  /** The filter's button, filtered to it. */
+  showing: string;
+  /** A trigger's row while what it started goes on: one of them, many. */
+  startedIt?: string;
+  startedThem?: string;
+  /** None yet: `plus` is what its + says. */
+  empty: Record<Where, (plus: string) => string>;
+  /** How many there are, and what a press does. */
+  count: Record<Where, (n: number, pressed: boolean) => string>;
+}
+const KIND_TEXT: Record<Kind, KindText> = {
+  chats: {
+    only: t("show only chats"),
+    onlyLabel: t("show only chats"),
+    showing: t("Showing only chats — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No chats in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No chats with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No chats in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} chat in this project — click to show everything", "Showing only the {n} chats in this project — click to show everything") : tn(n, "{n} chat in this project — click to show only it", "{n} chats in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} chat with this agent — click to show everything", "Showing only the {n} chats with this agent — click to show everything") : tn(n, "{n} chat with this agent — click to show only it", "{n} chats with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} chat in this workspace — click to show everything", "Showing only the {n} chats in this workspace — click to show everything") : tn(n, "{n} chat in this workspace — click to show only it", "{n} chats in this workspace — click to show only them")),
+    },
+  },
+  routines: {
+    only: t("show only routines"),
+    onlyLabel: t("show only routines"),
+    showing: t("Showing only routines — pick another kind, or everything"),
+    startedIt: t("show it and the routines in the list"),
+    startedThem: t("show them and the routines in the list"),
+    empty: {
+      project: (plus) => t("No routines in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No routines with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No routines in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} routine in this project — click to show everything", "Showing only the {n} routines in this project — click to show everything") : tn(n, "{n} routine in this project — click to show only it", "{n} routines in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} routine with this agent — click to show everything", "Showing only the {n} routines with this agent — click to show everything") : tn(n, "{n} routine with this agent — click to show only it", "{n} routines with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} routine in this workspace — click to show everything", "Showing only the {n} routines in this workspace — click to show everything") : tn(n, "{n} routine in this workspace — click to show only it", "{n} routines in this workspace — click to show only them")),
+    },
+  },
+  skills: {
+    only: t("show only skills"),
+    onlyLabel: t("show only skills"),
+    showing: t("Showing only skills — pick another kind, or everything"),
+    startedIt: t("show it and the skills in the list"),
+    startedThem: t("show them and the skills in the list"),
+    empty: {
+      project: (plus) => t("No skills in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No skills with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No skills in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} skill in this project — click to show everything", "Showing only the {n} skills in this project — click to show everything") : tn(n, "{n} skill in this project — click to show only it", "{n} skills in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} skill with this agent — click to show everything", "Showing only the {n} skills with this agent — click to show everything") : tn(n, "{n} skill with this agent — click to show only it", "{n} skills with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} skill in this workspace — click to show everything", "Showing only the {n} skills in this workspace — click to show everything") : tn(n, "{n} skill in this workspace — click to show only it", "{n} skills in this workspace — click to show only them")),
+    },
+  },
+  workflows: {
+    only: t("show only workflows"),
+    onlyLabel: t("show only workflows"),
+    showing: t("Showing only workflows — pick another kind, or everything"),
+    startedIt: t("show it and the workflows in the list"),
+    startedThem: t("show them and the workflows in the list"),
+    empty: {
+      project: (plus) => t("No workflows in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No workflows with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No workflows in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} workflow in this project — click to show everything", "Showing only the {n} workflows in this project — click to show everything") : tn(n, "{n} workflow in this project — click to show only it", "{n} workflows in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} workflow with this agent — click to show everything", "Showing only the {n} workflows with this agent — click to show everything") : tn(n, "{n} workflow with this agent — click to show only it", "{n} workflows with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} workflow in this workspace — click to show everything", "Showing only the {n} workflows in this workspace — click to show everything") : tn(n, "{n} workflow in this workspace — click to show only it", "{n} workflows in this workspace — click to show only them")),
+    },
+  },
+  runs: {
+    only: t("show only workflow runs"),
+    onlyLabel: t("show only workflow runs"),
+    showing: t("Showing only workflow runs — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No workflow runs in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No workflow runs with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No workflow runs in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} workflow run in this project — click to show everything", "Showing only the {n} workflow runs in this project — click to show everything") : tn(n, "{n} workflow run in this project — click to show only it", "{n} workflow runs in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} workflow run with this agent — click to show everything", "Showing only the {n} workflow runs with this agent — click to show everything") : tn(n, "{n} workflow run with this agent — click to show only it", "{n} workflow runs with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} workflow run in this workspace — click to show everything", "Showing only the {n} workflow runs in this workspace — click to show everything") : tn(n, "{n} workflow run in this workspace — click to show only it", "{n} workflow runs in this workspace — click to show only them")),
+    },
+  },
+  boards: {
+    only: t("show only boards"),
+    onlyLabel: t("show only boards"),
+    showing: t("Showing only boards — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No boards in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No boards with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No boards in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} board in this project — click to show everything", "Showing only the {n} boards in this project — click to show everything") : tn(n, "{n} board in this project — click to show only it", "{n} boards in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} board with this agent — click to show everything", "Showing only the {n} boards with this agent — click to show everything") : tn(n, "{n} board with this agent — click to show only it", "{n} boards with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} board in this workspace — click to show everything", "Showing only the {n} boards in this workspace — click to show everything") : tn(n, "{n} board in this workspace — click to show only it", "{n} boards in this workspace — click to show only them")),
+    },
+  },
+  tasks: {
+    only: t("show only tasks"),
+    onlyLabel: t("show only tasks"),
+    showing: t("Showing only tasks — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No tasks in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No tasks with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No tasks in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} task in this project — click to show everything", "Showing only the {n} tasks in this project — click to show everything") : tn(n, "{n} task in this project — click to show only it", "{n} tasks in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} task with this agent — click to show everything", "Showing only the {n} tasks with this agent — click to show everything") : tn(n, "{n} task with this agent — click to show only it", "{n} tasks with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} task in this workspace — click to show everything", "Showing only the {n} tasks in this workspace — click to show everything") : tn(n, "{n} task in this workspace — click to show only it", "{n} tasks in this workspace — click to show only them")),
+    },
+  },
+  presentations: {
+    only: t("show only presentations"),
+    onlyLabel: t("show only presentations"),
+    showing: t("Showing only presentations — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No presentations in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No presentations with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No presentations in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} presentation in this project — click to show everything", "Showing only the {n} presentations in this project — click to show everything") : tn(n, "{n} presentation in this project — click to show only it", "{n} presentations in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} presentation with this agent — click to show everything", "Showing only the {n} presentations with this agent — click to show everything") : tn(n, "{n} presentation with this agent — click to show only it", "{n} presentations with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} presentation in this workspace — click to show everything", "Showing only the {n} presentations in this workspace — click to show everything") : tn(n, "{n} presentation in this workspace — click to show only it", "{n} presentations in this workspace — click to show only them")),
+    },
+  },
+  whiteboards: {
+    only: t("show only whiteboards"),
+    onlyLabel: t("show only whiteboards"),
+    showing: t("Showing only whiteboards — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No whiteboards in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No whiteboards with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No whiteboards in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} whiteboard in this project — click to show everything", "Showing only the {n} whiteboards in this project — click to show everything") : tn(n, "{n} whiteboard in this project — click to show only it", "{n} whiteboards in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} whiteboard with this agent — click to show everything", "Showing only the {n} whiteboards with this agent — click to show everything") : tn(n, "{n} whiteboard with this agent — click to show only it", "{n} whiteboards with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} whiteboard in this workspace — click to show everything", "Showing only the {n} whiteboards in this workspace — click to show everything") : tn(n, "{n} whiteboard in this workspace — click to show only it", "{n} whiteboards in this workspace — click to show only them")),
+    },
+  },
+  vibeables: {
+    only: t("show only apps"),
+    onlyLabel: t("show only apps"),
+    showing: t("Showing only apps — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No apps in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No apps with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No apps in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} app in this project — click to show everything", "Showing only the {n} apps in this project — click to show everything") : tn(n, "{n} app in this project — click to show only it", "{n} apps in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} app with this agent — click to show everything", "Showing only the {n} apps with this agent — click to show everything") : tn(n, "{n} app with this agent — click to show only it", "{n} apps with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} app in this workspace — click to show everything", "Showing only the {n} apps in this workspace — click to show everything") : tn(n, "{n} app in this workspace — click to show only it", "{n} apps in this workspace — click to show only them")),
+    },
+  },
+  knowledge: {
+    only: t("show only knowledge bundles"),
+    onlyLabel: t("show only knowledge"),
+    showing: t("Showing only knowledge — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No knowledge bundles in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No knowledge bundles with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No knowledge bundles in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} knowledge bundle in this project — click to show everything", "Showing only the {n} knowledge bundles in this project — click to show everything") : tn(n, "{n} knowledge bundle in this project — click to show only it", "{n} knowledge bundles in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} knowledge bundle with this agent — click to show everything", "Showing only the {n} knowledge bundles with this agent — click to show everything") : tn(n, "{n} knowledge bundle with this agent — click to show only it", "{n} knowledge bundles with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} knowledge bundle in this workspace — click to show everything", "Showing only the {n} knowledge bundles in this workspace — click to show everything") : tn(n, "{n} knowledge bundle in this workspace — click to show only it", "{n} knowledge bundles in this workspace — click to show only them")),
+    },
+  },
+  repos: {
+    only: t("show only repos"),
+    onlyLabel: t("show only repos"),
+    showing: t("Showing only repos — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No repos in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No repos with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No repos in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} repository in this project — click to show everything", "Showing only the {n} repos in this project — click to show everything") : tn(n, "{n} repository in this project — click to show only it", "{n} repos in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} repository with this agent — click to show everything", "Showing only the {n} repos with this agent — click to show everything") : tn(n, "{n} repository with this agent — click to show only it", "{n} repos with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} repository in this workspace — click to show everything", "Showing only the {n} repos in this workspace — click to show everything") : tn(n, "{n} repository in this workspace — click to show only it", "{n} repos in this workspace — click to show only them")),
+    },
+  },
+  contacts: {
+    only: t("show only contacts"),
+    onlyLabel: t("show only contacts"),
+    showing: t("Showing only contacts — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No contacts in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No contacts with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No contacts in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} contact in this project — click to show everything", "Showing only the {n} contacts in this project — click to show everything") : tn(n, "{n} contact in this project — click to show only it", "{n} contacts in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} contact with this agent — click to show everything", "Showing only the {n} contacts with this agent — click to show everything") : tn(n, "{n} contact with this agent — click to show only it", "{n} contacts with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} contact in this workspace — click to show everything", "Showing only the {n} contacts in this workspace — click to show everything") : tn(n, "{n} contact in this workspace — click to show only it", "{n} contacts in this workspace — click to show only them")),
+    },
+  },
+  places: {
+    only: t("show only places"),
+    onlyLabel: t("show only places"),
+    showing: t("Showing only places — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No places in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No places with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No places in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} place in this project — click to show everything", "Showing only the {n} places in this project — click to show everything") : tn(n, "{n} place in this project — click to show only it", "{n} places in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} place with this agent — click to show everything", "Showing only the {n} places with this agent — click to show everything") : tn(n, "{n} place with this agent — click to show only it", "{n} places with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} place in this workspace — click to show everything", "Showing only the {n} places in this workspace — click to show everything") : tn(n, "{n} place in this workspace — click to show only it", "{n} places in this workspace — click to show only them")),
+    },
+  },
+  events: {
+    only: t("show only events"),
+    onlyLabel: t("show only events"),
+    showing: t("Showing only events — pick another kind, or everything"),
+    empty: {
+      project: (plus) => t("No events in this project yet. Press + ({plus}) to add the first.", { plus }),
+      agent: (plus) => t("No events with this agent yet. Press + ({plus}) to add the first.", { plus }),
+      workspace: (plus) => t("No events in this workspace yet. Press + ({plus}) to add the first.", { plus }),
+    },
+    count: {
+      project: (n, pressed) => (pressed ? tn(n, "Showing only the {n} event in this project — click to show everything", "Showing only the {n} events in this project — click to show everything") : tn(n, "{n} event in this project — click to show only it", "{n} events in this project — click to show only them")),
+      agent: (n, pressed) => (pressed ? tn(n, "Showing only the {n} event with this agent — click to show everything", "Showing only the {n} events with this agent — click to show everything") : tn(n, "{n} event with this agent — click to show only it", "{n} events with this agent — click to show only them")),
+      workspace: (n, pressed) => (pressed ? tn(n, "Showing only the {n} event in this workspace — click to show everything", "Showing only the {n} events in this workspace — click to show everything") : tn(n, "{n} event in this workspace — click to show only it", "{n} events in this workspace — click to show only them")),
+    },
+  },
+};
+
+/** The list's dividers, by `dayOf`. */
+const DAY: Record<ReturnType<typeof dayOf>, string> = { Now: t("Now"), Recent: t("Recent"), Today: t("Today"), Yesterday: t("Yesterday"), "This week": t("This week"), Older: t("Older") };
 
 /**
  * The second column: everything in the place you are in, in one stream. A chat row opens the conversation, with
@@ -80,7 +335,15 @@ export function ArtifactsList() {
   const agentsList = useApi("agents.list", {}, { interval: 30_000 })?.agents;
   const ctxName = !ctx ? undefined : ctx.kind === "workflow" ? (all.find((i) => i.key === ctx.key)?.title ?? ctx.key.split(":").pop()) : ctx.kind === "project" ? (projectTitle(ctx.slug) ?? ctx.slug) : (agentsList?.find((a) => a.slug === ctx.slug)?.name ?? ctx.slug);
   const ctxMark = !ctx ? undefined : `${ctx.kind === "workflow" ? (isRoutine ? "⏰" : "⚙️") : ctx.kind === "project" ? "📁" : "🤖"} ${ctxName}`;
-  const ctxOf = !ctx ? "" : ctx.kind === "workflow" ? (isRoutine ? "of the routine" : "of the workflow") : ctx.kind === "project" ? "in the project" : "with the agent";
+  // The line above the list, pressed and not: what it shows, by the context.
+  const ctxSays = (pressed: boolean): string => {
+    const name = ctxName ?? "";
+    if (!ctx) return "";
+    if (ctx.kind === "workflow" && isRoutine) return pressed ? t("Showing only what is of the routine {name} — click to show everything", { name }) : t("What is of the routine {name} is marked — click to show only it", { name });
+    if (ctx.kind === "workflow") return pressed ? t("Showing only what is of the workflow {name} — click to show everything", { name }) : t("What is of the workflow {name} is marked — click to show only it", { name });
+    if (ctx.kind === "project") return pressed ? t("Showing only what is in the project {name} — click to show everything", { name }) : t("What is in the project {name} is marked — click to show only it", { name });
+    return pressed ? t("Showing only what is with the agent {name} — click to show everything", { name }) : t("What is with the agent {name} is marked — click to show only it", { name });
+  };
   const inCtx = (i: Item): boolean =>
     !!ctx && !narrowed && (ctx.kind === "workflow" ? i.key === ctx.key || i.parent === ctx.key : ctx.kind === "project" ? i.project === ctx.slug : i.owner === `agent:${ctx.slug}`);
 
@@ -120,16 +383,13 @@ export function ArtifactsList() {
   // place of a sort, and its + is how the first one is made), greyed, and says on hover that there is none and how to add one.
   const countOf = new Map<Kind, number>();
   for (const i of items) countOf.set(i.kind, (countOf.get(i.kind) ?? 0) + 1);
-  const where = place.kind === "project" ? "in this project" : place.kind === "agent" ? "with this agent" : "in this workspace";
-  const many = (k: (typeof KINDS)[number]) => (k.id === "knowledge" ? "knowledge bundles" : k.label.toLowerCase());
-  const single = (k: (typeof KINDS)[number]) => (k.id === "presentations" ? "presentation" : k.one.toLowerCase());
-  const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? `new ${single(k)}`;
+  const where: Where = place.kind === "project" ? "project" : place.kind === "agent" ? "agent" : "workspace";
+  const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? (k.id === "presentations" ? t("new presentation") : k.add);
   const kindTitle = (k: (typeof KINDS)[number], pressed: boolean): string => {
     const n = countOf.get(k.id) ?? 0;
-    if (none) return pressed ? "show everything" : `show only ${many(k)}`;
-    if (n === 0) return `No ${many(k)} ${where} yet. Press + (${plusOf(k)}) to add the first.`;
-    const what = `${n} ${n === 1 ? single(k) : many(k)} ${where}`;
-    return pressed ? `Showing only the ${what} — click to show everything` : `${what} — click to show only ${n === 1 ? "it" : "them"}`;
+    if (none) return pressed ? t("show everything") : KIND_TEXT[k.id].only;
+    if (n === 0) return KIND_TEXT[k.id].empty[where](plusOf(k));
+    return KIND_TEXT[k.id].count[where](n, pressed);
   };
   // A chat that lives in another place opens there, and the list stays where it is, with its filter.
   const to = (path: string, opens?: string, front?: boolean): string => artifactsHref({ kind: filter, open: opens, path, front });
@@ -173,10 +433,10 @@ export function ArtifactsList() {
     };
     const boardRow = new Map(items.filter((i) => i.kind === "boards").map((i) => [i.key, i]));
     const tasks = items.filter((i) => i.kind === "tasks" && i.board && atHand(i));
-    for (const t of [...tasks].sort((a, b) => urgency(a) - urgency(b))) {
-      const key = `boards:${t.board!.key}`;
+    for (const tk of [...tasks].sort((a, b) => urgency(a) - urgency(b))) {
+      const key = `boards:${tk.board!.key}`;
       // A board the list does not hold (it is not loaded yet) still heads its tasks, by what they say of it.
-      group(boardRow.get(key) ?? { key, kind: "boards", title: t.board!.title, href: t.board!.href, project: t.project }).tasks.push(t);
+      group(boardRow.get(key) ?? { key, kind: "boards", title: tk.board!.title, href: tk.board!.href, project: tk.project }).tasks.push(tk);
     }
     // A board that is open and has nothing at hand is listed by itself.
     for (const b of boardRow.values()) if (open1(b) || justMade.has(b.key)) group(b);
@@ -203,14 +463,14 @@ export function ArtifactsList() {
     const g = o.board;
     const away = g?.folded ? g.tasks : [];
     // Folded away, the board says what goes on in its tasks, and is the row that is current when one of them is open.
-    const signal = i.signal ?? (away.some((t) => t.signal === "waiting") ? "waiting" : away.find((t) => t.signal)?.signal);
+    const signal = i.signal ?? (away.some((x) => x.signal === "waiting") ? "waiting" : away.find((x) => x.signal)?.signal);
     const when = g ? undefined : i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
     // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
     const marked = inCtx(i);
-    const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
+    const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? t("last run failed") : t("unreadable"))}` : ""}`;
     const foldable = !!g && g.tasks.length > 0;
     // Hovered, a row says more than fits on it, a line each: a task who has it and what was logged last, a board its tasks by column and how many of them are listed.
-    const more = [...(i.hover ?? []), ...(g?.all ? [`${g.all} worked on in the last ${TASK_ACTIVE_MS / 3_600_000} hours${g.all > g.tasks.length ? `, the ${g.tasks.length} most at hand listed` : ""}`] : [])];
+    const more = [...(i.hover ?? []), ...(g?.all ? [g.all > g.tasks.length ? t("{n} worked on in the last {h} hours, the {listed} most at hand listed", { n: g.all, h: TASK_ACTIVE_MS / 3_600_000, listed: g.tasks.length }) : t("{n} worked on in the last {h} hours", { n: g.all, h: TASK_ACTIVE_MS / 3_600_000 })] : [])];
     return (
       <div className={cn("group/row relative", o.under && "ml-4", foldable && "flex items-center gap-0.5")} data-context={marked ? "" : undefined} data-under={o.under ? "" : undefined}>
         {/* Of the project or agent you are in. */}
@@ -252,7 +512,7 @@ export function ArtifactsList() {
           {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
           <span className="sr-only"> {about} </span>
           {when && (
-            <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
+            <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? t("last run {at}", { at: i.updatedAt }) : t("never ran")) : i.updatedAt}>
               {when}
               {i.since && <> <Elapsed since={i.since} /></>}
             </span>
@@ -264,8 +524,8 @@ export function ArtifactsList() {
           // row-link: the tests link a thing to the open chat by it.
           <button
             type="button"
-            aria-label={`link ${i.title} to the chat`}
-            title="link to the chat that is open: one of the things it works on, kept with it"
+            aria-label={t("link {title} to the chat", { title: i.title })}
+            title={t("link to the chat that is open: one of the things it works on, kept with it")}
             className={cn(
               "row-link absolute top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100",
               foldable ? "right-8" : "right-1",
@@ -283,8 +543,8 @@ export function ArtifactsList() {
           <button
             type="button"
             aria-expanded={!g.folded}
-            aria-label={g.folded ? `show the tasks of ${i.title}` : `fold ${i.title}`}
-            title={g.folded ? `show the ${g.all === 1 ? "task" : "tasks"} of ${i.title} that ${g.all === 1 ? "was" : "were"} worked on in the last hours` : `fold ${i.title}: put its tasks away`}
+            aria-label={g.folded ? t("show the tasks of {title}", { title: i.title }) : t("fold {title}", { title: i.title })}
+            title={g.folded ? (g.all === 1 ? t("show the task of {title} that was worked on in the last hours", { title: i.title }) : t("show the tasks of {title} that were worked on in the last hours", { title: i.title })) : t("fold {title}: put its tasks away", { title: i.title })}
             className="board-fold grid size-7 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 hover:bg-surface-2 hover:text-fg"
             onClick={() => foldBoard(i.key, !g.folded)}
           >
@@ -319,7 +579,7 @@ export function ArtifactsList() {
               type="button"
               aria-haspopup="menu"
               aria-expanded={up}
-              title={filter === "all" ? "Showing everything — pick a kind to show only it" : `Showing only ${specOf(filter).label.toLowerCase()} — pick another kind, or everything`}
+              title={filter === "all" ? t("Showing everything — pick a kind to show only it") : KIND_TEXT[filter].showing}
               className={cn(
                 "kind-filter flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-line py-1 pr-1.5 pl-2.5 font-[inherit] text-sm hover:bg-surface-2 aria-expanded:bg-surface-2",
                 filter === "all" ? "bg-transparent text-fg-2" : "bg-accent-soft text-on-accent-soft hover:bg-accent-soft",
@@ -327,20 +587,20 @@ export function ArtifactsList() {
               onClick={toggle}
             >
               {filter === "all" ? <Icon name="filter_list" className="ms-sm" /> : <Signal glyph={filter} state="idle" bare tone="ink" size={18} />}
-              <span className="min-w-0 truncate">{filter === "all" ? "Everything" : specOf(filter).label}</span>
+              <span className="min-w-0 truncate">{filter === "all" ? t("Everything") : specOf(filter).label}</span>
               {filter !== "all" && !none && <span className="text-2xs tabular-nums opacity-70">{countOf.get(filter) ?? 0}</span>}
               <Icon name="expand_more" className="ms-sm flex-none" />
             </button>
           )}
         >
           {(close) => (
-            <section className="flex flex-col gap-0.5" aria-label="kinds">
+            <section className="flex flex-col gap-0.5" aria-label={t("kinds")}>
               <ListRow
                 size="sm"
                 leading={<Icon name="filter_list" className="ms-sm" />}
-                title="Everything"
+                title={t("Everything")}
                 active={filter === "all"}
-                innerProps={{ "aria-pressed": filter === "all" ? "true" : "false", title: "show everything" }}
+                innerProps={{ "aria-pressed": filter === "all" ? "true" : "false", title: t("show everything") }}
                 onClick={() => (setFilter("all"), close())}
               />
               {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
@@ -356,11 +616,11 @@ export function ArtifactsList() {
                     const begun = trigger ? items.filter((i) => i.live && startedBy(i, k.id)) : [];
                     const waits = going?.signal === "waiting" || begun.some((i) => i.live === "waiting");
                     const runs = going?.signal && going.signal !== "queued" ? Math.max(begun.length, 1) : begun.length;
-                    const says = waits ? "needs you" : runs ? `${runs} running` : undefined;
+                    const says = waits ? t("needs you") : runs ? t("{n} running", { n: runs }) : undefined;
                     // Named by the triggers that are going (a chat that runs a skill has a title of its own).
                     const lit = rows.filter((i) => i.signal && i.signal !== "queued");
                     const names = [...new Set((lit.length ? lit : begun).map((i) => i.title))].join(", ");
-                    const title = says ? `${names}: ${says} — ${pressed ? "show everything again" : `show ${begun.length > 1 ? "them" : "it"} and the ${k.label.toLowerCase()} in the list`}` : kindTitle(k, pressed);
+                    const title = says ? `${names}: ${says} — ${pressed ? t("show everything again") : ((begun.length > 1 ? KIND_TEXT[k.id].startedThem : KIND_TEXT[k.id].startedIt) ?? "")}` : kindTitle(k, pressed);
                     return (
                       // data-kind: the tests pick a kind by it; data-triggers: the same for the three triggers, as when they were rows of the rail.
                       <div key={k.id} data-kind={k.id} data-triggers={trigger ? k.id : undefined}>
@@ -370,7 +630,7 @@ export function ArtifactsList() {
                           leading={<LiveSignal calm glyph={k.id} state={going?.signal} rest="idle" size={20} className="text-fg-2" />}
                           title={k.label}
                           active={pressed}
-                          label={`show only ${k.label.toLowerCase()}`}
+                          label={KIND_TEXT[k.id].onlyLabel}
                           innerProps={{ "aria-pressed": pressed ? "true" : "false", "data-empty": empty ? "" : undefined, title }}
                           onClick={() => (setFilter(pressed ? "all" : k.id), close())}
                           meta={
@@ -385,9 +645,9 @@ export function ArtifactsList() {
                           actions={
                             NEW_KINDS.has(k.id) ? (
                               // Made in a window over the columns: nothing to leave for.
-                              <IconButton size="sm" icon="add" label={`new ${k.one.toLowerCase()}`} title={NEW_TITLES[k.id] ?? `new ${k.one.toLowerCase()}`} onClick={() => (setAdding(k.id as NewKind), close())} />
+                              <IconButton size="sm" icon="add" label={k.add} title={NEW_TITLES[k.id] ?? k.add} onClick={() => (setAdding(k.id as NewKind), close())} />
                             ) : (
-                              <IconButton size="sm" icon="add" label={`new ${k.one.toLowerCase()}`} href={newHref(k)} />
+                              <IconButton size="sm" icon="add" label={k.add} href={newHref(k)} />
                             )
                           }
                         />
@@ -399,21 +659,21 @@ export function ArtifactsList() {
             </section>
           )}
         </Popover>
-        {filter !== "all" && <IconButton size="sm" icon="close" label="show everything" title="show everything again" onClick={() => setFilter("all")} />}
+        {filter !== "all" && <IconButton size="sm" icon="close" label={t("show everything")} title={t("show everything again")} onClick={() => setFilter("all")} />}
         <span className="flex-1" />
         {searching ? (
           <input
             autoFocus
             type="search"
-            aria-label="filter the list"
-            placeholder="Filter"
+            aria-label={t("filter the list")}
+            placeholder={t("Filter")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onBlur={() => !q && setSearching(false)}
             className="w-32 min-w-0 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
           />
         ) : (
-          <button type="button" aria-label="filter the list" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
+          <button type="button" aria-label={t("filter the list")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
             <Icon name="search" className="ms-sm" />
           </button>
         )}
@@ -424,7 +684,7 @@ export function ArtifactsList() {
         <button
           type="button"
           aria-pressed={narrowed ? "true" : "false"}
-          title={narrowed ? `Showing only what is ${ctxOf} ${ctxName} — click to show everything` : `What is ${ctxOf} ${ctxName} is marked — click to show only it`}
+          title={ctxSays(narrowed)}
           onClick={() => setNarrowedTo(narrowed ? "" : ctxKey)}
           className={cn(
             "list-context -mb-1.5 flex min-w-0 cursor-pointer items-center gap-1.5 self-start rounded-full border-0 py-0.5 pr-2 pl-1.5 font-[inherit] text-2xs",
@@ -433,22 +693,22 @@ export function ArtifactsList() {
         >
           <span aria-hidden className="h-3 w-[3px] flex-none rounded-full bg-accent" />
           <span className="min-w-0 truncate">{ctxMark}</span>
-          <span className="flex-none opacity-70">· {narrowed ? "show everything" : `${items.filter(inCtx).length} marked · show only`}</span>
+          <span className="flex-none opacity-70">· {narrowed ? t("show everything") : t("{n} marked · show only", { n: items.filter(inCtx).length })}</span>
         </button>
       )}
 
       {groups.length > 0 && (
         // list-boards: the tests find the boards above the stream by it.
-        <section className="list-boards -mb-1 flex flex-col" aria-label="boards">
+        <section className="list-boards -mb-1 flex flex-col" aria-label={t("boards")}>
           {groups.map((g) => (
             // data-board: the tests find a board and the tasks under it by it.
             <div key={g.head.key} role="group" aria-label={g.head.title} data-board={g.head.key} className="flex flex-col">
               {row(g.head, { board: g })}
-              {!g.folded && g.tasks.map((t) => <Fragment key={t.key}>{row(t, { under: true })}</Fragment>)}
+              {!g.folded && g.tasks.map((tk) => <Fragment key={tk.key}>{row(tk, { under: true })}</Fragment>)}
               {!g.folded && g.all > g.tasks.length && (
                 // board-more: the tests read how many tasks are not listed by it. It leads to the board, where they all are.
-                <Link href={rowHref(g.head)} className="board-more ml-4 self-start rounded-full py-0.5 pr-2.5 pl-[38px] text-2xs text-fg-2 no-underline hover:text-accent" title={`${g.all - g.tasks.length} more of ${g.head.title} were worked on in the last hours: open the board`}>
-                  {g.all - g.tasks.length} more
+                <Link href={rowHref(g.head)} className="board-more ml-4 self-start rounded-full py-0.5 pr-2.5 pl-[38px] text-2xs text-fg-2 no-underline hover:text-accent" title={t("{n} more of {title} were worked on in the last hours: open the board", { n: g.all - g.tasks.length, title: g.head.title })}>
+                  {t("{n} more", { n: g.all - g.tasks.length })}
                 </Link>
               )}
             </div>
@@ -456,31 +716,29 @@ export function ArtifactsList() {
         </section>
       )}
 
-      <section className="flex flex-col" aria-label="everything">
+      <section className="flex flex-col" aria-label={t("everything")}>
         {kinds.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
-            Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
+            {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-accent" />)}
           </p>
         )}
         {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
             {needle ? (
-              `Nothing matches “${q.trim()}”.`
+              t("Nothing matches “{q}”.", { q: q.trim() })
             ) : (filter === "boards" || filter === "tasks") && only && !items.some((i) => i.kind === "boards") ? (
               // A project's first board is its tasks board, made by opening it.
-              <>
-                No board yet. <Link href={`${at}/boards`} className="text-accent">Open the tasks board</Link> — it is created on first use.
-              </>
+              tr("No board yet. <1>Open the tasks board</1> — it is created on first use.", null, <Link href={`${at}/boards`} className="text-accent" />)
             ) : filter === "tasks" && items.some((i) => i.kind === "boards") ? (
-              <>
-                No tasks yet. Add the first on{" "}
+              tr(
+                "No tasks yet. Add the first on <1/>.",
+                null,
                 <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-accent">
                   {items.find((i) => i.kind === "boards")!.title}
-                </Link>
-                .
-              </>
+                </Link>,
+              )
             ) : (
-              "Nothing here yet."
+              t("Nothing here yet.")
             )}
           </p>
         )}
@@ -494,11 +752,11 @@ export function ArtifactsList() {
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
-            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", set && "mt-2 border-t border-line pt-3")}>{head}</Eyebrow>}
+            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", set && "mt-2 border-t border-line pt-3")}>{DAY[head]}</Eyebrow>}
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
               <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>
-                <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={`${board.title}: open the board, its columns${projectTitle(i.project) ? ` (📁 ${projectTitle(i.project)})` : ""}`}>
+                <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns (📁 {project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
                   {board.title} <Icon name="arrow_forward" className="text-[13px]" />
                 </Link>
               </Eyebrow>
@@ -510,7 +768,7 @@ export function ArtifactsList() {
         {hidden > 0 && (
           // list-older: the tests show the rest of the list by it.
           <button type="button" className="list-older mt-2 cursor-pointer self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setOlder(true)}>
-            show {hidden} older
+            {t("show {n} older", { n: hidden })}
           </button>
         )}
       </section>

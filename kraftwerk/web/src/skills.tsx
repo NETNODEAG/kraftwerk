@@ -8,6 +8,7 @@ import { ChatCard, startChat, useOpen } from "./chat-card";
 import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
 import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Title, Loading } from "./ui";
+import { t, tr } from "./i18n";
 
 /**
  * Skills: browsable instruction packages. Workspace skills (the kraftwerk
@@ -17,10 +18,10 @@ import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Title, Loading } from "
  */
 
 const SOURCE_LABEL: Record<SkillInfo["source"], string> = {
-  workspace: "workspace",
+  workspace: t("workspace"),
   project: ".claude",
-  user: "global",
-  agent: "agent",
+  user: t("global"),
+  agent: t("agent"),
 };
 
 function sourceTag(source: SkillInfo["source"]) {
@@ -37,11 +38,11 @@ export function SkillsScreen({ name }: { name?: string }) {
     <FocusPage
       key={name}
       thing={`skills:${name}`}
-      label={`Skill ${name}`}
+      label={t("Skill {name}", { name })}
       // The skill's own "use this skill" window is the composer: the chat starts with its command.
       own
-      hint="starts with the skill's command"
-      empty="Use this skill: add what it should work on and who does it. The chat opens here, beside the skill."
+      hint={t("starts with the skill's command")}
+      empty={t("Use this skill: add what it should work on and who does it. The chat opens here, beside the skill.")}
     >
       <SkillView key={name} name={name} />
     </FocusPage>
@@ -68,7 +69,7 @@ export function SkillView({ name }: { name: string }) {
     api.call("skills.get", { name }).then(setSkill, () => setGone(true));
   }, [name]);
 
-  if (gone) return <EmptyState icon="extension">skill not found</EmptyState>;
+  if (gone) return <EmptyState icon="extension">{t("skill not found")}</EmptyState>;
   if (!skill) return <Loading />;
 
   return (
@@ -90,12 +91,12 @@ export function SkillView({ name }: { name: string }) {
           actions={
             <Tabs
               bare
-              label="SKILL.md view"
+              label={t("SKILL.md view")}
               value={view}
               onChange={setView}
               items={[
-                { id: "rendered", label: "rendered" },
-                { id: "source", label: "source" },
+                { id: "rendered", label: t("rendered") },
+                { id: "source", label: t("source@@where it comes from") },
               ]}
             />
           }
@@ -106,30 +107,30 @@ export function SkillView({ name }: { name: string }) {
               dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (
-            <Pre className="max-h-[560px]">{skill.content.trim() || "(empty)"}</Pre>
+            <Pre className="max-h-[560px]">{skill.content.trim() || t("(empty)")}</Pre>
           )}
         </Panel>
 
         <aside className="flex min-w-0 flex-col gap-4">
-          <Panel title="about">
+          <Panel title={t("about")}>
             <Facts>
-              <Fact label="source">
+              <Fact label={t("source@@where it comes from")}>
                 {skill.source === "workspace"
-                  ? "workspace — git-tracked, shared with the team"
+                  ? t("workspace — git-tracked, shared with the team")
                   : skill.source === "project"
-                    ? "repo .claude/skills — tracked, but outside the workspace root"
-                    : "global ~/.claude/skills — only on this machine"}
+                    ? t("repo .claude/skills — tracked, but outside the workspace root")
+                    : t("global ~/.claude/skills — only on this machine")}
               </Fact>
-              <Fact label="path" mono>
+              <Fact label={t("path")} mono>
                 <span title={skill.path}>{skill.path}</span>
               </Fact>
-              <Fact label="invoke">
+              <Fact label={t("invoke")}>
                 <span>
-                  <code>/{skill.name}</code> in any session
+                  {tr("<1>/{name}</1> in any session", { name: skill.name }, <code />)}
                 </span>
               </Fact>
               {skill.files.length > 0 && (
-                <Fact label="bundled files" mono>
+                <Fact label={t("bundled files")} mono>
                   {skill.files.map((f) => (
                     <span key={f} className="block w-full">
                       {f}
@@ -175,16 +176,16 @@ export function SkillRun({ name }: { name: string }) {
 
   return (
     <ChatCard
-      label="use this skill"
+      label={t("use this skill")}
       className="skill-run"
       chip={`/${name}`}
-      chipTitle="the skill's command: the message starts with it"
+      chipTitle={t("the skill's command: the message starts with it")}
       value={text}
       onChange={setText}
-      inputLabel="what to do with the skill"
-      placeholder="Add what it should work on (optional)"
+      inputLabel={t("what to do with the skill")}
+      placeholder={t("Add what it should work on (optional)")}
       onSend={send}
-      sendLabel="send to a new chat"
+      sendLabel={t("send to a new chat")}
       busy={busy}
       error={error}
       who={who}
@@ -192,7 +193,7 @@ export function SkillRun({ name }: { name: string }) {
       attach
       controls={<WhoPicker value={who} onChange={setWho} agents={roster} />}
       expert={on.line}
-      hint={focused ? undefined : "starts a new chat"}
+      hint={focused ? undefined : t("starts a new chat")}
     />
   );
 }

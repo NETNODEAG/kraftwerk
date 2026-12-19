@@ -9,6 +9,7 @@ import { type SignalState } from "./signal";
 import { chatSignal } from "./sessions";
 import type { ChatMeta, EntitiesView, EntityBase } from "./types";
 import { assigneeLabel, boardHref } from "./board-shared";
+import { t, tn } from "./i18n";
 
 /**
  * What a place holds, in one stream (the shell's sidebar, `ArtifactsList`): for the workspace everything
@@ -26,9 +27,9 @@ export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "know
 /** The tiles' groups: what you start and steer work with, what the work made, what the agents work from. */
 type Group = "create" | "results" | "context";
 export const GROUPS: { id: Group; label: string }[] = [
-  { id: "create", label: "Create" },
-  { id: "results", label: "Results" },
-  { id: "context", label: "Context" },
+  { id: "create", label: t("Create") },
+  { id: "results", label: t("Results") },
+  { id: "context", label: t("Context") },
 ];
 
 /** Made in the "new" window a moment ago: shown in the preview before the lists have caught up. */
@@ -73,43 +74,44 @@ export const startedBy = (i: Pick<Item, "started">, kind: Kind): boolean => !!i.
 /** The unfiltered list shows at least this many rows before it ends after yesterday. */
 export const RECENT_MIN = 12;
 /** A bare "3h": that it is ago goes without saying in a list of what was. */
-export const short = (iso?: string): string => fmtAgo(iso).replace(/ ago$/, "");
+/** fmtAgo without its "ago" (English), "vor" (German) or "il y a" (French): "3m", "3 Min.", "3 min". */
+export const short = (iso?: string): string => fmtAgo(iso).replace(/ ago$/, "").replace(/^(vor|il y a) /, "");
 /** How long until a time to come: "in 4m", "in 20h", "in 3d". */
 function fmtIn(iso: string): string {
   const m = Math.round((Date.parse(iso) - Date.now()) / 60e3);
-  if (m < 1) return "now";
-  if (m < 60) return `in ${m}m`;
-  return m < 48 * 60 ? `in ${Math.round(m / 60)}h` : `in ${Math.round(m / 1440)}d`;
+  if (m < 1) return t("now");
+  if (m < 60) return t("in {n}m", { n: m });
+  return m < 48 * 60 ? t("in {n}h", { n: Math.round(m / 60) }) : t("in {n}d", { n: Math.round(m / 1440) });
 }
 /** A routine that fires within this time shows it: its tile counts down (the signal's `queued`). */
 export const ROUTINE_SOON_MS = 10 * 60_000;
 
 /** What the "+" of a kind says when it opens a window. */
-export const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: "describe a workflow and Ralv makes it", skills: "describe a skill and Ralv makes it", runs: "run a workflow", tasks: "add a task to a board" };
+export const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: t("describe a workflow and Ralv makes it"), skills: t("describe a skill and Ralv makes it"), runs: t("run a workflow"), tasks: t("add a task to a board") };
 
-export const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where the label does not fit. */ short?: string; one: string; icon: string; hue: string; newHref: string; newTitle?: string }[] = [
+export const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where the label does not fit. */ short?: string; one: string; /** "new chat": its + says so. */ add: string; /** "New chat": what one just made is called. */ made: string; icon: string; hue: string; newHref: string; newTitle?: string }[] = [
   // Chats are here to try out: the rail keeps listing them too. A row shows the conversation itself in the right column.
-  { id: "chats", group: "create", label: "Chats", one: "Chat", icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: "new chat" },
+  { id: "chats", group: "create", label: t("Chats"), one: t("Chat"), add: t("new chat"), made: t("New chat"), icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: t("new chat") },
   // The order is how often they are reached for (Lukas, 2026-12-09): chats, then what runs by itself and what it runs with — routines, skills, workflows and their runs.
   // A routine made here is the workspace's own (not an agent's): its form opens in the right column.
-  { id: "routines", group: "create", label: "Routines", one: "Routine", icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
+  { id: "routines", group: "create", label: t("Routines"), one: t("Routine"), add: t("new routine"), made: t("New routine"), icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
   // Skills, like workflows, are written by Ralv (or by hand, as <skills root>/<name>/SKILL.md); one is used from its page, which starts a chat with its command.
-  { id: "skills", group: "create", label: "Skills", one: "Skill", icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: "ask Ralv to make a skill" },
+  { id: "skills", group: "create", label: t("Skills"), one: t("Skill"), add: t("new skill"), made: t("New skill"), icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: t("ask Ralv to make a skill") },
   // Workflows have no form of their own: Ralv (or the CLI) writes them.
-  { id: "workflows", group: "create", label: "Workflows", one: "Workflow", icon: "account_tree", hue: "#0e7490", newHref: "/agents/chats", newTitle: "ask Ralv to make a workflow" },
+  { id: "workflows", group: "create", label: t("Workflows"), one: t("Workflow"), add: t("new workflow"), made: t("New workflow"), icon: "account_tree", hue: "#0e7490", newHref: "/agents/chats", newTitle: t("ask Ralv to make a workflow") },
   // A run is started from its workflow: the + leads to them.
-  { id: "runs", group: "create", label: "Workflow runs", short: "Runs", one: "Workflow run", icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: "pick a workflow to run" },
-  { id: "boards", group: "create", label: "Boards", one: "Board", icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
+  { id: "runs", group: "create", label: t("Workflow runs"), short: t("Runs"), one: t("Workflow run"), add: t("new workflow run"), made: t("New workflow run"), icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: t("pick a workflow to run") },
+  { id: "boards", group: "create", label: t("Boards"), one: t("Board"), add: t("new board"), made: t("New board"), icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
   // A task is added on its board: the + leads to them.
-  { id: "tasks", group: "results", label: "Tasks", one: "Task", icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: "pick a board to add a task" },
-  { id: "presentations", group: "results", label: "Presentations", short: "Slides", one: "Slides", icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
-  { id: "whiteboards", group: "results", label: "Whiteboards", short: "Boards", one: "Whiteboard", icon: "draw", hue: "#0d9488", newHref: "/whiteboards/new" },
-  { id: "vibeables", group: "results", label: "Apps", one: "App", icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
-  { id: "knowledge", group: "context", label: "Knowledge", one: "Knowledge bundle", icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
-  { id: "repos", group: "context", label: "Repos", one: "Repository", icon: "source", hue: "#475569", newHref: "/repos", newTitle: "clone a repository" },
-  { id: "contacts", group: "context", label: "Contacts", one: "Contact", icon: "person", hue: "#7c3aed", newHref: "/contacts/new" },
-  { id: "places", group: "context", label: "Places", one: "Place", icon: "location_on", hue: "#be123c", newHref: "/places/new" },
-  { id: "events", group: "context", label: "Events", one: "Event", icon: "event", hue: "#a16207", newHref: "/events/new" },
+  { id: "tasks", group: "results", label: t("Tasks"), one: t("Task"), add: t("new task"), made: t("New task"), icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: t("pick a board to add a task") },
+  { id: "presentations", group: "results", label: t("Presentations"), short: t("Slides"), one: t("Slides"), add: t("new slides"), made: t("New slides"), icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
+  { id: "whiteboards", group: "results", label: t("Whiteboards"), short: t("Boards"), one: t("Whiteboard"), add: t("new whiteboard"), made: t("New whiteboard"), icon: "draw", hue: "#0d9488", newHref: "/whiteboards/new" },
+  { id: "vibeables", group: "results", label: t("Apps"), one: t("App"), add: t("new app"), made: t("New app"), icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
+  { id: "knowledge", group: "context", label: t("Knowledge"), one: t("Knowledge bundle"), add: t("new knowledge bundle"), made: t("New knowledge bundle"), icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
+  { id: "repos", group: "context", label: t("Repos"), one: t("Repository"), add: t("new repository"), made: t("New repository"), icon: "source", hue: "#475569", newHref: "/repos", newTitle: t("clone a repository") },
+  { id: "contacts", group: "context", label: t("Contacts"), one: t("Contact"), add: t("new contact"), made: t("New contact"), icon: "person", hue: "#7c3aed", newHref: "/contacts/new" },
+  { id: "places", group: "context", label: t("Places"), one: t("Place"), add: t("new place"), made: t("New place"), icon: "location_on", hue: "#be123c", newHref: "/places/new" },
+  { id: "events", group: "context", label: t("Events"), one: t("Event"), add: t("new event"), made: t("New event"), icon: "event", hue: "#a16207", newHref: "/events/new" },
 ];
 
 export interface Item {
@@ -297,7 +299,7 @@ export function useArtifacts(place: Place) {
       key: `chats:${c.id}`,
       kind: "chats" as const,
       // A routine's run is titled "⏰ <routine>" and a task's session "📋 <task>" (core/routines.ts, board-wake.ts) for the bell; in the list the emoji only repeats the glyph of the routine or the task.
-      title: (c.title || "New chat").replace(/^(?:⏰|📋)\s*/u, ""),
+      title: (c.title || t("New chat")).replace(/^(?:⏰|📋)\s*/u, ""),
       parent,
       // Whose turn runs in it: its routine's, a skill's.
       started: c.startedBy ? [...(c.startedBy.routine && parent?.startsWith("routines:") ? [parent] : []), ...(c.startedBy.skill ? [`skills:${c.startedBy.skill}`] : [])] : undefined,
@@ -309,9 +311,9 @@ export function useArtifacts(place: Place) {
       updatedAt: c.updatedAt,
       live: c.awaitingApproval ? ("waiting" as const) : c.busy ? ("working" as const) : undefined,
       signal: chatSignal(c),
-      when: c.awaitingApproval ? "needs approval" : c.busy ? (c.activity ?? "working") : undefined,
+      when: c.awaitingApproval ? t("needs approval") : c.busy ? (c.activity ?? t("working")) : undefined,
       // The project is on the row already: here only who is talked to.
-      sub: c.scope.kind === "project" ? "assistant" : chatOwner({ ...c, project: undefined }, agents, (slug) => slug),
+      sub: c.scope.kind === "project" ? t("assistant") : chatOwner({ ...c, project: undefined }, agents, (slug) => slug),
     })),
     // A workflow one of whose runs is under way says so on its own tile; the run itself is the row that leads the list.
     // Its runs are folded into it: it says how many there are, and that the newest one failed.
@@ -321,7 +323,7 @@ export function useArtifacts(place: Place) {
       const n = runCount.get(w.slug) ?? 0;
       // While a run is under way the row says so in words, not when the workflow last changed: the lit glyph alone left "3m" to be read as an age (Lukas, 2026-12-13).
       const under = runningCount.get(w.slug) ?? 0;
-      const goes = runningOf.get(w.slug) === "waiting" ? "decision needed" : under > 1 ? `${under} running` : under ? "running" : undefined;
+      const goes = runningOf.get(w.slug) === "waiting" ? t("decision needed") : under > 1 ? t("{n} running", { n: under }) : under ? t("running") : undefined;
       return {
         key: `workflows:${w.slug}`,
         kind: "workflows" as const,
@@ -329,9 +331,9 @@ export function useArtifacts(place: Place) {
         href: `/workflows/${enc(w.slug)}`,
         updatedAt: w.updatedAt,
         broken: !!w.error || failed,
-        brokenWhy: failed ? "last run failed" : undefined,
-        when: goes ?? (failed ? `failed ${short(last?.updatedAt)}` : undefined),
-        sub: n ? `${n} run${n === 1 ? "" : "s"}` : undefined,
+        brokenWhy: failed ? t("last run failed") : undefined,
+        when: goes ?? (failed ? t("failed {ago}", { ago: short(last?.updatedAt) }) : undefined),
+        sub: n ? tn(n, "{n} run", "{n} runs") : undefined,
         signal: runningOf.get(w.slug),
       };
     }),
@@ -342,7 +344,7 @@ export function useArtifacts(place: Place) {
       return {
         key: `runs:${r.id}`,
         kind: "runs" as const,
-        title: r.workflow ?? "unknown workflow",
+        title: r.workflow ?? t("unknown workflow"),
         parent: r.workflow ? `workflows:${r.workflow}` : undefined,
         started: r.workflow ? [`workflows:${r.workflow}`] : undefined,
         href: `/runs/${enc(r.id)}`,
@@ -353,12 +355,12 @@ export function useArtifacts(place: Place) {
         progress: r.phasesTotal ? r.phasesDone / r.phasesTotal : undefined,
         since: running && !waiting ? r.startedAt : undefined,
         // One that went through says only when; one that did not says how it ended.
-        when: waiting ? "decision needed" : running ? (r.currentPhase ?? "running") : `${r.status === "ok" ? "" : r.status === "aborted" ? "stopped " : "failed "}${short(r.updatedAt)}`,
+        when: waiting ? t("decision needed") : running ? (r.currentPhase ?? t("running")) : r.status === "ok" ? short(r.updatedAt) : r.status === "aborted" ? t("stopped {ago}", { ago: short(r.updatedAt) }) : t("failed {ago}", { ago: short(r.updatedAt) }),
         broken: r.status === "failed",
         sub: r.request || undefined,
       };
     }),
-    ...(know?.bundles ?? []).map((b) => ({ key: `knowledge:${b.name}`, kind: "knowledge" as const, title: b.name, href: `/knowledge/${enc(b.name)}`, updatedAt: b.updatedAt, sub: `${b.concepts} concept${b.concepts === 1 ? "" : "s"}` })),
+    ...(know?.bundles ?? []).map((b) => ({ key: `knowledge:${b.name}`, kind: "knowledge" as const, title: b.name, href: `/knowledge/${enc(b.name)}`, updatedAt: b.updatedAt, sub: tn(b.concepts, "{n} concept", "{n} concepts") })),
     // Every routine: the workspace's own (owner "_") and each agent's; newest run first, the ones that never ran last.
     ...(routines?.routines ?? []).map((r) => ({ ...r, goes: routineSignal(r) })).map((r) => ({
       key: `routines:${r.owner}:${r.id}`,
@@ -370,7 +372,7 @@ export function useArtifacts(place: Place) {
       updatedAt: r.lastRunAt,
       sortAt: !r.lastRunAt && r.enabled && r.nextRunAt ? TODAY_0 : undefined,
       // How long until it fires; why it does not, where it does not. While its run is under way, that.
-      when: r.goes === "waiting" ? "needs approval" : r.goes === "working" ? "running" : r.enabled && r.nextRunAt ? fmtIn(r.nextRunAt) : routineWhen(r),
+      when: r.goes === "waiting" ? t("needs approval") : r.goes === "working" ? t("running") : r.enabled && r.nextRunAt ? fmtIn(r.nextRunAt) : routineWhen(r),
       signal: r.goes,
       broken: !!r.lastError,
       sub: routineWho(r),
@@ -386,7 +388,7 @@ export function useArtifacts(place: Place) {
       href: `/repos/${enc(r.slug)}`,
       updatedAt: r.updatedAt ?? r.committedAt,
       broken: !!r.error,
-      sub: [r.branch, r.dirty ? `${r.dirty} changed` : r.ahead ? `${r.ahead} to push` : r.behind ? `${r.behind} behind` : r.error ? "" : "clean"].filter(Boolean).join(" · "),
+      sub: [r.branch, r.dirty ? t("{n} changed", { n: r.dirty }) : r.ahead ? t("{n} to push", { n: r.ahead }) : r.behind ? t("{n} behind", { n: r.behind }) : r.error ? "" : t("clean")].filter(Boolean).join(" · "),
     })),
     ...(vibes?.vibeables ?? []).map((v) => ({ key: `vibeables:${v.slug}`, kind: "vibeables" as const, title: v.slug, href: `/vibeables/${enc(v.slug)}`, updatedAt: v.updatedAt, broken: !!v.configError })),
     ...(decks?.presentations ?? []).map((d) => ({
@@ -420,24 +422,24 @@ export function useArtifacts(place: Place) {
       hover: [b.columns.filter((c) => b.counts[c.slug]).map((c) => `${c.label} ${b.counts[c.slug]}`).join(" · ")].filter(Boolean),
     })),
     // Every task of every board: its number, board and column on the second line.
-    ...(tasks?.tasks ?? []).map((t) => ({
-      key: `tasks:${t.project ?? ""}:${t.board}:${t.slug}`,
+    ...(tasks?.tasks ?? []).map((tk) => ({
+      key: `tasks:${tk.project ?? ""}:${tk.board}:${tk.slug}`,
       kind: "tasks" as const,
-      title: t.title,
-      no: `#${t.number}`,
-      href: `${boardHref({ project: t.project, board: t.board })}/${enc(t.slug)}`,
-      project: t.project,
-      updatedAt: t.updatedAt,
-      broken: !!t.configError,
-      sub: [`#${t.number}`, t.boardTitle, t.column].filter(Boolean).join(" · "),
-      done: !!columnsOf.get(`${t.project ?? ""}:${t.board}`)?.find((c) => c.slug === t.status)?.done,
+      title: tk.title,
+      no: `#${tk.number}`,
+      href: `${boardHref({ project: tk.project, board: tk.board })}/${enc(tk.slug)}`,
+      project: tk.project,
+      updatedAt: tk.updatedAt,
+      broken: !!tk.configError,
+      sub: [`#${tk.number}`, tk.boardTitle, tk.column].filter(Boolean).join(" · "),
+      done: !!columnsOf.get(`${tk.project ?? ""}:${tk.board}`)?.find((c) => c.slug === tk.status)?.done,
       hover: [
-        [t.assignee ? `assigned to ${agentName(t.assignee)}` : "unassigned", t.due ? `due ${t.due}` : "", t.stale ? "stale: nothing logged for a while" : "", t.files ? `${t.files} file${t.files === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "),
-        t.tags.length ? `tags: ${t.tags.join(", ")}` : "",
-        t.lastLog ? `last: ${t.lastLog.length > 160 ? `${t.lastLog.slice(0, 159)}…` : t.lastLog}` : "",
-        t.updatedAt ? `changed ${fmtAgo(t.updatedAt)}` : "",
+        [tk.assignee ? t("assigned to {name}", { name: agentName(tk.assignee) }) : t("unassigned"), tk.due ? t("due {date}", { date: tk.due }) : "", tk.stale ? t("stale: nothing logged for a while") : "", tk.files ? tn(tk.files, "{n} file", "{n} files") : ""].filter(Boolean).join(" · "),
+        tk.tags.length ? t("tags: {tags}", { tags: tk.tags.join(", ") }) : "",
+        tk.lastLog ? t("last: {log}", { log: tk.lastLog.length > 160 ? `${tk.lastLog.slice(0, 159)}…` : tk.lastLog }) : "",
+        tk.updatedAt ? t("changed {ago}", { ago: fmtAgo(tk.updatedAt) }) : "",
       ].filter(Boolean),
-      board: { key: `${t.project ?? ""}:${t.board}`, title: t.boardTitle || t.board, href: boardHref({ project: t.project, board: t.board }) },
+      board: { key: `${tk.project ?? ""}:${tk.board}`, title: tk.boardTitle || tk.board, href: boardHref({ project: tk.project, board: tk.board }) },
     })),
     ...(
       [
@@ -498,7 +500,7 @@ export function useArtifacts(place: Place) {
       const skill = key.startsWith("skills:") ? byKey.get(key) : undefined;
       if (!skill || skill.signal === "waiting") continue;
       skill.signal = chat.live;
-      skill.when = chat.live === "waiting" ? "needs approval" : "running";
+      skill.when = chat.live === "waiting" ? t("needs approval") : t("running");
     }
   }
   if (place.kind === "workspace") return { items, all: items, chatOf, loading, projectTitle };

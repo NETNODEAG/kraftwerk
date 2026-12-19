@@ -4,6 +4,7 @@ import { startChat, useOpen } from "./chat-card";
 import { Icon, Link, useFeatures } from "./shared";
 import { Badge, Button, cn, Eyebrow, IconButton, ListRow, Notice } from "./ui";
 import type { Column, TaskSummary } from "./types";
+import { t, tn } from "./i18n";
 import { NewTaskModal, TaskCard, AddTask } from "./boards";
 import { BoardAt, queryOf, byOrder, boardHref, taskHref, assigneeLabel, doneColumn, enc, workText } from "./board-shared";
 
@@ -23,29 +24,29 @@ export function BoardGlance({ project, board }: BoardAt) {
   const [adding, setAdding] = useState(false);
   if (!data) return null;
   const known = new Set(data.columns.map((c) => c.slug));
-  const lanes = [...data.columns, ...(data.items.some((t) => !known.has(t.status)) ? [{ slug: "", label: "No column" } as Column] : [])];
+  const lanes = [...data.columns, ...(data.items.some((t) => !known.has(t.status)) ? [{ slug: "", label: t("No column") } as Column] : [])];
   const groups = lanes.map((c) => ({ col: c, tasks: data.items.filter((t) => (c.slug ? t.status === c.slug : !known.has(t.status))).sort(byOrder) }));
   const who = (slug: string) => (agents?.agents ?? []).find((a) => a.slug === slug);
   const n = data.tasks;
   return (
-    <section className="flex flex-col gap-2.5 pb-3" aria-label={`board ${data.title}`}>
+    <section className="flex flex-col gap-2.5 pb-3" aria-label={t("board {title}", { title: data.title })}>
       {adding && <NewTaskModal at={at} columns={data.columns} agents={agents?.agents ?? []} onClose={() => setAdding(false)} />}
       <ListRow
         href={boardHref(at)}
         size="sm"
         leading={<Icon name="view_kanban" className="ms-sm" />}
         title={data.title}
-        titleExtra={<Badge n={data.review} title="waiting for review" />}
-        meta={n === 0 ? "empty" : `${n} task${n === 1 ? "" : "s"}`}
+        titleExtra={<Badge n={data.review} title={t("waiting for review")} />}
+        meta={n === 0 ? t("empty") : tn(n, "{n} task", "{n} tasks")}
       />
       <div className="flex items-center gap-2 px-2.5">
         <Button size="sm" icon="add" onClick={() => setAdding(true)}>
-          new task
+          {t("new task")}
         </Button>
-        {n === 0 && <span className="text-xs text-fg-2">Nothing on the board yet.</span>}
+        {n === 0 && <span className="text-xs text-fg-2">{t("Nothing on the board yet.")}</span>}
       </div>
       {/* The board itself, small: its columns side by side, left to right, scrolling sideways. */}
-      <div className="board-glance flex gap-2 overflow-x-auto px-2.5 pb-1" aria-label="columns">
+      <div className="board-glance flex gap-2 overflow-x-auto px-2.5 pb-1" aria-label={t("columns")}>
         {groups.map(({ col: c, tasks }) => {
           const over = c.limit !== undefined && tasks.length > c.limit;
           const max = c.done ? 3 : 8;
@@ -62,7 +63,7 @@ export function BoardGlance({ project, board }: BoardAt) {
             >
               <Link
                 href={boardHref(at)}
-                title={`${c.label}: ${tasks.length}${c.limit !== undefined ? ` of ${c.limit}` : ""}`}
+                title={c.limit !== undefined ? t("{column}: {n} of {limit}", { column: c.label, n: tasks.length, limit: c.limit }) : `${c.label}: ${tasks.length}`}
                 className="flex items-baseline gap-1.5 px-1 pt-0.5 pb-1 no-underline"
               >
                 <Eyebrow className={cn("truncate", c.review && "text-on-ask-soft", over && "text-on-bad-soft")}>{c.label}</Eyebrow>
@@ -96,7 +97,7 @@ export function BoardGlance({ project, board }: BoardAt) {
               })}
               {tasks.length > max && (
                 <Link href={boardHref(at)} className="px-1 text-2xs text-fg-2 no-underline hover:text-fg">
-                  {tasks.length - max} more
+                  {t("{n} more", { n: tasks.length - max })}
                 </Link>
               )}
             </div>
@@ -185,25 +186,25 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
   const n = data.tasks;
   return (
     // project-board: the tests act on a project's board on its home by it.
-    <section className="project-board flex flex-col gap-2" aria-label={`board ${data.title}`} data-board={at.board}>
+    <section className="project-board flex flex-col gap-2" aria-label={t("board {title}", { title: data.title })} data-board={at.board}>
       {adding && <NewTaskModal at={at} columns={columns} agents={agents} onClose={() => setAdding(false)} />}
       <header className="flex flex-wrap items-center gap-2 px-3">
-        <Link href={boardHref(at)} className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg-2 no-underline hover:text-fg" title="the board: its columns, with room">
+        <Link href={boardHref(at)} className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg-2 no-underline hover:text-fg" title={t("the board: its columns, with room")}>
           <Icon name="view_kanban" className="ms-sm" />
           <span className="truncate">{data.title}</span>
         </Link>
-        <Badge n={data.review} title="waiting for your review" />
-        <span className="text-xs tabular-nums text-fg-2">{n === 0 ? "empty" : `${n} task${n === 1 ? "" : "s"}`}</span>
+        <Badge n={data.review} title={t("waiting for your review")} />
+        <span className="text-xs tabular-nums text-fg-2">{n === 0 ? t("empty") : tn(n, "{n} task", "{n} tasks")}</span>
         <span className="flex-1" />
         <Button size="sm" variant="quiet" icon="add" onClick={() => setAdding(true)}>
-          new task
+          {t("new task")}
         </Button>
         <Button size="sm" variant="quiet" icon="open_in_full" href={boardHref(at)}>
-          open board
+          {t("open board")}
         </Button>
       </header>
       {error && <Notice tone="bad">{error}</Notice>}
-      <div className="flex gap-2 overflow-x-auto px-1 pb-1" aria-label="columns">
+      <div className="flex gap-2 overflow-x-auto px-1 pb-1" aria-label={t("columns")}>
         {columns.map((col, i) => {
           const tasks = items.filter((t) => t.status === col.slug).sort(byOrder);
           const max = col.done ? HOME_DONE : HOME_CARDS;
@@ -249,21 +250,21 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
                     <span className="truncate">{t.title}</span>
                   </Link>
                 ))}
-              {!col.done && tasks.slice(0, max).map((t) => {
-                const chat = chatOf(t);
-                const agent = who(t.assignee);
+              {!col.done && tasks.slice(0, max).map((task) => {
+                const chat = chatOf(task);
+                const agent = who(task.assignee);
                 return (
                     <TaskCard
-                      key={t.slug}
+                      key={task.slug}
                       at={at}
-                      task={t}
+                      task={task}
                       agent={agent ? { name: agent.name, emoji: agent.emoji ?? "" } : undefined}
-                      dragging={drag === t.slug}
+                      dragging={drag === task.slug}
                       draggable
                       onDragStart={(e: DragEvent) => {
                         e.dataTransfer.effectAllowed = "move";
-                        e.dataTransfer.setData("text/plain", t.slug);
-                        setDrag(t.slug);
+                        e.dataTransfer.setData("text/plain", task.slug);
+                        setDrag(task.slug);
                       }}
                       onDragEnd={() => {
                         setDrag(null);
@@ -272,22 +273,22 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
                       actions={
                           <>
                             {col.review && done && (
-                              <Button size="sm" variant="primary" icon="check" onClick={() => void move(t, done.slug)} title={`approve: move to ${done.label}`}>
-                                approve
+                              <Button size="sm" variant="primary" icon="check" onClick={() => void move(task, done.slug)} title={t("approve: move to {column}", { column: done.label })}>
+                                {t("approve")}
                               </Button>
                             )}
                             {chat ? (
-                              <Button size="sm" icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? "an agent is working on it: open its chat" : "open the chat that works on it"}>
-                                {chat.busy ? "watch" : "open chat"}
+                              <Button size="sm" icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? t("an agent is working on it: open its chat") : t("open the chat that works on it")}>
+                                {chat.busy ? t("watch") : t("open chat")}
                               </Button>
                             ) : (
                               !col.review && (
-                                <Button size="sm" icon="play_arrow" disabled={busy === t.slug} onClick={() => void start(t)} title={`start a chat that works on it, with ${agent ? agent.name : "the project's assistant"}`}>
-                                  start
+                                <Button size="sm" icon="play_arrow" disabled={busy === task.slug} onClick={() => void start(task)} title={agent ? t("start a chat that works on it, with {name}", { name: agent.name }) : t("start a chat that works on it, with the project's assistant")}>
+                                  {t("start")}
                                 </Button>
                               )
                             )}
-                            {next && <IconButton size="sm" icon="arrow_forward" label={`move to ${next.label}`} className="ml-auto" onClick={() => void move(t, next.slug)} />}
+                            {next && <IconButton size="sm" icon="arrow_forward" label={t("move to {column}", { column: next.label })} className="ml-auto" onClick={() => void move(task, next.slug)} />}
                           </>
                       }
                     />
@@ -295,7 +296,7 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
               })}
               {tasks.length > max && (
                 <Link href={boardHref(at)} className="px-1 text-2xs text-fg-2 no-underline hover:text-fg">
-                  {tasks.length - max} more
+                  {t("{n} more", { n: tasks.length - max })}
                 </Link>
               )}
               {i === 0 && <AddTask at={at} status={col.slug} onError={setError} />}

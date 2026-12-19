@@ -3,6 +3,7 @@ import { api, useApi } from "./api";
 import { Icon, navigate } from "./shared";
 import { SwitchTrack } from "./ui";
 import { ChatCard, useOpen } from "./chat-card";
+import { t } from "./i18n";
 
 /**
  * Triggering a workflow run from the browser — shared by the ▶ button on
@@ -24,9 +25,9 @@ export const sandboxReady = (d: DockerStatus | null): boolean => !!d?.available 
 
 export function sandboxHint(d: DockerStatus | null): string {
   if (!d) return "";
-  if (!d.available) return "Docker is not running";
-  if (!d.image) return "image missing — run `kraftwerk runner build`";
-  return "isolated container per run";
+  if (!d.available) return t("Docker is not running");
+  if (!d.image) return t("image missing — run `kraftwerk runner build`");
+  return t("isolated container per run");
 }
 
 export async function launchRun(
@@ -109,33 +110,33 @@ export function RunForm({
   const hint = sandboxHint(l.docker);
   return (
     <ChatCard
-      label={`run ${slug}`}
+      label={t("run {workflow}", { workflow: slug })}
       className="run-form"
       chip={
         <>
           <Icon name="account_tree" className="ms-sm" /> {slug}
         </>
       }
-      chipTitle="the workflow this starts"
+      chipTitle={t("the workflow this starts")}
       value={l.request}
       onChange={l.setRequest}
-      inputLabel="request"
-      placeholder="Request"
-      noInput={usesRequest ? undefined : "This workflow takes no request."}
+      inputLabel={t("request")}
+      placeholder={t("Request")}
+      noInput={usesRequest ? undefined : t("This workflow takes no request.")}
       onSend={() => void l.launch()}
       autoFocus={autoFocus && usesRequest}
-      sendLabel="Run"
+      sendLabel={t("Run@@verb")}
       sendIcon="play_arrow"
       busy={l.busy}
       disabled={!l.canRun}
       error={l.error}
       controls={
         <>
-          <Where label="Docker sandbox" hint={hint} checked={l.sandbox} onChange={l.setSandbox} />
-          {l.sandbox && <Where label="Forward SSH agent" hint="keys and known hosts from this machine" checked={l.ssh} onChange={l.setSsh} />}
+          <Where label={t("Docker sandbox")} hint={hint} checked={l.sandbox} onChange={l.setSandbox} />
+          {l.sandbox && <Where label={t("Forward SSH agent")} hint={t("keys and known hosts from this machine")} checked={l.ssh} onChange={l.setSsh} />}
         </>
       }
-      hint={l.sandbox ? hint : "runs on this machine"}
+      hint={l.sandbox ? hint : t("runs on this machine")}
     />
   );
 }

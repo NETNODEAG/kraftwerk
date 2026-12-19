@@ -7,20 +7,21 @@ import { EFFORTS, navigate, useFeatures } from "./shared";
 import { Button, EmptyState, IconButton, Notice, PanelRows, Select, TextArea, TextField, Loading } from "./ui";
 
 import { RecordsPanel, LinkRow, BoardLinkRow } from "./project-records";
-import { putProject, STATUSES, HARNESSES } from "./project-shared";
+import { putProject, STATUSES, STATUS_LABEL, HARNESSES } from "./project-shared";
+import { t } from "./i18n";
 
 /* ---------- project page ---------- */
 
 export type LinkKind = "knowledge" | "vibeables" | "repos" | "workflows" | "agents" | "contacts" | "places" | "events";
 const LINKS: Array<{ kind: LinkKind; label: string; icon: string; href?: (slug: string) => string }> = [
-  { kind: "knowledge", label: "knowledge", icon: "menu_book", href: (s) => `/knowledge/${encodeURIComponent(s)}` },
-  { kind: "vibeables", label: "apps", icon: "web", href: (s) => `/vibeables/${encodeURIComponent(s)}` },
-  { kind: "repos", label: "repositories", icon: "source" },
-  { kind: "workflows", label: "workflows", icon: "account_tree", href: (s) => `/workflows/${encodeURIComponent(s)}` },
-  { kind: "agents", label: "agents", icon: "groups", href: (s) => `/agents/${encodeURIComponent(s)}` },
-  { kind: "contacts", label: "contacts", icon: "person", href: (s) => `/contacts/${encodeURIComponent(s)}` },
-  { kind: "places", label: "places", icon: "location_on", href: (s) => `/places/${encodeURIComponent(s)}` },
-  { kind: "events", label: "events", icon: "event", href: (s) => `/events/${encodeURIComponent(s)}` },
+  { kind: "knowledge", label: t("knowledge"), icon: "menu_book", href: (s) => `/knowledge/${encodeURIComponent(s)}` },
+  { kind: "vibeables", label: t("apps"), icon: "web", href: (s) => `/vibeables/${encodeURIComponent(s)}` },
+  { kind: "repos", label: t("repositories"), icon: "source" },
+  { kind: "workflows", label: t("workflows"), icon: "account_tree", href: (s) => `/workflows/${encodeURIComponent(s)}` },
+  { kind: "agents", label: t("agents"), icon: "groups", href: (s) => `/agents/${encodeURIComponent(s)}` },
+  { kind: "contacts", label: t("contacts"), icon: "person", href: (s) => `/contacts/${encodeURIComponent(s)}` },
+  { kind: "places", label: t("places"), icon: "location_on", href: (s) => `/places/${encodeURIComponent(s)}` },
+  { kind: "events", label: t("events"), icon: "event", href: (s) => `/events/${encodeURIComponent(s)}` },
 ];
 
 /** What the workspace offers for each link kind: slug + hint, for the add picker. */
@@ -155,7 +156,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
     setSaving(true);
     try {
       const r = await api.request("projects.delete", { slug });
-      if (!r.ok) throw new Error(r.error || "failed");
+      if (!r.ok) throw new Error(r.error || t("failed"));
       // Gone: nothing typed is saved into it any more.
       removedRef.current = true;
       await onChanged();
@@ -174,7 +175,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
     setError("");
     try {
       const r = await api.request("projects.log", { slug, body: { entry } });
-      if (!r.ok) throw new Error(r.error || "failed");
+      if (!r.ok) throw new Error(r.error || t("failed"));
       const d = r.data;
       setLogEntry("");
       if (projectRef.current) show({ ...projectRef.current, log: d.log ?? projectRef.current.log });
@@ -185,7 +186,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
     }
   };
 
-  if (gone) return <EmptyState icon="folder_off">project not found</EmptyState>;
+  if (gone) return <EmptyState icon="folder_off">{t("project not found")}</EmptyState>;
   if (!project) return <Loading />;
 
   const text = (key: TextKey): string => drafts[key] ?? project[key] ?? "";
@@ -210,19 +211,19 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
             <span className="min-w-0 truncate font-mono text-xs" title={project.path}>
               {project.path}
             </span>
-            {(saving || dirty) && <span className="flex-none text-xs">{saving ? "saving…" : "unsaved"}</span>}
+            {(saving || dirty) && <span className="flex-none text-xs">{saving ? t("saving…") : t("unsaved")}</span>}
             <span className="flex-1" />
             {confirmRemove ? (
               <>
-                <Button size="sm" variant="danger" icon="delete" disabled={saving} onClick={() => void remove()} title="Move the project, its files and log to the trash; #/trash puts it back">
-                  confirm delete
+                <Button size="sm" variant="danger" icon="delete" disabled={saving} onClick={() => void remove()} title={t("Move the project, its files and log to the trash; #/trash puts it back")}>
+                  {t("confirm delete")}
                 </Button>
                 <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>
-                  cancel
+                  {t("cancel")}
                 </Button>
               </>
             ) : (
-              <IconButton icon="delete" label="delete project" size="sm" disabled={saving} onClick={() => setConfirmRemove(true)} />
+              <IconButton icon="delete" label={t("delete project")} size="sm" disabled={saving} onClick={() => setConfirmRemove(true)} />
             )}
           </div>
           {/* The page's heading for a screen reader; the title to look at is the field under it. */}
@@ -231,7 +232,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
           <textarea
             rows={1}
             value={text("title")}
-            aria-label="title"
+            aria-label={t("title")}
             className="block w-full resize-none border-0 bg-transparent p-0 font-[inherit] text-2xl leading-tight font-semibold text-fg shadow-none outline-none focus:shadow-none focus:outline-none focus-visible:outline-none [field-sizing:content]"
             onChange={(e) => type("title", e.target.value.replace(/\n/g, " "))}
             onBlur={() => void leave("title")}
@@ -241,8 +242,8 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
           <div className="-mx-2">
             <TextField
               value={text("goal")}
-              aria-label="goal"
-              placeholder="what the project is for"
+              aria-label={t("goal")}
+              placeholder={t("what the project is for")}
               className="h-8 border-transparent bg-transparent px-2 text-base text-fg-2 shadow-none hover:bg-surface-2 focus:bg-surface focus:text-fg"
               onChange={(e) => type("goal", e.target.value)}
               onBlur={() => void leave("goal")}
@@ -257,26 +258,26 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
           <div className="flex min-w-0 flex-col gap-6">
             <section className="flex flex-col gap-2">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <h3 className="m-0 text-sm font-semibold text-fg">Brief</h3>
-                <span className="text-xs text-fg-2">brief.md — what done looks like, constraints, stakeholders</span>
+                <h3 className="m-0 text-sm font-semibold text-fg">{t("Brief")}</h3>
+                <span className="text-xs text-fg-2">{t("brief.md — what done looks like, constraints, stakeholders")}</span>
               </div>
-              <TextArea rows={10} className="resize-y font-mono text-sm" value={text("brief")} aria-label="brief" onChange={(e) => type("brief", e.target.value)} onBlur={() => void leave("brief")} />
+              <TextArea rows={10} className="resize-y font-mono text-sm" value={text("brief")} aria-label={t("brief")} onChange={(e) => type("brief", e.target.value)} onBlur={() => void leave("brief")} />
             </section>
 
             <section className="flex flex-col gap-2">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <h3 className="m-0 text-sm font-semibold text-fg">State</h3>
-                <span className="text-xs text-fg-2">state.md — current state, rewritten at the end of a session</span>
+                <h3 className="m-0 text-sm font-semibold text-fg">{t("State@@of the project")}</h3>
+                <span className="text-xs text-fg-2">{t("state.md — current state, rewritten at the end of a session")}</span>
               </div>
-              <TextArea rows={6} className="resize-y font-mono text-sm" value={text("state")} aria-label="state" onChange={(e) => type("state", e.target.value)} onBlur={() => void leave("state")} />
+              <TextArea rows={6} className="resize-y font-mono text-sm" value={text("state")} aria-label={t("state@@of the project")} onChange={(e) => type("state", e.target.value)} onBlur={() => void leave("state")} />
             </section>
 
             <RecordsPanel records={project.records} saving={saving} onSave={(records) => save({ records })} />
 
             <section className="flex flex-col gap-2">
               <div className="flex flex-wrap items-baseline gap-x-2">
-                <h3 className="m-0 text-sm font-semibold text-fg">Links</h3>
-                <span className="text-xs text-fg-2">by name; a target that is missing in this workspace is marked</span>
+                <h3 className="m-0 text-sm font-semibold text-fg">{t("Links")}</h3>
+                <span className="text-xs text-fg-2">{t("by name; a target that is missing in this workspace is marked")}</span>
               </div>
               <div className="overflow-hidden rounded-card border border-line bg-surface">
                 <PanelRows>
@@ -298,12 +299,12 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
             </section>
 
             <section className="flex flex-col gap-2">
-              <h3 className="m-0 text-sm font-semibold text-fg">Log</h3>
+              <h3 className="m-0 text-sm font-semibold text-fg">{t("Log")}</h3>
               <div className="flex items-center gap-2">
                 <TextField
                   value={logEntry}
-                  aria-label="log entry"
-                  placeholder="Add an entry — a decision, a milestone…"
+                  aria-label={t("log entry")}
+                  placeholder={t("Add an entry — a decision, a milestone…")}
                   onChange={(e) => setLogEntry(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -313,58 +314,58 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
                   }}
                 />
                 <Button icon="add" disabled={saving || !logEntry.trim()} onClick={() => void addLog()}>
-                  log
+                  {t("log@@verb")}
                 </Button>
               </div>
               <div
                 className="md-body h-auto overflow-visible pt-1 text-sm [&_h1]:hidden [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:text-xs [&_ul]:m-0 [&_ul]:pl-[18px]"
-                dangerouslySetInnerHTML={{ __html: safeHtml(marked.parse(project.log || "_no entries yet_", { async: false }) as string) }}
+                dangerouslySetInnerHTML={{ __html: safeHtml(marked.parse(project.log || t("_no entries yet_"), { async: false }) as string) }}
               />
             </section>
           </div>
 
           {/* The facts: beside the project on a wide page, right under the goal on a narrow one. */}
-          <aside className="order-first flex min-w-0 flex-col gap-2 @[880px]:order-none" aria-label="details">
+          <aside className="order-first flex min-w-0 flex-col gap-2 @[880px]:order-none" aria-label={t("details")}>
             <dl className="m-0 grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-sm @min-[520px]:@max-[879px]:grid-cols-[76px_minmax(0,1fr)_76px_minmax(0,1fr)]">
-              <dt className="text-fg-2">Status</dt>
+              <dt className="text-fg-2">{t("Status")}</dt>
               <dd className="m-0">
-                <Select value={project.status} aria-label="status" className={QUIET} onChange={(e) => set({ status: e.target.value as ProjectStatus })}>
+                <Select value={project.status} aria-label={t("status")} className={QUIET} onChange={(e) => set({ status: e.target.value as ProjectStatus })}>
                   {STATUSES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
+                    <option key={s} value={s}>{STATUS_LABEL[s] ?? s}</option>
                   ))}
                 </Select>
               </dd>
-              <dt className="text-fg-2">Harness</dt>
+              <dt className="text-fg-2">{t("Harness")}</dt>
               <dd className="m-0">
-                <Select value={project.harness} aria-label="harness" className={QUIET} onChange={(e) => set({ harness: e.target.value as ChatAgentId })}>
+                <Select value={project.harness} aria-label={t("harness")} className={QUIET} onChange={(e) => set({ harness: e.target.value as ChatAgentId })}>
                   {HARNESSES.map((h) => (
                     <option key={h.id} value={h.id}>{h.label}</option>
                   ))}
                 </Select>
               </dd>
-              <dt className="text-fg-2">Model</dt>
+              <dt className="text-fg-2">{t("Model")}</dt>
               <dd className="m-0">
                 <TextField
                   value={text("model")}
-                  aria-label="model"
-                  placeholder="harness default"
-                  title="e.g. sonnet, gpt-5.6-sol — empty for the harness default"
+                  aria-label={t("model")}
+                  placeholder={t("harness default")}
+                  title={t("e.g. sonnet, gpt-5.6-sol — empty for the harness default")}
                   className={QUIET}
                   onChange={(e) => type("model", e.target.value)}
                   onBlur={() => void leave("model")}
                   onKeyDown={blurOnEnter}
                 />
               </dd>
-              <dt className="text-fg-2">Effort</dt>
+              <dt className="text-fg-2">{t("Effort")}</dt>
               <dd className="m-0">
-                <Select value={project.effort ?? ""} aria-label="effort" className={QUIET} onChange={(e) => set({ effort: e.target.value })}>
+                <Select value={project.effort ?? ""} aria-label={t("effort")} className={QUIET} onChange={(e) => set({ effort: e.target.value })}>
                   {EFFORTS.map((ef) => (
-                    <option key={ef} value={ef}>{ef || "default"}</option>
+                    <option key={ef} value={ef}>{ef || t("default")}</option>
                   ))}
                 </Select>
               </dd>
             </dl>
-            <span className="px-2 text-xs text-fg-2">harness, model and effort: what every chat in this project runs on</span>
+            <span className="px-2 text-xs text-fg-2">{t("harness, model and effort: what every chat in this project runs on")}</span>
           </aside>
         </div>
       </div>

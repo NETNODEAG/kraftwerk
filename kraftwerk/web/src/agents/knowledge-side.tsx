@@ -7,6 +7,7 @@ import { Icon, fmtWhen } from "../shared";
 import { exportBundlePdf } from "../export";
 import { Button, cn, Eyebrow, Hint, IconButton, Notice, Tag, TextArea } from "../ui";
 import { CODE_AREA } from "./shared";
+import { t } from "../i18n";
 
 /**
  * The right-hand knowledge sidebar: the selected agent's linked bundles,
@@ -123,7 +124,7 @@ export function KnowledgeSide({
     <aside className="runs-side knowledge-side">
       <div
         className="absolute inset-y-0 -left-[3px] z-4 w-[7px] cursor-col-resize hover:bg-accent/25"
-        title="Drag to resize"
+        title={t("Drag to resize")}
         onMouseDown={(e) => {
           e.preventDefault();
           const startX = e.clientX;
@@ -140,12 +141,12 @@ export function KnowledgeSide({
       />
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
         <span className="flex min-w-0 flex-col gap-px">
-          <Eyebrow>knowledge</Eyebrow>
-          <span className="truncate text-2xs text-fg-2">read &amp; kept current by this agent</span>
+          <Eyebrow>{t("knowledge")}</Eyebrow>
+          <span className="truncate text-2xs text-fg-2">{t("read & kept current by this agent")}</span>
         </span>
         <span className="flex-1" />
-        <Button size="sm" variant="quiet" onClick={onHide} title="Hide knowledge sidebar">
-          hide <Icon name="close" className="ms-sm" />
+        <Button size="sm" variant="quiet" onClick={onHide} title={t("Hide knowledge sidebar")}>
+          {t("hide")} <Icon name="close" className="ms-sm" />
         </Button>
       </div>
       <div className="flex-1 divide-y divide-line overflow-y-auto p-1.5">
@@ -165,10 +166,10 @@ export function KnowledgeSide({
                   <span className="truncate text-xs font-semibold text-fg">{b}</span>
                   {detail && <span className="flex-none rounded-full bg-surface-2 px-[7px] text-2xs leading-[17px] tabular-nums text-fg-2">{detail.concepts.length}</span>}
                 </button>
-                <IconButton icon="picture_as_pdf" label="Export this bundle as PDF" size="sm" onClick={() => void exportBundlePdf(b)} />
-                <IconButton icon="arrow_outward" label="Open this bundle on the knowledge screen" size="sm" href={`/knowledge/${encodeURIComponent(b)}`} />
+                <IconButton icon="picture_as_pdf" label={t("Export this bundle as PDF")} size="sm" onClick={() => void exportBundlePdf(b)} />
+                <IconButton icon="arrow_outward" label={t("Open this bundle on the knowledge screen")} size="sm" href={`/knowledge/${encodeURIComponent(b)}`} />
               </div>
-              {!shut && detail === null && <Hint className="px-[18px] py-1.5">bundle not found</Hint>}
+              {!shut && detail === null && <Hint className="px-[18px] py-1.5">{t("bundle not found")}</Hint>}
               {!shut &&
                 detail?.concepts.map((c) => {
                   const key = `${b}::${c.id}`;
@@ -192,8 +193,8 @@ export function KnowledgeSide({
                         <Chevron open={open} />
                         <span className="min-w-0 flex-1 truncate">{c.title || c.id}</span>
                         {c.stale && (
-                          <span className="cursor-help" title="Past its stale-after date — ask the agent to re-verify it">
-                            <Tag tone="bad">stale</Tag>
+                          <span className="cursor-help" title={t("Past its stale-after date — ask the agent to re-verify it")}>
+                            <Tag tone="bad">{t("stale")}</Tag>
                           </span>
                         )}
                       </button>
@@ -203,14 +204,14 @@ export function KnowledgeSide({
                           ref={(el) => el?.scrollIntoView({ block: "nearest" })}
                         >
                           {concepts[key] === undefined ? (
-                            <Hint className="px-[18px] py-3">loading…</Hint>
+                            <Hint className="px-[18px] py-3">{t("loading…")}</Hint>
                           ) : concepts[key] === null ? (
-                            <Hint className="px-[18px] py-3">could not load concept</Hint>
+                            <Hint className="px-[18px] py-3">{t("could not load concept")}</Hint>
                           ) : editKey === key ? (
                             <div className="flex flex-col gap-2 px-3 py-2.5">
                               <TextArea
                                 className={CODE_AREA}
-                                aria-label="concept"
+                                aria-label={t("concept")}
                                 value={draft}
                                 rows={Math.min(28, Math.max(10, draft.split("\n").length + 2))}
                                 onChange={(e) => setDraft(e.target.value)}
@@ -218,10 +219,10 @@ export function KnowledgeSide({
                               />
                               <div className="flex justify-end gap-2">
                                 <Button size="sm" variant="quiet" disabled={saving} onClick={() => setEditKey(null)}>
-                                  cancel
+                                  {t("cancel")}
                                 </Button>
                                 <Button size="sm" variant="primary" icon="check" busy={saving} onClick={() => save(b, c.id)}>
-                                  {saving ? "saving…" : "save"}
+                                  {saving ? t("saving…") : t("save")}
                                 </Button>
                               </div>
                               {saveError && <Notice tone="bad">{saveError}</Notice>}
@@ -232,7 +233,7 @@ export function KnowledgeSide({
                                 {c.type && <Tag>{c.type}</Tag>}
                                 {conceptUpdatedAt(c) && (
                                   <span className="text-2xs tabular-nums text-fg-2">
-                                    updated {fmtWhen(conceptUpdatedAt(c)!)}
+                                    {t("updated {when}", { when: fmtWhen(conceptUpdatedAt(c)!) })}
                                   </span>
                                 )}
                                 <span className="flex-1" />
@@ -246,13 +247,13 @@ export function KnowledgeSide({
                                     setSaveError("");
                                   }}
                                 >
-                                  edit
+                                  {t("edit")}
                                 </Button>
-                                <Button size="sm" variant="quiet" icon="open_in_new" href={`/knowledge/${encodeURIComponent(b)}/${c.id}`} title="The page in the knowledge section">
-                                  page
+                                <Button size="sm" variant="quiet" icon="open_in_new" href={`/knowledge/${encodeURIComponent(b)}/${c.id}`} title={t("The page in the knowledge section")}>
+                                  {t("page")}
                                 </Button>
                                 <Button size="sm" variant="quiet" href={conceptHref}>
-                                  open ↗
+                                  {t("open ↗")}
                                 </Button>
                               </div>
                               <div
@@ -270,7 +271,7 @@ export function KnowledgeSide({
                     </div>
                   );
                 })}
-              {!shut && detail && detail.concepts.length === 0 && <Hint className="px-[18px] py-1.5">no concepts yet</Hint>}
+              {!shut && detail && detail.concepts.length === 0 && <Hint className="px-[18px] py-1.5">{t("no concepts yet")}</Hint>}
             </div>
           );
         })}
@@ -291,7 +292,7 @@ function Chevron({ open }: { open: boolean }) {
 /** Latest of a concept's generated/verified timestamps, for the card meta. */
 function conceptUpdatedAt(c: ConceptInfo): string | undefined {
   const times = [c.generated?.at, ...c.verified.map((v) => v.at)].filter(
-    (t): t is string => typeof t === "string" && t.length > 0
+    (x): x is string => typeof x === "string" && x.length > 0
   );
   return times.sort().pop();
 }

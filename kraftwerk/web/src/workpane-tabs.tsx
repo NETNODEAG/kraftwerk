@@ -6,6 +6,7 @@ import { ENTITY_KINDS, FILES_KEY, OVERVIEW_KEY, isContextView, isEntityKind, pan
 import { Icon, Link, PHONE, isColumnsPath, navigate, useFeatures } from "./shared";
 import { cn, Dot, IconButton } from "./ui";
 import { kept } from "./storage";
+import { t } from "./i18n";
 
 /**
  * The workpane's tabs: one strip at the end of the title row for everything the workpane can show — the place's
@@ -140,12 +141,12 @@ export function WorkpaneTabs() {
   const views = [
     {
       id: OVERVIEW_KEY,
-      label: place.kind === "workspace" ? "Overview" : `${place.kind[0].toUpperCase()}${place.kind.slice(1)} info`,
+      label: place.kind === "workspace" ? t("Overview") : place.kind === "project" ? t("Project info") : t("Agent info"),
       icon: "info",
       on: view === OVERVIEW_KEY,
       href: among ? href({}) : !kept && !state.view ? href({ kind }) : href({ ...keep, view: OVERVIEW_KEY }),
     },
-    { id: FILES_KEY, label: "Files", icon: "folder_open", on: view === FILES_KEY, href: href({ ...keep, view: FILES_KEY }) },
+    { id: FILES_KEY, label: t("Files"), icon: "folder_open", on: view === FILES_KEY, href: href({ ...keep, view: FILES_KEY }) },
     ...ENTITY_KINDS.filter((k) => features[k]).map((k) => ({
       id: k,
       label: kindOfKey(`${k}:`)?.label ?? k,
@@ -174,7 +175,7 @@ export function WorkpaneTabs() {
   return (
     <>
       {/* place-views: the tests switch what the workpane shows by it. */}
-      <nav ref={strip} className="place-views flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-control bg-surface-2 p-0.5 [scrollbar-width:none]" aria-label="what the workpane shows">
+      <nav ref={strip} className="place-views flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-control bg-surface-2 p-0.5 [scrollbar-width:none]" aria-label={t("what the workpane shows")}>
         {views.map((v) => (
           <Link key={v.id} href={v.href} data-tab={v.id} aria-current={v.on ? "true" : undefined} title={v.label} className={cn(TAB, TAB_LINK, v.on ? TAB_ON : TAB_OFF)}>
             <Icon name={v.icon} fill={v.on} className="ms-sm" />
@@ -187,14 +188,14 @@ export function WorkpaneTabs() {
             href={chatHref}
             data-tab="chat"
             aria-current={chatOn ? "true" : undefined}
-            title={talking ? (split && chatOn && shows === "both" ? "the chat alone: close what is beside it" : "the chat") : "the new chat"}
+            title={talking ? (split && chatOn && shows === "both" ? t("the chat alone: close what is beside it") : t("the chat")) : t("the new chat")}
             className={cn(TAB, TAB_LINK, chatOn ? TAB_ON : TAB_OFF)}
             onClick={() => chatId && split && !view && closeBeside(chatId)}
           >
             <Icon name="forum" fill={chatOn} className="ms-sm" />
-            <span className="max-[1180px]:sr-only">{talking ? "Chat" : "New chat"}</span>
+            <span className="max-[1180px]:sr-only">{talking ? t("Chat") : t("New chat")}</span>
             {/* tab-live: what goes on in the chat while another tab is in front. */}
-            {live && !chatOn && <span className="tab-live flex" data-live={live}><Dot tone={live === "waiting" ? "bad" : "working"} title={live === "waiting" ? "waits for you" : "working"} /></span>}
+            {live && !chatOn && <span className="tab-live flex" data-live={live}><Dot tone={live === "waiting" ? "bad" : "working"} title={live === "waiting" ? t("waits for you") : t("working")} /></span>}
           </Link>
         )}
         {(chatId || kept) && <ThingTabs split={split} />}
@@ -206,7 +207,7 @@ export function WorkpaneTabs() {
           icon="vertical_split"
           className={cn("split-toggle phone:hidden", split && "bg-surface-2 text-accent")}
           aria-pressed={split}
-          label={split ? "side by side: the chat and what is open next to each other. Click for tabs" : "tabs: one at a time. Click to put the chat and what is open side by side"}
+          label={split ? t("side by side: the chat and what is open next to each other. Click for tabs") : t("tabs: one at a time. Click to put the chat and what is open side by side")}
           onClick={() => setSplit(!split)}
         />
       )}
@@ -231,7 +232,7 @@ function ThingTabs({ split }: { split: boolean }) {
   const looking = open && !among && !linked.some((k) => openAs(k) === open) ? open : !open && state.app ? VIBE_VIEW : undefined;
   const front = (o: string): boolean => !view && shows !== "chat" && (open ?? (state.app ? VIBE_VIEW : undefined)) === o;
   const titleOf = (key: string): string =>
-    key === "browser" ? "Browser" : key === VIBE_VIEW ? (state.app ?? "App") : (all.find((i) => i.key === key)?.title ?? key.split(":").filter(Boolean).at(-1) ?? key);
+    key === "browser" ? t("Browser") : key === VIBE_VIEW ? (state.app ?? t("App")) : (all.find((i) => i.key === key)?.title ?? key.split(":").filter(Boolean).at(-1) ?? key);
   const iconOf = (key: string): string => (key === "browser" ? "language" : key === VIBE_VIEW ? "web" : (kindOfKey(key)?.icon ?? "draft"));
 
   // Looked at: the tab that is in front loses its dot.
@@ -250,8 +251,8 @@ function ThingTabs({ split }: { split: boolean }) {
           <Tab key={key} k={key} icon={iconOf(key)} title={title} on={on} kindName={kindOfKey(key)?.one} mark={marks.has(key) && !on} href={href({ kind, open: o })} onOpen={() => chatId && split && reopen(chatId)}>
             {chat && chatId && !isGiven(chat, key) && (
               <TabClose
-                label={`close ${title}: take it off this chat`}
-                title="close: take it off this chat (the thing itself stays)"
+                label={t("close {title}: take it off this chat", { title })}
+                title={t("close: take it off this chat (the thing itself stays)")}
                 onClick={() => {
                   void unlink(chatId, key);
                   if (open === o) navigate(href({ kind }));
@@ -264,8 +265,8 @@ function ThingTabs({ split }: { split: boolean }) {
       {looking && (
         <Tab k={looking} icon={iconOf(looking)} title={titleOf(looking)} on={front(looking)} looking={!!chat && !isContextView(looking)} kindName={kindOfKey(looking)?.one} href={state.app && !open ? state.location : href({ kind, open: looking })}>
           <TabClose
-            label={`close ${titleOf(looking)}`}
-            title="close"
+            label={t("close {title}", { title: titleOf(looking) })}
+            title={t("close")}
             onClick={() => {
               if (chatId && split) closeBeside(chatId);
               navigate(href({ kind }));
@@ -282,11 +283,11 @@ function Tab({ k, icon, title, on, looking, mark, kindName, href, onOpen, childr
   return (
     // data-thing: the tests find a thing's tab by it.
     <span data-thing={k} data-on={on ? "" : undefined} data-looking={looking ? "" : undefined} className={cn(TAB, on ? TAB_ON : TAB_OFF, looking && "italic")}>
-      <Link href={href} onClick={onOpen} aria-current={on ? "true" : undefined} title={`${kindName ?? "Thing"} · ${title}${looking ? " · open for a look, not linked to the chat" : ""}`} className={cn(TAB_LINK, children ? "pr-1" : "")}>
+      <Link href={href} onClick={onOpen} aria-current={on ? "true" : undefined} title={looking ? t("{kind} · {title} · open for a look, not linked to the chat", { kind: kindName ?? t("Thing"), title }) : t("{kind} · {title}", { kind: kindName ?? t("Thing"), title })} className={cn(TAB_LINK, children ? "pr-1" : "")}>
         <Icon name={icon} fill={on} className="ms-sm" />
         <span className="max-w-[18ch] truncate">{title}</span>
         {/* tab-mark: the agent made or changed it, and it was not looked at since. */}
-        {mark && <span className="tab-mark flex"><Dot tone="live" title="changed since you looked" /></span>}
+        {mark && <span className="tab-mark flex"><Dot tone="live" title={t("changed since you looked")} /></span>}
       </Link>
       {children}
     </span>

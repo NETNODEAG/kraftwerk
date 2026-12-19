@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback } from "react";
 import { isEditPath, navigate } from "./shared";
 import { Modal } from "./ui";
@@ -32,7 +33,7 @@ export function editScreenOf(path: string): React.ReactNode | null {
 export function EditModal({ back, children }: { back: string; children: React.ReactNode }) {
   const close = useCallback(() => navigate(back), [back]);
   return (
-    <Modal page label="edit" className="edit-modal" onClose={close}>
+    <Modal page label={t("edit")} className="edit-modal" onClose={close}>
       {/* runs-main: the screens rendered here still lean on its descendant rules until phase 4. */}
       <div className="runs-main min-w-0 pt-[18px] pr-12 pb-10 pl-6">{children}</div>
     </Modal>

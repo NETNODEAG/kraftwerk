@@ -3,6 +3,7 @@ import { marked } from "marked";
 import { lazy } from "react";
 import { linkRefs } from "./refs";
 import { fmtAgo } from "./shared";
+import { locale, t } from "./i18n";
 import type { Column, TaskSummary } from "./types";
 
 export const DocEditor = lazy(() => import("./editor").then((m) => ({ default: m.DocEditor })));
@@ -26,9 +27,9 @@ export const render = (md: string): string => (md.trim() ? linkRefs(safeHtml(mar
 export const renderInline = (md: string): string => linkRefs(safeHtml(marked.parseInline(md, { async: false }) as string));
 export const today = (): string => new Date().toISOString().slice(0, 10);
 /** When something was, said the short way: "3h ago" within the week, the day after that. */
-export const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : `on ${dayOf(at)}`);
+export const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : t("on {day}", { day: dayOf(at) }));
 /** A day as a stage of the task's way names it: "6 Dec". */
-export const dayOf = (at: number): string => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+export const dayOf = (at: number): string => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
 /** What a chat that is to work on a task is told first: which task, and how to read it; then what the user added. */
 export const workText = (t: { number: number; title: string; slug: string }, at: BoardAt, extra = ""): string => {
   const show = `npx kraftwerk tasks show ${t.number}${at.project ? ` --project ${at.project}` : ""} --board ${at.board}`;

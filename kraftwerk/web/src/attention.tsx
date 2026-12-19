@@ -3,6 +3,7 @@ import { api, useApi } from "./api";
 import { Icon, fmtAgo, navigate, useHashPath } from "./shared";
 import type { AttentionItem, AttentionOwner } from "./types";
 import { Button, Kbd, ListRow, Popover, Section } from "./ui";
+import { t } from "./i18n";
 
 /**
  * What needs you (GET /api/attention), polled once for the whole page and
@@ -61,13 +62,13 @@ export const attentionFor = {
 export const attentionIcon = (kind: AttentionItem["kind"]): string =>
   kind === "approval" ? "front_hand" : kind === "question" ? "help" : kind === "runner" ? "event_busy" : kind === "review" ? "rate_review" : "error";
 export const attentionLabel = (kind: AttentionItem["kind"]): string =>
-  kind === "approval" ? "needs approval" : kind === "question" ? "asks you" : kind === "runner" ? "no runner" : kind === "review" ? "for review" : "failed";
+  kind === "approval" ? t("needs approval") : kind === "question" ? t("asks you") : kind === "runner" ? t("no runner") : kind === "review" ? t("for review") : t("failed");
 
 /** "📁 Relaunch · 🦊 Lisa", "🦊 Lisa", "Ralv", "website-check run". */
 export function ownerText(o: AttentionOwner): string {
   const agent = o.agent ? `${o.agent.emoji ? `${o.agent.emoji} ` : ""}${o.agent.name}` : "";
-  const place = o.project ? `📁 ${o.project.title}` : o.general ? "Ralv" : o.workflow ? `${o.workflow} run` : "";
-  return [place, agent].filter(Boolean).join(" · ") || "workspace";
+  const place = o.project ? `📁 ${o.project.title}` : o.general ? "Ralv" : o.workflow ? t("{workflow} run", { workflow: o.workflow }) : "";
+  return [place, agent].filter(Boolean).join(" · ") || t("workspace");
 }
 
 const focusOf = (hash: string): string | null => new URLSearchParams(hash.split("?")[1] ?? "").get("focus");
@@ -113,13 +114,13 @@ export function DiagnoseButton({ busy, onClick }: { busy: boolean; onClick: () =
       size="sm"
       icon="troubleshoot"
       busy={busy}
-      title="Open a chat that finds the cause and proposes the fix"
+      title={t("Open a chat that finds the cause and proposes the fix")}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
     >
-      {busy ? "starting…" : "diagnose"}
+      {busy ? t("starting…") : t("diagnose")}
     </Button>
   );
 }
@@ -141,7 +142,7 @@ function Queue({ list, close }: { list: AttentionItem[]; close: () => void }) {
     setDiagnosing(null);
   }
   return (
-    <Section title="needs you" count={list.length} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
+    <Section title={t("needs you")} count={list.length} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
       {groupByOwner(list).map(([owner, group]) => (
         <div key={owner}>
           <div className="notif-owner px-2.5 pb-0.5 pt-2 text-xs font-semibold text-fg">{owner}</div>
@@ -157,7 +158,7 @@ function Queue({ list, close }: { list: AttentionItem[]; close: () => void }) {
                 }}
                 leading={<Icon name={attentionIcon(i.kind)} className="ms-sm text-bad" />}
                 title={i.title}
-                sub={`${attentionLabel(i.kind)}${i.chatTitle ? ` · in ${i.chatTitle}` : ""}`}
+                sub={i.chatTitle ? t("{what} · in {chat}", { what: attentionLabel(i.kind), chat: i.chatTitle }) : attentionLabel(i.kind)}
                 meta={fmtAgo(i.since)}
                 actionsAlways
                 actions={n?.diagnose ? <DiagnoseButton busy={diagnosing === n.id} onClick={() => void diagnose(n.id)} /> : undefined}
@@ -182,10 +183,10 @@ export function NextButton() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.metaKey || e.ctrlKey || e.code !== "KeyN") return;
-      const t = nextItem(items ?? [], window.location.hash.slice(1) || "/");
-      if (!t) return;
+      const item = nextItem(items ?? [], window.location.hash.slice(1) || "/");
+      if (!item) return;
       e.preventDefault();
-      openAttention(t);
+      openAttention(item);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -203,12 +204,12 @@ export function NextButton() {
             className="next-queue inline-flex h-6 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent pr-1.5 pl-0.5 font-[inherit] text-fg hover:bg-bad/12 aria-expanded:bg-bad/12"
             aria-haspopup="menu"
             aria-expanded={open}
-            aria-label={`${list.length} waiting for you: show them`}
-            title="everything that waits for you, in every place"
+            aria-label={t("{n} waiting for you: show them", { n: list.length })}
+            title={t("everything that waits for you, in every place")}
             onClick={toggle}
           >
             <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-2xs font-bold tabular-nums text-on-bad">{list.length}</span>
-            <span className="text-fg-2 max-[640px]:hidden">waiting</span>
+            <span className="text-fg-2 max-[640px]:hidden">{t("waiting")}</span>
             <Icon name="expand_more" className="ms-sm text-fg-2 max-[640px]:hidden" />
           </button>
         )}
@@ -219,9 +220,9 @@ export function NextButton() {
         type="button"
         className="next-go inline-flex h-6 cursor-pointer items-center gap-0.5 rounded-md border-0 bg-bad pl-2.5 pr-2 font-[inherit] font-semibold text-on-bad hover:brightness-110"
         onClick={() => openAttention(target)}
-        title={`next: ${ownerText(target.owner)} — ${target.title} (⌥N)`}
+        title={t("next: {owner} — {title} (⌥N)", { owner: ownerText(target.owner), title: target.title })}
       >
-        next <Icon name="arrow_forward" className="ms-sm" />
+        {t("next")} <Icon name="arrow_forward" className="ms-sm" />
       </button>
       <Kbd className="mr-1 phone:hidden" aria-hidden>⌥N</Kbd>
     </span>
@@ -245,16 +246,16 @@ export function useFocusRequest(): void {
   useEffect(() => {
     if (!focus) return;
     let tries = 0;
-    const t = setInterval(() => {
+    const iv = setInterval(() => {
       const el = document.querySelector<HTMLElement>(`[data-request="${CSS.escape(focus)}"]`);
       if (el) {
-        clearInterval(t);
+        clearInterval(iv);
         el.scrollIntoView({ block: "center", behavior: "smooth" });
         el.classList.remove("focus-flash");
         void el.offsetWidth; // restart the animation on a second visit
         el.classList.add("focus-flash");
-      } else if (++tries > 40) clearInterval(t);
+      } else if (++tries > 40) clearInterval(iv);
     }, 150);
-    return () => clearInterval(t);
+    return () => clearInterval(iv);
   }, [focus, hash, again]);
 }

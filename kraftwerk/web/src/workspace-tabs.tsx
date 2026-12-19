@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useApi } from "./api";
 import { Icon, Link, useFeatures } from "./shared";
 import { cn, IconButton } from "./ui";
+import { t } from "./i18n";
 
 /** One entry of the settings navigation. */
 interface NavItem {
@@ -17,24 +18,24 @@ interface NavItem {
 function useNavItems(): NavItem[] {
   const features = useFeatures();
   return [
-    { id: "settings", main: true, href: "/settings", label: "base settings", icon: "settings" },
-    { id: "agents", main: true, href: "/settings/agents", label: "agents", icon: "smart_toy" },
-    ...(features.projects ? [{ id: "projects", main: true, href: "/settings/projects", label: "projects", icon: "folder_special" }] : []),
-    { id: "routines", main: true, href: "/settings/routines", label: "routines", icon: "schedule" },
-    { id: "workflows", main: true, href: "/settings/workflows", label: "workflows", icon: "account_tree" },
-    { id: "knowledge", main: true, href: "/settings/knowledge", label: "knowledge", icon: "menu_book" },
-    { id: "files", main: true, href: "/files", label: "files", icon: "folder_open" },
-    ...(features.boards ? [{ id: "boards", main: true, href: "/settings/boards", label: "boards", icon: "view_kanban" }] : []),
-    ...(features.presentations ? [{ id: "presentations", href: "/presentations", label: "presentations", icon: "slideshow" }] : []),
-    ...(features.whiteboards ? [{ id: "whiteboards", href: "/whiteboards", label: "whiteboards", icon: "draw" }] : []),
-    ...(features.vibeables ? [{ id: "vibeables", href: "/settings/apps", label: "apps", icon: "web" }] : []),
-    { id: "skills", main: true, href: "/settings/skills", label: "skills", icon: "extension" },
-    { id: "harnesses", href: "/settings/harnesses", label: "harnesses", icon: "key" },
-    ...(features.repos ? [{ id: "repos", href: "/repos", label: "repositories", icon: "source" }] : []),
-    ...(features.contacts ? [{ id: "contacts", href: "/contacts", label: "contacts", icon: "person" }] : []),
-    ...(features.places ? [{ id: "places", href: "/places", label: "places", icon: "location_on" }] : []),
-    ...(features.events ? [{ id: "events", href: "/events", label: "events", icon: "event" }] : []),
-    { id: "workspaces", href: "/workspaces", label: "workspaces", icon: "grid_view" },
+    { id: "settings", main: true, href: "/settings", label: t("base settings"), icon: "settings" },
+    { id: "agents", main: true, href: "/settings/agents", label: t("agents"), icon: "smart_toy" },
+    ...(features.projects ? [{ id: "projects", main: true, href: "/settings/projects", label: t("projects"), icon: "folder_special" }] : []),
+    { id: "routines", main: true, href: "/settings/routines", label: t("routines"), icon: "schedule" },
+    { id: "workflows", main: true, href: "/settings/workflows", label: t("workflows"), icon: "account_tree" },
+    { id: "knowledge", main: true, href: "/settings/knowledge", label: t("knowledge"), icon: "menu_book" },
+    { id: "files", main: true, href: "/files", label: t("files"), icon: "folder_open" },
+    ...(features.boards ? [{ id: "boards", main: true, href: "/settings/boards", label: t("boards"), icon: "view_kanban" }] : []),
+    ...(features.presentations ? [{ id: "presentations", href: "/presentations", label: t("presentations"), icon: "slideshow" }] : []),
+    ...(features.whiteboards ? [{ id: "whiteboards", href: "/whiteboards", label: t("whiteboards"), icon: "draw" }] : []),
+    ...(features.vibeables ? [{ id: "vibeables", href: "/settings/apps", label: t("apps"), icon: "web" }] : []),
+    { id: "skills", main: true, href: "/settings/skills", label: t("skills"), icon: "extension" },
+    { id: "harnesses", href: "/settings/harnesses", label: t("harnesses"), icon: "key" },
+    ...(features.repos ? [{ id: "repos", href: "/repos", label: t("repositories"), icon: "source" }] : []),
+    ...(features.contacts ? [{ id: "contacts", href: "/contacts", label: t("contacts"), icon: "person" }] : []),
+    ...(features.places ? [{ id: "places", href: "/places", label: t("places"), icon: "location_on" }] : []),
+    ...(features.events ? [{ id: "events", href: "/events", label: t("events"), icon: "event" }] : []),
+    { id: "workspaces", href: "/workspaces", label: t("workspaces"), icon: "grid_view" },
   ];
 }
 
@@ -79,7 +80,7 @@ export function SettingsNav({ path }: { path: string }) {
   const here = first === "settings" ? (OVERVIEWS.has(second) ? second : second === "apps" ? "vibeables" : "settings") : first === "runs" ? "workflows" : first;
   const active = (id: string) => here === id;
   const ref = useRef<HTMLElement>(null);
-  const shown = items.map((t) => t.id).join(" ");
+  const shown = items.map((it) => it.id).join(" ");
   // Again when the row's width changes, when the entries or the page do, and when a font has arrived: the labels are
   // wider in the font that stands in, and an icon is its name in letters until its own is there.
   useLayoutEffect(() => {
@@ -97,13 +98,13 @@ export function SettingsNav({ path }: { path: string }) {
   }, [shown, here]);
   return (
     // settings-nav: the tests find it by this name.
-    <nav ref={ref} className="settings-nav flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]" aria-label="Settings">
-      {items.map((t, i) => {
-        const on = active(t.id);
+    <nav ref={ref} className="settings-nav flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]" aria-label={t("Settings")}>
+      {items.map((it, i) => {
+        const on = active(it.id);
         return (
           <Link
-            key={t.id}
-            href={t.href}
+            key={it.id}
+            href={it.href}
             className={cn(
               // An entry that is its icon alone stands closer to the next: the room goes to the labels.
               "group/item inline-flex flex-none items-center gap-1.5 rounded-full px-3 py-1 text-base font-semibold no-underline transition-colors data-[short]:px-2 [&_.ms]:text-[18px]",
@@ -112,12 +113,12 @@ export function SettingsNav({ path }: { path: string }) {
               i === 0 && "mr-2"
             )}
             aria-current={on ? "page" : undefined}
-            aria-label={t.label}
-            title={t.label}
-            data-main={t.main ? "" : undefined}
+            aria-label={it.label}
+            title={it.label}
+            data-main={it.main ? "" : undefined}
           >
             {/* A label that has no room is its icon (`fitLabels` marks the entry short); the name is in the title. */}
-            <Icon name={t.icon} fill={on} /> <span className="group-data-[short]/item:hidden">{t.label}</span>
+            <Icon name={it.icon} fill={on} /> <span className="group-data-[short]/item:hidden">{it.label}</span>
           </Link>
         );
       })}
@@ -133,11 +134,11 @@ export function TopbarTools({ path }: { path: string }) {
     <>
       {features.git && (
         <span className="relative inline-flex flex-none">
-          <IconButton icon="cloud_sync" label="git" href="/git" className={first === "git" ? "text-accent" : undefined} />
+          <IconButton icon="cloud_sync" label={t("git")} href="/git" className={first === "git" ? "text-accent" : undefined} />
           <GitBadge />
         </span>
       )}
-      <IconButton icon="delete" label="trash" href="/trash" className={first === "trash" ? "text-accent" : undefined} />
+      <IconButton icon="delete" label={t("trash")} href="/trash" className={first === "trash" ? "text-accent" : undefined} />
     </>
   );
 }

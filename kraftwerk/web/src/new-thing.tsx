@@ -7,6 +7,7 @@ import { useWorkspaceCloud } from "./cloud-mode";
 import { RunForm } from "./run-launcher";
 import { Icon, PROJECT_ASSISTANT } from "./shared";
 import { Button, Checkbox, Field, FieldRow, FormStack, Modal, Select, TextField } from "./ui";
+import { t, tr } from "./i18n";
 
 const enc = encodeURIComponent;
 
@@ -20,16 +21,16 @@ export type NewKind = "chats" | "workflows" | "skills" | "runs" | "tasks" | "boa
 export const NEW_KINDS = new Set<string>(["chats", "workflows", "skills", "runs", "tasks", "boards", "knowledge", "contacts", "places", "events"]);
 
 const TITLES: Record<NewKind, string> = {
-  chats: "New chat",
-  workflows: "New workflow",
-  skills: "New skill",
-  runs: "Run a workflow",
-  tasks: "New task",
-  boards: "New board",
-  knowledge: "New knowledge bundle",
-  contacts: "New contact",
-  places: "New place",
-  events: "New event",
+  chats: t("New chat"),
+  workflows: t("New workflow"),
+  skills: t("New skill"),
+  runs: t("Run a workflow"),
+  tasks: t("New task"),
+  boards: t("New board"),
+  knowledge: t("New knowledge bundle"),
+  contacts: t("New contact"),
+  places: t("New place"),
+  events: t("New event"),
 };
 
 /**
@@ -52,7 +53,7 @@ export function NewThingModal({ kind, project, onClose, onMade }: { kind: NewKin
         {kind === "workflows" && <MakeCard what="workflow" />}
         {kind === "skills" && <MakeCard what="skill" />}
         {kind === "runs" && <QuickRun />}
-        {kind === "tasks" && <QuickTask project={project} onMade={(t) => (onClose(), onMade(`tasks:${t.project ?? ""}:${t.board}:${t.slug}`, t.href))} />}
+        {kind === "tasks" && <QuickTask project={project} onMade={(made) => (onClose(), onMade(`tasks:${made.project ?? ""}:${made.board}:${made.slug}`, made.href))} />}
         {kind === "boards" && <NewBoardForm project={project} onCancel={onClose} onMade={(board) => (onClose(), onMade(`boards:${project ?? ""}:${board}`, `${project ? `/projects/${enc(project)}` : ""}/boards/${enc(board)}`))} />}
         {kind === "knowledge" && <NewBundleForm onCancel={onClose} onMade={(name) => (onClose(), onMade(`knowledge:${name}`, `/knowledge/${enc(name)}`))} />}
         {(kind === "contacts" || kind === "places" || kind === "events") && <NewEntityForm kind={kind} onCancel={onClose} onCreated={(slug) => (onClose(), onMade(`${kind}:${slug}`, `/${kind}/${enc(slug)}`))} />}
@@ -75,13 +76,13 @@ export function QuickChat({ project: here }: { project?: string }) {
   const roster = (agents?.agents ?? []).filter((a) => !a.archived);
   return (
     <ChatCard
-      label="new chat"
+      label={t("new chat")}
       value={text}
       onChange={setText}
       autoFocus
-      inputLabel="message"
-      placeholder="Ask anything — / for skills, @ for an agent"
-      sendLabel="start chat"
+      inputLabel={t("message")}
+      placeholder={t("Ask anything — / for skills, @ for an agent")}
+      sendLabel={t("start chat")}
       busy={busy}
       error={error}
       skills
@@ -90,12 +91,12 @@ export function QuickChat({ project: here }: { project?: string }) {
       attach
       controls={
         <>
-          <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />
+          <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("the project's assistant") } : RALV} />
           <ProjectPicker value={project} onChange={setProject} projects={projects} />
         </>
       }
       expert={on.line}
-      hint={project && project === here ? "a chat in this project" : undefined}
+      hint={project && project === here ? t("a chat in this project") : undefined}
       onSend={async (files) => {
         setBusy(true);
         setError("");
@@ -117,24 +118,24 @@ export function MakeCard({ what }: { what: "workflow" | "skill" }) {
   const [error, setError] = useState("");
   return (
     <ChatCard
-      label={`new ${what}`}
+      label={what === "workflow" ? t("new workflow") : t("new skill")}
       chip={
         <>
-          <Icon name={what === "workflow" ? "account_tree" : "extension"} className="ms-sm" /> new {what}
+          <Icon name={what === "workflow" ? "account_tree" : "extension"} className="ms-sm" /> {what === "workflow" ? t("new workflow") : t("new skill")}
         </>
       }
-      chipTitle={`Ralv builds the ${what} from what you describe`}
+      chipTitle={what === "workflow" ? t("Ralv builds the workflow from what you describe") : t("Ralv builds the skill from what you describe")}
       value={text}
       onChange={setText}
       autoFocus
-      inputLabel={`what the ${what} should do`}
-      placeholder={what === "workflow" ? "Describe what it should do, step by step if you know" : "Describe what the skill is for and when to use it"}
-      sendLabel={`ask Ralv to make the ${what}`}
+      inputLabel={what === "workflow" ? t("what the workflow should do") : t("what the skill should do")}
+      placeholder={what === "workflow" ? t("Describe what it should do, step by step if you know") : t("Describe what the skill is for and when to use it")}
+      sendLabel={what === "workflow" ? t("ask Ralv to make the workflow") : t("ask Ralv to make the skill")}
       busy={busy}
       disabled={!text.trim()}
       error={error}
       attach
-      hint="Ralv makes it in a chat"
+      hint={t("Ralv makes it in a chat")}
       expert={on.line}
       onSend={async (files) => {
         setBusy(true);
@@ -158,11 +159,11 @@ function QuickRun() {
   const list = (wfs?.workflows ?? []).filter((w) => !w.error);
   const [slug, setSlug] = useState("");
   const picked = list.find((w) => w.slug === slug) ?? list[0];
-  if (wfs && list.length === 0) return <p className="m-0 text-sm text-fg-2">There is no workflow to run yet.</p>;
+  if (wfs && list.length === 0) return <p className="m-0 text-sm text-fg-2">{t("There is no workflow to run yet.")}</p>;
   return (
     <div className="flex flex-col gap-3">
-      <Field label="workflow">
-        <Select aria-label="workflow" value={picked?.slug ?? ""} onChange={(e) => setSlug(e.target.value)}>
+      <Field label={t("workflow")}>
+        <Select aria-label={t("workflow")} value={picked?.slug ?? ""} onChange={(e) => setSlug(e.target.value)}>
           {list.map((w) => (
             <option key={w.slug} value={w.slug}>
               {w.name || w.slug}
@@ -188,26 +189,26 @@ export function QuickTask({ project, onMade }: { project?: string; onMade?: (t: 
   const picked = list.find((b) => keyOf(b) === at) ?? list[0];
   return (
     <ChatCard
-      label="new task"
+      label={t("new task")}
       chip={
         <>
-          <Icon name="task_alt" className="ms-sm" /> task
+          <Icon name="task_alt" className="ms-sm" /> {t("task")}
         </>
       }
       value={title}
-      onChange={(t) => setTitle(t.replace(/\n/g, " "))}
+      onChange={(v) => setTitle(v.replace(/\n/g, " "))}
       autoFocus
       minRows={1}
-      inputLabel="task title"
-      placeholder="What needs doing?"
-      sendLabel="add task"
+      inputLabel={t("task title")}
+      placeholder={t("What needs doing?")}
+      sendLabel={t("add task")}
       sendIcon="add"
       busy={busy}
       disabled={!title.trim() || !picked}
-      error={error || (boards && list.length === 0 ? "There is no board yet: make one first (New board)." : "")}
+      error={error || (boards && list.length === 0 ? t("There is no board yet: make one first (New board).") : "")}
       controls={
         list.length > 0 && (
-          <Select aria-label="board" value={picked ? keyOf(picked) : ""} onChange={(e) => setAt(e.target.value)} className={QUIET_SELECT}>
+          <Select aria-label={t("board")} value={picked ? keyOf(picked) : ""} onChange={(e) => setAt(e.target.value)} className={QUIET_SELECT}>
             {list.map((b) => (
               <option key={keyOf(b)} value={keyOf(b)}>
                 {b.project && !project ? `${b.project} · ` : ""}
@@ -217,7 +218,7 @@ export function QuickTask({ project, onMade }: { project?: string; onMade?: (t: 
           </Select>
         )
       }
-      hint="lands in the board's todo column"
+      hint={t("lands in the board's todo column")}
       onSend={async () => {
         if (!picked) return false;
         setBusy(true);
@@ -242,11 +243,11 @@ function NewBoardForm({ project, onMade, onCancel }: { project?: string; onMade:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const create = async () => {
-    const t = title.trim();
-    if (!t || busy) return;
+    const name = title.trim();
+    if (!name || busy) return;
     setBusy(true);
     setError("");
-    const r = await api.request("boards.create", { body: { title: t, ...(project ? { project } : {}), ...(inCloud ? { cloud: true } : {}) } });
+    const r = await api.request("boards.create", { body: { title: name, ...(project ? { project } : {}), ...(inCloud ? { cloud: true } : {}) } });
     setBusy(false);
     if (!r.ok) return setError(failure(r));
     onMade(r.data.board);
@@ -254,28 +255,28 @@ function NewBoardForm({ project, onMade, onCancel }: { project?: string; onMade:
   return (
     <>
       <NameForm
-        label="title"
-        inputLabel="board title"
-        placeholder="e.g. Marketing"
+        label={t("title")}
+        inputLabel={t("board title")}
+        placeholder={t("e.g. Marketing")}
         value={title}
         onChange={setTitle}
-        submit="create board"
+        submit={t("create board")}
         busy={busy}
         error={error}
         onSubmit={create}
         onCancel={onCancel}
-        hint={inCloud ? "Kept in kraftwerk cloud: everyone on the workspace sees and edits it; tasks go to people or agents." : "Starts with the columns Draft, Todo, In progress, Review and Done; change them in the board's settings."}
+        hint={inCloud ? t("Kept in kraftwerk cloud: everyone on the workspace sees and edits it; tasks go to people or agents.") : t("Starts with the columns Draft, Todo, In progress, Review and Done; change them in the board's settings.")}
       />
       {/* Only a workspace board can live in the cloud. */}
       {!project && !local && (
         <Checkbox checked={inCloud} onChange={setInCloud} className="mt-3 text-sm">
-          in kraftwerk cloud — shared with everyone on the workspace
+          {t("in kraftwerk cloud — shared with everyone on the workspace")}
         </Checkbox>
       )}
       {!project && local && (
         <p className="m-0 mt-3 text-xs text-fg-2">
-          <Icon name="cloud" className="ms-sm align-[-3px] text-accent" /> Shared with others? Cloud boards need cloud mode —{" "}
-          <a href="#/settings/cloud" className="text-accent">switch to cloud</a>.
+          <Icon name="cloud" className="ms-sm align-[-3px] text-accent" />{" "}
+          {tr("Shared with others? Cloud boards need cloud mode — <1>switch to cloud</1>.", null, <a href="#/settings/cloud" className="text-accent" />)}
         </p>
       )}
     </>
@@ -296,7 +297,7 @@ function NewBundleForm({ onMade, onCancel }: { onMade: (name: string) => void; o
     if (!r.ok) return setError(failure(r));
     onMade(n);
   };
-  return <NameForm label="name" inputLabel="bundle name" placeholder="e.g. customer-support" value={name} onChange={setName} submit="create bundle" busy={busy} error={error} onSubmit={create} onCancel={onCancel} hint="A folder of pages agents read and keep up to date." />;
+  return <NameForm label={t("name")} inputLabel={t("bundle name")} placeholder={t("e.g. customer-support")} value={name} onChange={setName} submit={t("create bundle")} busy={busy} error={error} onSubmit={create} onCancel={onCancel} hint={t("A folder of pages agents read and keep up to date.")} />;
 }
 
 function NameForm(p: { label: string; inputLabel: string; placeholder: string; value: string; onChange: (v: string) => void; submit: string; busy: boolean; error: string; hint: string; onSubmit: () => void; onCancel: () => void }) {
@@ -316,7 +317,7 @@ function NameForm(p: { label: string; inputLabel: string; placeholder: string; v
             {p.submit}
           </Button>
           <Button variant="quiet" onClick={p.onCancel}>
-            cancel
+            {t("cancel")}
           </Button>
           {p.error && <span className="text-sm text-bad">{p.error}</span>}
         </FieldRow>

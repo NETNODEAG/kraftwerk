@@ -8,6 +8,7 @@ import { SearchPalette, type PaletteSource } from "./search";
 import { Icon, workspaceHref, WorkspaceTile } from "./shared";
 import { Signal } from "./signal";
 import { Button, cn, EmptyState, Field, FormStack, Hint, IconButton, ListRow, Modal, Notice, Panel, Section, Select, Stat, Tabs, Tag, TextField } from "./ui";
+import { t } from "./i18n";
 
 /**
  * The daemon's own address in this machine's browser, or a paired device's:
@@ -24,8 +25,30 @@ import { Button, cn, EmptyState, Field, FormStack, Hint, IconButton, ListRow, Mo
  * ones. A paired device sees what is open, without folders.
  */
 
-const LABEL: Record<Only, string> = { working: "working now", waiting: "waiting for you", failed: "failed" };
-const KNAME = { chat: "Chat", run: "Workflow run", project: "Project" } as const;
+const LABEL: Record<Only, string> = { working: t("working now"), waiting: t("waiting for you"), failed: t("failed") };
+/** The sentences a counter's word stands in, each whole. */
+const SHOW_ONLY: Record<Only, string> = {
+  working: t("show only what is working now"),
+  waiting: t("show only what is waiting for you"),
+  failed: t("show only what is failed"),
+};
+const showOnlyIn = (k: Only, name: string): string =>
+  k === "working"
+    ? t("show only what is working now in {name}", { name })
+    : k === "waiting"
+      ? t("show only what is waiting for you in {name}", { name })
+      : t("show only what is failed in {name}", { name });
+const NONE_HAS: Record<Only, string> = {
+  working: t("No workspace has anything working now."),
+  waiting: t("No workspace has anything waiting for you."),
+  failed: t("No workspace has anything failed."),
+};
+const ABOVE: Record<Only, string> = {
+  working: t("What is working now is above."),
+  waiting: t("What is waiting for you is above."),
+  failed: t("What is failed is above."),
+};
+const KNAME: Record<Item["kind"], string> = { chat: t("Chat"), run: t("Workflow run"), project: t("Project") };
 const FEED = 100;
 type Kind = "all" | Item["kind"];
 
@@ -44,7 +67,7 @@ function useHubList(refresh: number) {
 /** Start a workspace this daemon knows (its folder) and resolve with the address to open it at. */
 async function hubStart(root: string): Promise<string> {
   const r = await api.request("hub.open", { body: { root } });
-  if (!r.ok) throw new Error(failure(r) || "could not start it");
+  if (!r.ok) throw new Error(failure(r) || t("could not start it"));
   return workspaceHref({ url: r.data.url, slug: r.data.slug, here: true });
 }
 
@@ -205,7 +228,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
     say(`${doing}…`);
     try {
       const r = await call();
-      if (!r.ok) throw new Error(failure(r) || "that did not work");
+      if (!r.ok) throw new Error(failure(r) || t("that did not work"));
       say("");
       return r.data;
     } catch (err) {
@@ -218,7 +241,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
   const openEntry = (e: Entry) => {
     if (e.live) return void window.open(workspaceHref(e), "_blank", "noopener");
     if (!e.root) return;
-    say(`starting ${e.name}…`);
+    say(t("starting {name}…", { name: e.name }));
     openWhenReady(hubStart(e.root), true).then(
       () => say(""),
       (err: Error) => say(`${e.name}: ${err.message}`, true),
@@ -298,7 +321,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
     ["working", LABEL.working],
     ["waiting", LABEL.waiting],
     ["failed", LABEL.failed],
-    [null, running === 1 ? "workspace running" : "workspaces running"],
+    [null, running === 1 ? t("workspace running") : t("workspaces running")],
   ];
   const feedOptions = entries.filter((e) => e.live && e.slug && per[e.slug]);
   const loaded = !!list;
@@ -307,9 +330,9 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
     <div className="mx-auto flex w-full max-w-[1280px] animate-rise flex-col gap-4">
       {/* The page scrolls as one; the search and the workspaces stay in view. */}
       <div className="sticky top-[var(--topbar-h)] z-head -mx-1 bg-bg px-1 pt-1 pb-2">
-        <SearchPalette source={source} field="jump to a workspace, agent or project…" />
+        <SearchPalette source={source} field={t("jump to a workspace, agent or project…")} />
       </div>
-      <div className="grid grid-cols-4 gap-3 phone:grid-cols-2" aria-label="what is going on, in numbers">
+      <div className="grid grid-cols-4 gap-3 phone:grid-cols-2" aria-label={t("what is going on, in numbers")}>
         {counters.map(([key, label], i) => {
           const n = key ? sum(key) : running;
           const old = key === "waiting" ? sum("old") : 0;
@@ -331,14 +354,14 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
               data-ui="machine-counter"
               aria-pressed={key ? only === key : undefined}
               disabled={!!key && !n && !old && only !== key}
-              title={`${key ? `show only what is ${LABEL[key]}` : "show everything"} (alt+${i + 1})`}
+              title={`${key ? SHOW_ONLY[key] : t("show everything")} (alt+${i + 1})`}
               onClick={click}
               className={cn(
                 "cursor-pointer rounded-card border bg-surface px-4 py-3 text-left font-[inherit] transition-colors hover:border-fg-2 disabled:cursor-default disabled:opacity-60 disabled:hover:border-line",
                 key && only === key ? "border-accent" : "border-line",
               )}
             >
-              <Stat label={label + (old ? ` · +${old} older` : "")}>
+              <Stat label={label + (old ? ` · ${t("+{n} older", { n: old })}` : "")}>
                 <span className={cn(key === "working" && n && "text-accent", key === "waiting" && n && "text-ask", key === "failed" && n && "text-bad")}>{n}</span>
               </Stat>
             </button>
@@ -351,26 +374,27 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
         </div>
       )}
       <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-4 max-[1000px]:grid-cols-1">
-        <Panel title={only ? `Workspaces · ${LABEL[only]}` : "Workspaces"} className="min-[1001px]:sticky min-[1001px]:top-[calc(var(--topbar-h)+76px)]">
-          <div role="listbox" aria-label="workspaces" className="py-1">
+        <Panel title={only ? `${t("Workspaces")} · ${LABEL[only]}` : t("Workspaces")} className="min-[1001px]:sticky min-[1001px]:top-[calc(var(--topbar-h)+76px)]">
+          <div role="listbox" aria-label={t("workspaces")} className="py-1">
             {board.map((e, idx) => {
               const n = numbers(e);
               const selected = keys && col === "list" && sel === idx;
               if (!e.live)
-                return <StoppedWorkspace key={e.root ?? e.name} entry={e} ambiguous={ambiguous(e.icon)} start={hubStart} newTab role="option" selected={selected} extra={<Tag>not running</Tag>} />;
+                return <StoppedWorkspace key={e.root ?? e.name} entry={e} ambiguous={ambiguous(e.icon)} start={hubStart} newTab role="option" selected={selected} extra={<Tag>{t("not running")}</Tag>} />;
               const slug = e.slug;
               const badge = (tone: "accent" | "ask" | "neutral" | "bad", text: string, k: Only) => (
                 <button
                   type="button"
                   className="cursor-pointer rounded-full border-0 bg-transparent p-0"
-                  title={`show only what is ${LABEL[k]} in ${e.name}`}
-                  aria-label={`show only what is ${LABEL[k]} in ${e.name}`}
+                  title={showOnlyIn(k, e.name)}
+                  aria-label={showOnlyIn(k, e.name)}
                   onClick={() => narrow(slug ?? null, k)}
                 >
                   <Tag tone={tone}>{text}</Tag>
                 </button>
               );
-              const sub = n.working ? "working now" : n.at ? (ago(n.at) === "now" ? "just now" : `${ago(n.at)} ago`) : "no chats yet";
+              // Under a minute is "just now" (as `ago` says "now").
+              const sub = n.working ? LABEL.working : n.at ? (Date.now() - Date.parse(n.at) < 60e3 ? t("just now") : t("{ago} ago", { ago: ago(n.at) })) : t("no chats yet");
               return (
                 <LinkedWorkspace
                   key={e.root ?? e.url}
@@ -382,14 +406,14 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                   sub={sub}
                   extra={
                     <span className="flex flex-none items-center gap-1">
-                      {n.working > 0 && badge("accent", `${n.working} working`, "working")}
-                      {n.waiting > 0 ? badge("ask", `${n.waiting} waiting`, "waiting") : n.old > 0 && badge("neutral", `${n.old} older`, "waiting")}
-                      {n.failed > 0 && badge("bad", `${n.failed} failed`, "failed")}
+                      {n.working > 0 && badge("accent", t("{n} working", { n: n.working }), "working")}
+                      {n.waiting > 0 ? badge("ask", t("{n} waiting", { n: n.waiting }), "waiting") : n.old > 0 && badge("neutral", t("{n} older", { n: n.old }), "waiting")}
+                      {n.failed > 0 && badge("bad", t("{n} failed", { n: n.failed }), "failed")}
                       {slug && per[slug] && (
                         <IconButton
                           size="sm"
                           icon={scope === slug ? "close" : "arrow_forward"}
-                          label={scope === slug ? "show every workspace again" : `show only ${e.name} on the right`}
+                          label={scope === slug ? t("show every workspace again") : t("show only {name} on the right", { name: e.name })}
                           onClick={() => narrow(scope === slug ? null : slug)}
                         />
                       )}
@@ -401,13 +425,13 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
           </div>
           {loaded && !board.length && (
             <EmptyState className="py-6">
-              {only ? `No workspace has anything ${LABEL[only]}.` : entries.length ? "No workspace is running." : "No workspace yet. Run kraftwerk ui in a workspace folder."}
+              {only ? NONE_HAS[only] : entries.length ? t("No workspace is running.") : t("No workspace yet. Run kraftwerk ui in a workspace folder.")}
             </EmptyState>
           )}
           {!only && stopped > 0 && (
             <div className="border-t border-line px-2.5 py-1.5">
               <Button variant="quiet" size="sm" icon={unfolded ? "expand_less" : "expand_more"} onClick={() => setUnfolded(!unfolded)}>
-                {unfolded ? `hide the ${stopped} not running` : `${stopped} not running`}
+                {unfolded ? t("hide the {n} not running", { n: stopped }) : t("{n} not running", { n: stopped })}
               </Button>
             </div>
           )}
@@ -415,8 +439,8 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
 
         <div className="flex min-w-0 flex-col gap-4">
           {needShown && (
-            <Panel title="Needs you" count={needCount}>
-              <div className="flex flex-col gap-0.5 p-1.5" aria-label="what needs you">
+            <Panel title={t("Needs you")} count={needCount}>
+              <div className="flex flex-col gap-0.5 p-1.5" aria-label={t("what needs you")}>
                 {needRows.map((x, i) => {
                   const ws = where.get(x.ws);
                   const options = !x.hid && x.cls !== "failed" && x.options && x.chatId && x.n === 1 ? x.options.slice(0, 4) : [];
@@ -431,7 +455,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                       title={x.title}
                       titleExtra={
                         <Tag tone={x.cls === "failed" ? "bad" : "ask"}>
-                          {(x.kind === "chat" ? "waits" : attentionLabel(x.kind as Parameters<typeof attentionLabel>[0])) + (x.n > 1 ? ` ${x.n}×` : "")}
+                          {(x.kind === "chat" ? t("waits") : attentionLabel(x.kind as Parameters<typeof attentionLabel>[0])) + (x.n > 1 ? ` ${x.n}×` : "")}
                         </Tag>
                       }
                       sub={whereOf(ws?.name ?? x.ws, x.owner)}
@@ -440,7 +464,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                       actions={
                         x.hid ? (
                           <Button size="sm" variant="quiet" onClick={() => putAway(x, false)}>
-                            bring back
+                            {t("bring back")}
                           </Button>
                         ) : x.cls === "failed" ? (
                           <>
@@ -448,23 +472,23 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                               <Button
                                 size="sm"
                                 variant="quiet"
-                                title="have a chat look into it"
+                                title={t("have a chat look into it")}
                                 onClick={() => {
-                                  const go = send(x, "starting a chat that looks into it", () => clientOf(x.ws).request("notifications.diagnose", { id: x.notes[0] })).then((d) => {
+                                  const go = send(x, t("starting a chat that looks into it"), () => clientOf(x.ws).request("notifications.diagnose", { id: x.notes[0] })).then((d) => {
                                     if (!d?.href || !ws) throw new Error("no chat");
                                     return `${workspaceHref(ws).replace(/\/+$/, "")}/#${d.href}`;
                                   });
                                   void openWhenReady(go, true).catch(() => {});
                                 }}
                               >
-                                diagnose
+                                {t("diagnose")}
                               </Button>
                             )}
                             <IconButton
                               size="sm"
                               icon="close"
-                              label="seen: put it away"
-                              onClick={() => void send(x, "putting it away", () => clientOf(x.ws).request("notifications.read", { body: { ids: x.notes } }))}
+                              label={t("seen: put it away")}
+                              onClick={() => void send(x, t("putting it away"), () => clientOf(x.ws).request("notifications.read", { body: { ids: x.notes } }))}
                             />
                           </>
                         ) : (
@@ -475,13 +499,13 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                                 size="sm"
                                 variant={/^allow/.test(o.kind ?? "") ? "primary" : "secondary"}
                                 onClick={() =>
-                                  void send(x, "answering", () => clientOf(x.ws).request("chats.permission", { id: x.chatId!, body: { requestId: x.id!, optionId: o.optionId } }))
+                                  void send(x, t("answering"), () => clientOf(x.ws).request("chats.permission", { id: x.chatId!, body: { requestId: x.id!, optionId: o.optionId } }))
                                 }
                               >
                                 {o.name}
                               </Button>
                             ))}
-                            <IconButton size="sm" icon="close" label="put it away until it changes" onClick={() => putAway(x, true)} />
+                            <IconButton size="sm" icon="close" label={t("put it away until it changes")} onClick={() => putAway(x, true)} />
                           </>
                         )
                       }
@@ -490,12 +514,12 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                 })}
                 {oldNeeds.length > 0 && only !== "waiting" && (
                   <Button variant="quiet" size="sm" icon={older ? "expand_less" : "expand_more"} className="self-start" onClick={() => setOlder(!older)}>
-                    {older ? `hide the ${oldNeeds.length} older than a week` : `${oldNeeds.length} older than a week`}
+                    {older ? t("hide the {n} older than a week", { n: oldNeeds.length }) : t("{n} older than a week", { n: oldNeeds.length })}
                   </Button>
                 )}
                 {put > 0 && only !== "working" && (
                   <Button variant="quiet" size="sm" icon={away ? "expand_less" : "expand_more"} className="self-start" onClick={() => setAway(!away)}>
-                    {away ? `hide the ${put} put away` : `${put} put away`}
+                    {away ? t("hide the {n} put away", { n: put }) : t("{n} put away", { n: put })}
                   </Button>
                 )}
               </div>
@@ -504,44 +528,44 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
 
           {feedShown && (
             <Panel
-              title={only ? `Everything · ${LABEL[only]}` : "Everything"}
+              title={only ? `${t("Everything")} · ${LABEL[only]}` : t("Everything")}
               actions={
                 <>
-                  {feedAll.length > feedRows.length && <Hint>the latest {feedRows.length}</Hint>}
+                  {feedAll.length > feedRows.length && <Hint>{t("the latest {n}", { n: feedRows.length })}</Hint>}
                   {items.some((x) => isNew(x, mem)) && (
                     <Button size="sm" variant="quiet" onClick={() => remember({ ...mem, base: new Date().toISOString(), seen: {} })}>
-                      mark all seen
+                      {t("mark all seen")}
                     </Button>
                   )}
                 </>
               }
             >
               <div className="flex flex-wrap items-center gap-3 border-b border-line px-[18px] py-2">
-                <Hint className="basis-full">Recent work in all your workspaces</Hint>
+                <Hint className="basis-full">{t("Recent work in all your workspaces")}</Hint>
                 <Tabs
                   bare
-                  label="what to show"
+                  label={t("what to show")}
                   value={kind}
                   onChange={setKind}
                   items={[
-                    { id: "all", label: "All" },
-                    { id: "chat", label: "Chats" },
-                    { id: "run", label: "Runs" },
-                    { id: "project", label: "Projects" },
+                    { id: "all", label: t("All") },
+                    { id: "chat", label: t("Chats") },
+                    { id: "run", label: t("Runs") },
+                    { id: "project", label: t("Projects") },
                   ]}
                 />
                 <span className="flex-1" />
-                <Select aria-label="workspace" className="w-auto" value={scope ?? ""} onChange={(e) => narrow(e.target.value || null)}>
-                  <option value="">All workspaces</option>
+                <Select aria-label={t("workspace")} className="w-auto" value={scope ?? ""} onChange={(e) => narrow(e.target.value || null)}>
+                  <option value="">{t("All workspaces")}</option>
                   {feedOptions.map((w) => (
                     <option key={w.slug} value={w.slug}>
                       {w.name}
                     </option>
                   ))}
                 </Select>
-                <TextField className="w-44" type="text" placeholder="Filter" aria-label="filter the list" value={needle} onChange={(e) => setNeedle(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNeedle("")} />
+                <TextField className="w-44" type="text" placeholder={t("Filter")} aria-label={t("filter the list")} value={needle} onChange={(e) => setNeedle(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNeedle("")} />
               </div>
-              <div className="p-1.5" aria-label="recent work">
+              <div className="p-1.5" aria-label={t("recent work")}>
                 {groupByDay(feedRows).map(([day, rows]) => (
                   <Section key={day} title={day}>
                     {rows.map((x) => {
@@ -565,23 +589,23 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                           }
                           title={
                             <>
-                              {fresh && <span className="sr-only">new: </span>}
+                              {fresh && <span className="sr-only">{t("new:")} </span>}
                               {x.title}
                             </>
                           }
                           titleExtra={
                             x.cls === "working" ? (
-                              <Tag tone="accent">Working</Tag>
+                              <Tag tone="accent">{t("Working")}</Tag>
                             ) : x.failed ? (
-                              <Tag tone="bad">Failed</Tag>
+                              <Tag tone="bad">{t("Failed")}</Tag>
                             ) : fresh ? (
-                              <Tag tone="accent">New</Tag>
+                              <Tag tone="accent">{t("New")}</Tag>
                             ) : x.n > 1 ? (
-                              <Tag title={`the latest of ${x.n} chats with this name`}>{x.n}×</Tag>
+                              <Tag title={t("the latest of {n} chats with this name", { n: x.n })}>{x.n}×</Tag>
                             ) : undefined
                           }
                           sub={[KNAME[x.kind], x.owner].filter(Boolean).join(" · ") + (more ? ` · ${more}` : "")}
-                          meta={`${x.kind === "run" ? "Ran" : "Edited"} ${agoLong(x.at)}`}
+                          meta={x.kind === "run" ? t("Ran {ago}", { ago: agoLong(x.at) }) : t("Edited {ago}", { ago: agoLong(x.at) })}
                           actionsAlways
                           actions={
                             ws &&
@@ -594,7 +618,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                               <button
                                 type="button"
                                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-control border-0 bg-transparent px-1 py-0.5 font-[inherit] text-xs text-fg-2 hover:bg-surface-2 hover:text-fg"
-                                title={`show only ${ws.name}`}
+                                title={t("show only {name}", { name: ws.name })}
                                 onClick={() => narrow(x.ws)}
                               >
                                 <WorkspaceTile size="sm" className="size-5 text-[11px]" icon={ws.icon} name={ws.name} color={ws.color} seed={ws.root ?? ws.url} />
@@ -610,14 +634,14 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                 {A && !feedRows.length && (
                   <EmptyState className="py-6">
                     {needle.trim() || kind !== "all"
-                      ? "Nothing matches."
+                      ? t("Nothing matches.")
                       : only === "working"
-                        ? "Nothing working now."
+                        ? t("Nothing working now.")
                         : only
-                          ? `What is ${LABEL[only]} is above.`
+                          ? ABOVE[only]
                           : scope
-                            ? "Nothing here yet."
-                            : "Nothing yet. Chats, runs and projects of your workspaces show here."}
+                            ? t("Nothing here yet.")
+                            : t("Nothing yet. Chats, runs and projects of your workspaces show here.")}
                   </EmptyState>
                 )}
               </div>
@@ -640,8 +664,8 @@ function groupByDay(rows: Item[]): [string, Item[]][] {
   return out;
 }
 
-const slugOf = (t: string) =>
-  t
+const slugOf = (s: string) =>
+  s
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -663,18 +687,18 @@ function NewWorkspace({ parent, onClose }: { parent: string; onClose: () => void
     // Into the new workspace, in this tab: the way back is the browser's.
     if (r?.ok) return location.assign(`${r.data.url.replace(/\/+$/, "")}/`);
     setBusy(false);
-    setError((r && failure(r)) || "could not create it");
+    setError((r && failure(r)) || t("could not create it"));
   };
   return (
-    <Modal label="new workspace" title="New workspace" onClose={onClose} width={480}>
+    <Modal label={t("new workspace")} title={t("New workspace")} onClose={onClose} width={480}>
       <form onSubmit={(e) => void submit(e)}>
         <FormStack>
-          <Field label="Name">
+          <Field label={t("Name")}>
             <TextField
               autoFocus
               required
               autoComplete="off"
-              placeholder="e.g. Team Marketing"
+              placeholder={t("e.g. Team Marketing")}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -682,7 +706,7 @@ function NewWorkspace({ parent, onClose }: { parent: string; onClose: () => void
               }}
             />
           </Field>
-          <Field label="Folder">
+          <Field label={t("Folder")}>
             <TextField
               required
               autoComplete="off"
@@ -696,7 +720,7 @@ function NewWorkspace({ parent, onClose }: { parent: string; onClose: () => void
               }}
             />
           </Field>
-          <Hint>A new folder gets a kraftwerk.yml and example content; a folder that already is a workspace is started as it is. Its address is the folder's name.</Hint>
+          <Hint>{t("A new folder gets a kraftwerk.yml and example content; a folder that already is a workspace is started as it is. Its address is the folder's name.")}</Hint>
           {error && (
             <div role="alert">
               <Notice tone="bad">{error}</Notice>
@@ -704,10 +728,10 @@ function NewWorkspace({ parent, onClose }: { parent: string; onClose: () => void
           )}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" onClick={onClose}>
-              cancel
+              {t("cancel")}
             </Button>
             <Button variant="primary" type="submit" busy={busy}>
-              create and start
+              {t("create and start")}
             </Button>
           </div>
         </FormStack>

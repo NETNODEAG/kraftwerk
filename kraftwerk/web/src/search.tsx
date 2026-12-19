@@ -9,6 +9,7 @@ import { WORKSPACE_ROUTINES } from "./routines";
 import { Icon, navigate, startWorkspace, useFeatures, workspaceHref } from "./shared";
 import { SkillRun } from "./skills";
 import { cn, Kbd } from "./ui";
+import { t, tn, tr } from "./i18n";
 
 /**
  * ⌘K palette: jump to any agent or project in any workspace this
@@ -98,14 +99,14 @@ const subOf = (hit: Hit): string | undefined =>
     : hit.kind === "agent"
     ? hit.agent.description
     : hit.kind === "project"
-      ? hit.project.goal || (hit.project.status !== "active" ? hit.project.status : undefined)
+      ? hit.project.goal || (hit.project.status !== "active" ? (PROJECT_STATUS[hit.project.status] ?? hit.project.status) : undefined)
       : hit.kind === "entity"
         ? hit.entity.detail
         : hit.kind === "task"
           ? `${hit.task.project ? `${hit.task.project} · ` : ""}${hit.task.board} · ${hit.task.status}`
           : hit.kind === "whiteboard"
             ? `${hit.board.project ? `${hit.board.project} · ` : ""}${hit.board.holds}`
-          : `${hit.deck.project ? `${hit.deck.project} · ` : ""}${hit.deck.slides} ${hit.deck.slides === 1 ? "slide" : "slides"}`;
+          : `${hit.deck.project ? `${hit.deck.project} · ` : ""}${tn(hit.deck.slides, "{n} slide", "{n} slides")}`;
 const hrefOf = (hit: Hit): string =>
   hit.kind === "workspace" ? "/" : hit.kind === "thing"
     ? hit.thing.href
@@ -122,6 +123,29 @@ const hrefOf = (hit: Hit): string =>
           : hit.deck.href;
 /** The singular of a hit's kind, for the tag beside its name: contact, place, event. */
 const ENTITY_WORD: Record<EntityHit["kind"], string> = { contacts: "contact", places: "place", events: "event" };
+/** The same, as the tag shows it. */
+const ENTITY_TAG: Record<EntityHit["kind"], string> = { contacts: t("contact"), places: t("place"), events: t("event") };
+/** What a hit is, on its tag. */
+const KIND_TAG: Record<string, string> = {
+  workspace: t("workspace"),
+  project: t("project"),
+  task: t("task"),
+  whiteboard: t("whiteboard"),
+  presentation: t("presentation"),
+  skill: t("skill"),
+  workflow: t("workflow"),
+  routine: t("routine"),
+  knowledge: t("knowledge"),
+  app: t("app"),
+  chat: t("chat"),
+  page: t("page"),
+  command: t("command"),
+};
+/** A project's status, beside it when it is not active. */
+const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t("paused"), done: t("done"), archived: t("archived") };
+/** What an action does, on its button's tooltip and in the footer. */
+const ACT_TITLE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("use here (Tab)"), workflow: t("run here (Tab)"), chat: t("chat here (Tab)"), task: t("add here (Tab)") };
+const ACT_HERE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("use here"), workflow: t("run here"), chat: t("chat here"), task: t("add here") };
 const ENTITY_ICON: Record<EntityHit["kind"], string> = { contacts: "person", places: "location_on", events: "event" };
 /** The same marks the rail uses for a project's status. */
 const PROJECT_MARK: Record<ProjectHit["status"], string> = { active: "📁", paused: "⏸️", done: "✅", archived: "🗄️" };
@@ -179,7 +203,7 @@ function filter(hits: Hit[], query: string): Hit[] {
                 ? [hit.board.name, `whiteboard:${hit.board.name}`, hit.board.project ?? "", "whiteboard", "canvas"]
               : [hit.deck.name, `presentation:${hit.deck.name}`, hit.deck.project ?? "", "presentation", "deck"];
     const hay = [name, ...own, hit.ws.name].join(" ").toLowerCase();
-    if (!tokens.every((t) => hay.includes(t))) continue;
+    if (!tokens.every((tok) => hay.includes(tok))) continue;
     const score = name.startsWith(tokens[0]) ? 0 : name.includes(tokens[0]) ? 1 : 2;
     scored.push({ hit, score, ws: order.get(hit.ws)! });
   }
@@ -219,8 +243,8 @@ async function openHit(hit: Hit, source: PaletteSource): Promise<void> {
   }
 }
 
-const CMD_CHAT: Thing = { type: "command", id: "New chat", name: "New chat", href: "/agents/chats", icon: "chat", words: "start session message ask", keys: "⌥C", act: { kind: "chat", label: "chat" } };
-const CMD_TASK: Thing = { type: "command", id: "New task", name: "New task", href: "/boards", icon: "task_alt", words: "add todo create", keys: "⌥T", act: { kind: "task", label: "add" } };
+const CMD_CHAT: Thing = { type: "command", id: "New chat", name: t("New chat"), href: "/agents/chats", icon: "chat", words: "start session message ask", keys: "⌥C", act: { kind: "chat", label: t("chat") } };
+const CMD_TASK: Thing = { type: "command", id: "New task", name: t("New task"), href: "/boards", icon: "task_alt", words: "add todo create", keys: "⌥T", act: { kind: "task", label: t("add") } };
 
 /**
  * The palette's button in the top bar (⌘K, ⌥C, ⌥T). With `field` it is a search field instead (the machine's page),
@@ -272,7 +296,7 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
             setTyped("");
             setOpen(true);
           }}
-          aria-label="search"
+          aria-label={t("search")}
         >
           <Icon name="search" />
           <span className="min-w-0 flex-1 truncate">{field}</span>
@@ -287,8 +311,8 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
         type="button"
         className="inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-transparent py-1 pr-2 pl-1.5 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg active:scale-96"
         onClick={() => setOpen(true)}
-        title="jump to anything, or do something (⌥C new chat, ⌥T new task)"
-        aria-label="search"
+        title={t("jump to anything, or do something (⌥C new chat, ⌥T new task)")}
+        aria-label={t("search")}
       >
         <Icon name="search" />
         <Kbd className="max-[1100px]:hidden">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
@@ -407,21 +431,21 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
   if (hits.length > 0) {
     let i = -1;
     body = (
-      <ul className="m-0 list-none overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label="results" ref={listRef}>
+      <ul className="m-0 list-none overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label={t("results")} ref={listRef}>
         {groups.map((g) => (
           <Fragment key={g.ws.url || g.ws.name}>
             {/* palette-group: the tests count the workspace groups by it. */}
             <li
               className="palette-group flex items-center gap-1.5 px-2.5 pt-3 pb-1 text-2xs font-semibold tracking-[0.4px] text-fg-2 uppercase first:pt-1.5"
               role="presentation"
-              title={g.ws.current ? "this workspace" : g.ws.url}
+              title={g.ws.current ? t("this workspace") : g.ws.url}
             >
               {g.ws.icon && <span aria-hidden>{g.ws.icon}</span>}
               <span className="truncate">{g.ws.name}</span>
               {g.ws.current ? (
-                <span className="font-normal tracking-normal normal-case">this workspace</span>
+                <span className="font-normal tracking-normal normal-case">{t("this workspace")}</span>
               ) : !g.ws.live ? (
-                <span className={PALETTE_TAG}>stopped</span>
+                <span className={PALETTE_TAG}>{t("stopped")}</span>
               ) : (
                 <Icon name="open_in_new" className="ms-sm" />
               )}
@@ -448,7 +472,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
                     <button
                       type="button"
                       className="palette-act inline-flex flex-none cursor-pointer items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-medium text-fg hover:bg-accent-soft hover:text-on-accent-soft"
-                      title={`${hit.thing.act.label} here (Tab)`}
+                      title={ACT_TITLE[hit.thing.act.kind]}
                       onClick={(e) => {
                         e.stopPropagation();
                         setActing(hit.thing);
@@ -462,9 +486,9 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
                   ) : hit.kind === "thing" && hit.thing.keys ? (
                     <Kbd>{hit.thing.keys}</Kbd>
                   ) : hit.kind === "thing" ? (
-                    <span className={cn(PALETTE_TAG, "text-fg-2")}>{hit.thing.type}</span>
+                    <span className={cn(PALETTE_TAG, "text-fg-2")}>{KIND_TAG[hit.thing.type] ?? hit.thing.type}</span>
                   ) : (
-                    hit.kind !== "agent" && <span className={cn(PALETTE_TAG, "text-fg-2")}>{hit.kind === "entity" ? ENTITY_WORD[hit.entity.kind] : hit.kind === "deck" ? "presentation" : hit.kind}</span>
+                    hit.kind !== "agent" && <span className={cn(PALETTE_TAG, "text-fg-2")}>{hit.kind === "entity" ? ENTITY_TAG[hit.entity.kind] : hit.kind === "deck" ? KIND_TAG.presentation : (KIND_TAG[hit.kind] ?? hit.kind)}</span>
                   )}
                 </li>
               );
@@ -473,16 +497,16 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
         ))}
       </ul>
     );
-  } else if (failed) body = <div className={empty}>could not load the agents and projects</div>;
-  else if (loading) body = <div className={empty}>looking for agents and projects…</div>;
-  else if (all.length === 0 && source.workspaces) body = <div className={empty}>no workspace yet</div>;
+  } else if (failed) body = <div className={empty}>{t("could not load the agents and projects")}</div>;
+  else if (loading) body = <div className={empty}>{t("looking for agents and projects…")}</div>;
+  else if (all.length === 0 && source.workspaces) body = <div className={empty}>{t("no workspace yet")}</div>;
   else if (all.length === 0) {
     body = (
       <div className={empty}>
-        no agents yet — <a href="#/agents/new" onClick={onClose}>create one</a>
+        {tr("no agents yet — <1>create one</1>", null, <a href="#/agents/new" onClick={onClose} />)}
       </div>
     );
-  } else body = <div className={empty}>nothing matches “{query}”</div>;
+  } else body = <div className={empty}>{t("nothing matches “{query}”", { query })}</div>;
 
   return (
     // palette-backdrop: the edit modal leaves Escape to the palette while it is up (edit-modal.tsx).
@@ -490,7 +514,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
       <div
         className="flex max-h-[min(70dvh,560px)] w-[min(620px,100%)] animate-modal flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-modal"
         role="dialog"
-        aria-label="jump to anything"
+        aria-label={t("jump to anything")}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
@@ -504,9 +528,9 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
               setQuery(e.target.value);
               setActive(0);
             }}
-            placeholder={source.workspaces ? "jump to a workspace, agent or project…" : "jump to anything, or do something: new chat, new task, a skill, a workflow…"}
+            placeholder={source.workspaces ? t("jump to a workspace, agent or project…") : t("jump to anything, or do something: new chat, new task, a skill, a workflow…")}
             disabled={!!acting}
-            aria-label="search"
+            aria-label={t("search")}
             autoComplete="off"
             spellCheck={false}
           />
@@ -523,7 +547,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
           >
             <div className="palette-action flex flex-col gap-2 overflow-y-auto p-3">
               <button type="button" className="inline-flex cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs text-fg-2 hover:text-fg" onClick={() => setActing(null)}>
-                <Icon name="arrow_back" className="ms-sm" /> back to the list
+                <Icon name="arrow_back" className="ms-sm" /> {t("back to the list")}
               </button>
               {acting.act?.kind === "skill" && <SkillRun name={acting.id} />}
               {acting.act?.kind === "workflow" && <RunForm slug={acting.id} usesRequest={acting.act.usesRequest !== false} />}
@@ -535,11 +559,11 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
           body
         )}
         <div className="flex items-center gap-3.5 border-t border-line px-3.5 py-2 text-2xs text-fg-2 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
-          <span><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
-          <span><Kbd>↵</Kbd> {acting ? "send" : "open"}</span>
-          {!acting && actOf(hits[current]) && hits[current].kind === "thing" && hits[current].thing.type !== "command" && <span><Kbd>⇥</Kbd> {actOf(hits[current])!.label} here</span>}
-          {acting && <span><Kbd>esc</Kbd> back</span>}
-          {starting && <span className="ml-auto"><Icon name="progress_activity" className="ms-sm" /> starting the workspace…</span>}
+          <span><Kbd>↑</Kbd><Kbd>↓</Kbd> {t("move")}</span>
+          <span><Kbd>↵</Kbd> {acting ? t("send") : t("open")}</span>
+          {!acting && actOf(hits[current]) && hits[current].kind === "thing" && hits[current].thing.type !== "command" && <span><Kbd>⇥</Kbd> {ACT_HERE[actOf(hits[current])!.kind]}</span>}
+          {acting && <span><Kbd>esc</Kbd> {t("back")}</span>}
+          {starting && <span className="ml-auto"><Icon name="progress_activity" className="ms-sm" /> {t("starting the workspace…")}</span>}
           {startError && <span className="ml-auto max-w-[60%] truncate text-bad" title={startError}><Icon name="warning" className="ms-sm" /> {startError}</span>}
         </div>
       </div>
@@ -566,42 +590,42 @@ function useThings(here: boolean): Thing[] {
     return [
       CMD_CHAT,
       ...(features.boards ? [CMD_TASK] : []),
-      cmd("New routine", `/?kind=routines&open=${enc(`routines:${WORKSPACE_ROUTINES}:new`)}`, "schedule", "create schedule cron"),
-      cmd("New agent", "/agents/new", "smart_toy", "create coworker"),
-      ...(features.projects ? [cmd("New project", "/projects/new", "folder", "create")] : []),
-      ...(features.boards ? [cmd("New board", "/boards/new", "view_kanban", "create kanban")] : []),
-      cmd("New knowledge bundle", "/knowledge/new", "menu_book", "create wiki"),
+      cmd(t("New routine"), `/?kind=routines&open=${enc(`routines:${WORKSPACE_ROUTINES}:new`)}`, "schedule", "create schedule cron"),
+      cmd(t("New agent"), "/agents/new", "smart_toy", "create coworker"),
+      ...(features.projects ? [cmd(t("New project"), "/projects/new", "folder", "create")] : []),
+      ...(features.boards ? [cmd(t("New board"), "/boards/new", "view_kanban", "create kanban")] : []),
+      cmd(t("New knowledge bundle"), "/knowledge/new", "menu_book", "create wiki"),
       ...(skills?.skills ?? [])
         .filter((sk) => sk.source === "workspace" || sk.source === "project")
-        .map((sk): Thing => ({ type: "skill", id: sk.name, name: `/${sk.name}`, sub: sk.description || undefined, icon: "extension", href: `/skills/${enc(sk.name)}`, act: { kind: "skill", label: "use" } })),
+        .map((sk): Thing => ({ type: "skill", id: sk.name, name: `/${sk.name}`, sub: sk.description || undefined, icon: "extension", href: `/skills/${enc(sk.name)}`, act: { kind: "skill", label: t("use") } })),
       ...(wfs?.workflows ?? []).map(
-        (w): Thing => ({ type: "workflow", id: w.slug, name: w.name || w.slug, sub: w.description || undefined, icon: "account_tree", href: `/workflows/${enc(w.slug)}`, words: w.slug, act: w.error ? undefined : { kind: "workflow", label: "run", usesRequest: w.usesRequest } }),
+        (w): Thing => ({ type: "workflow", id: w.slug, name: w.name || w.slug, sub: w.description || undefined, icon: "account_tree", href: `/workflows/${enc(w.slug)}`, words: w.slug, act: w.error ? undefined : { kind: "workflow", label: t("run@@verb"), usesRequest: w.usesRequest } }),
       ),
       ...(routines?.routines ?? []).map(
         (r): Thing => ({ type: "routine", id: `${r.owner}:${r.id}`, name: r.name, sub: r.schedule, icon: "schedule", href: `/?kind=routines&open=${enc(`routines:${r.owner}:${r.id}`)}` }),
       ),
-      ...(know?.bundles ?? []).map((b): Thing => ({ type: "knowledge", id: b.name, name: b.name, sub: `${b.concepts} pages`, icon: "menu_book", href: `/knowledge/${enc(b.name)}` })),
+      ...(know?.bundles ?? []).map((b): Thing => ({ type: "knowledge", id: b.name, name: b.name, sub: tn(b.concepts, "{n} page", "{n} pages"), icon: "menu_book", href: `/knowledge/${enc(b.name)}` })),
       ...(vibes?.vibeables ?? []).map((v): Thing => ({ type: "app", id: v.slug, name: v.slug, icon: "web", href: `/vibeables/${enc(v.slug)}` })),
       ...(chats?.chats ?? [])
         .filter((c) => c.title)
         .slice(0, 60)
         .map((c): Thing => ({ type: "chat", id: c.id, name: c.title!, icon: "chat", href: chatHref(c) })),
-      page("Home", "/", "home", "everything stream today dashboard attention"),
-      page("Settings", "/settings", "settings", "base"),
-      page("All agents", "/settings/agents", "smart_toy", "admin"),
-      page("All routines", "/settings/routines", "schedule", "admin"),
-      page("All workflows", "/settings/workflows", "account_tree"),
-      page("All skills", "/settings/skills", "extension"),
-      page("All knowledge", "/settings/knowledge", "menu_book"),
-      page("Files", "/files", "folder_open"),
-      ...(features.boards ? [page("All boards", "/boards", "view_kanban")] : []),
-      ...(features.presentations ? [page("All presentations", "/presentations", "slideshow", "slides decks")] : []),
-      ...(features.whiteboards ? [page("All whiteboards", "/whiteboards", "draw", "canvas sticky notes")] : []),
-      ...(features.vibeables ? [page("All apps", "/settings/apps", "web", "vibeables")] : []),
-      ...(features.repos ? [page("Repositories", "/repos", "source", "repos")] : []),
-      ...(features.git ? [page("Git", "/git", "commit", "sync changes commit")] : []),
-      page("Trash", "/trash", "delete", "deleted restore"),
-      page("Workspaces", "/workspaces", "workspaces"),
+      page(t("Home"), "/", "home", "everything stream today dashboard attention"),
+      page(t("Settings"), "/settings", "settings", "base"),
+      page(t("All agents"), "/settings/agents", "smart_toy", "admin"),
+      page(t("All routines"), "/settings/routines", "schedule", "admin"),
+      page(t("All workflows"), "/settings/workflows", "account_tree"),
+      page(t("All skills"), "/settings/skills", "extension"),
+      page(t("All knowledge"), "/settings/knowledge", "menu_book"),
+      page(t("Files"), "/files", "folder_open"),
+      ...(features.boards ? [page(t("All boards"), "/boards", "view_kanban")] : []),
+      ...(features.presentations ? [page(t("All presentations"), "/presentations", "slideshow", "slides decks")] : []),
+      ...(features.whiteboards ? [page(t("All whiteboards"), "/whiteboards", "draw", "canvas sticky notes")] : []),
+      ...(features.vibeables ? [page(t("All apps"), "/settings/apps", "web", "vibeables")] : []),
+      ...(features.repos ? [page(t("Repositories"), "/repos", "source", "repos")] : []),
+      ...(features.git ? [page(t("Git"), "/git", "commit", "sync changes commit")] : []),
+      page(t("Trash"), "/trash", "delete", "deleted restore"),
+      page(t("Workspaces"), "/workspaces", "workspaces"),
     ];
   }, [here, features, skills, wfs, routines, know, vibes, chats]);
 }

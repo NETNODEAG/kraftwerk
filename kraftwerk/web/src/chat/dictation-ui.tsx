@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, cn, IconButton } from "../ui";
 import { inDesktopApp, useDictation, type DictationView } from "./dictation";
+import { t } from "../i18n";
 
 const clock = (ms: number) => {
   const s = Math.floor(ms / 1000);
@@ -34,13 +35,13 @@ function LevelLine({ view }: { view: DictationView }) {
 function Recorder({ view, onCancel, onInsert }: { view: DictationView; onCancel: () => void; onInsert: () => void }) {
   const listening = view.phase === "listening";
   return (
-    <div className="dictation-recorder flex min-w-0 flex-1 items-center gap-2" role="group" aria-label="dictation">
-      <IconButton icon="close" label="discard dictation" className="size-8 rounded-full [&_.ms]:text-[19px]" disabled={view.phase === "finishing"} onClick={onCancel} />
+    <div className="dictation-recorder flex min-w-0 flex-1 items-center gap-2" role="group" aria-label={t("dictation")}>
+      <IconButton icon="close" label={t("discard dictation")} className="size-8 rounded-full [&_.ms]:text-[19px]" disabled={view.phase === "finishing"} onClick={onCancel} />
       {listening ? (
         <LevelLine view={view} />
       ) : (
         <span className="min-w-0 flex-1 truncate text-sm text-fg-2" role="status">
-          {view.phase === "starting" ? "Opening the microphone…" : "Writing it down…"}
+          {view.phase === "starting" ? t("Opening the microphone…") : t("Writing it down…")}
         </span>
       )}
       {listening && <span className="flex-none font-mono text-xs text-fg-2 tabular-nums">{clock(view.elapsed)}</span>}
@@ -52,10 +53,10 @@ function Recorder({ view, onCancel, onInsert }: { view: DictationView; onCancel:
         className="flex-none rounded-full"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onInsert}
-        aria-label="stop dictating and insert the text"
-        title="stop and insert the text where the cursor was (it is not sent)"
+        aria-label={t("stop dictating and insert the text")}
+        title={t("stop and insert the text where the cursor was (it is not sent)")}
       >
-        Insert
+        {t("Insert")}
       </Button>
     </div>
   );
@@ -67,9 +68,9 @@ function Recorder({ view, onCancel, onInsert }: { view: DictationView; onCancel:
  */
 function Preview({ value, caret, view, className }: { value: string; caret: [number, number]; view: DictationView; className: string }) {
   const [a, b] = [Math.min(caret[0], value.length), Math.min(caret[1], value.length)];
-  const heard = view.warning || view.words || (view.phase === "listening" ? "Listening… speak now" : "");
+  const heard = view.warning || view.words || (view.phase === "listening" ? t("Listening… speak now") : "");
   return (
-    <div className={cn(className, "whitespace-pre-wrap break-words")} role="status" aria-live="polite" aria-label="dictated text">
+    <div className={cn(className, "whitespace-pre-wrap break-words")} role="status" aria-live="polite" aria-label={t("dictated text")}>
       {value.slice(0, a)}
       {heard && (
         <span className={cn("text-fg-2", !view.words && "italic")}>
@@ -137,8 +138,8 @@ export function useFieldDictation({
     button: available ? (
       <IconButton
         icon="mic"
-        label="dictate"
-        title="dictate: speak, and the text is written into the message (transcribed in this workspace; the audio goes nowhere else)"
+        label={t("dictate")}
+        title={t("dictate: speak, and the text is written into the message (transcribed in this workspace; the audio goes nowhere else)")}
         className={buttonClassName}
         onMouseDown={(e) => e.preventDefault() /* keep the caret where it is: the text goes there */}
         onClick={begin}

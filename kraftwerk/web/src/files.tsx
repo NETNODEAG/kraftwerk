@@ -7,6 +7,7 @@ import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
 import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
 import type { FileEntry, FilesListing, FilesScopeInfo } from "./types";
 import { kept } from "./storage";
+import { t, tn, tr } from "./i18n";
 
 /**
  * Files (#/files): the material of the work, any format, as plain folders.
@@ -72,12 +73,12 @@ export function FilesScreen({ scope, dir, file }: { scope: string; dir: string; 
   return (
     <div className="runs-screen files-screen">
       <aside className="runs-side">
-        <SideHead title="files" />
+        <SideHead title={t("files")} />
         <SideList>
           {(scopes ?? []).filter((s) => s.scope === "workspace").map((s) => (
             <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="home_storage" />
           ))}
-          {projects.length > 0 && <SideHead title="projects" divided />}
+          {projects.length > 0 && <SideHead title={t("projects")} divided />}
           {projects.map((s) => (
             <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="folder_special" />
           ))}
@@ -122,12 +123,22 @@ const EMPTY: Record<string, FilesListing | undefined> = {};
 const WORKSPACE = "workspace";
 /** A row of a column: an entry of the root the column is of — or, in the workspace's first column, a project's files as a folder (`root`). */
 type Item = FileEntry & { scope: string; root?: FilesScopeInfo };
+/** A kind of file, alone and with its extension ("PNG image"). */
+const KINDS: Record<string, [string, string]> = {
+  image: [t("image"), t("{ext} image")],
+  video: [t("video"), t("{ext} video")],
+  audio: [t("audio"), t("{ext} audio")],
+  table: [t("table"), t("{ext} table")],
+  presentation: [t("presentation"), t("{ext} presentation")],
+  document: [t("document"), t("{ext} document")],
+};
 const kindOf = (e: FileEntry): string => {
-  if (e.type === "dir") return "Folder";
+  if (e.type === "dir") return t("Folder");
   const ext = e.name.includes(".") ? e.name.split(".").pop()!.toUpperCase() : "";
   const m = e.mime ?? "";
-  const what = m.startsWith("image/") ? "image" : m.startsWith("video/") ? "video" : m.startsWith("audio/") ? "audio" : /markdown/.test(m) ? "Markdown document" : /csv|tab-separated|spreadsheet/.test(m) ? "table" : /presentation/.test(m) ? "presentation" : "document";
-  return ext && !/Markdown/.test(what) ? `${ext} ${what}` : what;
+  if (/markdown/.test(m) && !m.startsWith("image/") && !m.startsWith("video/") && !m.startsWith("audio/")) return t("Markdown document");
+  const what = m.startsWith("image/") ? "image" : m.startsWith("video/") ? "video" : m.startsWith("audio/") ? "audio" : /csv|tab-separated|spreadsheet/.test(m) ? "table" : /presentation/.test(m) ? "presentation" : "document";
+  return ext ? KINDS[what][1].replace("{ext}", ext) : KINDS[what][0];
 };
 
 /** The listings of several folders of one root, reloaded every ten seconds; a folder that could not be read has none. */
@@ -145,15 +156,15 @@ function useListings(scope: string, paths: string[], enabled = true): { by: Reco
     let failed = "";
     got.forEach((r, i) => {
       if (r?.ok && r.data && typeof r.data === "object") next[want[i]] = r.data;
-      else failed = r?.error ?? "could not load the folder";
+      else failed = r?.error ?? t("could not load the folder");
     });
     setError(failed);
     setState((was) => ({ scope, by: { ...(was.scope === scope ? was.by : {}), ...next } }));
   }, [scope, key, enabled]);
   useEffect(() => {
     void reload();
-    const t = setInterval(() => void reload(), 10_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void reload(), 10_000);
+    return () => clearInterval(timer);
   }, [reload]);
   return { by, error, reload };
 }
@@ -219,7 +230,7 @@ export function FileBrowser({
   const entriesOf = (p: string): FileEntry[] => by[p]?.entries ?? [];
   const sel = file ?? (dir || undefined);
   const selected = sel ? entriesOf(parentOf(sel)).find((e) => e.path === sel) : undefined;
-  const rootLabel = by[""]?.label ?? (scope === WORKSPACE ? "Workspace" : (project?.label ?? scope.replace(/^project:/, "")));
+  const rootLabel = by[""]?.label ?? (scope === WORKSPACE ? t("Workspace") : (project?.label ?? scope.replace(/^project:/, "")));
   /** What a column lists: the folder's entries, and after the workspace's own the projects' files. */
   const itemsOf = (s: string, p: string): Item[] => {
     const own: Item[] = ((s === scope ? by[p] : home.by[p])?.entries ?? []).map((e) => ({ ...e, scope: s }));
@@ -249,7 +260,7 @@ export function FileBrowser({
     if (!list.length) return;
     setFailed("");
     for (const [i, f] of list.entries()) {
-      setBusy(list.length > 1 ? `uploading ${i + 1} of ${list.length}…` : `uploading ${f.name}…`);
+      setBusy(list.length > 1 ? t("uploading {i} of {n}…", { i: i + 1, n: list.length }) : t("uploading {name}…", { name: f.name }));
       const r = await api
         .request("files.upload", {
           query: { scope, path: dir },
@@ -257,7 +268,7 @@ export function FileBrowser({
           body: f,
         })
         .catch(() => null);
-      if (!r?.ok) setFailed(r?.error ?? `could not upload ${f.name}`);
+      if (!r?.ok) setFailed(r?.error ?? t("could not upload {name}", { name: f.name }));
     }
     setBusy("");
     await changed();
@@ -296,7 +307,7 @@ export function FileBrowser({
     setConfirmDelete(null);
     setLook(false);
     const r = await api.request("files.delete", { query: { scope, path: p } }).catch(() => null);
-    setFailed(r?.ok ? "" : (r?.error ?? "could not delete"));
+    setFailed(r?.ok ? "" : (r?.error ?? t("could not delete")));
     if (r?.ok) {
       // The selection moves to its neighbour, as it does in the Finder; the last one gone leaves the folder.
       const list = entriesOf(parentOf(p));
@@ -392,10 +403,10 @@ export function FileBrowser({
   return (
     <div className={cn("files-browser flex h-full min-h-0 flex-1 flex-col", compact ? "gap-1.5 px-1.5" : "gap-2")}>
       <div className="flex min-h-8 items-center gap-1 px-0.5">
-        <nav className="flex min-w-0 flex-wrap items-center text-sm" aria-label="Folder">
+        <nav className="flex min-w-0 flex-wrap items-center text-sm" aria-label={t("Folder")}>
           {inProject && (
             <>
-              <Crumb here={false} onClick={() => open("", undefined, false, WORKSPACE)}>{home.by[""]?.label ?? "Workspace"}</Crumb>
+              <Crumb here={false} onClick={() => open("", undefined, false, WORKSPACE)}>{home.by[""]?.label ?? t("Workspace")}</Crumb>
               <Icon name="chevron_right" className="ms-sm text-fg-2" />
             </>
           )}
@@ -411,25 +422,25 @@ export function FileBrowser({
         {sel && selected && (
           // What is selected, and what can be done with it.
           <span className="flex items-center gap-0.5 border-r border-line pr-1.5 mr-1">
-            <IconButton icon="visibility" size="sm" label="Quick Look" title="Quick Look (space)" onClick={() => setLook(true)} />
+            <IconButton icon="visibility" size="sm" label={t("Quick Look")} title={t("Quick Look (space)")} onClick={() => setLook(true)} />
             {selected.type === "file" && (
-              <a className={LINK_ICON} href={raw(scope, sel, true)} title="Download" aria-label={`Download ${selected.name}`}>
+              <a className={LINK_ICON} href={raw(scope, sel, true)} title={t("Download")} aria-label={t("Download {name}", { name: selected.name })}>
                 <Icon name="download" className="ms-sm" />
               </a>
             )}
-            <IconButton icon="edit" size="sm" label={`Rename ${selected.name}`} title="Rename (return)" onClick={() => setRenaming({ path: sel, name: selected.name })} />
+            <IconButton icon="edit" size="sm" label={t("Rename {name}", { name: selected.name })} title={t("Rename (return)")} onClick={() => setRenaming({ path: sel, name: selected.name })} />
             {confirmDelete === sel ? (
               <Button variant="danger" size="sm" autoFocus onClick={() => void remove(sel)} onBlur={() => setConfirmDelete(null)}>
-                move to trash
+                {t("move to trash")}
               </Button>
             ) : (
-              <IconButton icon="delete" size="sm" label={`Delete ${selected.name}`} title="Move to the trash (⌘⌫)" onClick={() => setConfirmDelete(sel)} />
+              <IconButton icon="delete" size="sm" label={t("Delete {name}", { name: selected.name })} title={t("Move to the trash (⌘⌫)")} onClick={() => setConfirmDelete(sel)} />
             )}
           </span>
         )}
-        <IconButton icon="create_new_folder" label="New folder" title="New folder" size="sm" onClick={() => setNewFolder("")} />
-        <IconButton icon="upload" label="Upload" title="Upload files" size="sm" onClick={() => input.current?.click()} />
-        <input ref={input} type="file" multiple hidden aria-label="Upload files" onChange={(e) => e.target.files && void uploadAll(e.target.files)} />
+        <IconButton icon="create_new_folder" label={t("New folder")} title={t("New folder")} size="sm" onClick={() => setNewFolder("")} />
+        <IconButton icon="upload" label={t("Upload")} title={t("Upload files")} size="sm" onClick={() => input.current?.click()} />
+        <input ref={input} type="file" multiple hidden aria-label={t("Upload files")} onChange={(e) => e.target.files && void uploadAll(e.target.files)} />
       </div>
       {busy && <Notice>{busy}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
@@ -443,7 +454,7 @@ export function FileBrowser({
         )}
         tabIndex={0}
         role="group"
-        aria-label="Files"
+        aria-label={t("Files")}
         aria-activedescendant={sel ? rowId(sel) : inProject ? rowId("", scope) : undefined}
         onKeyDown={(e: ReactKeyboardEvent) => onKey(e.nativeEvent)}
         onDragOver={(e) => {
@@ -471,7 +482,7 @@ export function FileBrowser({
           const adding = own && newFolder !== null && p === dir;
           // The workspace's first column ends with the projects' files, under their own heading.
           const firstRoot = items.findIndex((e) => e.root);
-          const label = p ? nameOf(p) : own ? rootLabel : (home.by[""]?.label ?? "Workspace");
+          const label = p ? nameOf(p) : own ? rootLabel : (home.by[""]?.label ?? t("Workspace"));
           const width = widths[at] || COL_W;
           return (
             <Fragment key={`${c.scope}:${p}`}>
@@ -489,8 +500,8 @@ export function FileBrowser({
                     className="h-7"
                     autoFocus
                     value={newFolder}
-                    placeholder="folder name"
-                    aria-label="Folder name"
+                    placeholder={t("folder name")}
+                    aria-label={t("Folder name")}
                     onChange={(e) => setNewFolder(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void makeFolder(newFolder);
@@ -502,16 +513,12 @@ export function FileBrowser({
               )}
               {listing && listing.entries.length === 0 && !adding &&
                 (p !== "" ? (
-                  <p className="m-0 px-3 py-2 text-xs text-fg-2">Empty folder. Drop files here.</p>
+                  <p className="m-0 px-3 py-2 text-xs text-fg-2">{t("Empty folder. Drop files here.")}</p>
                 ) : firstRoot >= 0 ? (
-                  <p className="m-0 px-3 py-2 text-xs text-fg-2">No workspace files yet. Drop files here.</p>
+                  <p className="m-0 px-3 py-2 text-xs text-fg-2">{t("No workspace files yet. Drop files here.")}</p>
                 ) : (
                   <EmptyState icon="upload_file" className="my-auto" action={<span className="font-mono text-2xs opacity-80">{listing.root}/</span>}>
-                    Drop files here, or{" "}
-                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-accent underline" onClick={() => input.current?.click()}>
-                      choose some
-                    </button>
-                    .
+                    {tr("Drop files here, or <1>choose some</1>.", null, <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-accent underline" onClick={() => input.current?.click()} />)}
                   </EmptyState>
                 ))}
               {listing &&
@@ -527,7 +534,7 @@ export function FileBrowser({
                           className="h-7"
                           autoFocus
                           value={renaming.name}
-                          aria-label="New name"
+                          aria-label={t("New name")}
                           onFocus={(ev) => ev.target.setSelectionRange(0, e.type === "file" && e.name.lastIndexOf(".") > 0 ? e.name.lastIndexOf(".") : e.name.length)}
                           onChange={(ev) => setRenaming({ path: e.path, name: ev.target.value })}
                           onKeyDown={(ev) => {
@@ -549,7 +556,7 @@ export function FileBrowser({
                       // data-root: a project's files in the workspace's column; the tests find a project by it.
                       data-root={e.root ? e.scope : undefined}
                       data-hot={hot || undefined}
-                      title={e.root ? `${e.name} · project files (${e.root.root}/)` : e.name}
+                      title={e.root ? t("{name} · project files ({path}/)", { name: e.name, path: e.root.root }) : e.name}
                       className={cn(
                         "files-row mx-1.5 flex flex-none cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm select-none",
                         hot ? "bg-accent text-on-accent" : on ? "bg-surface-2 text-fg" : "text-fg hover:bg-surface-2/60",
@@ -560,7 +567,7 @@ export function FileBrowser({
                       <Icon name={e.root ? "folder_special" : iconOf(e)} fill={e.type === "dir"} className={cn("text-[18px]", hot ? "text-on-accent" : e.type === "dir" ? "text-accent" : "text-fg-2")} />
                       {/* files-name: a column fitted to its names measures these. */}
                       <span className="files-name min-w-0 flex-1 truncate">{e.name}</span>
-                      {e.local && <span className={cn("flex-none text-2xs", hot ? "text-on-accent/80" : "text-fg-2")} title="Over 25 MB: kept out of git, stays on this machine">local</span>}
+                      {e.local && <span className={cn("flex-none text-2xs", hot ? "text-on-accent/80" : "text-fg-2")} title={t("Over 25 MB: kept out of git, stays on this machine")}>{t("local")}</span>}
                       {e.root && e.root.count > 0 && <span className={cn("flex-none text-2xs tabular-nums", hot ? "text-on-accent/80" : "text-fg-2")}>{e.root.count}</span>}
                       {e.type === "dir" && <Icon name="chevron_right" className={cn("ms-sm flex-none", hot ? "text-on-accent/80" : "text-fg-2")} />}
                     </div>
@@ -569,7 +576,7 @@ export function FileBrowser({
                     <div key="project-files" className="contents">
                       {/* files-divider: where the workspace's own files end. */}
                       <div className="files-divider mx-3 mt-2 mb-1 flex-none border-t border-line pt-2 text-2xs font-semibold tracking-[0.06em] text-fg-2 uppercase" role="presentation">
-                        Project files
+                        {t("Project files")}
                       </div>
                       {row}
                     </div>
@@ -588,39 +595,39 @@ export function FileBrowser({
 
       <div className="flex min-h-5 items-center gap-3 px-1.5 text-2xs text-fg-2">
         <span className="tabular-nums">
-          {count} item{count === 1 ? "" : "s"}
-          {selected && ` · ${selected.name} selected`}
+          {tn(count, "{n} item", "{n} items")}
+          {selected && ` · ${t("{name} selected", { name: selected.name })}`}
         </span>
         <span className="flex-1" />
         {/* What the keyboard does here; no room for it on a phone. */}
         <span className="flex items-center gap-1.5 max-[900px]:hidden" aria-hidden>
-          <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> browse
-          <Kbd className="ml-2">space</Kbd> Quick Look
-          <Kbd className="ml-2">↵</Kbd> rename
-          <Kbd className="ml-2">⌘⌫</Kbd> trash
+          <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> {t("browse")}
+          <Kbd className="ml-2">{t("space")}</Kbd> {t("Quick Look")}
+          <Kbd className="ml-2">↵</Kbd> {t("rename")}
+          <Kbd className="ml-2">⌘⌫</Kbd> {t("trash")}
         </span>
       </div>
 
       {look && sel && selected && (
-        <Modal label="Quick Look" page width={1080} className="files-look flex h-[84dvh] flex-col overflow-hidden" onClose={() => setLook(false)}>
+        <Modal label={t("Quick Look")} page width={1080} className="files-look flex h-[84dvh] flex-col overflow-hidden" onClose={() => setLook(false)}>
           <div className="flex flex-none items-center gap-2 border-b border-line py-2.5 pr-14 pl-4">
             <Icon name={iconOf(selected)} className="text-[20px] text-fg-2" />
             <span className="min-w-0 truncate text-base font-semibold" title={sel}>{selected.name}</span>
             <span className="shrink-0 text-xs tabular-nums text-fg-2">
-              {selected.type === "dir" ? `${selected.count ?? 0} item${selected.count === 1 ? "" : "s"}` : fmtSize(selected.size ?? 0)}
+              {selected.type === "dir" ? tn(selected.count ?? 0, "{n} item", "{n} items") : fmtSize(selected.size ?? 0)}
             </span>
             <span className="flex-1" />
             {selected.type === "file" && (
               <>
-                <a className={LINK_ICON} href={raw(scope, sel)} target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><Icon name="open_in_new" className="ms-sm" /></a>
-                <a className={LINK_ICON} href={raw(scope, sel, true)} title="Download" aria-label="Download"><Icon name="download" className="ms-sm" /></a>
+                <a className={LINK_ICON} href={raw(scope, sel)} target="_blank" rel="noopener" title={t("Open in a new tab")} aria-label={t("Open in a new tab")}><Icon name="open_in_new" className="ms-sm" /></a>
+                <a className={LINK_ICON} href={raw(scope, sel, true)} title={t("Download")} aria-label={t("Download")}><Icon name="download" className="ms-sm" /></a>
               </>
             )}
           </div>
           <div className="flex min-h-0 flex-1 overflow-auto [&>*]:flex-1">
             {selected.type === "dir" ? (
               <EmptyState icon="folder" className="my-auto">
-                {selected.name} · {selected.count ?? 0} item{selected.count === 1 ? "" : "s"} · changed {fmtAgo(selected.modifiedAt)}
+                {selected.name} · {tn(selected.count ?? 0, "{n} item", "{n} items")} · {t("changed {ago}", { ago: fmtAgo(selected.modifiedAt) })}
               </EmptyState>
             ) : (
               <FileBody scope={scope} path={sel} entry={selected} big />
@@ -645,7 +652,7 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
     let alive = true;
     fetch(src, { cache: "no-store" })
       .then((r) => r.text())
-      .then((t) => alive && setText(t))
+      .then((body) => alive && setText(body))
       .catch(() => {});
     return () => {
       alive = false;
@@ -664,8 +671,8 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
   }
   if (isText && (entry.size ?? 0) <= 2_000_000) return <Loading />;
   return (
-    <EmptyState icon={iconOf(entry)} className="my-auto" action={<Button variant="primary" size="sm" icon="download" onClick={() => (window.location.href = raw(scope, p, true))}>download</Button>}>
-      No preview for this kind of file.
+    <EmptyState icon={iconOf(entry)} className="my-auto" action={<Button variant="primary" size="sm" icon="download" onClick={() => (window.location.href = raw(scope, p, true))}>{t("download")}</Button>}>
+      {t("No preview for this kind of file.")}
     </EmptyState>
   );
 }
@@ -714,12 +721,12 @@ function ColumnEdge({ label, width, onResize }: { label: string; width: number; 
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Width of ${label}`}
+      aria-label={t("Width of {name}", { name: label })}
       aria-valuenow={width}
       aria-valuemin={COL_MIN}
       aria-valuemax={COL_MAX}
       tabIndex={0}
-      title="drag to change the width · double-click to fit the names"
+      title={t("drag to change the width · double-click to fit the names")}
       // files-edge: the tests drag a column's edge by it. The line is 1px; the grip around it is wider.
       className={cn(
         "files-edge relative z-10 w-px flex-none cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:-right-1 after:-left-1 after:content-[''] hover:bg-accent hover:after:bg-accent/20 focus-visible:bg-accent focus-visible:after:bg-accent/20",
@@ -758,7 +765,7 @@ function ColumnEdge({ label, width, onResize }: { label: string; width: number; 
 function FilePreview({ scope, path: p, entry }: { scope: string; path: string; entry?: FileEntry }) {
   const name = nameOf(p);
   return (
-    <section className="files-preview flex min-h-0 min-w-80 flex-1 flex-col overflow-hidden" aria-label={`Preview of ${name}`}>
+    <section className="files-preview flex min-h-0 min-w-80 flex-1 flex-col overflow-hidden" aria-label={t("Preview of {name}", { name })}>
       <div className="flex min-h-0 flex-1 overflow-auto [&>*]:flex-1">
         <FileBody scope={scope} path={p} entry={entry} />
       </div>
@@ -767,12 +774,12 @@ function FilePreview({ scope, path: p, entry }: { scope: string; path: string; e
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold text-fg" title={p}>{name}</div>
             <div className="truncate text-xs text-fg-2">
-              {kindOf(entry)} · {fmtSize(entry.size ?? 0)} · changed {fmtAgo(entry.modifiedAt)}
-              {entry.local && " · local only"}
+              {kindOf(entry)} · {fmtSize(entry.size ?? 0)} · {t("changed {ago}", { ago: fmtAgo(entry.modifiedAt) })}
+              {entry.local && ` · ${t("local only")}`}
             </div>
           </div>
-          <a className={LINK_ICON} href={raw(scope, p)} target="_blank" rel="noopener" title="Open in a new tab" aria-label="Open in a new tab"><Icon name="open_in_new" className="ms-sm" /></a>
-          <a className={LINK_ICON} href={raw(scope, p, true)} title="Download" aria-label="Download"><Icon name="download" className="ms-sm" /></a>
+          <a className={LINK_ICON} href={raw(scope, p)} target="_blank" rel="noopener" title={t("Open in a new tab")} aria-label={t("Open in a new tab")}><Icon name="open_in_new" className="ms-sm" /></a>
+          <a className={LINK_ICON} href={raw(scope, p, true)} title={t("Download")} aria-label={t("Download")}><Icon name="download" className="ms-sm" /></a>
         </div>
       )}
     </section>

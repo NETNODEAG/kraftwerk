@@ -4,6 +4,7 @@ import { SessionHome, createSession } from "../session-home";
 import { api, useApi } from "../api";
 import { navigate } from "../shared";
 import { Button, EmptyState } from "../ui";
+import { t } from "../i18n";
 
 /**
  * Landings: the overviews of an agent and of Ralv (`SessionHome`), and
@@ -24,10 +25,10 @@ export function AgentHome({ slug }: { slug: string }) {
   return (
     <SessionHome
       key={slug}
-      placeholder={`New session with ${name}`}
-      byDefault={{ emoji: a?.emoji || "🤖", name, sub: a?.description, hint: `${a?.harness ?? "claude"} · its role, knowledge and skills` }}
+      placeholder={t("New session with {name}", { name })}
+      byDefault={{ emoji: a?.emoji || "🤖", name, sub: a?.description, hint: t("{harness} · its role, knowledge and skills", { harness: a?.harness ?? "claude" }) }}
       owner={a ? { name: a.name, harness: a.harness, model: a.model, effort: a.effort } : undefined}
-      agentHint="opens in that agent's sessions"
+      agentHint={t("opens in that agent's sessions")}
       exclude={slug}
       pickProject="filed"
       // Filed under a project, the session opens there, with the project's context.
@@ -49,9 +50,9 @@ export function AgentHome({ slug }: { slug: string }) {
 export function RalvHome() {
   return (
     <SessionHome
-      placeholder="New chat with Ralv"
-      byDefault={{ emoji: "🎩", name: "Ralv", sub: "chief of staff: knows the workspace, advises, launches things", hint: "knows the workspace" }}
-      agentHint="opens in the agent's sessions"
+      placeholder={t("New chat with Ralv")}
+      byDefault={{ emoji: "🎩", name: "Ralv", sub: t("chief of staff: knows the workspace, advises, launches things"), hint: t("knows the workspace") }}
+      agentHint={t("opens in the agent's sessions")}
       pickProject="assistant"
       // In a project: its assistant, or the agent picked with the session filed there; either opens in the project.
       // `on`: the harness picked for Ralv in the expert line, and the model and thinking picked for whoever it is.
@@ -97,7 +98,7 @@ export function AgentsLanding({ agents }: { agents: Agent[] }) {
       alive = false;
     };
   }, [agents.map((a) => a.slug).join(",")]);
-  return <EmptyState>loading…</EmptyState>;
+  return <EmptyState>{t("loading…")}</EmptyState>;
 }
 
 /** No agents yet: nothing to explain, one thing to do. */
@@ -105,7 +106,7 @@ export function AgentsHome() {
   return (
     <div className="empty-action flex justify-center py-16 text-center text-sm text-fg-2">
       <Button variant="primary" icon="add" onClick={() => navigate("/agents/new")}>
-        create your first agent
+        {t("create your first agent")}
       </Button>
     </div>
   );

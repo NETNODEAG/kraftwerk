@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
 import { fmtAgo, Link } from "./shared";
 import { Button, Tag, Tr, TitleCell, AdminList } from "./ui";
+import { t, tn } from "./i18n";
 
 type Board = ApiResult<"boards.list">["boards"][number];
 type Task = ApiResult<"tasks.list">["tasks"][number];
@@ -35,19 +36,19 @@ export function BoardsAdmin() {
   return (
     <AdminList
       icon="view_kanban"
-      title="Boards"
-      sub={data ? `${all.length} board${all.length === 1 ? "" : "s"} · ${total} task${total === 1 ? "" : "s"}` : undefined}
-      filterLabel="filter boards"
+      title={t("Boards")}
+      sub={data ? `${tn(all.length, "{n} board", "{n} boards")} · ${tn(total, "{n} task", "{n} tasks")}` : undefined}
+      filterLabel={t("filter boards")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/boards/new">new board</Button>}
+      action={<Button variant="primary" icon="add" href="/boards/new">{t("new board")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
-      empty={<>No boards yet. Create the first one with "new board".</>}
-      noMatch={<>No board matches "{q}".</>}
+      empty={t("No boards yet. Create the first one with \"new board\".")}
+      noMatch={t("No board matches \"{q}\".", { q })}
       name="boards-admin"
-      columns={["board", "project", "tasks", "open", "changed"]}
+      columns={[t("board"), t("project"), t("tasks"), t("open@@tasks still open"), t("changed")]}
     >
       {shown.map((b) => (
         <Row key={keyOf(b)} b={b} tasks={tasks ? (byBoard.get(keyOf(b)) ?? []) : undefined} projectTitle={b.project ? title(b.project) : undefined} />
@@ -65,7 +66,7 @@ function Row({ b, tasks, projectTitle }: { b: Board; tasks?: Task[]; projectTitl
   const stale = tasks?.filter((t) => t.stale).length ?? 0;
   return (
     <Tr data-board={keyOf(b)}>
-      <TitleCell href={href} title={b.title} tags={b.configError && <Tag tone="bad" title={b.configError}>error</Tag>} sub={b.columns.map((c) => c.label).join(" · ") || b.board} />
+      <TitleCell href={href} title={b.title} tags={b.configError && <Tag tone="bad" title={b.configError}>{t("error")}</Tag>} sub={b.columns.map((c) => c.label).join(" · ") || b.board} />
       <td className="whitespace-nowrap text-fg-2">
         {b.project ? <Link href={`/projects/${enc(b.project)}`}>{projectTitle}</Link> : "—"}
       </td>
@@ -77,9 +78,9 @@ function Row({ b, tasks, projectTitle }: { b: Board; tasks?: Task[]; projectTitl
           "—"
         ) : (
           <>
-            {open.length} open
-            {inReview > 0 && <div><Tag tone="ask" title="tasks in a review column: they wait for a human">{inReview} in review</Tag></div>}
-            {stale > 0 && <div title="assigned, in a work column, and nothing logged for a while">{stale} stale</div>}
+            {t("{n} open", { n: open.length })}
+            {inReview > 0 && <div><Tag tone="ask" title={t("tasks in a review column: they wait for a human")}>{t("{n} in review", { n: inReview })}</Tag></div>}
+            {stale > 0 && <div title={t("assigned, in a work column, and nothing logged for a while")}>{t("{n} stale", { n: stale })}</div>}
           </>
         )}
       </td>

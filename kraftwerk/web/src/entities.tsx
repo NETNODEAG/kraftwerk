@@ -1,6 +1,6 @@
 import { safeHtml } from "./safe-html";
 import { marked } from "marked";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, failure, useApi } from "./api";
 
 import { linkRefs } from "./refs";
@@ -9,6 +9,7 @@ import { FocusPage } from "./focus-page";
 import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 import { RecordsPanel } from "./project-records";
+import { t, tr } from "./i18n";
 
 /**
  * Contacts, places and events (#/contacts, #/places, #/events): the
@@ -35,8 +36,22 @@ interface FieldSpec {
 interface KindSpec {
   singular: string;
   icon: string;
-  /** What the kind holds, for the empty state. */
-  what: string;
+  /** The kind's texts, each a whole sentence (German and French build them their own way). */
+  text: {
+    /** The kind's name, as a list's title. */
+    plural: string;
+    newOne: string;
+    create: string;
+    find: string;
+    findLabel: string;
+    none: string;
+    /** "contact anna-meier": the region's name. */
+    one: (slug: string) => string;
+    titleLabel: string;
+    empty: string;
+    intro: ReactNode;
+    newSub: string;
+  };
   /** The same fields as the server's definition, in its order (src/core/entities.ts). */
   fields: FieldSpec[];
   /** The one line under the title in the list. */
@@ -53,40 +68,76 @@ export const KINDS: Record<EntityKind, KindSpec> = {
   contacts: {
     singular: "contact",
     icon: "person",
-    what: "people and organisations the workspace works with",
+    text: {
+      plural: t("contacts"),
+      newOne: t("new contact"),
+      create: t("create contact"),
+      find: t("find a contact…"),
+      findLabel: t("find a contact"),
+      none: t("no contacts yet"),
+      one: (slug) => t("contact {slug}", { slug }),
+      titleLabel: t("contact title"),
+      empty: t("Say what to do with this contact: “add what we agreed on the phone”, “draft a mail to them”."),
+      intro: tr("contacts: people and organisations the workspace works with. One Markdown file each under the contacts root; reference one anywhere as <1/>.", null, <code>contact:&lt;slug&gt;</code>),
+      newSub: t("a Markdown file under the contacts root; the file name derives from the title"),
+    },
     fields: [
-      { name: "role", label: "role", type: "text", hint: "What they do (CTO, project lead)" },
-      { name: "org", label: "organisation", type: "text", hint: "Company or organisation" },
-      { name: "email", label: "email", type: "email", hint: "Email address" },
-      { name: "phone", label: "phone", type: "text", hint: "Phone number" },
-      { name: "place", label: "place", type: "ref", refKind: "places", hint: "Slug of the place they are usually at" },
-      { name: "url", label: "website", type: "url", hint: "https://…" },
+      { name: "role", label: t("role"), type: "text", hint: t("What they do (CTO, project lead)") },
+      { name: "org", label: t("organisation"), type: "text", hint: t("Company or organisation") },
+      { name: "email", label: t("email"), type: "email", hint: t("Email address") },
+      { name: "phone", label: t("phone"), type: "text", hint: t("Phone number") },
+      { name: "place", label: t("place"), type: "ref", refKind: "places", hint: t("Slug of the place they are usually at") },
+      { name: "url", label: t("website"), type: "url", hint: "https://…" },
     ],
     describe: (e) => [str(e.role), str(e.org)].filter(Boolean).join(", "),
   },
   places: {
     singular: "place",
     icon: "location_on",
-    what: "addresses and points of interest",
+    text: {
+      plural: t("places"),
+      newOne: t("new place"),
+      create: t("create place"),
+      find: t("find a place…"),
+      findLabel: t("find a place"),
+      none: t("no places yet"),
+      one: (slug) => t("place {slug}", { slug }),
+      titleLabel: t("place title"),
+      empty: t("Say what to do with this place: “add what we agreed on the phone”, “draft a mail to them”."),
+      intro: tr("places: addresses and points of interest. One Markdown file each under the places root; reference one anywhere as <1/>.", null, <code>place:&lt;slug&gt;</code>),
+      newSub: t("a Markdown file under the places root; the file name derives from the title"),
+    },
     fields: [
-      { name: "address", label: "address", type: "text", hint: "Street, number, postcode, town" },
-      { name: "lat", label: "latitude", type: "number", hint: "47.05" },
-      { name: "lng", label: "longitude", type: "number", hint: "8.30" },
-      { name: "url", label: "website", type: "url", hint: "https://…" },
+      { name: "address", label: t("address"), type: "text", hint: t("Street, number, postcode, town") },
+      { name: "lat", label: t("latitude"), type: "number", hint: "47.05" },
+      { name: "lng", label: t("longitude"), type: "number", hint: "8.30" },
+      { name: "url", label: t("website"), type: "url", hint: "https://…" },
     ],
     describe: (e) => str(e.address),
   },
   events: {
     singular: "event",
     icon: "event",
-    what: "dated, one-off entries — a meeting, a launch, a deadline",
+    text: {
+      plural: t("events"),
+      newOne: t("new event"),
+      create: t("create event"),
+      find: t("find a event…"),
+      findLabel: t("find a event"),
+      none: t("no events yet"),
+      one: (slug) => t("event {slug}", { slug }),
+      titleLabel: t("event title"),
+      empty: t("Say what to do with this event: “add what we agreed on the phone”, “draft a mail to them”."),
+      intro: tr("events: dated, one-off entries — a meeting, a launch, a deadline. One Markdown file each under the events root; reference one anywhere as <1/>.", null, <code>event:&lt;slug&gt;</code>),
+      newSub: t("a Markdown file under the events root; the file name derives from the title"),
+    },
     fields: [
-      { name: "start", label: "start", type: "date", required: true, hint: "2026-11-03 or 2026-11-03T14:00" },
-      { name: "end", label: "end", type: "date", hint: "not before start" },
-      { name: "place", label: "place", type: "ref", refKind: "places", hint: "Slug of the place" },
-      { name: "contacts", label: "contacts", type: "refs", refKind: "contacts", hint: "Contact slugs, comma-separated" },
-      { name: "project", label: "project", type: "ref", refKind: "projects", hint: "Slug of the project" },
-      { name: "url", label: "link", type: "url", hint: "https://…" },
+      { name: "start", label: t("start@@date of an event"), type: "date", required: true, hint: t("2026-11-03 or 2026-11-03T14:00") },
+      { name: "end", label: t("end"), type: "date", hint: t("not before start") },
+      { name: "place", label: t("place"), type: "ref", refKind: "places", hint: t("Slug of the place") },
+      { name: "contacts", label: t("contacts"), type: "refs", refKind: "contacts", hint: t("Contact slugs, comma-separated") },
+      { name: "project", label: t("project"), type: "ref", refKind: "projects", hint: t("Slug of the project") },
+      { name: "url", label: t("link"), type: "url", hint: "https://…" },
     ],
     describe: (e) => `${str(e.start).replace("T", " ")}${e.end ? `–${str(e.end).replace("T", " ")}` : ""}`,
   },
@@ -132,7 +183,7 @@ const mailHref = (v: string): string | undefined => (/^\S+@\S+\.\S+$/.test(v.tri
 function Out({ as, value, name }: { as: "web" | "phone" | "mail"; value: string; /** Whose it is, for the label. */ name?: string }) {
   const href = as === "web" ? webHref(value) : as === "phone" ? telHref(value) : mailHref(value);
   if (!href) return null;
-  const label = as === "web" ? `open ${value.trim()} in a new tab` : as === "phone" ? `call ${value.trim()}` : `write to ${value.trim()}`;
+  const label = as === "web" ? t("open {value} in a new tab", { value: value.trim() }) : as === "phone" ? t("call {value}", { value: value.trim() }) : t("write to {value}", { value: value.trim() });
   return (
     // data-out: the tests find a way out by it.
     <a href={href} data-out={as} target={as === "web" ? "_blank" : undefined} rel="noreferrer" title={label} aria-label={name ? `${label} (${name})` : label} className={buttonClass("quiet", "sm", "flex-none px-1.5")}>
@@ -155,24 +206,24 @@ export function ContactsDirectory({ selected, hrefOf, only, className }: { selec
   const needle = q.trim().toLowerCase();
   const shown = needle ? items.filter((e) => `${e.title} ${e.slug} ${str(e.org)} ${str(e.role)} ${str(e.email)} ${str(e.phone)} ${e.tags.join(" ")}`.toLowerCase().includes(needle)) : items;
   return (
-    <section className={cn("flex min-h-0 min-w-0 flex-col", className)} aria-label="contacts">
+    <section className={cn("flex min-h-0 min-w-0 flex-col", className)} aria-label={t("contacts")}>
       <header className="flex flex-none flex-wrap items-center gap-2 px-5 pt-4 pb-2">
-        <h2 className="m-0 text-lg font-semibold">Contacts</h2>
-        <span className="text-sm tabular-nums text-fg-2">{needle ? `${shown.length} of ${items.length}` : items.length}</span>
+        <h2 className="m-0 text-lg font-semibold">{t("Contacts")}</h2>
+        <span className="text-sm tabular-nums text-fg-2">{needle ? t("{shown} of {total}", { shown: shown.length, total: items.length }) : items.length}</span>
         <label className="relative ml-2 block min-w-[150px] max-w-[320px] flex-1">
           <Icon name="search" className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
-          <TextField type="search" value={q} className="h-8 rounded-full pl-8 text-sm" placeholder="name, organisation, role…" aria-label="find a contact" onChange={(e) => setQ(e.target.value)} />
+          <TextField type="search" value={q} className="h-8 rounded-full pl-8 text-sm" placeholder={t("name, organisation, role…")} aria-label={t("find a contact")} onChange={(e) => setQ(e.target.value)} />
         </label>
         <span className="flex-1" />
         <Button variant="quiet" size="sm" icon="add" href="/contacts/new">
-          new contact
+          {t("new contact")}
         </Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-6">
         {!data ? (
           <Loading />
         ) : shown.length === 0 ? (
-          <EmptyState icon="person" className="py-8">{items.length === 0 ? "No contacts yet." : `Nobody matches “${q.trim()}”.`}</EmptyState>
+          <EmptyState icon="person" className="py-8">{items.length === 0 ? t("No contacts yet.") : t("Nobody matches “{q}”.", { q: q.trim() })}</EmptyState>
         ) : (
           shown.map((e) => (
             <ListRow
@@ -183,7 +234,7 @@ export function ContactsDirectory({ selected, hrefOf, only, className }: { selec
               leading={e.configError ? <Dot tone="bad" title={e.configError} /> : <Icon name="person" className="ms-sm" />}
               title={e.title || e.slug}
               // The organisation first: who somebody is with says more in a list than what they do there.
-              sub={e.configError ? "unreadable frontmatter" : [str(e.org), str(e.role)].filter(Boolean).join(" · ") || undefined}
+              sub={e.configError ? t("unreadable frontmatter") : [str(e.org), str(e.role)].filter(Boolean).join(" · ") || undefined}
               actionsAlways
               actions={
                 <>
@@ -215,9 +266,9 @@ export function EntitiesScreen({ kind, slug }: { kind: EntityKind; slug?: string
       <FocusPage
         key={`${kind}/${slug}`}
         thing={`${kind}:${slug}`}
-        label={`${spec.singular} ${slug}`}
+        label={spec.text.one(slug)}
         about={`This chat is about the ${spec.singular} ${spec.singular}:${slug}.`}
-        empty={`Say what to do with this ${spec.singular}: “add what we agreed on the phone”, “draft a mail to them”.`}
+        empty={spec.text.empty}
       >
         <EntityPage key={`${kind}/${slug}`} kind={kind} slug={slug} />
       </FocusPage>
@@ -226,9 +277,9 @@ export function EntitiesScreen({ kind, slug }: { kind: EntityKind; slug?: string
   return (
     <div className="runs-screen">
       <aside className="runs-side">
-        <SideHead title={kind} count={data?.items.length} action={<Button size="sm" variant="quiet" icon="add" href={`/${kind}/new`}>new</Button>} />
-        {items.length > 6 && <SideSearch value={q} placeholder={`find a ${spec.singular}…`} aria-label={`find a ${spec.singular}`} onChange={(e) => setQ(e.target.value)} />}
-        <SideList label={kind}>
+        <SideHead title={spec.text.plural} count={data?.items.length} action={<Button size="sm" variant="quiet" icon="add" href={`/${kind}/new`}>{t("new")}</Button>} />
+        {items.length > 6 && <SideSearch value={q} placeholder={spec.text.find} aria-label={spec.text.findLabel} onChange={(e) => setQ(e.target.value)} />}
+        <SideList label={spec.text.plural}>
           {shown.map((e) => (
             <ListRow
               key={e.slug}
@@ -238,19 +289,19 @@ export function EntitiesScreen({ kind, slug }: { kind: EntityKind; slug?: string
               dim={past.has(e.slug)}
               leading={e.configError ? <Dot tone="bad" title={e.configError} /> : <Icon name={spec.icon} className="ms-sm" />}
               title={e.title}
-              sub={e.configError ? "unreadable frontmatter" : spec.describe(e as Entity) || undefined}
+              sub={e.configError ? t("unreadable frontmatter") : spec.describe(e as Entity) || undefined}
             />
           ))}
           {data && !data.enabled && <SideNote>{data.error}</SideNote>}
-          {data?.enabled && items.length === 0 && <SideNote>no {kind} yet</SideNote>}
+          {data?.enabled && items.length === 0 && <SideNote>{spec.text.none}</SideNote>}
         </SideList>
       </aside>
       <div className="runs-main">
         {creating ? (
           <NewEntity kind={kind} />
         ) : (
-          <EmptyState icon={spec.icon} action={data?.enabled ? <Button variant="primary" icon="add" href={`/${kind}/new`}>new {spec.singular}</Button> : undefined}>
-            {data && !data.enabled ? data.error : <>{kind}: {spec.what}. One Markdown file each under the {kind} root; reference one anywhere as <code>{spec.singular}:&lt;slug&gt;</code>.</>}
+          <EmptyState icon={spec.icon} action={data?.enabled ? <Button variant="primary" icon="add" href={`/${kind}/new`}>{spec.text.newOne}</Button> : undefined}>
+            {data && !data.enabled ? data.error : spec.text.intro}
           </EmptyState>
         )}
       </div>
@@ -281,7 +332,7 @@ function RefStates({ links, refKind }: { links: LinkState[] | undefined; refKind
   return (
     <span className="flex flex-wrap gap-1.5">
       {links.map((l) => (
-        <Tag key={l.slug} tone={l.found ? "neutral" : "bad"} title={l.found ? l.label : "not found in this workspace"}>
+        <Tag key={l.slug} tone={l.found ? "neutral" : "bad"} title={l.found ? l.label : t("not found in this workspace")}>
           {l.found ? (
             <Link href={`/${refKind}/${encodeURIComponent(l.slug)}`} className="text-inherit no-underline hover:underline">
               {l.slug}
@@ -289,7 +340,7 @@ function RefStates({ links, refKind }: { links: LinkState[] | undefined; refKind
           ) : (
             l.slug
           )}
-          {!l.found && " · not found"}
+          {!l.found && ` · ${t("not found")}`}
         </Tag>
       ))}
     </span>
@@ -390,14 +441,14 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
     <Page className={`${spec.singular}-page`}>
       <PageHeader
         icon={spec.icon}
-        title={<TextField value={title} aria-label={`${spec.singular} title`} className="h-auto border-0 bg-transparent px-0 text-xl font-semibold shadow-none" onChange={(e) => { setTitle(e.target.value); touch(); }} />}
+        title={<TextField value={title} aria-label={spec.text.titleLabel} className="h-auto border-0 bg-transparent px-0 text-xl font-semibold shadow-none" onChange={(e) => { setTitle(e.target.value); touch(); }} />}
         sub={
           <span className="flex flex-wrap items-center gap-2">
             <code className="font-mono text-xs">{spec.singular}:{entity.slug}</code>
-            {entity.updatedAt && <span>changed {fmtAgo(entity.updatedAt)}</span>}
+            {entity.updatedAt && <span>{t("changed {ago}", { ago: fmtAgo(entity.updatedAt) })}</span>}
             {mapsUrl && (
               <a href={mapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent">
-                <Icon name="map" className="ms-sm" /> open in Google Maps
+                <Icon name="map" className="ms-sm" /> {t("open in Google Maps")}
               </a>
             )}
           </span>
@@ -405,26 +456,26 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
         actions={
           <>
             {error && <span className="text-sm text-bad">{error}</span>}
-            {saved && !dirty && <span className="text-sm text-fg-2">saved</span>}
+            {saved && !dirty && <span className="text-sm text-fg-2">{t("saved")}</span>}
             <Button variant="primary" icon="save" busy={saving} disabled={!dirty || saving || !title.trim()} onClick={() => void saveAll()}>
-              save
+              {t("save")}
             </Button>
             {confirmRemove ? (
               <>
-                <Button variant="danger" onClick={() => void remove()}>move to trash</Button>
-                <Button variant="quiet" onClick={() => setConfirmRemove(false)}>cancel</Button>
+                <Button variant="danger" onClick={() => void remove()}>{t("move to trash")}</Button>
+                <Button variant="quiet" onClick={() => setConfirmRemove(false)}>{t("cancel")}</Button>
               </>
             ) : (
-              <Button variant="quiet" icon="delete" title="move to the trash" onClick={() => setConfirmRemove(true)}>
-                remove
+              <Button variant="quiet" icon="delete" title={t("move to the trash")} onClick={() => setConfirmRemove(true)}>
+                {t("remove")}
               </Button>
             )}
           </>
         }
       />
-      {entity.configError && <Notice tone="bad">frontmatter: {entity.configError} — the fields below show defaults and cannot be saved; fix the file by hand first.</Notice>}
+      {entity.configError && <Notice tone="bad">{t("frontmatter: {error} — the fields below show defaults and cannot be saved; fix the file by hand first.", { error: entity.configError })}</Notice>}
 
-      <Panel title="fields" className="flex-none">
+      <Panel title={t("fields")} className="flex-none">
         <FormStack className="max-w-[760px]">
           {spec.fields.map((f) => (
             <Field key={f.name} label={`${f.label}${f.required ? " *" : ""}`} hint={f.type === "ref" || f.type === "refs" ? <RefStates links={entity.links[f.name]} refKind={f.refKind} /> : undefined}>
@@ -436,24 +487,24 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
             </Field>
           ))}
           <FieldRow>
-            <Field label="tags" className="flex-1">
-              <TextField value={tags} placeholder="comma-separated" aria-label="tags" onChange={(e) => { setTags(e.target.value); touch(); }} />
+            <Field label={t("tags")} className="flex-1">
+              <TextField value={tags} placeholder={t("comma-separated")} aria-label={t("tags")} onChange={(e) => { setTags(e.target.value); touch(); }} />
             </Field>
           </FieldRow>
           {entity.extra && Object.keys(entity.extra).length > 0 && (
             <div className="text-xs text-fg-2">
-              Also in the file, kept as written: {Object.entries(entity.extra).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ")}
+              {t("Also in the file, kept as written: {fields}", { fields: Object.entries(entity.extra).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ") })}
             </div>
           )}
         </FormStack>
       </Panel>
 
       <Panel
-        title="notes"
+        title={t("notes")}
         className="flex-none"
         actions={
           <Button size="sm" variant="quiet" icon={preview ? "edit" : "visibility"} onClick={() => setPreview((p) => !p)}>
-            {preview ? "edit" : "preview"}
+            {preview ? t("edit") : t("preview")}
           </Button>
         }
       >
@@ -461,11 +512,11 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
           html ? (
             <div className="md-body px-[18px] py-3" dangerouslySetInnerHTML={{ __html: html }} />
           ) : (
-            <div className="px-[18px] py-3 text-xs text-fg-2">no notes yet — Markdown; reference other entries as contact:&lt;slug&gt;, place:&lt;slug&gt;, event:&lt;slug&gt;</div>
+            <div className="px-[18px] py-3 text-xs text-fg-2">{t("no notes yet — Markdown; reference other entries as contact:<slug>, place:<slug>, event:<slug>")}</div>
           )
         ) : (
           <FormStack>
-            <TextArea value={notes} aria-label="notes" rows={10} className="font-mono text-sm" placeholder="Markdown notes" onChange={(e) => { setNotes(e.target.value); touch(); }} />
+            <TextArea value={notes} aria-label={t("notes")} rows={10} className="font-mono text-sm" placeholder={t("Markdown notes")} onChange={(e) => { setNotes(e.target.value); touch(); }} />
           </FormStack>
         )}
       </Panel>
@@ -481,7 +532,7 @@ function NewEntity({ kind }: { kind: EntityKind }) {
   const spec = KINDS[kind];
   return (
     <Page>
-      <PageHeader icon={spec.icon} title={`new ${spec.singular}`} sub={`a Markdown file under the ${kind} root; the file name derives from the title`} />
+      <PageHeader icon={spec.icon} title={spec.text.newOne} sub={spec.text.newSub} />
       <Panel>
         <NewEntityForm kind={kind} />
       </Panel>
@@ -520,8 +571,8 @@ export function NewEntityForm({ kind, onCreated, onCancel }: { kind: EntityKind;
           }}
         >
           <FormStack className="max-w-[680px]">
-            <Field label="title">
-              <TextField value={title} aria-label={`${spec.singular} title`} autoFocus placeholder={kind === "contacts" ? "e.g. Anna Meier" : kind === "places" ? "e.g. NETNODE Office" : "e.g. Kickoff"} onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t("title")}>
+              <TextField value={title} aria-label={spec.text.titleLabel} autoFocus placeholder={kind === "contacts" ? t("e.g. Anna Meier") : kind === "places" ? t("e.g. NETNODE Office") : t("e.g. Kickoff")} onChange={(e) => setTitle(e.target.value)} />
             </Field>
             {spec.fields.map((f) => (
               <Field key={f.name} label={`${f.label}${f.required ? " *" : ""}`}>
@@ -530,9 +581,9 @@ export function NewEntityForm({ kind, onCreated, onCancel }: { kind: EntityKind;
             ))}
             <FieldRow>
               <Button variant="primary" type="submit" icon="add" busy={busy} disabled={!title.trim() || busy}>
-                create {spec.singular}
+                {spec.text.create}
               </Button>
-              {onCancel ? <Button variant="quiet" onClick={onCancel}>cancel</Button> : <Button variant="quiet" href={`/${kind}`}>cancel</Button>}
+              {onCancel ? <Button variant="quiet" onClick={onCancel}>{t("cancel")}</Button> : <Button variant="quiet" href={`/${kind}`}>{t("cancel")}</Button>}
               {error && <span className="text-sm text-bad">{error}</span>}
             </FieldRow>
           </FormStack>

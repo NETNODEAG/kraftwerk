@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
 import { fmtAgo } from "./shared";
 import { Button, Tr, TitleCell, AgentLinks, AdminList } from "./ui";
+import { t, tn } from "./i18n";
 
 type Bundle = ApiResult<"knowledge.list">["bundles"][number];
 type Agent = ApiResult<"agents.list">["agents"][number];
@@ -25,19 +26,19 @@ export function KnowledgeAdmin() {
   return (
     <AdminList
       icon="menu_book"
-      title="Knowledge"
-      sub={data ? `${all.length} bundle${all.length === 1 ? "" : "s"} · ${pages} page${pages === 1 ? "" : "s"}` : undefined}
-      filterLabel="filter knowledge"
+      title={t("Knowledge")}
+      sub={data ? `${tn(all.length, "{n} bundle", "{n} bundles")} · ${tn(pages, "{n} page", "{n} pages")}` : undefined}
+      filterLabel={t("filter knowledge")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/knowledge/new">new bundle</Button>}
+      action={<Button variant="primary" icon="add" href="/knowledge/new">{t("new bundle")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
-      empty={<>No knowledge yet. Create the first bundle with "new bundle".</>}
-      noMatch={<>No bundle matches "{q}".</>}
+      empty={<>{t("No knowledge yet. Create the first bundle with \"new bundle\".")}</>}
+      noMatch={<>{t("No bundle matches \"{q}\".", { q })}</>}
       name="knowledge-admin"
-      columns={["bundle", "pages", "changed", "used by"]}
+      columns={[t("bundle"), t("pages"), t("changed"), t("used by")]}
     >
       {shown.map((b) => (
         <Row key={b.name} b={b} usedBy={agents ? usedBy(b) : undefined} />

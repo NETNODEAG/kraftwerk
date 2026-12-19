@@ -6,6 +6,7 @@ import { WorkpaneTabs } from "./workpane-tabs";
 import { SessionCrumb } from "./sessions";
 import { PLACE_HEAD, PlaceName } from "./rail";
 import { cn, IconButton } from "./ui";
+import { t } from "./i18n";
 
 /** A small round target in the place's head. */
 const HEAD_BUTTON = "inline-grid size-7 flex-none place-items-center rounded-full no-underline transition-colors hover:bg-surface-2 hover:text-accent active:scale-96 [&_.ms]:text-[18px]";
@@ -19,14 +20,14 @@ export function NavButtons({ fold, drawer, foldClassName }: { fold?: { open: boo
     <>
       {drawer && (
         // nav-drawer: the tests open the drawer by it. Not on a phone, whose bar at the bottom picks the column.
-        <IconButton size="sm" icon="menu" label="open the list" title="what this place holds" aria-expanded={drawer.open} className="nav-drawer flex-none phone:hidden" onClick={drawer.toggle} />
+        <IconButton size="sm" icon="menu" label={t("open the list")} title={t("what this place holds")} aria-expanded={drawer.open} className="nav-drawer flex-none phone:hidden" onClick={drawer.toggle} />
       )}
       {fold && (
         <IconButton
           size="sm"
           icon={fold.open ? "left_panel_close" : "left_panel_open"}
-          label={fold.open ? "hide the sidebar" : "show the sidebar"}
-          title={fold.open ? "hide the sidebar: what is open takes the window" : "show the sidebar: what this place holds"}
+          label={fold.open ? t("hide the sidebar") : t("show the sidebar")}
+          title={fold.open ? t("hide the sidebar: what is open takes the window") : t("show the sidebar: what this place holds")}
           aria-expanded={fold.open}
           // nav-toggle: the tests fold the sidebar by it.
           className={cn("nav-toggle flex-none", foldClassName)}
@@ -109,7 +110,7 @@ export function PlaceTitle({
   const title =
     place.kind === "workspace"
       ? // The workspace's own place carries its name: the sidebar's head is where the space says which one it is ("Home" is its button in the sidebar).
-        workspace.name || "Home"
+        workspace.name || t("Home")
       : place.kind === "project"
         ? (project?.title ?? place.slug)
         : `${agent?.emoji ? `${agent.emoji} ` : ""}${agent?.name ?? place.slug}`;
@@ -117,10 +118,10 @@ export function PlaceTitle({
   // The pencil: you are working in this project or with this agent — its page is where it is edited.
   const [editHref, editTitle] =
     place.kind === "project"
-      ? [`${home}/info`, "edit the project: brief, state, records, links"]
+      ? [`${home}/info`, t("edit the project: brief, state, records, links")]
       : place.kind === "agent"
-        ? [`${home}/info`, "edit the agent: profile and settings"]
-        : ["/settings", "workspace settings"];
+        ? [`${home}/info`, t("edit the agent: profile and settings")]
+        : ["/settings", t("workspace settings")];
   return (
     <TitleRow className="space-title group/title gap-2">
       {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the head starts with the space's tile, on the list's edge. */}
@@ -139,11 +140,11 @@ export function PlaceTitle({
         )}
         {/* Hiding the sidebar is rare: its button shows when the row is pointed at or focused, like the pencil. */}
         {fold?.open && <NavButtons fold={fold} foldClassName={QUIET} />}
-        <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title="start a new chat here" aria-label="start a new chat">
+        <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title={t("start a new chat here")} aria-label={t("start a new chat")}>
           <Icon name="add_comment" className="ms-sm" />
         </Link>
       </div>
-      {!bare && chatId && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? "new session" : "new chat"} backHref={home} />}
+      {!bare && chatId && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? t("new session") : t("new chat")} backHref={home} />}
       {/* What the workpane shows, as tabs (workpane-tabs.tsx). The projects, the agents and the artifacts are not views of one place's work: the row ends with the name there. */}
       <div className={cn("order-last ml-auto flex max-w-[62%] flex-none items-center gap-1 pl-2", (bare || isPageView(view)) && "hidden")}>
         <WorkpaneTabs />

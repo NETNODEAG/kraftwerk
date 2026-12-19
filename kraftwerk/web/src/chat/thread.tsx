@@ -17,6 +17,42 @@ import { toBlocks, type Block } from "./blocks";
 import { PermissionCard, QuestionCard } from "./asks";
 import { currentStep, lastActivity, stepKind, stepText, summarizeSteps, turnStartedAt, type StepKind } from "../../../src/core/chat/activity";
 import { Signal } from "../signal";
+import { t, tn } from "../i18n";
+
+/** The states a helper (subagent) or a background task reports, in words. */
+const STATE: Record<string, string> = {
+  running: t("running"),
+  paused: t("paused"),
+  completed: t("completed"),
+  failed: t("failed"),
+  cancelled: t("cancelled"),
+  stopped: t("stopped"),
+  disconnected: t("disconnected"),
+};
+const stateWord = (s: string): string => STATE[s] ?? s;
+
+/** The kinds of tool calls the harnesses report (ACP), for the expert view's lines. */
+const TOOL_KIND: Record<string, string> = {
+  read: t("read"),
+  edit: t("edit"),
+  delete: t("delete"),
+  move: t("move"),
+  search: t("search"),
+  execute: t("execute"),
+  think: t("think"),
+  fetch: t("fetch"),
+  other: t("other"),
+};
+
+/** What a failure is about (SessionFailure.category). */
+const FAILURE_CATEGORY: Record<string, string> = {
+  connection: t("connection"),
+  access: t("access"),
+  limit: t("limit"),
+  request: t("request"),
+  service: t("service"),
+  unknown: t("unknown"),
+};
 
 /** What the agent did between its messages: one folded line in the plain view, a line each in expert mode. */
 const STEP_KINDS = new Set(["tool", "subagent", "task", "files"]);
@@ -72,7 +108,7 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
       }}
     >
       {blocks.length === 0 && (
-        <EmptyState className="m-auto">say something — the agent starts on your first message</EmptyState>
+        <EmptyState className="m-auto">{t("say something — the agent starts on your first message")}</EmptyState>
       )}
       {blocks.map((b, i) => (
         <div key={b.key} className="contents">
@@ -82,7 +118,7 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
       {busy && waiting && (
         // A turn that stopped for an approval or a question is not working: it waits for you.
         <div className="chat-working waiting flex items-center gap-2 text-xs font-semibold text-bad">
-          <Signal glyph="chats" state="waiting" size={20} /> <span className="animate-breathe">{speaker()} is waiting for you</span>
+          <Signal glyph="chats" state="waiting" size={20} /> <span className="animate-breathe">{t("{name} is waiting for you", { name: speaker() })}</span>
         </div>
       )}
       {busy && !waiting && <WorkingLine events={events} name={speaker()} />}
@@ -95,13 +131,15 @@ function useNow(on: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [on]);
   return now;
 }
 
-const ACTIVITY_VERB = { thinking: "is thinking", working: "is working", writing: "is writing" } as const;
+/** "Max is thinking": the whole line, so each language says it its own way. */
+const activityLine = (activity: "thinking" | "working" | "writing", name: string): string =>
+  activity === "thinking" ? t("{name} is thinking", { name }) : activity === "writing" ? t("{name} is writing", { name }) : t("{name} is working", { name });
 
 /**
  * What the agent is doing right now, read off the events as they come in: whether it thinks, works or
@@ -118,7 +156,7 @@ function WorkingLine({ events, name }: { events: StoredChatEvent[]; name: string
     <div className="chat-working flex min-w-0 items-center gap-2 text-xs text-fg-2">
       <Signal glyph="chats" state={activity} size={20} />{" "}
       <span className="animate-breathe flex-none">
-        {name} {ACTIVITY_VERB[activity]}
+        {activityLine(activity, name)}
         {step ? "" : "…"}
       </span>
       {step && (
@@ -141,16 +179,22 @@ function stepRow(b: Block, live: boolean): { tone: DotTone; kind?: StepKind; tex
       const through = b.status === "completed" || b.status === "failed";
       const running = !through && live;
       const text = stepText({ title: b.title, kind: b.toolKind, note: b.note, paths: b.paths, compaction: b.compaction }, running);
-      return { tone: b.status === "completed" ? "ok" : b.status === "failed" ? "bad" : running ? "working" : "idle", kind: stepKind(b.toolKind), text: b.status === "failed" ? `${text} · did not work` : text };
+      return { tone: b.status === "completed" ? "ok" : b.status === "failed" ? "bad" : running ? "working" : "idle", kind: stepKind(b.toolKind), text: b.status === "failed" ? `${text} · ${t("did not work")}` : text };
     }
     case "subagent":
-      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "helper", text: `a helper, ${b.name}: ${b.task}${b.state && b.state !== "completed" ? ` · ${b.state}` : ""}` };
+      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "helper", text: `${t("a helper, {name}: {task}", { name: b.name, task: b.task })}${b.state && b.state !== "completed" ? ` · ${stateWord(b.state)}` : ""}` };
     case "task":
-      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "background", text: `in the background, ${b.name}: ${b.summary ?? b.description}${b.state && b.state !== "running" && b.state !== "completed" ? ` · ${b.state}` : ""}` };
+      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "background", text: `${t("in the background, {name}: {what}", { name: b.name, what: b.summary ?? b.description })}${b.state && b.state !== "running" && b.state !== "completed" ? ` · ${stateWord(b.state)}` : ""}` };
     case "files": {
       const names = b.paths.map(fileName);
       const shown = names.slice(0, 6).join(", ");
-      return { tone: "ok", text: `${names.length} file${names.length === 1 ? "" : "s"} changed${shown ? `: ${shown}` : ""}${names.length > 6 ? ` and ${names.length - 6} more` : ""}${b.note ? ` · ${b.note}` : ""}` };
+      const n = names.length;
+      const changed = !shown
+        ? tn(n, "{n} file changed", "{n} files changed")
+        : n > 6
+          ? t("{n} files changed: {files} and {more} more", { n, files: shown, more: n - 6 })
+          : tn(n, "{n} file changed: {files}", "{n} files changed: {files}", { files: shown });
+      return { tone: "ok", text: `${changed}${b.note ? ` · ${b.note}` : ""}` };
     }
     default:
       return { tone: "idle", text: "" };
@@ -167,7 +211,7 @@ function Steps({ g, live }: { g: StepsBlock; live: boolean }) {
   const failed = rows.filter((r) => r.tone === "bad").length;
   const working = live && rows.some((r) => r.tone === "working");
   const summary = steps.length
-    ? `${steps.length} step${steps.length === 1 ? "" : "s"}${live ? " so far" : ""} · ${summarizeSteps(steps.map((r) => r.kind!))}${failed ? ` · ${failed} did not work` : ""}`
+    ? `${live ? tn(steps.length, "{n} step so far", "{n} steps so far") : tn(steps.length, "{n} step", "{n} steps")} · ${summarizeSteps(steps.map((r) => r.kind!))}${failed ? ` · ${t("{n} did not work", { n: failed })}` : ""}`
     : rows.map((r) => r.text).join(" · ");
   return (
     <details className="chat-steps group/steps max-w-[min(90ch,100%)] self-start text-xs text-fg-2" data-steps={steps.length}>
@@ -245,7 +289,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
             b.steered && "border-l-[3px] border-ask"
           )}
         >
-          {b.steered && <Eyebrow className="mb-0.5 block text-3xs opacity-70">steered in</Eyebrow>}
+          {b.steered && <Eyebrow className="mb-0.5 block text-3xs opacity-70">{t("steered in")}</Eyebrow>}
           {/* A remote member's message says who sent it; this machine's own stay as they were. */}
           {b.by?.email && (
             <Eyebrow className="mb-0.5 block text-3xs normal-case opacity-70">
@@ -276,13 +320,13 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
     case "thought":
       return (
         <details className="self-stretch">
-          <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none">thinking</summary>
+          <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none">{t("thinking")}</summary>
           <div className="mt-1 border-l-2 border-line px-3 py-2 text-xs break-words whitespace-pre-wrap text-fg-2">{b.text}</div>
         </details>
       );
     case "tool":
       return (
-        <Activity tone={b.status === "completed" ? "ok" : b.status === "failed" ? "bad" : "working"} kind={b.compaction ? "compact" : b.toolKind} kindTone={b.compaction ? "ask" : undefined}>
+        <Activity tone={b.status === "completed" ? "ok" : b.status === "failed" ? "bad" : "working"} kind={b.compaction ? t("compact") : b.toolKind && (TOOL_KIND[b.toolKind] ?? b.toolKind)} kindTone={b.compaction ? "ask" : undefined}>
           {b.compaction ? compactionLabel(b.compaction, b.status) : b.title}
         </Activity>
       );
@@ -290,13 +334,13 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       return (
         <details className="max-w-[90ch] self-stretch" open={!b.state}>
           <summary className="cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-            <Activity tone={stateTone(b.state)} kind="subagent">
+            <Activity tone={stateTone(b.state)} kind={t("subagent")}>
               <b>{b.name}</b> — {b.task}
-              {b.state && b.state !== "completed" && <span className="opacity-70"> · {b.state}</span>}
+              {b.state && b.state !== "completed" && <span className="opacity-70"> · {stateWord(b.state)}</span>}
             </Activity>
           </summary>
           <div className="mt-1.5 mb-1 ml-[3px] flex flex-col gap-2.5 border-l-2 border-line py-1.5 pl-3.5">
-            {b.children.length === 0 && <div className="font-mono text-2xs text-fg-2 opacity-70">working…</div>}
+            {b.children.length === 0 && <div className="font-mono text-2xs text-fg-2 opacity-70">{t("working…")}</div>}
             {b.children.map((c) => (
               <BlockView key={c.key} b={c} chatId={chatId} nested />
             ))}
@@ -315,25 +359,25 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
               <button
                 type="button"
                 className="ml-2 cursor-pointer rounded-lg border border-line bg-transparent px-1.5 py-px font-[inherit] text-3xs tracking-[0.5px] text-inherit uppercase hover:border-bad hover:text-bad"
-                title="stop this background task (the turn goes on)"
+                title={t("stop this background task (the turn goes on)")}
                 onClick={() =>
                   api.request("chats.stopTask", { id: chatId, body: { taskId: b.taskId } }).catch(() => {})
                 }
               >
-                stop
+                {t("stop")}
               </button>
             )
           }
         >
           <b>{b.name}</b> — {b.summary ?? b.description}
-          {b.state && b.state !== "running" && b.state !== "completed" && <span className="opacity-70"> · {b.state}</span>}
+          {b.state && b.state !== "running" && b.state !== "completed" && <span className="opacity-70"> · {stateWord(b.state)}</span>}
         </Activity>
       );
     case "plan":
       return (
         <div className={cn("max-w-[76ch] self-start rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-fg-2", b.removed && "opacity-55")}>
           <div className="mb-1 flex items-baseline gap-2">
-            <Eyebrow>plan</Eyebrow>
+            <Eyebrow>{t("plan")}</Eyebrow>
             <span className="font-mono text-2xs">
               {b.entries.filter((e) => e.status === "completed").length}/{b.entries.length}
             </span>
@@ -360,9 +404,9 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       );
     case "files":
       return (
-        <Activity tone="ok" kind="changed">
+        <Activity tone="ok" kind={t("changed")}>
           {b.paths.join("\n")}
-          {(!b.complete || b.note) && <span className="opacity-70"> · {b.note ?? "list may be incomplete"}</span>}
+          {(!b.complete || b.note) && <span className="opacity-70"> · {b.note ?? t("list may be incomplete")}</span>}
         </Activity>
       );
     case "question":
@@ -379,9 +423,9 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       return <FailureCard b={b} chatId={chatId} />;
     case "switch":
       return (
-        <div className="flex items-center gap-2 self-stretch text-2xs text-fg-2" title={`the chat went on with ${b.agent} instead of ${b.from}`}>
+        <div className="flex items-center gap-2 self-stretch text-2xs text-fg-2" title={t("the chat went on with {agent} instead of {from}", { agent: b.agent, from: b.from })}>
           <span className="h-px flex-1 bg-line" />
-          <Icon name="swap_horiz" className="ms-sm" /> now on {b.agent} · it reads the conversation so far
+          <Icon name="swap_horiz" className="ms-sm" /> {t("now on {agent} · it reads the conversation so far", { agent: b.agent })}
           <span className="h-px flex-1 bg-line" />
         </div>
       );
@@ -389,9 +433,9 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
 }
 
 const FAILURE_ACTION_LABEL: Record<SessionFailure["actions"][number], string> = {
-  retry: "try again",
-  login: "sign in again",
-  new_session: "start a fresh session",
+  retry: t("try again"),
+  login: t("sign in again"),
+  new_session: t("start a fresh session"),
 };
 
 /**
@@ -407,17 +451,17 @@ function FailureCard({ b, chatId }: { b: Extract<Block, { kind: "failure" }>; ch
 
   async function act(action: SessionFailure["actions"][number]) {
     if (action === "login") {
-      setNote("Sign in again in a terminal (claude login, codex login, or agy acp --login), then send your message again.");
+      setNote(t("Sign in again in a terminal (claude login, codex login, or agy acp --login), then send your message again."));
       return;
     }
     setSending(true);
     try {
       if (action === "retry") {
-        if (!b.retryText) return setNote("nothing to retry — send a message");
+        if (!b.retryText) return setNote(t("nothing to retry — send a message"));
         await api.request("chats.message", { id: chatId, body: { text: b.retryText } });
       } else {
         const r = await api.request("chats.resetSession", { id: chatId });
-        if (!r.ok) setNote(r.error ?? `reset failed (${r.status})`);
+        if (!r.ok) setNote(r.error ?? t("reset failed ({status})", { status: r.status }));
       }
     } catch {
       /* offline: the buttons stay */
@@ -436,7 +480,7 @@ function FailureCard({ b, chatId }: { b: Extract<Block, { kind: "failure" }>; ch
     >
       <div className="flex items-center gap-1.5 text-base">
         <Icon name={f.severity === "warning" ? "warning" : "error"} className="ms-sm" />
-        <Eyebrow className="mr-1 font-bold text-inherit">{f.category}</Eyebrow> {f.title}
+        <Eyebrow className="mr-1 font-bold text-inherit">{FAILURE_CATEGORY[f.category] ?? f.category}</Eyebrow> {f.title}
       </div>
       {f.details && <div className="mt-1.5 text-xs break-words whitespace-pre-wrap">{f.details}</div>}
       {note && <div className="mt-1.5 text-xs break-words whitespace-pre-wrap">{note}</div>}
@@ -456,10 +500,10 @@ function FailureCard({ b, chatId }: { b: Extract<Block, { kind: "failure" }>; ch
 /** "Compact conversation · 142k → 31k tokens · automatic" */
 function compactionLabel(c: Compaction, status?: string): string {
   const k = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
-  const parts = [status === "completed" ? "context compacted" : status === "failed" ? "compaction failed" : "compacting context"];
-  if (c.preTokens != null && c.postTokens != null) parts.push(`${k(c.preTokens)} → ${k(c.postTokens)} tokens`);
-  else if (c.preTokens != null) parts.push(`${k(c.preTokens)} tokens`);
-  if (c.trigger) parts.push(c.trigger);
+  const parts = [status === "completed" ? t("context compacted") : status === "failed" ? t("compaction failed") : t("compacting context")];
+  if (c.preTokens != null && c.postTokens != null) parts.push(t("{pre} → {post} tokens", { pre: k(c.preTokens), post: k(c.postTokens) }));
+  else if (c.preTokens != null) parts.push(t("{n} tokens", { n: k(c.preTokens) }));
+  if (c.trigger) parts.push(c.trigger === "manual" ? t("manual") : c.trigger === "automatic" ? t("automatic") : c.trigger);
   if (c.error) parts.push(c.error);
   return parts.join(" · ");
 }

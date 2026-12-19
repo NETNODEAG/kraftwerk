@@ -22,6 +22,22 @@ import { TaskPage } from "./board-task";
 import { boardHref } from "./board-shared";
 import { useArtifactsQuery, enc, useArtifacts, Item, justMade, KINDS, specOf, Kind, HrefOf } from "./artifacts";
 import { runOf } from "./artifacts-list";
+import { t } from "./i18n";
+
+/** "full width"'s tooltip, by the kind: alone, and with the chat beside it. */
+const WIDE: Partial<Record<Kind, [string, string]>> = {
+  workflows: [t("full width: the workflow takes the window, with all its tools"), t("full width: the workflow takes the window, with all its tools, and the chat stays beside it")],
+  runs: [t("full width: the workflow run takes the window, with all its tools"), t("full width: the workflow run takes the window, with all its tools, and the chat stays beside it")],
+  knowledge: [t("full width: the knowledge bundle takes the window, with all its tools"), t("full width: the knowledge bundle takes the window, with all its tools, and the chat stays beside it")],
+  skills: [t("full width: the skill takes the window, with all its tools"), t("full width: the skill takes the window, with all its tools, and the chat stays beside it")],
+  repos: [t("full width: the repository takes the window, with all its tools"), t("full width: the repository takes the window, with all its tools, and the chat stays beside it")],
+  contacts: [t("full width: the contact takes the window, with all its tools"), t("full width: the contact takes the window, with all its tools, and the chat stays beside it")],
+  places: [t("full width: the place takes the window, with all its tools"), t("full width: the place takes the window, with all its tools, and the chat stays beside it")],
+  events: [t("full width: the event takes the window, with all its tools"), t("full width: the event takes the window, with all its tools, and the chat stays beside it")],
+  vibeables: [t("full width: the app takes the window, with all its tools"), t("full width: the app takes the window, with all its tools, and the chat stays beside it")],
+  presentations: [t("full width: the slides takes the window, with all its tools"), t("full width: the slides takes the window, with all its tools, and the chat stays beside it")],
+  whiteboards: [t("full width: the whiteboard takes the window, with all its tools"), t("full width: the whiteboard takes the window, with all its tools, and the chat stays beside it")],
+};
 
 /**
  * Where something started from a thing shown here goes: a chat started from a thing works on it — it opens in
@@ -64,11 +80,11 @@ export function ArtifactPreview() {
   // A chat or a run started a moment ago (from a skill, a task, a workflow in this column) is not in the list yet: it shows all the same.
   const fresh = (): Item | undefined => {
     if (!open) return undefined;
-    if (open.startsWith("runs:")) return { key: open, kind: "runs", title: "Workflow run" };
+    if (open.startsWith("runs:")) return { key: open, kind: "runs", title: t("Workflow run") };
     const made = justMade.has(open) ? KINDS.find((x) => open.startsWith(`${x.id}:`)) : undefined;
-    return made ? { key: open, kind: made.id, title: `New ${made.one.toLowerCase()}` } : undefined;
+    return made ? { key: open, kind: made.id, title: made.made } : undefined;
   };
-  const item: Item | undefined = open === NEW_KEY ? { key: NEW_KEY, kind: "routines", title: "New routine" } : open ? (items.find((i) => i.key === open) ?? fresh()) : undefined;
+  const item: Item | undefined = open === NEW_KEY ? { key: NEW_KEY, kind: "routines", title: t("New routine") } : open ? (items.find((i) => i.key === open) ?? fresh()) : undefined;
   const openHere = useOpenHere();
   // The chat this shows beside, and whether the thing is one of its things or only looked at.
   const here = state.chatId ? items.find((i) => i.key === `chats:${state.chatId}`)?.chat : undefined;
@@ -104,8 +120,8 @@ export function ArtifactPreview() {
       </h2>
       {item.href &&
         (boardTo ? (
-          <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? "the board, with this task open on it" : "the board: its columns"}>
-            board
+          <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? t("the board, with this task open on it") : t("the board: its columns")}>
+            {t("board")}
           </Button>
         ) : focusHref ? (
           // The thing at full width, at its own address: the room, its full tools, the chat narrow beside it. The same button there leads back.
@@ -118,20 +134,20 @@ export function ArtifactPreview() {
               href={focusHref}
               // Beside a composer, the panel there is the composer too, as it is remembered.
               onClick={() => (chatShows(state) && !state.chatId ? widenFrom(undefined) : widenFrom(item.key, state.chatId))}
-              title={`full width: the ${k.one.toLowerCase()} takes the window, with all its tools${chatShows(state) ? ", and the chat stays beside it" : ""}`}
+              title={WIDE[item.kind]?.[chatShows(state) ? 1 : 0]}
             >
-              full width
+              {t("full width")}
             </Button>
           </AsIs>
         ) : (
           // A routine has no page of its own (it is edited right here): an agent's own leads to its agent.
-          <Button variant="quiet" size="sm" icon="smart_toy" href={item.href} title="this routine is the agent's own: open the agent's profile">
-            agent
+          <Button variant="quiet" size="sm" icon="smart_toy" href={item.href} title={t("this routine is the agent's own: open the agent's profile")}>
+            {t("agent")}
           </Button>
         ))}
       {!chatShows(state) && (
-        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place), front: true })} title="start a chat about this: it stays open with the chat">
-          chat
+        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place), front: true })} title={t("start a chat about this: it stays open with the chat")}>
+          {t("chat")}
         </Button>
       )}
       {here && open && item.kind !== "chats" && (
@@ -146,24 +162,24 @@ export function ArtifactPreview() {
           onClick={() => void (linked ? unlink(here.id, open) : link(here.id, open))}
           title={
             !linked
-              ? "link to this chat: one of the things it works on, kept with it"
+              ? t("link to this chat: one of the things it works on, kept with it")
               : isGiven(here, open)
-                ? "this chat is about it"
-                : "linked to this chat: it comes back with it. Click to take it off"
+                ? t("this chat is about it")
+                : t("linked to this chat: it comes back with it. Click to take it off")
           }
         >
-          {linked ? "linked" : "link"}
+          {linked ? t("linked@@this thing, to the open chat") : t("link")}
         </Button>
       )}
       {/* Closed, the thing stays the chat's: its tab brings it back (workpane-tabs.tsx). */}
       <span className="contents" onClickCapture={() => state.chatId && closeBeside(state.chatId)}>
-        <Button variant="quiet" size="sm" icon="close" href={close} aria-label="close the preview" />
+        <Button variant="quiet" size="sm" icon="close" href={close} aria-label={t("close the preview")} />
       </span>
     </div>
   );
   return (
     <>
-      <aside className="ctx artifact-preview" aria-label="Preview" data-open={item?.key}>
+      <aside className="ctx artifact-preview" aria-label={t("Preview")} data-open={item?.key}>
         {dated ? (
           <>
             {head}
@@ -175,7 +191,7 @@ export function ArtifactPreview() {
                 <EntityPage kind="events" slug={a} />
               </div>
             ) : (
-              <p className="m-0 flex-none px-3 pb-3 text-sm text-fg-2">Pick an event on the left or in the calendar to see its details.</p>
+              <p className="m-0 flex-none px-3 pb-3 text-sm text-fg-2">{t("Pick an event on the left or in the calendar to see its details.")}</p>
             )}
           </>
         ) : mapped ? (
@@ -185,7 +201,7 @@ export function ArtifactPreview() {
               <PlacesMap places={pins} selected={item ? a : undefined} onPick={(slug) => navigate(artifactsHref({ kind, open: `places:${slug}` }))} />
               {(unmapped > 0 || (item && item.lat === undefined)) && (
                 <p className="m-0 text-xs text-fg-2">
-                  {item && item.lat === undefined ? "This place has no coordinates yet: add latitude and longitude below to put it on the map." : `${unmapped} of ${places.length} places have no coordinates and are not on the map.`}
+                  {item && item.lat === undefined ? t("This place has no coordinates yet: add latitude and longitude below to put it on the map.") : t("{unmapped} of {n} places have no coordinates and are not on the map.", { unmapped, n: places.length })}
                 </p>
               )}
             </div>
@@ -194,7 +210,7 @@ export function ArtifactPreview() {
                 <EntityPage kind="places" slug={a} />
               </div>
             ) : (
-              <p className="m-0 flex-none px-3 pb-3 text-sm text-fg-2">Pick a place on the left or a dot on the map to zoom in and see its details.</p>
+              <p className="m-0 flex-none px-3 pb-3 text-sm text-fg-2">{t("Pick a place on the left or a dot on the map to zoom in and see its details.")}</p>
             )}
           </>
         ) : contactsUp ? (
@@ -219,7 +235,7 @@ export function ArtifactPreview() {
           </div>
         ) : !item || !k ? (
           <EmptyState icon="preview" className="my-auto">
-            {open && !loading ? "That one is gone." : "Pick something on the left to see it here."}
+            {open && !loading ? t("That one is gone.") : t("Pick something on the left to see it here.")}
           </EmptyState>
         ) : (
           <>
@@ -260,8 +276,8 @@ function WorkflowPreview({ slug }: { slug: string }) {
   const base = `/workflows/${enc(slug)}`;
   const take = (href: string) => {
     if (href !== base && !href.startsWith(`${base}/`)) return false;
-    const t = href.slice(base.length + 1);
-    setTab(t === "details" || t === "runs" ? t : "overview");
+    const sub = href.slice(base.length + 1);
+    setTab(sub === "details" || sub === "runs" ? sub : "overview");
     return true;
   };
   return (

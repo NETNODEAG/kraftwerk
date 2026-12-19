@@ -7,6 +7,7 @@ import { MachineHome } from "./machine-home";
 import { useHashPath, workspaceHref } from "./shared";
 import { Signal } from "./signal";
 import { Button, buttonClass, EmptyState, Hint, Loading, Notice, Title } from "./ui";
+import { t } from "./i18n";
 
 /**
  * The web UI where no workspace is: the daemon's own screens. Which one a
@@ -39,7 +40,7 @@ type Mode = "loading" | "app" | "machine" | { notRunning: string };
 /** What the server said this page is, with the page itself (`Server-Timing: kw-page`, src/server/static.ts); undefined where it said nothing (an older server, a proxy that drops it). */
 function told(): Mode | undefined {
   const nav = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
-  const kind = nav?.serverTiming?.find((t) => t.name === "kw-page")?.description;
+  const kind = nav?.serverTiming?.find((e) => e.name === "kw-page")?.description;
   if (kind === "workspace") return "app";
   if (kind === "machine") return "machine";
   if (kind === "not-running") {
@@ -84,12 +85,12 @@ function MachineApp() {
     if (!doctor && local && (hash === "new" || hash === "/new")) setCreating(true);
   }, [doctor, local, hash]);
   useEffect(() => {
-    document.title = doctor ? "doctor — kraftwerk" : "kraftwerk";
+    document.title = doctor ? t("doctor — kraftwerk") : "kraftwerk";
   }, [doctor]);
 
   // The logo is this kraftwerk's pulse: it moves while something works in any of its workspaces.
   const atWork = (activity?.chats ?? []).filter((c) => c.state === "working").length;
-  const says = atWork ? `${atWork} at work` : "all quiet";
+  const says = atWork ? t("{n} at work", { n: atWork }) : t("all quiet");
   return (
     <>
       <Topbar
@@ -100,7 +101,7 @@ function MachineApp() {
         }
         place={
           <a href="/" className="rounded-xl px-2 py-1 text-md font-bold tracking-[0.02em] whitespace-nowrap text-fg no-underline transition-colors hover:bg-surface-2">
-            All workspaces
+            {t("All workspaces")}
           </a>
         }
         tools={
@@ -108,11 +109,11 @@ function MachineApp() {
             <>
               {version && <Hint className="phone:hidden">kraftwerk {version}</Hint>}
               <a href="/doctor" className={buttonClass(doctor ? "secondary" : "quiet", "sm")} aria-current={doctor ? "page" : undefined}>
-                Doctor
+                {t("Doctor")}
               </a>
               {!doctor && (
                 <Button size="sm" variant="primary" icon="add" onClick={() => setCreating(true)}>
-                  New workspace
+                  {t("New workspace")}
                 </Button>
               )}
             </>
@@ -121,7 +122,7 @@ function MachineApp() {
       />
       <main className="px-5 py-6 phone:px-3">
         {doctor ? (
-          local ? <DoctorScreen /> : self ? <EmptyState icon="lock">The doctor is this machine's.</EmptyState> : <Loading />
+          local ? <DoctorScreen /> : self ? <EmptyState icon="lock">{t("The doctor is this machine's.")}</EmptyState> : <Loading />
         ) : (
           <MachineHome local={local} creating={creating} onCreating={setCreating} />
         )}
@@ -151,7 +152,7 @@ function NotRunning({ slug }: { slug: string }) {
     );
   }, [slug]);
   useEffect(() => {
-    document.title = `${known?.name ?? "kraftwerk"} — not running`;
+    document.title = t("{name} — not running", { name: known?.name ?? "kraftwerk" });
   }, [known]);
   // <slug>.localhost names the workspace; the way in is the bare name.
   const { protocol, hostname, port } = window.location;
@@ -168,7 +169,7 @@ function NotRunning({ slug }: { slug: string }) {
       return to.href === location.href ? location.reload() : location.assign(to.href);
     }
     setBusy(false);
-    setError((r && failure(r)) || "could not start it");
+    setError((r && failure(r)) || t("could not start it"));
   };
   if (known === undefined) return null;
   return (
@@ -179,12 +180,12 @@ function NotRunning({ slug }: { slug: string }) {
           <div className="mt-2 flex flex-col items-center gap-3">
             {known && (
               <Button variant="primary" icon="play_arrow" busy={busy} onClick={() => void start()}>
-                {busy ? "starting…" : "start it"}
+                {busy ? t("starting…") : t("start it")}
               </Button>
             )}
             {error && <Notice tone="bad">{error}</Notice>}
             <a href={home} className="text-sm text-fg-2">
-              all workspaces
+              {t("all workspaces")}
             </a>
           </div>
         }
@@ -192,13 +193,13 @@ function NotRunning({ slug }: { slug: string }) {
         {known ? (
           <div className="flex flex-col items-center gap-2">
             <Title size="lg">{known.name}</Title>
-            <p className="m-0">This workspace is not running: nothing is served at this address, and its routines do not fire.</p>
+            <p className="m-0">{t("This workspace is not running: nothing is served at this address, and its routines do not fire.")}</p>
             <code className="text-xs">{known.rootLabel}</code>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
             <Title size="lg">kraftwerk</Title>
-            <p className="m-0">No workspace is running at this address.</p>
+            <p className="m-0">{t("No workspace is running at this address.")}</p>
           </div>
         )}
       </EmptyState>

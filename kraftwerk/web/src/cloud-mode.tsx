@@ -12,6 +12,7 @@ import {
   Panel,
   Popover,
 } from "./ui";
+import { t, tr } from "./i18n";
 
 /**
  * Local or cloud — a workspace's mode as one switch (server/workspace-cloud.ts).
@@ -121,24 +122,24 @@ const MODES: Record<
 > = {
   local: {
     icon: "laptop_mac",
-    title: "Local",
-    tagline: "Just you, on this machine. No account.",
+    title: t("Local"),
+    tagline: t("Just you, on this machine. No account."),
     points: [
-      "Everything lives in files in this folder — boards, projects, knowledge, chats",
-      "Agents run here, on your subscriptions and keys",
-      "Tasks go to agents or to you",
-      "Your work stays on this machine — only minimal usage info goes out (off in kraftwerk.yml)",
+      t("Everything lives in files in this folder — boards, projects, knowledge, chats"),
+      t("Agents run here, on your subscriptions and keys"),
+      t("Tasks go to agents or to you"),
+      t("Your work stays on this machine — only minimal usage info goes out (off in kraftwerk.yml)"),
     ],
   },
   cloud: {
     icon: "cloud",
-    title: "Cloud",
-    tagline: "Multiplayer, and reachable from anywhere.",
+    title: t("Cloud"),
+    tagline: t("Multiplayer, and reachable from anywhere."),
     points: [
-      "Sign in with your kraftwerk cloud account — every change is signed by its person",
-      "Cloud boards: shared with everyone on the workspace, tasks for people and agents",
-      "Invite teammates as members — no clone, no install",
-      "Reach your workspaces from another computer or your phone",
+      t("Sign in with your kraftwerk cloud account — every change is signed by its person"),
+      t("Cloud boards: shared with everyone on the workspace, tasks for people and agents"),
+      t("Invite teammates as members — no clone, no install"),
+      t("Reach your workspaces from another computer or your phone"),
     ],
   },
 };
@@ -151,27 +152,27 @@ const STEPS: {
 }[] = [
   {
     key: "machine",
-    label: "Connect this machine",
-    done: "connected to kraftwerk cloud",
-    todo: "the daemon registers this machine with kraftwerk cloud",
+    label: t("Connect this machine"),
+    done: t("connected to kraftwerk cloud"),
+    todo: t("the daemon registers this machine with kraftwerk cloud"),
   },
   {
     key: "claim",
-    label: "Claim it with your account",
-    done: "claimed",
-    todo: "sign in (or sign up) in the browser — once per machine",
+    label: t("Claim it with your account"),
+    done: t("claimed"),
+    todo: t("sign in (or sign up) in the browser — once per machine"),
   },
   {
     key: "workspace",
-    label: "Register this workspace",
-    done: "known to the cloud by its id",
-    todo: "kraftwerk.yml gets the workspace's id (commit it)",
+    label: t("Register this workspace"),
+    done: t("known to the cloud by its id"),
+    todo: t("kraftwerk.yml gets the workspace's id (commit it)"),
   },
   {
     key: "signin",
-    label: "Sign in here",
-    done: "people sign in with their cloud account",
-    todo: "this page asks you to sign in with the account",
+    label: t("Sign in here"),
+    done: t("people sign in with their cloud account"),
+    todo: t("this page asks you to sign in with the account"),
   },
 ];
 
@@ -188,7 +189,7 @@ function ModeToggle({
   return (
     <div
       role="radiogroup"
-      aria-label="workspace mode"
+      aria-label={t("workspace mode")}
       className="inline-flex rounded-full border border-line bg-surface-2 p-0.5"
     >
       {(["local", "cloud"] as const).map((m) => (
@@ -257,7 +258,7 @@ function Steps({
               <span className="text-xs text-fg-2">{ok ? s.done : s.todo}</span>
               {here && s.key === "machine" && cloud.next === "connect" && (
                 <span className="mt-1 inline-flex items-center gap-1.5 text-xs text-fg-2">
-                  <span className="size-2 animate-pulse rounded-full bg-accent" /> connecting …
+                  <span className="size-2 animate-pulse rounded-full bg-accent" /> {t("connecting …")}
                 </span>
               )}
               {here &&
@@ -271,13 +272,12 @@ function Steps({
                       size="sm"
                       href={cloud.claimUrl}
                     >
-                      <Icon name="open_in_new" className="ms-sm" /> sign in
-                      &amp; claim
+                      <Icon name="open_in_new" className="ms-sm" /> {t("sign in & claim")}
                     </Button>
                     {cloud.claimCode && (
                       <button
                         type="button"
-                        title="copy the claim code"
+                        title={t("copy the claim code")}
                         onClick={() => {
                           void navigator.clipboard.writeText(cloud.claimCode!);
                           setCopied(true);
@@ -285,13 +285,13 @@ function Steps({
                         }}
                         className="cursor-pointer rounded-control border border-line bg-surface-2 px-2.5 py-1 font-mono text-sm tracking-[0.12em] text-fg"
                       >
-                        {copied ? "copied" : cloud.claimCode}
+                        {copied ? t("copied") : cloud.claimCode}
                       </button>
                     )}
                     {waiting && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-fg-2">
                         <span className="size-2 animate-pulse rounded-full bg-accent" />{" "}
-                        waiting for the claim …
+                        {t("waiting for the claim …")}
                       </span>
                     )}
                   </span>
@@ -342,7 +342,7 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
             <span className="font-semibold">{MODES[m].title}</span>
             {mode === m && (
               <span className="ml-auto rounded-full bg-surface-2 px-2 py-0.5 text-2xs font-semibold text-fg-2">
-                this workspace
+                {t("this workspace")}
               </span>
             )}
           </div>
@@ -380,18 +380,18 @@ type Place = "local" | "connected" | "hosted";
 const PLACES: Record<Place, { icon: string; title: string; text: string }> = {
   local: {
     icon: "laptop_mac",
-    title: "Local only",
-    text: "Runs on this machine. Not connected to kraftwerk cloud — nobody else gets in.",
+    title: t("Local only"),
+    text: t("Runs on this machine. Not connected to kraftwerk cloud — nobody else gets in."),
   },
   connected: {
     icon: "cloud_sync",
-    title: "Local, cloud connected",
-    text: "Runs on this machine: files and agents are here. The cloud signs people in and shares boards — it works while this machine is on.",
+    title: t("Local, cloud connected"),
+    text: t("Runs on this machine: files and agents are here. The cloud signs people in and shares boards — it works while this machine is on."),
   },
   hosted: {
     icon: "cloud_done",
-    title: "Runs in the cloud",
-    text: "Runs on kraftwerk cloud's hardware: files and agents are there, and it keeps running with every machine off.",
+    title: t("Runs in the cloud"),
+    text: t("Runs on kraftwerk cloud's hardware: files and agents are there, and it keeps running with every machine off."),
   },
 };
 
@@ -427,7 +427,7 @@ function Places({ place }: { place: Place }) {
                       p === "hosted" ? "bg-on-accent/20" : "bg-fg/10",
                     )}
                   >
-                    this workspace
+                    {t("this workspace")}
                   </span>
                 )}
               </span>
@@ -450,11 +450,11 @@ function RunsChip({ hosted }: { hosted: boolean }) {
         hosted ? "border-accent bg-accent text-on-accent" : "border-line bg-transparent text-fg-2",
       )}
       data-runs={hosted ? "cloud" : "machine"}
-      title={hosted ? PLACES.hosted.text : "Runs on a machine: its files and agents are there, not in kraftwerk cloud"}
+      title={hosted ? PLACES.hosted.text : t("Runs on a machine: its files and agents are there, not in kraftwerk cloud")}
     >
       <Icon name={hosted ? "cloud_done" : "laptop_mac"} className="ms-sm" />
       {/* The quiet default (on this machine, local only) is its icon alone until the bar is very wide: the tooltip says it, and the workspace's name has the middle of the bar. Anything else — the cloud, a cloud that does not answer — keeps its words. */}
-      <span className={cn("max-[640px]:hidden", !hosted && "max-[1900px]:hidden")}>{hosted ? "runs in the cloud" : "runs on this machine"}</span>
+      <span className={cn("max-[640px]:hidden", !hosted && "max-[1900px]:hidden")}>{hosted ? t("runs in the cloud") : t("runs on this machine")}</span>
     </span>
   );
 }
@@ -496,18 +496,18 @@ export function ModeChip() {
                     : "border-line bg-transparent text-fg-2 hover:text-fg",
               open && "ring-2 ring-accent/30",
             )}
-            aria-label={`workspace mode: ${cloud.mode}`}
+            aria-label={cloud.mode === "cloud" ? t("workspace mode: cloud") : t("workspace mode: local")}
             data-place={place}
             title={
               isCloud
                 ? cloud.deleted
-                  ? "Deleted in kraftwerk cloud — switch to local to keep working"
+                  ? t("Deleted in kraftwerk cloud — switch to local to keep working")
                   : offline
-                  ? "Cloud mode — the cloud does not answer right now"
+                  ? t("Cloud mode — the cloud does not answer right now")
                   : hosted
                     ? PLACES.hosted.text
-                    : "Cloud connected — multiplayer; the workspace itself runs on this machine"
-                : "Local only — connect to the cloud for multiplayer"
+                    : t("Cloud connected — multiplayer; the workspace itself runs on this machine")
+                : t("Local only — connect to the cloud for multiplayer")
             }
             onClick={toggle}
           >
@@ -518,17 +518,17 @@ export function ModeChip() {
             <span className={cn("max-[640px]:hidden", !isCloud && "max-[1900px]:hidden")}>
               {isCloud
                 ? cloud.deleted
-                  ? "cloud · deleted"
+                  ? t("cloud · deleted")
                   : hosted
-                    ? "runs in the cloud"
+                    ? t("runs in the cloud")
                     : offline
-                      ? "cloud not answering"
-                      : "cloud connected"
-                : "local only"}
+                      ? t("cloud not answering")
+                      : t("cloud connected")
+                : t("local only")}
             </span>
             {!isCloud && (
               <span className="rounded-full bg-accent/12 px-1.5 text-2xs text-accent max-[1900px]:hidden">
-                try cloud
+                {t("try cloud")}
               </span>
             )}
           </button>
@@ -536,13 +536,13 @@ export function ModeChip() {
       >
         {(close) => (
           <div className="flex flex-col gap-3 p-4">
-            <span className="text-sm font-semibold">Where this workspace is</span>
+            <span className="text-sm font-semibold">{t("Where this workspace is")}</span>
             <Places place={place} />
             {/* A workspace that runs in the cloud has no local mode to switch to. */}
             {!hosted && (
               <>
                 <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-                  <span className="text-sm font-semibold">Cloud connection</span>
+                  <span className="text-sm font-semibold">{t("Cloud connection")}</span>
                   <ModeToggle
                     mode={sw.waiting ? "cloud" : cloud.mode}
                     busy={sw.busy}
@@ -551,8 +551,8 @@ export function ModeChip() {
                 </div>
                 <Hint>
                   {isCloud
-                    ? "Connected: people sign in with their kraftwerk cloud account, cloud boards are shared, members join without a clone. Your files and agents stay on this machine."
-                    : "Just you, everything in files on this machine. Connect to the cloud to work with others and reach this workspace from anywhere — your files and agents stay here."}
+                    ? t("Connected: people sign in with their kraftwerk cloud account, cloud boards are shared, members join without a clone. Your files and agents stay on this machine.")
+                    : t("Just you, everything in files on this machine. Connect to the cloud to work with others and reach this workspace from anywhere — your files and agents stay here.")}
                 </Hint>
               </>
             )}
@@ -564,7 +564,7 @@ export function ModeChip() {
                 href={CLOUD_PAGE}
                 onClick={close}
               >
-                <Icon name="info" className="ms-sm" /> local or cloud?
+                <Icon name="info" className="ms-sm" /> {t("local or cloud?")}
               </a>
               {cloud.url && (
                 <Button
@@ -574,7 +574,7 @@ export function ModeChip() {
                   href={cloudLink ?? cloud.webUrl ?? cloud.url}
                 >
                   <Icon name="open_in_new" className="ms-sm" />{" "}
-                  {cloudLink ? "open in the cloud" : "open kraftwerk cloud"}
+                  {cloudLink ? t("open in the cloud") : t("open kraftwerk cloud")}
                 </Button>
               )}
             </div>
@@ -588,8 +588,8 @@ export function ModeChip() {
           href={cloudLink}
           target="_blank"
           rel="noreferrer"
-          title="Open this workspace in kraftwerk cloud"
-          aria-label="open this workspace in kraftwerk cloud"
+          title={t("Open this workspace in kraftwerk cloud")}
+          aria-label={t("open this workspace in kraftwerk cloud")}
         >
           <Icon name="open_in_new" className="ms-sm" />
         </a>
@@ -605,10 +605,10 @@ export function CloudModePanel() {
   if (!cloud) return null;
   return (
     <Panel
-      title="local or cloud"
+      title={t("local or cloud")}
       actions={
         <a className={buttonClass("secondary", "sm")} href={CLOUD_PAGE}>
-          <Icon name="info" className="ms-sm" /> what's the difference?
+          <Icon name="info" className="ms-sm" /> {t("what's the difference?")}
         </a>
       }
     >
@@ -627,7 +627,7 @@ export function CloudModePanel() {
         {cloud.mode === "cloud" && !sw.waiting && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-fg-2">
             <Icon name="cloud_sync" className="ms-sm" />
-            The workspace's files: kraftwerk sync keeps them in step through kraftwerk cloud, for everyone on it — set up and set under <a href="#/settings">git sync</a>.
+            {tr("The workspace's files: kraftwerk sync keeps them in step through kraftwerk cloud, for everyone on it — set up and set under <1>git sync</1>.", null, <a href="#/settings" />)}
           </div>
         )}
         <Problem cloud={cloud} error={sw.error} />
@@ -645,8 +645,8 @@ export function CloudScreen() {
     <Page>
       <PageHeader
         icon={mode === "cloud" ? "cloud" : "laptop_mac"}
-        title="Local or cloud"
-        sub="kraftwerk runs fully on your machine. Cloud mode adds people — and a way in from anywhere."
+        title={t("Local or cloud")}
+        sub={t("kraftwerk runs fully on your machine. Cloud mode adds people — and a way in from anywhere.")}
         actions={
           cloud && (
             <ModeToggle
@@ -660,15 +660,12 @@ export function CloudScreen() {
       <ModeCompare mode={mode} />
       {cloud && (
         <Panel
-          title={mode === "cloud" ? "cloud mode is on" : "switching to cloud"}
+          title={mode === "cloud" ? t("cloud mode is on") : t("switching to cloud")}
         >
           <div className="flex flex-col gap-3.5 px-[18px] py-4">
             {mode !== "cloud" && !sw.waiting && (
               <Hint>
-                One click does it: kraftwerk connects this machine, registers
-                the workspace and — the only step you do yourself — opens the
-                cloud so you can sign in and claim the machine. Then this page
-                asks you to sign in. Switching back to local is just as quick.
+                {t("One click does it: kraftwerk connects this machine, registers the workspace and — the only step you do yourself — opens the cloud so you can sign in and claim the machine. Then this page asks you to sign in. Switching back to local is just as quick.")}
               </Hint>
             )}
             <Steps cloud={cloud} waiting={sw.waiting} />
@@ -681,7 +678,7 @@ export function CloudScreen() {
                   busy={sw.busy || sw.waiting}
                   onClick={() => void sw.to("cloud")}
                 >
-                  {sw.waiting ? (cloud.next === "connect" ? "connecting …" : "waiting for the claim …") : "switch to cloud"}
+                  {sw.waiting ? (cloud.next === "connect" ? t("connecting …") : t("waiting for the claim …")) : t("switch to cloud")}
                 </Button>
               ) : (
                 <>
@@ -692,13 +689,11 @@ export function CloudScreen() {
                       size="sm"
                       href={cloud.workspaceUrl}
                     >
-                      <Icon name="open_in_new" className="ms-sm" /> open the
-                      workspace in the cloud
+                      <Icon name="open_in_new" className="ms-sm" /> {t("open the workspace in the cloud")}
                     </Button>
                   )}
                   <a className={buttonClass("secondary", "sm")} href="#/boards">
-                    <Icon name="view_kanban" className="ms-sm" /> create a cloud
-                    board
+                    <Icon name="view_kanban" className="ms-sm" /> {t("create a cloud board")}
                   </a>
                 </>
               )}
@@ -714,58 +709,45 @@ export function CloudScreen() {
 
 const QUESTIONS: [string, ReactNode][] = [
   [
-    "What goes to the cloud?",
-    <>
-      In both modes your files, chats, knowledge, runs and agent sessions stay
-      on this machine. Even in local mode, kraftwerk reports minimal usage info:
-      the daemon registers the machine (its name, your handle, hostname,
-      platform and kraftwerk version) and the workspaces it serves (their names
-      and ids, no folder paths, no content). It is on by default;{" "}
-      <code>cloud: {"{ enabled: false }"}</code> in a workspace's kraftwerk.yml
-      leaves that workspace out, <code>kraftwerk cloud off</code> stops it for
-      the whole machine. Once you claim the machine, the cloud also learns the
-      folder paths and which routines ran. In cloud mode, cloud boards and their
-      tasks live in the cloud.
-    </>,
+    t("What goes to the cloud?"),
+    tr(
+      "In both modes your files, chats, knowledge, runs and agent sessions stay on this machine. Even in local mode, kraftwerk reports minimal usage info: the daemon registers the machine (its name, your handle, hostname, platform and kraftwerk version) and the workspaces it serves (their names and ids, no folder paths, no content). It is on by default; <1/> in a workspace's kraftwerk.yml leaves that workspace out, <2/> stops it for the whole machine. Once you claim the machine, the cloud also learns the folder paths and which routines ran. In cloud mode, cloud boards and their tasks live in the cloud.",
+      null,
+      <code>cloud: {"{ enabled: false }"}</code>,
+      <code>kraftwerk cloud off</code>,
+    ),
   ],
   [
-    "Do my agents run in the cloud?",
-    <>
-      No. Agents always run here, on your own subscriptions and keys. In cloud
-      mode they can pick up tasks from cloud boards, signed as themselves.
-    </>,
+    t("Do my agents run in the cloud?"),
+    t("No. Agents always run here, on your own subscriptions and keys. In cloud mode they can pick up tasks from cloud boards, signed as themselves."),
   ],
   [
-    "Can I go back to local?",
-    <>
-      Any time, with the same switch: nobody needs to sign in any more and cloud
-      boards disappear from view — they stay in the cloud until you switch back.
-      Local boards are untouched either way.
-    </>,
+    t("Can I go back to local?"),
+    t("Any time, with the same switch: nobody needs to sign in any more and cloud boards disappear from view — they stay in the cloud until you switch back. Local boards are untouched either way."),
   ],
   [
-    "What about my teammates?",
-    <>
-      In cloud mode, <code>kraftwerk invite</code> (or the cloud's workspace
-      page) gives them a link: they join as members and open the workspace from
-      their browser — no clone, no install. Someone with a clone of the repo
-      signs in with their own account on their own machine.
-    </>,
+    t("What about my teammates?"),
+    tr(
+      "In cloud mode, <1/> (or the cloud's workspace page) gives them a link: they join as members and open the workspace from their browser — no clone, no install. Someone with a clone of the repo signs in with their own account on their own machine.",
+      null,
+      <code>kraftwerk invite</code>,
+    ),
   ],
   [
-    "And in the terminal?",
-    <>
-      <code>kraftwerk cloud connect</code> does the same as the switch,{" "}
-      <code>kraftwerk cloud disconnect</code> goes back;{" "}
-      <code>kraftwerk boards create &lt;title&gt; --cloud</code> makes a cloud
-      board.
-    </>,
+    t("And in the terminal?"),
+    tr(
+      "<1/> does the same as the switch, <2/> goes back; <3/> makes a cloud board.",
+      null,
+      <code>kraftwerk cloud connect</code>,
+      <code>kraftwerk cloud disconnect</code>,
+      <code>kraftwerk boards create &lt;title&gt; --cloud</code>,
+    ),
   ],
 ];
 
 function Faq() {
   return (
-    <Panel title="questions">
+    <Panel title={t("questions")}>
       <div className="flex flex-col divide-y divide-line">
         {QUESTIONS.map(([q, a]) => (
           <details key={q} className="group px-[18px] py-3">

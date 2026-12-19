@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./shared";
 import { cn } from "./ui";
+import { locale, t, tn } from "./i18n";
 
 /**
  * Events on a dense month calendar: weeks from Monday, each day with its
@@ -20,7 +21,7 @@ export interface CalEvent {
 const day = (s: string): string => s.slice(0, 10);
 const iso = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const monthOf = (s: string): Date => new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, 1);
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
 
 export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[]; selected?: string; onPick: (slug: string) => void }) {
   const sel = events.find((e) => e.slug === selected);
@@ -45,21 +46,21 @@ export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <div className="events-calendar flex min-h-0 flex-1 flex-col gap-2" role="region" aria-label="calendar of the events">
+    <div className="events-calendar flex min-h-0 flex-1 flex-col gap-2" role="region" aria-label={t("calendar of the events")}>
       <div className="flex flex-none items-center gap-1">
         <h3 className="m-0 flex-1 text-base font-semibold text-fg" aria-live="polite">
-          {month.toLocaleDateString([], { month: "long", year: "numeric" })}
+          {month.toLocaleDateString(locale, { month: "long", year: "numeric" })}
           <span className="ms-2 text-xs font-normal text-fg-2">
-            {inMonth} event{inMonth === 1 ? "" : "s"}
+            {tn(inMonth, "{n} event", "{n} events")}
           </span>
         </h3>
         <button type="button" className="cursor-pointer rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setMonth(monthOf(today))}>
-          today
+          {t("today")}
         </button>
-        <button type="button" aria-label="previous month" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(-1)}>
+        <button type="button" aria-label={t("previous month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(-1)}>
           <Icon name="chevron_left" className="ms-sm" />
         </button>
-        <button type="button" aria-label="next month" className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(1)}>
+        <button type="button" aria-label={t("next month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(1)}>
           <Icon name="chevron_right" className="ms-sm" />
         </button>
       </div>
@@ -96,7 +97,7 @@ export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[
                   </button>
                 );
               })}
-              {evs.length > 4 && <span className="px-1 text-2xs text-fg-2">+{evs.length - 4} more</span>}
+              {evs.length > 4 && <span className="px-1 text-2xs text-fg-2">{t("+{n} more", { n: evs.length - 4 })}</span>}
             </div>
           );
         })}

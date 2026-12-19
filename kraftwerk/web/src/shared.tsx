@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { cn } from "./ui/cn";
 import { api, failure, workspaceInPath } from "./api";
 import { kept } from "./storage";
+import { t } from "./i18n";
 
 /* ---------- icons ---------- */
 
@@ -51,14 +52,14 @@ let tabMark = "";
 let attention = 0;
 function applyTitle(): void {
   const head = ownTitle || pageTitle || placeTitle;
-  const t = `${tabMark ? `${tabMark} ` : ""}${head && head !== baseTitle ? `${head} — ${baseTitle}` : baseTitle}`;
+  const title = `${tabMark ? `${tabMark} ` : ""}${head && head !== baseTitle ? `${head} — ${baseTitle}` : baseTitle}`;
   // Unread bell items lead the title so a background tab shows "(2) …".
-  document.title = attention > 0 ? `(${attention}) ${t}` : t;
+  document.title = attention > 0 ? `(${attention}) ${title}` : title;
 }
 /** The place and the kind its list shows, where no chat names the tab. */
-export function setPlaceTitle(t: string): void {
-  if (t === placeTitle) return;
-  placeTitle = t;
+export function setPlaceTitle(title: string): void {
+  if (title === placeTitle) return;
+  placeTitle = title;
   applyTitle();
 }
 /** What the tab's own thing is doing, as one character before its name; "" for nothing. */
@@ -73,18 +74,18 @@ export function setAttentionCount(n: number): void {
   attention = n;
   applyTitle();
 }
-export function setBaseTitle(t: string): void {
-  baseTitle = t;
+export function setBaseTitle(title: string): void {
+  baseTitle = title;
   applyTitle();
 }
 /** A place that names the tab itself, whatever chat shows inside it (a board: the chat of its open task is in the drawer). */
-export function setOwnTitle(t: string): void {
-  if (t === ownTitle) return;
-  ownTitle = t;
+export function setOwnTitle(title: string): void {
+  if (title === ownTitle) return;
+  ownTitle = title;
   applyTitle();
 }
-export function setPageTitle(t: string): void {
-  pageTitle = t;
+export function setPageTitle(title: string): void {
+  pageTitle = title;
   applyTitle();
 }
 
@@ -168,7 +169,7 @@ export interface FocusThing {
   project?: string;
 }
 
-const FOCUS_KINDS: Record<string, string> = { workflows: "Workflow", runs: "Workflow run", knowledge: "Knowledge bundle", skills: "Skill", repos: "Repository", contacts: "Contact", places: "Place", events: "Event", vibeables: "App" };
+const FOCUS_KINDS: Record<string, string> = { workflows: t("Workflow"), runs: t("Workflow run"), knowledge: t("Knowledge bundle"), skills: t("Skill"), repos: t("Repository"), contacts: t("Contact"), places: t("Place"), events: t("Event"), vibeables: t("App") };
 
 /**
  * The focus page at `path`, if it is one. Every thing's own address is its focus page: a workflow, a run, a
@@ -191,12 +192,12 @@ export function focusOf(path: string): FocusThing | undefined {
   const [a] = inProject ? seg.slice(3) : seg.slice(1);
   if (kind === "boards") return undefined;
   if (kind === "presentations") {
-    if (!a || a === "new") return project ? { kind, what: "Presentations", name: "", project } : undefined;
-    return { key: `presentations:${project ?? ""}:${a}`, kind, what: "Slides", name: a, project };
+    if (!a || a === "new") return project ? { kind, what: t("Presentations"), name: "", project } : undefined;
+    return { key: `presentations:${project ?? ""}:${a}`, kind, what: t("Slides"), name: a, project };
   }
   if (kind === "whiteboards") {
-    if (!a || a === "new") return project ? { kind, what: "Whiteboards", name: "", project } : undefined;
-    return { key: `whiteboards:${project ?? ""}:${a}`, kind, what: "Whiteboard", name: a, project };
+    if (!a || a === "new") return project ? { kind, what: t("Whiteboards"), name: "", project } : undefined;
+    return { key: `whiteboards:${project ?? ""}:${a}`, kind, what: t("Whiteboard"), name: a, project };
   }
   if (!a || a === "new" || !FOCUS_KINDS[kind]) return undefined;
   return { key: `${kind}:${a}`, kind, what: FOCUS_KINDS[kind], name: a };
@@ -307,7 +308,7 @@ export async function startWorkspace(root: string): Promise<string> {
       if (hit) return workspaceHref(hit);
     } catch {}
   }
-  throw new Error("started, but the UI did not answer yet — see ~/.kraftwerk/logs");
+  throw new Error(t("started, but the UI did not answer yet — see ~/.kraftwerk/logs"));
 }
 
 /**
@@ -444,16 +445,16 @@ function parseColor(c: string): Rgb | null {
   if (!hsl) return null;
   const h = +hsl[1] / 360, sat = +hsl[2] / 100, l = +hsl[3] / 100;
   const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, pp = 2 * l - q;
-  const f = (t: number) => {
-    t = (t + 1) % 1;
-    if (t < 1 / 6) return pp + (q - pp) * 6 * t;
-    if (t < 1 / 2) return q;
-    if (t < 2 / 3) return pp + (q - pp) * (2 / 3 - t) * 6;
+  const f = (x: number) => {
+    x = (x + 1) % 1;
+    if (x < 1 / 6) return pp + (q - pp) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return pp + (q - pp) * (2 / 3 - x) * 6;
     return pp;
   };
   return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255)) as Rgb;
 }
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => a.map((v, i) => Math.round(v + (b[i] - v) * t)) as Rgb;
+const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => Math.round(v + (b[i] - v) * k)) as Rgb;
 const hex = (c: Rgb) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 function luminance([r, g, b]: Rgb): number {
   const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -466,7 +467,7 @@ function contrast(a: Rgb, b: Rgb): number {
 /** Mix `c` toward `to` in small steps until it reads at `min` contrast against `on`. */
 function settle(c: Rgb, on: Rgb, min: number, to: Rgb): Rgb {
   let out = c;
-  for (let t = 0; t <= 1 && contrast(out, on) < min; t += 0.04) out = mix(c, to, t);
+  for (let k = 0; k <= 1 && contrast(out, on) < min; k += 0.04) out = mix(c, to, k);
   return out;
 }
 const WHITE: Rgb = [255, 255, 255], BLACK: Rgb = [0, 0, 0];
@@ -562,7 +563,7 @@ export function WorkspaceTile({
 }
 
 /** Every project's own chat, shown as its first agent: what Ralv is to the workspace, the assistant is to one project. */
-export const PROJECT_ASSISTANT = { emoji: "🧭", name: "Assistant" };
+export const PROJECT_ASSISTANT = { emoji: "🧭", name: t("Assistant") };
 
 
 /* ---------- formatting ---------- */
@@ -604,13 +605,13 @@ export function fmtWhen(iso?: string): string {
 export function fmtAgo(iso?: string): string {
   if (!iso) return "—";
   const ms = Date.now() - Date.parse(iso);
-  if (ms < 60e3) return "just now";
+  if (ms < 60e3) return t("just now");
   const m = Math.floor(ms / 60e3);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t("{m}m ago", { m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return t("{h}h ago", { h });
   const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d ago`;
+  if (d < 7) return t("{d}d ago", { d });
   return new Date(iso).toISOString().slice(5, 10);
 }
 
@@ -618,8 +619,8 @@ export function fmtAgo(iso?: string): string {
 export function Elapsed({ since }: { since?: string }) {
   const [, force] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => force((n) => n + 1), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => force((n) => n + 1), 1000);
+    return () => clearInterval(timer);
   }, []);
   if (!since) return null;
   return <span className="tabular-nums">{fmtDuration(Date.now() - Date.parse(since))}</span>;

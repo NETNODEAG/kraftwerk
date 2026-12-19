@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { t } from "../i18n";
 import workletUrl from "./pcm-worklet.ts?worker&url";
 
 const RATE = 16_000;
@@ -45,18 +46,18 @@ export function inDesktopApp(): boolean {
 
 /** Why this page cannot use the microphone at all, or "" when it can try. */
 export function microphoneBlocked(): string {
-  if (!window.isSecureContext) return `The microphone needs a secure address: open this page over https:// or on localhost (it is on ${location.protocol}//${location.host}).`;
-  if (!navigator.mediaDevices?.getUserMedia) return "This browser gives no access to a microphone.";
+  if (!window.isSecureContext) return t("The microphone needs a secure address: open this page over https:// or on localhost (it is on {address}).", { address: `${location.protocol}//${location.host}` });
+  if (!navigator.mediaDevices?.getUserMedia) return t("This browser gives no access to a microphone.");
   return "";
 }
 
 /** What went wrong opening the microphone, in words. */
 export function microphoneError(err: unknown): string {
   const name = (err as { name?: string })?.name ?? "";
-  if (name === "NotAllowedError" || name === "SecurityError") return "Microphone access was denied. Allow it for this site (the icon in the address bar or the browser's site settings), then try again.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone found. Connect one, then try again.";
-  if (name === "NotReadableError" || name === "AbortError") return "The microphone cannot be opened: another app may be using it.";
-  return `The microphone cannot be used: ${(err as Error)?.message || name || "unknown error"}`;
+  if (name === "NotAllowedError" || name === "SecurityError") return t("Microphone access was denied. Allow it for this site (the icon in the address bar or the browser's site settings), then try again.");
+  if (name === "NotFoundError" || name === "OverconstrainedError") return t("No microphone found. Connect one, then try again.");
+  if (name === "NotReadableError" || name === "AbortError") return t("The microphone cannot be opened: another app may be using it.");
+  return t("The microphone cannot be used: {error}", { error: (err as Error)?.message || name || t("unknown error") });
 }
 
 /** Microphone rate to 16 kHz: each output sample the mean of the input it covers (a box filter, enough for speech). */
@@ -129,9 +130,9 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
 
   const close = (r: Running) => {
     r.done = true;
-    r.timers.forEach((t) => clearInterval(t));
+    r.timers.forEach((timer) => clearInterval(timer));
     r.node.port.onmessage = null;
-    r.stream.getTracks().forEach((t) => t.stop());
+    r.stream.getTracks().forEach((track) => track.stop());
     void r.ctx.close().catch(() => {});
   };
 
@@ -146,7 +147,7 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
       if (!res?.ok || run.current !== r || r.done) return;
       const words = [res.data.text, res.data.pending].filter(Boolean).join(" ");
       setView((v) => (v.phase === "listening" ? { ...v, words } : v));
-      if (res.data.full) void stop(false, "Dictation stops after 10 minutes.");
+      if (res.data.full) void stop(false, t("Dictation stops after 10 minutes."));
     });
     return r.sending;
   };
@@ -180,17 +181,17 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
       await id; // the server's engine is ready (or says why not) before we listen
     } catch (err) {
       opening.current = null;
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((track) => track.stop());
       void ctx?.close().catch(() => {});
       if (me.cancelled) return dropOnServer();
       setView(IDLE);
       const msg = (err as Error)?.message ?? String(err);
-      return cb.current.onProblem(err instanceof DOMException ? `The browser cannot record audio here: ${msg}` : `Dictation is not available: ${msg}`);
+      return cb.current.onProblem(err instanceof DOMException ? t("The browser cannot record audio here: {error}", { error: msg }) : t("Dictation is not available: {error}", { error: msg }));
     }
     opening.current = null;
     // Thrown away while the microphone opened: close it again, nothing was heard.
     if (me.cancelled) {
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((track) => track.stop());
       void ctx.close().catch(() => {});
       return dropOnServer();
     }
@@ -205,15 +206,15 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
       if (e.data.peak > 0) r.heardSound = true;
     };
     // A lost microphone (unplugged, taken by the system) ends the dictation with what was heard.
-    stream.getAudioTracks()[0]?.addEventListener("ended", () => void stop(false, "The microphone went away."));
+    stream.getAudioTracks()[0]?.addEventListener("ended", () => void stop(false, t("The microphone went away.")));
     r.timers.push(
       window.setInterval(() => void send(r), PUSH_MS),
       window.setInterval(() => {
         const elapsed = Date.now() - r.started;
-        const warning = !r.heardSound && elapsed > SILENT_MS ? "No sound from the microphone: is it muted?" : "";
+        const warning = !r.heardSound && elapsed > SILENT_MS ? t("No sound from the microphone: is it muted?") : "";
         setView((v) => (v.phase === "listening" ? { ...v, level: Math.min(1, level * 2), elapsed, warning } : v));
         level = 0;
-        if (elapsed >= MAX_MS) void stop(false, "Dictation stops after 10 minutes.");
+        if (elapsed >= MAX_MS) void stop(false, t("Dictation stops after 10 minutes."));
       }, 100),
     );
     setView({ ...IDLE, phase: "listening" });
@@ -239,10 +240,10 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
       const res = await api.call("dictation.stop", { id, body: { cancel } });
       if (!cancel) {
         if (res.text) cb.current.onText(res.text);
-        else if (!note) cb.current.onProblem("Nothing heard.");
+        else if (!note) cb.current.onProblem(t("Nothing heard."));
       }
     } catch (err) {
-      if (!cancel) cb.current.onProblem(`Dictation failed: ${(err as Error).message}`);
+      if (!cancel) cb.current.onProblem(t("Dictation failed: {error}", { error: (err as Error).message }));
     } finally {
       if (run.current === r) run.current = null;
       setView(IDLE);

@@ -4,7 +4,8 @@ import { api, useApi } from "./api";
 import { Link, navigate, fmtDuration, fmtCost, fmtWhen, Elapsed } from "./shared";
 import { RunForm } from "./run-launcher";
 import { WorkflowBoard, StepIndex, agentColour } from "./workflow-board";
-import { DecisionTag, RunStatus, STATS, TIMELINE_ROW, runTone } from "./runs";
+import { DecisionTag, RunStatus, STATS, TIMELINE_ROW, runStateWord, runTone } from "./runs";
+import { t, tr } from "./i18n";
 import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Pre, Stat, Tabs, Tag, Title, Loading } from "./ui";
 
 export type WorkflowTab = "overview" | "details" | "runs";
@@ -27,7 +28,7 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
   if (wf.error) {
     return (
       <EmptyState>
-        <Tag tone="bad">broken workflow</Tag>
+        <Tag tone="bad">{t("broken workflow")}</Tag>
         <pre className="mt-3 text-left">{wf.error}</pre>
         <div className="mt-4 flex justify-center">
           <DeleteWorkflow slug={wf.slug} />
@@ -50,12 +51,12 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
         <span className="flex-1" />
         <Tabs
           bare
-          label="workflow sections"
+          label={t("workflow sections")}
           value={tab}
           items={[
-            { id: "overview", href: base, label: "overview" },
-            { id: "details", href: `${base}/details`, label: "details" },
-            { id: "runs", href: `${base}/runs`, label: <>runs <span className="tabular-nums">({runs.length})</span></> },
+            { id: "overview", href: base, label: t("overview") },
+            { id: "details", href: `${base}/details`, label: t("details") },
+            { id: "runs", href: `${base}/runs`, label: tr("runs <1>({n})</1>", { n: runs.length }, <span className="tabular-nums" />) },
           ]}
         />
       </header>
@@ -76,17 +77,14 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
 
           <Panel
             title={
-              <>
-                board{" "}
-                <span className="tabular-nums">
-                  ({runs.length} runs{live > 0 ? `, ${live} live` : ""})
-                </span>
-              </>
+              live > 0
+                ? tr("board <1>({n} runs, {live} live)</1>", { n: runs.length, live }, <span className="tabular-nums" />)
+                : tr("board <1>({n} runs)</1>", { n: runs.length }, <span className="tabular-nums" />)
             }
             actions={
               runs[0] && (
                 <Button size="sm" variant="quiet" href={`${base}/runs`} className="in-[.ctx-embed]:hidden">
-                  all runs ↗
+                  {t("all runs ↗")}
                 </Button>
               )
             }
@@ -107,31 +105,31 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
   return (
     <>
       <div className={STATS}>
-        <Stat label="agents">{wf.agents.length}</Stat>
-        <Stat label="steps">
+        <Stat label={t("agents")}>{wf.agents.length}</Stat>
+        <Stat label={t("steps")}>
           {wf.steps.length}{" "}
           <span className="font-normal text-fg-2">
-            ({wf.steps.filter((s) => s.kind === "agent").length} agent · {wf.steps.filter((s) => s.kind === "script").length} script)
+            {t("({agents} agent · {scripts} script)", { agents: wf.steps.filter((s) => s.kind === "agent").length, scripts: wf.steps.filter((s) => s.kind === "script").length })}
           </span>
         </Stat>
         {wf.workspace && (
-          <Stat label="workspace" className="max-w-[420px]">
+          <Stat label={t("workspace")} className="max-w-[420px]">
             <span className="text-xs font-normal whitespace-pre-wrap text-fg-2">{wf.workspace}</span>
           </Stat>
         )}
       </div>
 
-      <Panel title="agents" className="mb-[18px]">
+      <Panel title={t("agents")} className="mb-[18px]">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {wf.agents.map((a) => (
             <AgentCard key={a.id} a={a} idx={agentIdx.get(a.id) ?? 0} />
           ))}
-          {wf.agents.length === 0 && <Hint className="px-[18px] py-3">no agents — script-only workflow</Hint>}
+          {wf.agents.length === 0 && <Hint className="px-[18px] py-3">{t("no agents — script-only workflow")}</Hint>}
         </div>
       </Panel>
 
       <div className="grid items-start gap-[18px] grid-cols-[minmax(430px,5fr)_minmax(360px,4fr)] max-[1100px]:grid-cols-1 in-[.ctx-embed]:grid-cols-1">
-        <Panel title="pipeline">
+        <Panel title={t("pipeline")}>
           <div className="pipeline py-2">
             {wf.steps.map((s, i) => (
               <StepNode key={s.name} s={s} i={i} idx={s.agent ? agentIdx.get(s.agent) ?? 0 : null} />
@@ -141,9 +139,7 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
 
         <Panel
           title={
-            <>
-              folder <span className="tabular-nums">({wf.files.length} files)</span>
-            </>
+            tr("folder <1>({n} files)</1>", { n: wf.files.length }, <span className="tabular-nums" />)
           }
         >
           <div className="max-h-[300px] overflow-auto">
@@ -172,7 +168,7 @@ function DeleteWorkflow({ slug }: { slug: string }) {
     setError("");
     try {
       const r = await api.request("workflows.delete", { slug });
-      if (!r.ok) throw new Error(r.error || "failed");
+      if (!r.ok) throw new Error(r.error || t("failed"));
       navigate("/settings/workflows", { replace: true });
     } catch (err) {
       setError((err as Error).message);
@@ -185,16 +181,16 @@ function DeleteWorkflow({ slug }: { slug: string }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         {!confirm ? (
-          <Button variant="danger" icon="delete" onClick={() => setConfirm(true)} title="Move the workflow's folder to the trash">
-            delete workflow
+          <Button variant="danger" icon="delete" onClick={() => setConfirm(true)} title={t("Move the workflow's folder to the trash")}>
+            {t("delete workflow")}
           </Button>
         ) : (
           <>
             <Button variant="danger" icon="delete" busy={busy} onClick={() => void remove()}>
-              confirm delete
+              {t("confirm delete")}
             </Button>
-            <Button variant="quiet" onClick={() => setConfirm(false)}>cancel</Button>
-            <Hint>its runs stay; the trash can put it back</Hint>
+            <Button variant="quiet" onClick={() => setConfirm(false)}>{t("cancel")}</Button>
+            <Hint>{t("its runs stay; the trash can put it back")}</Hint>
           </>
         )}
       </div>
@@ -205,7 +201,7 @@ function DeleteWorkflow({ slug }: { slug: string }) {
 
 /** Every run of the workflow, newest first — the board's cards as a flat list. */
 function RunList({ runs }: { runs: RunListItem[] }) {
-  if (runs.length === 0) return <EmptyState>no runs of this workflow yet</EmptyState>;
+  if (runs.length === 0) return <EmptyState>{t("no runs of this workflow yet")}</EmptyState>;
   return (
     <div className="flex flex-col gap-2">
       {runs.map((r) => {
@@ -217,7 +213,7 @@ function RunList({ runs }: { runs: RunListItem[] }) {
             href={`/runs/${r.id}`}
             className="run-card grid grid-cols-[12px_200px_1fr_auto] items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-5 py-3.5 text-inherit no-underline transition-colors hover:bg-surface-2 max-[900px]:grid-cols-[12px_1fr]"
           >
-            <Dot tone={runTone(r.status)} title={r.status} />
+            <Dot tone={runTone(r.status)} title={runStateWord(r.status)} />
             <span className="font-mono text-sm text-fg-2">{r.id.replace(/^run-/, "")}</span>
             <span className="min-w-0 truncate text-fg" title={r.request}>
               {r.status === "running" && r.currentPhase ? r.currentPhase : (r.request ?? "")}
@@ -225,7 +221,7 @@ function RunList({ runs }: { runs: RunListItem[] }) {
             <span className="flex items-center gap-3.5 font-mono text-xs tabular-nums text-fg-2 max-[900px]:col-span-2">
               {r.awaitingDecision && <DecisionTag />}
               <RunStatus status={r.status} />
-              <span className="h-1 w-[90px] overflow-hidden rounded-full bg-surface-2" title={`${r.phasesDone}${total ? ` / ${total}` : ""} steps`}>
+              <span className="h-1 w-[90px] overflow-hidden rounded-full bg-surface-2" title={total ? t("{done} / {total} steps", { done: r.phasesDone, total }) : t("{done} steps", { done: r.phasesDone })}>
                 <i className={cn("block h-full rounded-full", r.status === "ok" ? "bg-ok" : r.status === "failed" ? "bg-bad" : "bg-accent")} style={{ width: `${pct}%` }} />
               </span>
               <span>{r.status === "running" ? <Elapsed since={r.startedAt} /> : fmtDuration(r.durationMs)}</span>
@@ -250,7 +246,7 @@ function AgentCard({ a, idx }: { a: AgentInfo; idx: number }) {
         <code className="text-2xs text-fg-2">[{a.id}]</code>
         <span className="flex-1" />
         <Tag>
-          {a.model ?? "default"}
+          {a.model ?? t("default")}
           {a.effort ? ` · ${a.effort}` : ""}
           {a.protocol === "acp" ? " · acp" : ""}
         </Tag>
@@ -282,15 +278,15 @@ function StepNode({ s, i, idx }: { s: StepInfo; i: number; idx: number | null })
               className="inline-flex h-5 items-center rounded-full border px-2 text-2xs font-semibold"
               style={{ color: agentColour(idx ?? 0), borderColor: `color-mix(in srgb, ${agentColour(idx ?? 0)} 50%, var(--line))` }}
             >
-              agent · {s.agent}
+              {t("agent · {name}", { name: s.agent ?? "" })}
             </span>
           ) : (
-            <Tag>script{s.sourceRef ? ` · ${s.sourceRef}` : ""}</Tag>
+            <Tag>{s.sourceRef ? t("script · {ref}", { ref: s.sourceRef }) : t("script")}</Tag>
           )}
         </div>
         {body && (
           <details className="mt-1.5">
-            <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none hover:text-accent">{s.kind === "agent" ? "prompt" : "script"}</summary>
+            <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none hover:text-accent">{s.kind === "agent" ? t("prompt") : t("script")}</summary>
             <Pre boxed className="mt-1.5 max-h-[360px]">{body}</Pre>
           </details>
         )}

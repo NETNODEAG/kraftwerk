@@ -7,6 +7,7 @@ import { api, failure, useApi } from "./api";
 import { navigate, Icon, Link, LocalNav } from "./shared";
 import { Button, cn, EmptyState, Fact, Facts, Hint, Notice, Panel, Pre, Tabs, Tag, TextField, Title, Loading } from "./ui";
 import { exportBundlePdf } from "./export";
+import { t, tn, tr } from "./i18n";
 // The rich-text editor (MDXEditor + CodeMirror) is heavy: loaded the first time a page is edited as a document.
 const DocEditor = lazy(() => import("./editor").then((m) => ({ default: m.DocEditor })));
 const editorHelpers = () => import("./editor");
@@ -35,11 +36,11 @@ export function KnowledgeScreen({ bundle, conceptId }: { bundle?: string; concep
     <FocusPage
       key={bundle}
       thing={`knowledge:${bundle}`}
-      label={`Knowledge bundle ${bundle}`}
+      label={t("Knowledge bundle {name}", { name: bundle })}
       // The bundle's own "ask this bundle" window is the composer: its chat knows the bundle's pages.
       own
-      hint="knows the bundle's pages"
-      empty="Ask the bundle something, or say what to add or correct: the agent curates its pages and you read them beside the chat."
+      hint={t("knows the bundle's pages")}
+      empty={t("Ask the bundle something, or say what to add or correct: the agent curates its pages and you read them beside the chat.")}
     >
       <BundleView key={bundle} name={bundle} conceptId={conceptId} onRemoved={() => navigate("/settings/knowledge", { replace: true })} />
     </FocusPage>
@@ -73,14 +74,14 @@ function KnowledgeHome() {
         <TextField
           className="flex-1 font-mono text-sm"
           value={name}
-          placeholder="bundle name, e.g. customer-support"
-          aria-label="bundle name"
+          placeholder={t("bundle name, e.g. customer-support")}
+          aria-label={t("bundle name")}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && void create()}
           autoFocus
         />
         <Button variant="primary" icon="add" busy={creating} disabled={!name.trim()} onClick={create}>
-          {creating ? "creating…" : "new bundle"}
+          {creating ? t("creating…") : t("new bundle")}
         </Button>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
@@ -128,26 +129,26 @@ function BundleAsk({ name }: { name: string }) {
   };
   return (
     <ChatCard
-      label="ask this bundle"
+      label={t("ask this bundle")}
       className="bundle-ask"
       chip={
         <>
           <Icon name="menu_book" className="ms-sm" /> {name}
         </>
       }
-      chipTitle="the chat knows this bundle's pages"
+      chipTitle={t("the chat knows this bundle's pages")}
       value={text}
       onChange={setText}
       minRows={1}
-      inputLabel="what to ask or change in the bundle"
-      placeholder="Ask it something, or say what to add or correct (optional)"
+      inputLabel={t("what to ask or change in the bundle")}
+      placeholder={t("Ask it something, or say what to add or correct (optional)")}
       onSend={send}
-      sendLabel="curate in chat"
+      sendLabel={t("curate in chat")}
       busy={busy}
       error={error}
       skills
       attach
-      hint="starts a chat on this bundle"
+      hint={t("starts a chat on this bundle")}
       expert={on.line}
     />
   );
@@ -167,7 +168,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
   async function remove() {
     const r = await api.request("knowledge.delete", { bundle: name }).catch(() => null);
     if (!r?.ok) {
-      setRemoveError(r?.error ?? "delete failed");
+      setRemoveError(r?.error ?? t("delete failed"));
       setConfirmRemove(false);
       return;
     }
@@ -175,7 +176,7 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
     else navigate("/settings/knowledge", { replace: true });
   }
   if (!data) return <Loading />;
-  if ("error" in data) return <EmptyState icon="menu_book">bundle not found</EmptyState>;
+  if ("error" in data) return <EmptyState icon="menu_book">{t("bundle not found")}</EmptyState>;
 
   const tab = conceptId === ACTIVITY_ID ? "activity" : "pages";
   const concepts = data.concepts;
@@ -189,33 +190,33 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
     <div className={cn("agent-view @container flex flex-col", embedded ? "gap-2.5" : "gap-4")}>
       <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", embedded ? "mb-0.5" : "mx-0.5 mt-1 mb-2")}>
         <Title size={embedded ? "md" : "lg"}>{name}</Title>
-        <span className={cn("text-fg-2", embedded ? "text-sm" : "text-base")}>{concepts.length} pages</span>
+        <span className={cn("text-fg-2", embedded ? "text-sm" : "text-base")}>{tn(concepts.length, "{n} page", "{n} pages")}</span>
         <Tabs
           bare
           className="self-end"
-          label="bundle views"
+          label={t("bundle views")}
           value={tab}
           items={[
-            { id: "pages", href: base, label: "pages" },
-            { id: "activity", href: `${base}/${ACTIVITY_ID}`, label: "activity" },
+            { id: "pages", href: base, label: t("pages") },
+            { id: "activity", href: `${base}/${ACTIVITY_ID}`, label: t("activity") },
           ]}
         />
         <span className="flex-1" />
         {!embedded && (
           <>
             <Button size="sm" variant="quiet" icon="picture_as_pdf" onClick={() => void exportBundlePdf(name)}>
-              export PDF
+              {t("export PDF")}
             </Button>
             {!confirmRemove ? (
-              <Button size="sm" variant="quiet" icon="delete" onClick={() => setConfirmRemove(true)} title="Move the bundle to the trash">
-                delete
+              <Button size="sm" variant="quiet" icon="delete" onClick={() => setConfirmRemove(true)} title={t("Move the bundle to the trash")}>
+                {t("delete")}
               </Button>
             ) : (
               <>
                 <Button size="sm" variant="danger" icon="delete" onClick={() => void remove()}>
-                  move to trash
+                  {t("move to trash")}
                 </Button>
-                <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>cancel</Button>
+                <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("cancel")}</Button>
               </>
             )}
           </>
@@ -231,14 +232,13 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
           <ActivityPanel name={name} log={data.log} />
         ) : (
           <Panel>
-            <p className="m-0 px-[18px] py-3 text-sm text-fg-2">no activity yet</p>
+            <p className="m-0 px-[18px] py-3 text-sm text-fg-2">{t("no activity yet")}</p>
           </Panel>
         )
       ) : concepts.length === 0 ? (
         <Panel>
           <p className="m-0 px-[18px] py-3 text-sm text-fg-2">
-            No pages yet — start a chat to author some, or write one with{" "}
-            <code>kraftwerk knowledge put {name}/&lt;path&gt;</code>.
+            {tr("No pages yet — start a chat to author some, or write one with <1/>.", null, <code>kraftwerk knowledge put {name}/&lt;path&gt;</code>)}
           </p>
         </Panel>
       ) : (
@@ -316,10 +316,10 @@ function ActivityPanel({ name, log }: { name: string; log: string }) {
 
   return (
     <Panel
-      title="activity"
+      title={t("activity")}
       actions={
         <Button size="sm" variant="quiet" onClick={() => setRaw(!raw)}>
-          {raw ? "timeline" : "raw log"}
+          {raw ? t("timeline") : t("raw log")}
         </Button>
       }
     >
@@ -432,7 +432,7 @@ function TreeLevel({
             title={`${c.id}.md`}
           >
             <span className="min-w-0 flex-1 truncate">{c.title}</span>
-            {(c.stale || c.error) && <span className="size-1.5 flex-none rounded-full bg-bad" title={c.error ?? "stale"} />}
+            {(c.stale || c.error) && <span className="size-1.5 flex-none rounded-full bg-bad" title={c.error ?? t("stale")} />}
           </Link>
         );
       })}
@@ -621,7 +621,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
     setSaveError("");
     const r = await api.request("knowledge.putConcept", { bundle, body: { id: conceptId, content: draft } }).catch(() => null);
     setSaving(false);
-    if (!r?.ok || !r.data || typeof r.data !== "object") setSaveError(r?.error ?? "save failed");
+    if (!r?.ok || !r.data || typeof r.data !== "object") setSaveError(r?.error ?? t("save failed"));
     else if (r.data.error) setSaveError(r.data.error);
     else {
       lastRawRef.current = null; // the editor restarts from the saved file
@@ -630,11 +630,11 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
     }
   }
 
-  if (gone) return <EmptyState icon="description">concept not found</EmptyState>;
+  if (gone) return <EmptyState icon="description">{t("concept not found")}</EmptyState>;
   if (!concept) return <Loading />;
 
   const status =
-    state === "saving" ? "saving…" : state === "unsaved" ? "unsaved changes" : state === "error" ? `not saved — ${error}` : "all changes saved";
+    state === "saving" ? t("saving…") : state === "unsaved" ? t("unsaved changes") : state === "error" ? t("not saved — {error}", { error }) : t("all changes saved");
 
   return (
     <div className={cn("agent-view flex flex-col", embedded ? "gap-2.5" : "gap-4")}>
@@ -643,15 +643,15 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
         {concept.type && <Tag>{concept.type}</Tag>}
         <TrustBadge tier={concept.trustTier} />
         {concept.status !== "stable" && <Tag tone={statusTone(concept.status)}>{concept.status}</Tag>}
-        {concept.stale && <Tag tone="bad">stale since {concept.staleAfter?.slice(0, 10)}</Tag>}
+        {concept.stale && <Tag tone="bad">{t("stale since {date}", { date: concept.staleAfter?.slice(0, 10) ?? "" })}</Tag>}
         <span className="flex-1" />
         {!embedded && (
           <Button size="sm" variant="quiet" icon="picture_as_pdf" onClick={() => void exportBundlePdf(bundle, concept.id)}>
-            export PDF
+            {t("export PDF")}
           </Button>
         )}
         <Button variant="primary" size={embedded ? "sm" : "md"} icon="check" busy={verifying} onClick={verify}>
-          {verifying ? "verifying…" : "verify (human)"}
+          {verifying ? t("verifying…") : t("verify (human)")}
         </Button>
       </div>
       {concept.error && <Notice tone="bad">{concept.error}</Notice>}
@@ -659,7 +659,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
       <div className={cn("grid items-start", embedded ? "grid-cols-1 gap-3" : "grid-cols-[minmax(0,1fr)_320px] gap-4 max-[1020px]:grid-cols-1")}>
         <Panel
           className="min-w-0"
-          title="content"
+          title={t("content")}
           actions={
             <>
               <span className="min-w-0 truncate font-mono text-2xs text-fg-2">
@@ -675,10 +675,10 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
                       setSaveError("");
                     }}
                   >
-                    cancel
+                    {t("cancel")}
                   </Button>
                   <Button size="sm" icon="check" busy={saving} onClick={() => void saveMarkdown()}>
-                    {saving ? "saving…" : "save"}
+                    {saving ? t("saving…") : t("save")}
                   </Button>
                 </>
               ) : (
@@ -686,8 +686,8 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
                   <span className={cn("text-xs whitespace-nowrap", state === "error" ? "text-bad" : state === "unsaved" || state === "saving" ? "text-ask" : "text-fg-2")}>
                     {status}
                   </span>
-                  <Button size="sm" variant="quiet" icon="code" title="The whole file as text, frontmatter included" onClick={editMarkdown}>
-                    edit markdown
+                  <Button size="sm" variant="quiet" icon="code" title={t("The whole file as text, frontmatter included")} onClick={editMarkdown}>
+                    {t("edit markdown")}
                   </Button>
                 </>
               )}
@@ -705,7 +705,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
                 spellCheck={false}
               />
               <Hint className="border-b border-line px-[18px] py-1.5">
-                full file (frontmatter + markdown body) — saving stamps provenance with you (<code>human:&lt;handle&gt;</code>) and logs an update.
+                {tr("full file (frontmatter + markdown body) — saving stamps provenance with you (<1/>) and logs an update.", null, <code>human:&lt;handle&gt;</code>)}
               </Hint>
             </>
           ) : (
@@ -718,14 +718,14 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
               onDropCapture={() => (touchedRef.current = true)}
             >
               {doc ? (
-                <Suspense fallback={<Hint className="border-b border-line px-[18px] py-1.5">loading the editor…</Hint>}>
+                <Suspense fallback={<Hint className="border-b border-line px-[18px] py-1.5">{t("loading the editor…")}</Hint>}>
                   <DocEditor key={doc.key} markdown={doc.body} autoFocus={false} onChange={schedule} onError={editMarkdown} />
                 </Suspense>
               ) : (
-                <Hint className="border-b border-line px-[18px] py-1.5">loading…</Hint>
+                <Hint className="border-b border-line px-[18px] py-1.5">{t("loading…")}</Hint>
               )}
               <Hint className="border-b border-line px-[18px] py-1.5">
-                the page as a document, saved as you type; every save stamps provenance with you (<code>human:&lt;handle&gt;</code>) and logs an update.
+                {tr("the page as a document, saved as you type; every save stamps provenance with you (<1/>) and logs an update.", null, <code>human:&lt;handle&gt;</code>)}
               </Hint>
             </div>
           )}
@@ -737,17 +737,17 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
         </Panel>
 
         <aside className={cn("flex min-w-0 flex-col", embedded ? "gap-2.5" : "gap-4")}>
-          <Panel title="about">
+          <Panel title={t("about")}>
             <Facts compact={embedded}>
-              <Fact label="trust">
+              <Fact label={t("trust")}>
                 <TrustBadge tier={concept.trustTier} />
               </Fact>
-              <Fact label="generated" dim={!concept.generated}>
-                {concept.generated ? `${concept.generated.by ?? "?"} · ${(concept.generated.at ?? "?").slice(0, 10)}` : "not stamped"}
+              <Fact label={t("generated")} dim={!concept.generated}>
+                {concept.generated ? `${concept.generated.by ?? "?"} · ${(concept.generated.at ?? "?").slice(0, 10)}` : t("not stamped")}
               </Fact>
-              <Fact label="verified" dim={concept.verified.length === 0}>
+              <Fact label={t("verified")} dim={concept.verified.length === 0}>
                 {concept.verified.length === 0
-                  ? "never"
+                  ? t("never")
                   : concept.verified.map((v, i) => (
                       <span key={i} className="block">
                         {v.by ?? "?"} · {(v.at ?? "?").slice(0, 10)}
@@ -755,15 +755,15 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
                     ))}
               </Fact>
               {concept.staleAfter && (
-                <Fact label="stale after" dim={!concept.stale}>
+                <Fact label={t("stale after")} dim={!concept.stale}>
                   {concept.staleAfter.slice(0, 10)}
-                  {concept.stale && <Tag tone="bad">stale</Tag>}
+                  {concept.stale && <Tag tone="bad">{t("stale")}</Tag>}
                 </Fact>
               )}
               {concept.tags.length > 0 && (
-                <Fact label="tags">
-                  {concept.tags.map((t) => (
-                    <Tag key={t}>{t}</Tag>
+                <Fact label={t("tags")}>
+                  {concept.tags.map((tag) => (
+                    <Tag key={tag}>{tag}</Tag>
                   ))}
                 </Fact>
               )}
@@ -771,7 +771,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
           </Panel>
 
           {concept.sources.length > 0 && (
-            <Panel title="sources">
+            <Panel title={t("sources")}>
               <Facts compact={embedded}>
                 {concept.sources.map((s, i) => (
                   <div key={i} className={cn("flex flex-col gap-[3px] break-words", embedded ? "px-3.5 py-1.5 text-xs" : "px-[18px] py-2.5 text-sm")}>
@@ -786,7 +786,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
                       {s.id && <span className="ml-2 font-mono text-2xs text-fg-2">[^{s.id}]</span>}
                     </span>
                     <span className="text-fg-2">
-                      {[s.author, s.usage_count != null ? `${s.usage_count} uses` : null, s.last_modified ? `mod ${s.last_modified.slice(0, 10)}` : null]
+                      {[s.author, s.usage_count != null ? t("{n} uses", { n: s.usage_count }) : null, s.last_modified ? t("mod {date}", { date: s.last_modified.slice(0, 10) }) : null]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApi } from "./api";
 import { navigate } from "./shared";
 import { cn } from "./ui";
+import { t } from "./i18n";
 import { stageHeight } from "../../src/core/presentations/html";
 import { STAGE_W } from "../../src/core/presentations/layout";
 import { SlideCanvas, useDeckCss, useView } from "./deck-stage";
@@ -69,35 +70,35 @@ export function PresentMode({ project, name, presenter, start }: DeckAt & { pres
   if (presenter) {
     const mainW = Math.min(size.w * 0.62, ((size.h - 120) * STAGE_W) / h);
     return (
-      <div className="fixed inset-0 z-stage flex select-none flex-col gap-4 bg-[#111] p-6 text-white" role="region" aria-label="presenter view">
+      <div className="fixed inset-0 z-stage flex select-none flex-col gap-4 bg-[#111] p-6 text-white" role="region" aria-label={t("presenter view")}>
         <div className="flex items-center gap-4 text-sm text-white/70">
           <button type="button" className="hover:text-white" onClick={() => navigate(back)}>
-            ← back to the editor (Esc)
+            {t("← back to the editor (Esc)")}
           </button>
           <span className="flex-1" />
           <span>{detail?.title}</span>
-          <span className="tabular-nums" aria-label="slide counter">
+          <span className="tabular-nums" aria-label={t("slide counter")}>
             {n} / {count}
           </span>
-          <span className="text-2xl font-semibold tabular-nums text-white" aria-label="elapsed time">
+          <span className="text-2xl font-semibold tabular-nums text-white" aria-label={t("elapsed time")}>
             {clock}
           </span>
         </div>
         <div className="flex min-h-0 flex-1 gap-6">
           <div className="flex flex-col gap-2">
-            <span className="text-xs uppercase tracking-wider text-white/50">now</span>
+            <span className="text-xs uppercase tracking-wider text-white/50">{t("now")}</span>
             {view && theme && (
-              <div role="img" aria-label={`slide ${n} of ${count}`}>
+              <div role="img" aria-label={t("slide {n} of {count}", { n, count })}>
                 <SlideCanvas view={view} theme={theme} width={mainW} number={numberAt(n)} />
               </div>
             )}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <span className="text-xs uppercase tracking-wider text-white/50">next</span>
-            {nextView && theme ? <SlideCanvas view={nextView} theme={theme} width={Math.min(360, size.w * 0.3)} thumb number={numberAt(n + 1)} /> : <span className="text-sm text-white/40">the end</span>}
-            <span className="mt-2 text-xs uppercase tracking-wider text-white/50">notes</span>
-            <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap text-xl leading-8 text-white/90" aria-label="speaker notes">
-              {slide?.notes || <span className="text-white/40">no notes on this slide</span>}
+            <span className="text-xs uppercase tracking-wider text-white/50">{t("next")}</span>
+            {nextView && theme ? <SlideCanvas view={nextView} theme={theme} width={Math.min(360, size.w * 0.3)} thumb number={numberAt(n + 1)} /> : <span className="text-sm text-white/40">{t("the end")}</span>}
+            <span className="mt-2 text-xs uppercase tracking-wider text-white/50">{t("notes")}</span>
+            <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap text-xl leading-8 text-white/90" aria-label={t("speaker notes")}>
+              {slide?.notes || <span className="text-white/40">{t("no notes on this slide")}</span>}
             </div>
           </div>
         </div>
@@ -108,26 +109,26 @@ export function PresentMode({ project, name, presenter, start }: DeckAt & { pres
   const availH = size.h - 36 - (notes ? Math.min(size.h * 0.3, 180) : 0);
   const width = Math.min(size.w, (availH * STAGE_W) / h);
   return (
-    <div className="fixed inset-0 z-stage flex select-none flex-col bg-black text-white" role="region" aria-label="presentation">
+    <div className="fixed inset-0 z-stage flex select-none flex-col bg-black text-white" role="region" aria-label={t("presentation")}>
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
         {view && theme ? (
-          <div key={n} className={view.transition === "slide" ? "animate-[deckslide_420ms_cubic-bezier(.2,.7,.2,1)] motion-reduce:animate-none" : view.transition === "zoom" ? "animate-[deckzoom_380ms_cubic-bezier(.2,.7,.2,1)] motion-reduce:animate-none" : view.transition === "none" ? "" : "animate-[deckfade_300ms_ease-out] motion-reduce:animate-none"} data-transition={view.transition} role="img" aria-label={`slide ${n} of ${count}`}>
+          <div key={n} className={view.transition === "slide" ? "animate-[deckslide_420ms_cubic-bezier(.2,.7,.2,1)] motion-reduce:animate-none" : view.transition === "zoom" ? "animate-[deckzoom_380ms_cubic-bezier(.2,.7,.2,1)] motion-reduce:animate-none" : view.transition === "none" ? "" : "animate-[deckfade_300ms_ease-out] motion-reduce:animate-none"} data-transition={view.transition} role="img" aria-label={t("slide {n} of {count}", { n, count })}>
             <SlideCanvas view={view} theme={theme} width={width} number={numberAt(n)} />
           </div>
         ) : (
-          <span className="text-white/60">{detail ? "this deck has no slides" : "loading…"}</span>
+          <span className="text-white/60">{detail ? t("this deck has no slides") : t("loading…")}</span>
         )}
-        <button type="button" className="absolute inset-y-0 left-0 w-1/4 cursor-w-resize opacity-0" aria-label="previous slide" onClick={() => go(n - 1)} />
-        <button type="button" className="absolute inset-y-0 right-0 w-1/4 cursor-e-resize opacity-0" aria-label="next slide" onClick={() => go(n + 1)} />
+        <button type="button" className="absolute inset-y-0 left-0 w-1/4 cursor-w-resize opacity-0" aria-label={t("previous slide")} onClick={() => go(n - 1)} />
+        <button type="button" className="absolute inset-y-0 right-0 w-1/4 cursor-e-resize opacity-0" aria-label={t("next slide")} onClick={() => go(n + 1)} />
       </div>
       {notes && (
-        <div className="max-h-[30vh] overflow-auto border-t border-white/20 bg-black/90 px-6 py-3 text-base leading-6 text-white/90" aria-label="speaker notes">
-          {slide?.notes || <span className="text-white/50">no notes on this slide</span>}
+        <div className="max-h-[30vh] overflow-auto border-t border-white/20 bg-black/90 px-6 py-3 text-base leading-6 text-white/90" aria-label={t("speaker notes")}>
+          {slide?.notes || <span className="text-white/50">{t("no notes on this slide")}</span>}
         </div>
       )}
       <div className="flex h-9 items-center gap-3 px-4 text-xs text-white/60">
         <button type="button" className="hover:text-white" onClick={() => navigate(back)}>
-          ← back to the editor (Esc)
+          {t("← back to the editor (Esc)")}
         </button>
         <span className="flex-1" />
         <span>{detail?.title}</span>
@@ -136,9 +137,9 @@ export function PresentMode({ project, name, presenter, start }: DeckAt & { pres
         </span>
         <span className="tabular-nums">{clock}</span>
         <button type="button" className={cn("hover:text-white", notes && "text-white")} onClick={() => setNotes((v) => !v)} aria-pressed={notes}>
-          notes (N)
+          {t("notes (N)")}
         </button>
-        <span>fullscreen (F)</span>
+        <span>{t("fullscreen (F)")}</span>
       </div>
     </div>
   );

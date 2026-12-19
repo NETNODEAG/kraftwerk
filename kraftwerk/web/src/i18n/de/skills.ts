@@ -1,0 +1,30 @@
+/** Deutsch: src/skills.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "workspace": "Workspace",
+  "global": "global",
+  "agent": "Agent",
+  "Skill {name}": "Skill {name}",
+  "starts with the skill's command": "beginnt mit dem Befehl des Skills",
+  "Use this skill: add what it should work on and who does it. The chat opens here, beside the skill.": "Nutze diesen Skill: Ergänze, woran er arbeiten soll und wer es macht. Der Chat öffnet sich hier, neben dem Skill.",
+  "skill not found": "Skill nicht gefunden",
+  "SKILL.md view": "Ansicht von SKILL.md",
+  "rendered": "dargestellt",
+  "source@@where it comes from": "Quelle",
+  "(empty)": "(leer)",
+  "about": "Info",
+  "workspace — git-tracked, shared with the team": "Workspace – von git verfolgt, mit dem Team geteilt",
+  "repo .claude/skills — tracked, but outside the workspace root": "Repo .claude/skills – verfolgt, aber ausserhalb des Workspace-Stammordners",
+  "global ~/.claude/skills — only on this machine": "global ~/.claude/skills – nur auf dieser Maschine",
+  "path": "Pfad",
+  "invoke": "aufrufen",
+  "<1>/{name}</1> in any session": "<1>/{name}</1> in jeder Session",
+  "bundled files": "mitgelieferte Dateien",
+  "use this skill": "diesen Skill nutzen",
+  "the skill's command: the message starts with it": "der Befehl des Skills: Die Nachricht beginnt damit",
+  "what to do with the skill": "was mit dem Skill getan werden soll",
+  "Add what it should work on (optional)": "Ergänze, woran er arbeiten soll (optional)",
+  "send to a new chat": "an einen neuen Chat senden",
+  "starts a new chat": "startet einen neuen Chat",
+};
+
+export default d;

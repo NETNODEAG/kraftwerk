@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
 import { fmtAgo, Icon } from "./shared";
 import { Button, EmptyState, ListRow, Notice, Page, PageHeader, Panel, Loading } from "./ui";
+import { t, tn, tr } from "./i18n";
 
 /**
  * Trash (#/trash): what was deleted anywhere in the inspector or the CLI
@@ -19,19 +20,19 @@ interface TrashEntry {
 }
 
 const KINDS: Record<string, { label: string; icon: string }> = {
-  agents: { label: "agents", icon: "smart_toy" },
-  "agent-skills": { label: "agent skills", icon: "extension" },
-  projects: { label: "projects", icon: "folder" },
-  boards: { label: "boards", icon: "view_kanban" },
-  tasks: { label: "tasks", icon: "task" },
-  presentations: { label: "presentations", icon: "slideshow" },
-  whiteboards: { label: "whiteboards", icon: "draw" },
-  workflows: { label: "workflows", icon: "account_tree" },
-  knowledge: { label: "knowledge bundles", icon: "menu_book" },
-  vibeables: { label: "apps", icon: "web" },
-  repos: { label: "repositories", icon: "source" },
-  chats: { label: "chats", icon: "chat" },
-  runs: { label: "runs", icon: "play_circle" },
+  agents: { label: t("agents"), icon: "smart_toy" },
+  "agent-skills": { label: t("agent skills"), icon: "extension" },
+  projects: { label: t("projects"), icon: "folder" },
+  boards: { label: t("boards"), icon: "view_kanban" },
+  tasks: { label: t("tasks"), icon: "task" },
+  presentations: { label: t("presentations"), icon: "slideshow" },
+  whiteboards: { label: t("whiteboards"), icon: "draw" },
+  workflows: { label: t("workflows"), icon: "account_tree" },
+  knowledge: { label: t("knowledge bundles"), icon: "menu_book" },
+  vibeables: { label: t("apps"), icon: "web" },
+  repos: { label: t("repositories"), icon: "source" },
+  chats: { label: t("chats"), icon: "chat" },
+  runs: { label: t("runs"), icon: "play_circle" },
 };
 
 export function TrashScreen() {
@@ -43,7 +44,7 @@ export function TrashScreen() {
   const reload = useCallback(async () => {
     const r = await api.request("trash.list").catch(() => null);
     if (r?.ok) setData(r.data);
-    else setError(r?.status === 404 ? "this server has no trash yet — restart it after updating" : "could not load the trash");
+    else setError(r?.status === 404 ? t("this server has no trash yet — restart it after updating") : t("could not load the trash"));
   }, []);
   useEffect(() => {
     void reload();
@@ -77,20 +78,20 @@ export function TrashScreen() {
     <Page className="px-6 py-6">
       <PageHeader
         icon={<Icon name="delete" className="text-[28px] text-fg-2" />}
-        title="Trash"
-        sub={data ? `${entries.length} item${entries.length === 1 ? "" : "s"}` : undefined}
+        title={t("Trash")}
+        sub={data ? tn(entries.length, "{n} item", "{n} items") : undefined}
         actions={
           entries.length > 0 &&
           (confirm !== "*" ? (
             <Button variant="danger" icon="delete_forever" disabled={!!busy} onClick={() => setConfirm("*")}>
-              empty trash
+              {t("empty trash")}
             </Button>
           ) : (
             <>
               <Button variant="danger" icon="delete_forever" onClick={() => void act("empty", "*")}>
-                delete all {entries.length} for good
+                {t("delete all {n} for good", { n: entries.length })}
               </Button>
-              <Button variant="quiet" onClick={() => setConfirm(null)}>cancel</Button>
+              <Button variant="quiet" onClick={() => setConfirm(null)}>{t("cancel")}</Button>
             </>
           ))
         }
@@ -99,7 +100,7 @@ export function TrashScreen() {
 
       {!data && !error && <Panel><Loading /></Panel>}
       {data && entries.length === 0 && (
-        <Panel><EmptyState icon="delete">The trash is empty. What you delete lands here first.</EmptyState></Panel>
+        <Panel><EmptyState icon="delete">{t("The trash is empty. What you delete lands here first.")}</EmptyState></Panel>
       )}
 
       {kinds.map((kind) => (
@@ -111,22 +112,22 @@ export function TrashScreen() {
                 className="trash-row"
                 leading={<Icon name={KINDS[kind]?.icon ?? "draft"} className="ms-sm" />}
                 title={e.name}
-                sub={<><span className="font-mono">{e.from}</span> · <span title={e.trashedAt}>deleted {fmtAgo(e.trashedAt)}</span></>}
+                sub={<><span className="font-mono">{e.from}</span> · <span title={e.trashedAt}>{t("deleted {ago}", { ago: fmtAgo(e.trashedAt) })}</span></>}
                 meta={
                   <span className="flex items-center gap-1">
-                    <Button size="sm" variant="secondary" icon="restore_from_trash" busy={busy === e.id} disabled={!!busy} onClick={() => void act("restore", e.id)} title={`Put it back at ${e.from}`}>
-                      restore
+                    <Button size="sm" variant="secondary" icon="restore_from_trash" busy={busy === e.id} disabled={!!busy} onClick={() => void act("restore", e.id)} title={t("Put it back at {path}", { path: e.from })}>
+                      {t("restore")}
                     </Button>
                     {confirm !== e.id ? (
                       <Button size="sm" variant="danger" icon="delete_forever" disabled={!!busy} onClick={() => setConfirm(e.id)}>
-                        delete
+                        {t("delete")}
                       </Button>
                     ) : (
                       <>
                         <Button size="sm" variant="danger" icon="delete_forever" onClick={() => void act("purge", e.id)}>
-                          delete for good
+                          {t("delete for good")}
                         </Button>
-                        <Button size="sm" variant="quiet" onClick={() => setConfirm(null)}>cancel</Button>
+                        <Button size="sm" variant="quiet" onClick={() => setConfirm(null)}>{t("cancel")}</Button>
                       </>
                     )}
                   </span>
@@ -139,8 +140,7 @@ export function TrashScreen() {
 
       {data && (
         <p className="m-0 text-sm text-fg-2">
-          The trash lives in <code>{data.root}</code>, kept out of the workspace git. From the terminal:{" "}
-          <code>kraftwerk trash</code>, <code>kraftwerk trash restore &lt;id&gt;</code>, <code>kraftwerk trash empty</code>.
+          {tr("The trash lives in <1/>, kept out of the workspace git. From the terminal: <2/>, <3/>, <4/>.", null, <code>{data.root}</code>, <code>kraftwerk trash</code>, <code>kraftwerk trash restore &lt;id&gt;</code>, <code>kraftwerk trash empty</code>)}
         </p>
       )}
     </Page>

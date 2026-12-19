@@ -4,6 +4,7 @@ import { api } from "../api";
 import { Button, cn, TextField } from "../ui";
 import { useSpeaker } from "./helpers";
 import type { Block } from "./blocks";
+import { t } from "../i18n";
 
 /** The agent asked something: a small form built from the elicitation's fields. */
 export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "question" }>; chatId: string }) {
@@ -20,7 +21,7 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
         id: chatId,
         body: { requestId: b.requestId, action, ...(action === "accept" ? { content: values } : {}) },
       });
-      if (!r.ok) setGone(r.error ?? `request failed (${r.status})`);
+      if (!r.ok) setGone(r.error ?? t("request failed ({status})", { status: r.status }));
     } catch {
       /* offline: the form stays */
     }
@@ -30,7 +31,7 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
   const missing = b.fields.some((f) => f.required && (values[f.key] === undefined || values[f.key] === ""));
 
   return (
-    <Ask className={cn("question-card", pending && "pending")} requestId={b.requestId} who={`${speaker()} asks`} what={b.message}>
+    <Ask className={cn("question-card", pending && "pending")} requestId={b.requestId} who={t("{name} asks", { name: speaker() })} what={b.message}>
       {pending ? (
         <div className="mt-2.5 flex flex-col gap-2.5">
           {b.fields.map((f) => (
@@ -66,7 +67,7 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
               {f.kind === "text" && (
                 <TextField
                   className="max-w-[60ch]"
-                  placeholder={f.custom ? "or type your own answer" : (f.title ?? f.key)}
+                  placeholder={f.custom ? t("or type your own answer") : (f.title ?? f.key)}
                   value={(values[f.key] as string | undefined) ?? ""}
                   onChange={(e) => set(f.key, e.target.value)}
                 />
@@ -88,10 +89,10 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
           ))}
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={sending || missing} onClick={() => answer("accept")}>
-              answer
+              {t("answer")}
             </Button>
             <Button disabled={sending} onClick={() => answer("decline")}>
-              skip
+              {t("skip")}
             </Button>
           </div>
         </div>
@@ -103,10 +104,10 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
               ? `→ ${Object.values(b.resolved.content ?? {})
                   .filter((v) => v !== "" && v !== undefined && !(Array.isArray(v) && v.length === 0))
                   .map((v) => (Array.isArray(v) ? v.join(", ") : String(v)))
-                  .join(" · ") || "answered"}`
+                  .join(" · ") || t("answered")}`
               : b.resolved?.action === "decline"
-                ? "→ skipped"
-                : "→ dismissed"}
+                ? t("→ skipped")
+                : t("→ dismissed")}
         </Resolved>
       )}
     </Ask>
@@ -152,7 +153,7 @@ export function PermissionCard({
     setSending(true);
     try {
       const r = await api.request("chats.permission", { id: chatId, body: { requestId: b.requestId, optionId } });
-      if (!r.ok) setGone(r.error ?? `request failed (${r.status})`);
+      if (!r.ok) setGone(r.error ?? t("request failed ({status})", { status: r.status }));
     } catch {
       /* offline: the buttons stay, the next click retries */
     }
@@ -160,7 +161,7 @@ export function PermissionCard({
   }
 
   return (
-    <Ask className={cn(pending && "pending")} requestId={b.requestId} who={`${speaker()} asks for your OK`} what={b.title}>
+    <Ask className={cn(pending && "pending")} requestId={b.requestId} who={t("{name} asks for your OK", { name: speaker() })} what={b.title}>
       {pending ? (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {b.options.map((o) => (
@@ -178,7 +179,7 @@ export function PermissionCard({
               })()}`
             : gone
               ? `→ ${gone}`
-              : "→ dismissed"}
+              : t("→ dismissed")}
         </Resolved>
       )}
     </Ask>
@@ -187,9 +188,9 @@ export function PermissionCard({
 
 /** A permission option in plain words, by its kind; the adapter's own name stays as the tooltip. */
 function optionLabel(o: { name: string; kind?: string }): string {
-  if (o.kind === "allow_once") return "Allow";
-  if (o.kind === "allow_always") return "Always allow";
-  if (o.kind === "reject_once") return "Don't allow";
-  if (o.kind === "reject_always") return "Never allow";
+  if (o.kind === "allow_once") return t("Allow");
+  if (o.kind === "allow_always") return t("Always allow");
+  if (o.kind === "reject_once") return t("Don't allow");
+  if (o.kind === "reject_always") return t("Never allow");
   return o.name;
 }

@@ -5,6 +5,7 @@ import { api } from "../api";
 import { Icon, useExpertMode } from "../shared";
 import { Select, Tag } from "../ui";
 import type { liveState } from "./helpers";
+import { locale, t } from "../i18n";
 
 /** Header chips: signed-in identity, context window and cost, and the settings the agent lets us change. */
 export function AgentStatus({ id, live }: { id: string; live: ReturnType<typeof liveState> }) {
@@ -16,22 +17,22 @@ export function AgentStatus({ id, live }: { id: string; live: ReturnType<typeof 
     setBusyId(o.id);
     const r = await api.request("chats.config", { id, body: { configId: o.id, value } }).catch(() => null);
     setBusyId(null);
-    if (r && !r.ok) alert(r.error ?? `setting refused (${r.status})`);
+    if (r && !r.ok) alert(r.error ?? t("setting refused ({status})", { status: r.status }));
   }
   return (
     <>
       {/* Signed in, the account is named in the composer's tooltip; signed out, it is a problem worth the space. */}
       {live.auth?.kind === "none" && (
-        <span title={[live.auth.detail, live.auth.email, live.auth.organization, live.auth.plan, "set what it signs in with: settings → harnesses"].filter(Boolean).join(" · ")}>
+        <span title={[live.auth.detail, live.auth.email, live.auth.organization, live.auth.plan, t("set what it signs in with: settings → harnesses")].filter(Boolean).join(" · ")}>
           <Tag tone={live.auth.kind === "none" ? "bad" : "neutral"} href="/settings/harnesses">
             <Icon name={live.auth.kind === "none" ? "person_off" : "person"} className="ms-sm mr-1" /> {live.auth.email ?? live.auth.label}
           </Tag>
         </span>
       )}
       {expert && live.usage && live.usage.size > 0 && (
-        <span className="font-mono" title={`${live.usage.used.toLocaleString()} of ${live.usage.size.toLocaleString()} context tokens${live.usage.costUsd != null ? ` · $${live.usage.costUsd.toFixed(2)} so far` : ""}`}>
+        <span className="font-mono" title={live.usage.costUsd != null ? t("{used} of {size} context tokens · ${cost} so far", { used: live.usage.used.toLocaleString(locale), size: live.usage.size.toLocaleString(locale), cost: live.usage.costUsd.toFixed(2) }) : t("{used} of {size} context tokens", { used: live.usage.used.toLocaleString(locale), size: live.usage.size.toLocaleString(locale) })}>
           <Tag>
-            {Math.round((100 * live.usage.used) / live.usage.size)}% ctx
+            {t("{pct}% ctx", { pct: Math.round((100 * live.usage.used) / live.usage.size) })}
             {live.usage.costUsd != null && ` · $${live.usage.costUsd.toFixed(2)}`}
           </Tag>
         </span>

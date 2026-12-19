@@ -3,6 +3,7 @@ import { api, failure, useApi } from "../api";
 import { EFFORTS, navigate, useFeatures } from "../shared";
 import { Button, Checkbox, cn, EmptyState, Field, FieldRow, FormStack, Hint, Notice, Page, Panel, Select, TextArea, TextField, Title } from "../ui";
 import { Checks, CODE_AREA } from "./shared";
+import { t } from "../i18n";
 
 /**
  * The full agent editor: identity, role and connections, for new and
@@ -60,7 +61,7 @@ export function AgentEditor({ slug }: { slug?: string }) {
           skills: m.skills ?? [],
         })
       )
-      .catch(() => setError("agent not found"));
+      .catch(() => setError(t("agent not found")));
   }, [slug]);
 
   function defaults() {
@@ -94,12 +95,12 @@ export function AgentEditor({ slug }: { slug?: string }) {
   }
 
   async function remove() {
-    if (!slug || !window.confirm(`Move agent "${slug}" to the trash?`)) return;
+    if (!slug || !window.confirm(t("Move agent \"{slug}\" to the trash?", { slug }))) return;
     await api.request("agents.delete", { slug }).catch(() => {});
     navigate("/agents");
   }
 
-  if (!form) return <EmptyState>{error || "loading…"}</EmptyState>;
+  if (!form) return <EmptyState>{error || t("loading…")}</EmptyState>;
   const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
   // Connect or disconnect one item of a list field.
   const toggleIn = (key: "workflows" | "knowledge" | "vibeables" | "skills", name: string, on: boolean) =>
@@ -107,14 +108,14 @@ export function AgentEditor({ slug }: { slug?: string }) {
 
   return (
     <Page width="narrow">
-      <Title>{slug ? `edit ${slug}` : "new agent"}</Title>
+      <Title>{slug ? t("edit {name}", { name: slug }) : t("new agent")}</Title>
       <Panel>
         <FormStack className="max-w-[680px]">
           <FieldRow>
-            <Field label="name" className="flex-1">
-              <TextField value={form.name} placeholder="e.g. Max" onChange={(e) => set({ name: e.target.value })} />
+            <Field label={t("name")} className="flex-1">
+              <TextField value={form.name} placeholder={t("e.g. Max")} onChange={(e) => set({ name: e.target.value })} />
             </Field>
-            <Field label="emoji" className="w-[90px] max-[900px]:w-auto">
+            <Field label={t("emoji")} className="w-[90px] max-[900px]:w-auto">
               <TextField value={form.emoji} onChange={(e) => set({ emoji: e.target.value })} />
             </Field>
           </FieldRow>
@@ -135,15 +136,15 @@ export function AgentEditor({ slug }: { slug?: string }) {
             ))}
           </div>
           <FieldRow>
-            <Field label="description" className="flex-1">
-              <TextField value={form.description} placeholder="one line: what this agent is for" onChange={(e) => set({ description: e.target.value })} />
+            <Field label={t("description")} className="flex-1">
+              <TextField value={form.description} placeholder={t("one line: what this agent is for")} onChange={(e) => set({ description: e.target.value })} />
             </Field>
-            <Field label="group" className="w-[180px] max-[900px]:w-auto">
-              <TextField value={form.group} placeholder="none" onChange={(e) => set({ group: e.target.value })} />
+            <Field label={t("group")} className="w-[180px] max-[900px]:w-auto">
+              <TextField value={form.group} placeholder={t("none")} onChange={(e) => set({ group: e.target.value })} />
             </Field>
           </FieldRow>
           <FieldRow>
-            <Field label="harness" className="w-[140px] max-[900px]:w-auto">
+            <Field label={t("harness")} className="w-[140px] max-[900px]:w-auto">
               <Select value={form.harness} onChange={(e) => set({ harness: e.target.value })}>
                 <option value="claude">claude</option>
                 <option value="codex">codex</option>
@@ -151,71 +152,71 @@ export function AgentEditor({ slug }: { slug?: string }) {
                 <option value="antigravity">antigravity</option>
               </Select>
             </Field>
-            <Field label="model" className="flex-1">
-              <TextField className="font-mono" value={form.model} placeholder="harness default — e.g. sonnet, gpt-5.6-sol" onChange={(e) => set({ model: e.target.value })} />
+            <Field label={t("model")} className="flex-1">
+              <TextField className="font-mono" value={form.model} placeholder={t("harness default — e.g. sonnet, gpt-5.6-sol")} onChange={(e) => set({ model: e.target.value })} />
             </Field>
-            <Field label="effort" className="w-[140px] max-[900px]:w-auto">
+            <Field label={t("effort")} className="w-[140px] max-[900px]:w-auto">
               <Select value={form.effort} onChange={(e) => set({ effort: e.target.value })}>
                 {EFFORTS.map((ef) => (
                   <option key={ef} value={ef}>
-                    {ef || "default"}
+                    {ef || t("default")}
                   </option>
                 ))}
               </Select>
             </Field>
           </FieldRow>
-          <Field label="system prompt — the agent's role">
+          <Field label={t("system prompt — the agent's role")}>
             <TextArea
               className={CODE_AREA}
               rows={10}
               value={form.system}
-              placeholder={"You are the ... for this project. Your job is ..."}
+              placeholder={t("You are the ... for this project. Your job is ...")}
               onChange={(e) => set({ system: e.target.value })}
             />
           </Field>
-          <ConnectField label="connected workflows — autoloaded into the agent's context; it can run them">
+          <ConnectField label={t("connected workflows — autoloaded into the agent's context; it can run them")}>
             {available.map((w) => (
               <Checkbox key={w.slug} checked={form.workflows.includes(w.slug)} onChange={(on) => toggleIn("workflows", w.slug, on)} hint={w.description} mono>{w.slug}</Checkbox>
             ))}
-            {available.length === 0 && <Hint className="py-1.5 px-0">no workflows in this project</Hint>}
+            {available.length === 0 && <Hint className="py-1.5 px-0">{t("no workflows in this project")}</Hint>}
           </ConnectField>
-          <ConnectField label="connected knowledge — OKF bundles the agent consults and maintains">
+          <ConnectField label={t("connected knowledge — OKF bundles the agent consults and maintains")}>
             {bundles.map((b) => (
-              <Checkbox key={b.name} checked={form.knowledge.includes(b.name)} onChange={(on) => toggleIn("knowledge", b.name, on)} hint={`${b.concepts} concepts`} mono>{b.name}</Checkbox>
+              <Checkbox key={b.name} checked={form.knowledge.includes(b.name)} onChange={(on) => toggleIn("knowledge", b.name, on)} hint={t("{n} concepts", { n: b.concepts })} mono>{b.name}</Checkbox>
             ))}
-            {bundles.length === 0 && <Hint className="py-1.5 px-0">no knowledge bundles in this project</Hint>}
+            {bundles.length === 0 && <Hint className="py-1.5 px-0">{t("no knowledge bundles in this project")}</Hint>}
           </ConnectField>
           {(features.vibeables || form.vibeables.length > 0) && (
-            <ConnectField label="apps — small apps the agent builds and maintains" linkKind="vibeables">
+            <ConnectField label={t("apps — small apps the agent builds and maintains")} linkKind="vibeables">
               {vibeables.map((v) => (
-                <Checkbox key={v.slug} checked={form.vibeables.includes(v.slug)} onChange={(on) => toggleIn("vibeables", v.slug, on)} hint={v.dev ? "dev" : "static"} mono>{v.slug}</Checkbox>
+                <Checkbox key={v.slug} checked={form.vibeables.includes(v.slug)} onChange={(on) => toggleIn("vibeables", v.slug, on)} hint={v.dev ? t("dev") : t("static")} mono>{v.slug}</Checkbox>
               ))}
               {form.vibeables
                 .filter((slug) => !vibeables.some((v) => v.slug === slug))
                 .map((slug) => (
-                  <Checkbox key={slug} checked onChange={() => toggleIn("vibeables", slug, false)} hint="not found in this workspace" mono>{slug}</Checkbox>
+                  <Checkbox key={slug} checked onChange={() => toggleIn("vibeables", slug, false)} hint={t("not found in this workspace")} mono>{slug}</Checkbox>
                 ))}
-              {!features.vibeables && <Hint className="py-1.5 px-0">vibeables are off in this workspace's settings</Hint>}
-              {features.vibeables && vibeables.length === 0 && <Hint className="py-1.5 px-0">no vibeables in this workspace yet</Hint>}
+              {!features.vibeables && <Hint className="py-1.5 px-0">{t("vibeables are off in this workspace's settings")}</Hint>}
+              {features.vibeables && vibeables.length === 0 && <Hint className="py-1.5 px-0">{t("no vibeables in this workspace yet")}</Hint>}
             </ConnectField>
           )}
-          <ConnectField label="connected skills — workspace skill packages (see the skills tab); invoked with /name in sessions">
-            <Checkbox checked={form.skillsAll} onChange={(on) => set({ skillsAll: on })} hint="every discovered skill, including future ones" mono>all skills</Checkbox>
+          <ConnectField label={t("connected skills — workspace skill packages (see the skills tab); invoked with /name in sessions")}>
+            <Checkbox checked={form.skillsAll} onChange={(on) => set({ skillsAll: on })} hint={t("every discovered skill, including future ones")} mono>{t("all skills")}</Checkbox>
             {!form.skillsAll &&
               allSkills.map((s) => (
                 <Checkbox key={s.name} checked={form.skills.includes(s.name)} onChange={(on) => toggleIn("skills", s.name, on)} hint={s.description} mono>{`/${s.name}`}</Checkbox>
               ))}
-            {!form.skillsAll && allSkills.length === 0 && <Hint className="py-1.5 px-0">no skills found (.claude/skills, project or user)</Hint>}
+            {!form.skillsAll && allSkills.length === 0 && <Hint className="py-1.5 px-0">{t("no skills found (.claude/skills, project or user)")}</Hint>}
           </ConnectField>
           {error && <Notice tone="bad">{error}</Notice>}
           <div className="flex items-center gap-2.5">
             <Button variant="primary" busy={saving} disabled={!form.name.trim()} onClick={save}>
-              {saving ? "saving…" : slug ? "save" : "create"}
+              {saving ? t("saving…") : slug ? t("save") : t("create")}
             </Button>
             <span className="flex-1" />
             {slug && (
               <Button variant="danger" icon="delete" onClick={remove}>
-                delete agent
+                {t("delete agent")}
               </Button>
             )}
           </div>

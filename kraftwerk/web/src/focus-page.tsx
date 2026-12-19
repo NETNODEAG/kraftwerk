@@ -10,6 +10,7 @@ import { Icon, PROJECT_ASSISTANT } from "./shared";
 import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 import { kept } from "./storage";
+import { t } from "./i18n";
 
 /**
  * A thing at full width ("focus" in the code): the thing with the room and
@@ -239,11 +240,11 @@ export function AgentChat({
     <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !bare && "rounded-xl border border-line bg-surface")}>
       <div className="flex flex-none items-center gap-2 border-b border-line px-3 py-2 text-sm">
         <Icon name="forum" className="ms-sm text-fg-2" />
-        <span className="font-semibold">Agent</span>
+        <span className="font-semibold">{t("Agent")}</span>
         {hint && <span className="min-w-0 truncate text-xs text-fg-2">{hint}</span>}
         <span className="flex-1" />
-        {chat.id && <IconButton icon="add_comment" label="new chat" size="sm" onClick={() => chat.pick(null)} />}
-        <IconButton icon="close" label="hide the chat" size="sm" onClick={onClose} />
+        {chat.id && <IconButton icon="add_comment" label={t("new chat")} size="sm" onClick={() => chat.pick(null)} />}
+        <IconButton icon="close" label={t("hide the chat")} size="sm" onClick={onClose} />
       </div>
       {chat.loading ? (
         <Loading />
@@ -252,22 +253,22 @@ export function AgentChat({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto p-3">
           <EmptyState icon="auto_awesome" className="my-auto">
-            {empty ?? "Say what to do with it: the agent works on it and you watch it change beside the chat."}
+            {empty ?? t("Say what to do with it: the agent works on it and you watch it change beside the chat.")}
           </EmptyState>
           {own ? (
             // focus-composer: where the page's own chat window lands (FocusComposer).
             <div ref={onSlot} className="focus-composer flex flex-none flex-col" />
           ) : (
             <ChatCard
-              label="chat about this"
+              label={t("chat about this")}
               className="flex-none"
               value={ask}
               onChange={setAsk}
               minRows={2}
-              inputLabel={inputLabel ?? "what to do with it"}
-              placeholder={placeholder ?? "Say what to do or change (optional)"}
+              inputLabel={inputLabel ?? t("what to do with it")}
+              placeholder={placeholder ?? t("Say what to do or change (optional)")}
               onSend={begin}
-              sendLabel="start chat"
+              sendLabel={t("start chat")}
               busy={busy}
               disabled={busy}
               error={error}
@@ -275,7 +276,7 @@ export function AgentChat({
               attach
               who={start ? undefined : who}
               onWho={start ? undefined : (slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
-              controls={start ? controls : <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />}
+              controls={start ? controls : <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("the project's assistant") } : RALV} />}
               expert={start ? undefined : on.line}
             />
           )}
@@ -318,7 +319,7 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
             {children}
           </div>
           {chat.open && (
-            <aside className="focus-chat" role="region" aria-label="agent chat" data-chat={chat.id}>
+            <aside className="focus-chat" role="region" aria-label={t("agent chat")} data-chat={chat.id}>
               <AgentChat
                 thing={thing}
                 chat={chat}
@@ -347,9 +348,9 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
               icon="forum"
               aria-pressed={chat.open}
               onClick={() => chat.setOpen(!chat.open)}
-              title={chat.open ? "hide the chat: the thing takes the width" : "show the chat beside it"}
+              title={chat.open ? t("hide the chat: the thing takes the width") : t("show the chat beside it")}
             >
-              chat
+              {t("chat")}
             </Button>,
             tools,
           )}

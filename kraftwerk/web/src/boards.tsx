@@ -8,6 +8,7 @@ import { Icon, Link, LocalNav, navigate, setOwnTitle, type BoardUp } from "./sha
 import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint, IconButton, Modal, Notice, Panel, Select, SideNote, Tag, TextArea, TextField, Title, Loading } from "./ui";
 import type { Column, TaskSummary } from "./types";
 import { TaskPage } from "./board-task";
+import { t, tn } from "./i18n";
 import { BoardAt, queryOf, byOrder, render, taskHref, boardHref, enc, assigneeLabel, today } from "./board-shared";
 
 /**
@@ -64,7 +65,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
   const orphans = items.filter((t) => !known.has(t.status));
   const lanes: { col: Column; tasks: TaskSummary[] }[] = [
     ...columns.map((col) => ({ col, tasks: items.filter((t) => t.status === col.slug).sort(byOrder) })),
-    ...(orphans.length ? [{ col: { slug: "", label: "No column" }, tasks: orphans.sort(byOrder) }] : []),
+    ...(orphans.length ? [{ col: { slug: "", label: t("No column") }, tasks: orphans.sort(byOrder) }] : []),
   ];
   const assignees = [...new Set(items.map((t) => t.assignee).filter((a): a is string => !!a))].sort();
   const tags = [...new Set(items.flatMap((t) => t.tags))].sort();
@@ -212,7 +213,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
 
   if (!data)
     return (
-      <section className="col-board" aria-label="Board">
+      <section className="col-board" aria-label={t("Board")}>
         <div className="board-main">
           <Loading />
         </div>
@@ -220,56 +221,56 @@ export function BoardPlace({ project, board, task }: BoardUp) {
     );
 
   return (
-    <section className="col-board" aria-label={`Board ${data.title}`} data-board={board}>
+    <section className="col-board" aria-label={t("Board {title}", { title: data.title })} data-board={board}>
     <div className="board-main">
       <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2">
         <Icon name="view_kanban" className="text-[26px] text-fg-2" />
         <Title>{data.title}</Title>
-        <Tag title="tasks on the board">{data.tasks} {data.tasks === 1 ? "task" : "tasks"}</Tag>
-        <Badge n={data.review} title="waiting for review" />
-        {data.agent && <Tag tone="accent" title="tasks entering todo without an assignee go to this agent">→ {data.agent}</Tag>}
+        <Tag title={t("tasks on the board")}>{tn(data.tasks, "{n} task", "{n} tasks")}</Tag>
+        <Badge n={data.review} title={t("waiting for review")} />
+        {data.agent && <Tag tone="accent" title={t("tasks entering todo without an assignee go to this agent")}>→ {data.agent}</Tag>}
         <span className="flex-1" />
         {data.notes.trim() && (
           <Button size="sm" variant="quiet" icon={rules ? "expand_less" : "gavel"} aria-expanded={rules} onClick={() => setRules((v) => !v)}>
-            rules
+            {t("rules")}
           </Button>
         )}
         {/* Not on a phone, where the panel is the open task's. */}
-        <Button size="sm" variant={talking && !task ? "secondary" : "quiet"} icon="forum" aria-pressed={talking && !task} className="phone:hidden" title={talking && !task ? "hide the chat: the columns take the width" : "a chat about this board, beside its columns"} onClick={() => (task ? (setTalking(true), navigate(boardHref(at))) : setTalking((v) => !v))}>
-          chat
+        <Button size="sm" variant={talking && !task ? "secondary" : "quiet"} icon="forum" aria-pressed={talking && !task} className="phone:hidden" title={talking && !task ? t("hide the chat: the columns take the width") : t("a chat about this board, beside its columns")} onClick={() => (task ? (setTalking(true), navigate(boardHref(at))) : setTalking((v) => !v))}>
+          {t("chat")}
         </Button>
-        <IconButton size="sm" icon="settings" label="board settings: columns, default agent, rules" href={`${boardHref(at)}/settings`} />
+        <IconButton size="sm" icon="settings" label={t("board settings: columns, default agent, rules")} href={`${boardHref(at)}/settings`} />
         {!project &&
           (confirmRemove ? (
             <>
-              <Button size="sm" variant="danger" onClick={() => void remove()}>move to trash</Button>
-              <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>cancel</Button>
+              <Button size="sm" variant="danger" onClick={() => void remove()}>{t("move to trash")}</Button>
+              <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("cancel")}</Button>
             </>
           ) : (
-            <IconButton size="sm" icon="delete" label="move the board, tasks and all, to the trash" onClick={() => setConfirmRemove(true)} />
+            <IconButton size="sm" icon="delete" label={t("move the board, tasks and all, to the trash")} onClick={() => setConfirmRemove(true)} />
           ))}
       </div>
-      {data.configError && <Notice tone="bad">board.md: {data.configError} — the columns show defaults; fix the file by hand.</Notice>}
+      {data.configError && <Notice tone="bad">{t("board.md: {error} — the columns show defaults; fix the file by hand.", { error: data.configError })}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
       {rules && (
-        <Panel title="rules" className="flex-none">
-          {notes ? <div className="md-body px-[18px] py-3 text-sm" dangerouslySetInnerHTML={{ __html: notes }} /> : <Hint className="px-[18px] py-3">no rules yet — the body of board.md</Hint>}
+        <Panel title={t("rules")} className="flex-none">
+          {notes ? <div className="md-body px-[18px] py-3 text-sm" dangerouslySetInnerHTML={{ __html: notes }} /> : <Hint className="px-[18px] py-3">{t("no rules yet — the body of board.md")}</Hint>}
         </Panel>
       )}
 
       <div className="flex flex-none flex-wrap items-center gap-2">
-        <TextField value={q} className="h-8 w-auto min-w-[180px] text-sm" placeholder="filter tasks…" aria-label="filter tasks" onChange={(e) => setQ(e.target.value)} />
+        <TextField value={q} className="h-8 w-auto min-w-[180px] text-sm" placeholder={t("filter tasks…")} aria-label={t("filter tasks")} onChange={(e) => setQ(e.target.value)} />
         {assignees.length > 0 && (
-          <Select className="h-8 w-auto text-sm" value={assignee} aria-label="assignee" onChange={(e) => setAssignee(e.target.value)}>
-            <option value="">anyone</option>
+          <Select className="h-8 w-auto text-sm" value={assignee} aria-label={t("assignee")} onChange={(e) => setAssignee(e.target.value)}>
+            <option value="">{t("anyone")}</option>
             {assignees.map((a) => (
               <option key={a} value={a}>{assigneeLabel(a)}</option>
             ))}
           </Select>
         )}
         {tags.length > 0 && (
-          <Select className="h-8 w-auto text-sm" value={tag} aria-label="tag" onChange={(e) => setTag(e.target.value)}>
-            <option value="">any tag</option>
+          <Select className="h-8 w-auto text-sm" value={tag} aria-label={t("tag")} onChange={(e) => setTag(e.target.value)}>
+            <option value="">{t("any tag")}</option>
             {tags.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
@@ -277,12 +278,12 @@ export function BoardPlace({ project, board, task }: BoardUp) {
         )}
         {filtering && (
           <Button size="sm" variant="quiet" icon="close" onClick={() => { setQ(""); setAssignee(""); setTag(""); }}>
-            clear
+            {t("clear")}
           </Button>
         )}
         <span className="flex-1" />
         {lanes.some((l) => l.col.done && l.tasks.length > 0) && (
-          <Checkbox checked={doneShown} onChange={setShowDone} className="text-xs">show finished</Checkbox>
+          <Checkbox checked={doneShown} onChange={setShowDone} className="text-xs">{t("show finished")}</Checkbox>
         )}
       </div>
 
@@ -295,7 +296,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
             <section key={col.slug || "~"} className="flex max-h-full min-w-[208px] max-w-[360px] flex-1 basis-0 flex-col rounded-card border border-line bg-surface-2" aria-label={col.label} data-column={col.slug || undefined} data-waiting={col.review && tasks.length > 0 ? "" : undefined}>
               <div className="flex flex-none items-center gap-2 px-3 pt-2.5 pb-1.5">
                 <Eyebrow className="truncate text-fg">{col.label}</Eyebrow>
-                <span className={cn("text-2xs font-semibold tabular-nums", exceeded ? "rounded-full bg-ask-soft px-1.5 text-on-ask-soft" : "text-fg-2")} title={col.limit !== undefined ? `${tasks.length} of a limit of ${col.limit}` : `${tasks.length} tasks`}>
+                <span className={cn("text-2xs font-semibold tabular-nums", exceeded ? "rounded-full bg-ask-soft px-1.5 text-on-ask-soft" : "text-fg-2")} title={col.limit !== undefined ? t("{n} of a limit of {limit}", { n: tasks.length, limit: col.limit }) : tn(tasks.length, "{n} task", "{n} tasks")}>
                   {tasks.length}
                   {col.limit !== undefined && `/${col.limit}`}
                 </span>
@@ -310,7 +311,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
                   </Fragment>
                 ))}
                 {line(col.slug, null)}
-                {col.done && !doneShown && tasks.length > 0 && <SideNote className="px-1 py-1.5">{tasks.length} finished, hidden</SideNote>}
+                {col.done && !doneShown && tasks.length > 0 && <SideNote className="px-1 py-1.5">{t("{n} finished, hidden", { n: tasks.length })}</SideNote>}
                 {/* While dragging, room to drop under the last card. */}
                 {drag && <div className="h-6" />}
               </div>
@@ -325,7 +326,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
       <TaskDrawer
         at={at}
         task={openTask?.slug ?? task}
-        where={openTask && openLane ? `${openIdx + 1} of ${around.length} · ${openLane.col.label}` : undefined}
+        where={openTask && openLane ? t("{n} of {total} · {column}", { n: openIdx + 1, total: around.length, column: openLane.col.label }) : undefined}
         onPrev={prev ? () => go(prev) : undefined}
         onNext={next ? () => go(next) : undefined}
       />
@@ -339,14 +340,14 @@ function BoardChat({ at, title, onClose }: { at: BoardAt; title: string; onClose
   const thing = `boards:${at.project ?? ""}:${at.board}`;
   const chat = useFocusChat(thing);
   return (
-    <aside className="board-task" role="region" aria-label="agent chat" data-chat={chat.id}>
+    <aside className="board-task" role="region" aria-label={t("agent chat")} data-chat={chat.id}>
       <AgentChat
         bare
         thing={thing}
         chat={chat}
         project={at.project}
         about={`This chat is about the board "${title}" (board ${at.board}${at.project ? ` of the project ${at.project}` : ", a workspace board"}).`}
-        empty="Say what to do on this board: “add the tasks from these notes”, “what is stuck in review?”."
+        empty={t("Say what to do on this board: “add the tasks from these notes”, “what is stuck in review?”.")}
         onClose={onClose}
       />
     </aside>
@@ -362,7 +363,7 @@ function TaskDrawer({ at, task, where, onPrev, onNext }: { at: BoardAt; task: st
   // Which view is up stays from task to task: going through a column's chats, or its tasks.
   const [view, setView] = useState<"task" | "chat">("task");
   return (
-    <aside className="board-task" aria-label="Task" data-open-task={task}>
+    <aside className="board-task" aria-label={t("Task")} data-open-task={task}>
       <TaskPanel key={task} at={at} task={task} where={where} onPrev={onPrev} onNext={onNext} view={view} setView={setView} />
     </aside>
   );
@@ -384,13 +385,13 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
   return (
     <>
       <div className="flex flex-none items-center gap-1 border-b border-line px-2 py-1.5 text-sm">
-        <IconButton size="sm" icon="keyboard_arrow_up" label="previous task in the column" title="previous task in the column (K)" disabled={!onPrev} onClick={() => onPrev?.()} />
-        <IconButton size="sm" icon="keyboard_arrow_down" label="next task in the column" title="next task in the column (J)" disabled={!onNext} onClick={() => onNext?.()} />
+        <IconButton size="sm" icon="keyboard_arrow_up" label={t("previous task in the column")} title={t("previous task in the column (K)")} disabled={!onPrev} onClick={() => onPrev?.()} />
+        <IconButton size="sm" icon="keyboard_arrow_down" label={t("next task in the column")} title={t("next task in the column (J)")} disabled={!onNext} onClick={() => onNext?.()} />
         {/* task-where: the tests read where the task is in its column by it. */}
         {where && <span className="task-where min-w-0 truncate px-1 text-xs tabular-nums text-fg-2">{where}</span>}
         <span className="flex-1" />
         {chat.id && (
-          <span className="flex flex-none items-center gap-0.5 rounded-control bg-surface-2 p-0.5" role="group" aria-label="task or its chat">
+          <span className="flex flex-none items-center gap-0.5 rounded-control bg-surface-2 p-0.5" role="group" aria-label={t("task or its chat")}>
             {(["task", "chat"] as const).map((v) => (
               <button
                 key={v}
@@ -399,12 +400,12 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
                 className={cn("flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-2 py-1 text-xs", (v === "chat") === talking ? "bg-surface font-medium text-fg shadow-sm" : "bg-transparent text-fg-2 hover:text-fg")}
                 onClick={() => setView(v)}
               >
-                <Icon name={v === "task" ? "task_alt" : "forum"} className="ms-sm" /> {v}
+                <Icon name={v === "task" ? "task_alt" : "forum"} className="ms-sm" /> {v === "task" ? t("task") : t("chat")}
               </button>
             ))}
           </span>
         )}
-        <IconButton size="sm" icon="close" label="close the task" title="close the task: the board alone (Esc)" href={boardHref(at)} />
+        <IconButton size="sm" icon="close" label={t("close the task")} title={t("close the task: the board alone (Esc)")} href={boardHref(at)} />
       </div>
       {talking ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3">
@@ -424,55 +425,55 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
 }
 
 /** One card of the board: the title (a link to the task), its number, who (always: an unassigned task says so), when, files, tags and the last line of its log. */
-export function TaskCard({ at, task: t, agent, dragging, current, actions, ...drag }: { at: BoardAt; task: TaskSummary; agent?: { name: string; emoji: string }; dragging: boolean; /** Open in the panel beside the board. */ current?: boolean; /** What can be done with it right here (the project's home). */ actions?: ReactNode } & Record<string, unknown>) {
-  const overdue = !!t.due && t.due.slice(0, 10) < today();
+export function TaskCard({ at, task, agent, dragging, current, actions, ...drag }: { at: BoardAt; task: TaskSummary; agent?: { name: string; emoji: string }; dragging: boolean; /** Open in the panel beside the board. */ current?: boolean; /** What can be done with it right here (the project's home). */ actions?: ReactNode } & Record<string, unknown>) {
+  const overdue = !!task.due && task.due.slice(0, 10) < today();
   return (
     <article
       {...drag}
       className={cn("flex cursor-grab flex-col gap-1 rounded-card border px-2.5 py-2 active:cursor-grabbing", current ? "border-accent bg-accent-soft" : "border-line bg-surface", dragging && "opacity-40")}
-      data-task={t.slug}
+      data-task={task.slug}
       aria-current={current ? "true" : undefined}
     >
       <div className="flex items-start gap-2">
-        <Link href={taskHref(at, t.slug)} className="min-w-0 flex-1 text-sm font-medium leading-snug text-fg no-underline [overflow-wrap:anywhere] hover:underline">
-          {t.title}
+        <Link href={taskHref(at, task.slug)} className="min-w-0 flex-1 text-sm font-medium leading-snug text-fg no-underline [overflow-wrap:anywhere] hover:underline">
+          {task.title}
         </Link>
-        <span className="flex-none font-mono text-2xs text-fg-2">#{t.number}</span>
+        <span className="flex-none font-mono text-2xs text-fg-2">#{task.number}</span>
       </div>
-      {t.configError && <span className="text-2xs text-bad">unreadable frontmatter</span>}
+      {task.configError && <span className="text-2xs text-bad">{t("unreadable frontmatter")}</span>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-fg-2">
-        {t.assignee ? (
-          <span className="inline-flex h-5 items-center gap-1 rounded-full bg-surface-2 px-1.5 font-medium text-fg" title={`assigned to ${agent ? `${agent.name} (${t.assignee})` : t.assignee}`}>
+        {task.assignee ? (
+          <span className="inline-flex h-5 items-center gap-1 rounded-full bg-surface-2 px-1.5 font-medium text-fg" title={agent ? t("assigned to {name} ({id})", { name: agent.name, id: task.assignee }) : t("assigned to {id}", { id: task.assignee })}>
             {agent?.emoji ? <span aria-hidden>{agent.emoji}</span> : <Icon name="person" className="ms-sm text-[13px]" />}
-            {agent?.name ?? assigneeLabel(t.assignee)}
+            {agent?.name ?? assigneeLabel(task.assignee)}
           </span>
         ) : (
-          <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-fg-2 ring-1 ring-inset ring-line" title="nobody is assigned">
-            <Icon name="person_off" className="ms-sm text-[13px]" /> unassigned
+          <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-fg-2 ring-1 ring-inset ring-line" title={t("nobody is assigned")}>
+            <Icon name="person_off" className="ms-sm text-[13px]" /> {t("unassigned")}
           </span>
         )}
-        {t.due && (
-          <span className={cn("inline-flex items-center gap-0.5", overdue && "text-bad")} title={overdue ? "overdue" : "due"}>
-            <Icon name="event" className="ms-sm text-[13px]" /> {t.due}
+        {task.due && (
+          <span className={cn("inline-flex items-center gap-0.5", overdue && "text-bad")} title={overdue ? t("overdue") : t("due")}>
+            <Icon name="event" className="ms-sm text-[13px]" /> {task.due}
           </span>
         )}
-        {t.files > 0 && (
-          <span className="inline-flex items-center gap-0.5" title="files in the task folder">
-            <Icon name="attach_file" className="ms-sm text-[13px]" /> {t.files}
+        {task.files > 0 && (
+          <span className="inline-flex items-center gap-0.5" title={t("files in the task folder")}>
+            <Icon name="attach_file" className="ms-sm text-[13px]" /> {task.files}
           </span>
         )}
-        {t.stale && <Tag tone="ask" title="assigned, in a work column, and nothing logged for a while">stale</Tag>}
+        {task.stale && <Tag tone="ask" title={t("assigned, in a work column, and nothing logged for a while")}>{t("stale@@task")}</Tag>}
       </div>
-      {t.tags.length > 0 && (
+      {task.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {t.tags.map((x) => (
+          {task.tags.map((x) => (
             <Tag key={x}>{x}</Tag>
           ))}
         </div>
       )}
-      {t.lastLog && (
-        <div className="truncate text-2xs text-fg-2 opacity-80" title={t.lastLog}>
-          {t.lastLog}
+      {task.lastLog && (
+        <div className="truncate text-2xs text-fg-2 opacity-80" title={task.lastLog}>
+          {task.lastLog}
         </div>
       )}
       {actions && <div className="task-actions flex flex-wrap items-center gap-1 pt-0.5">{actions}</div>}
@@ -486,10 +487,10 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const create = async () => {
-    const t = title.trim();
-    if (!t || busy) return;
+    const name = title.trim();
+    if (!name || busy) return;
     setBusy(true);
-    const r = await api.request("tasks.create", { board: at.board, query: queryOf(at.project), body: { title: t, status } });
+    const r = await api.request("tasks.create", { board: at.board, query: queryOf(at.project), body: { title: name, status } });
     setBusy(false);
     if (!r.ok) return onError(failure(r));
     onError("");
@@ -498,7 +499,7 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
   if (!open)
     return (
       <Button size="sm" variant="quiet" icon="add" className="m-1 justify-start" onClick={() => setOpen(true)}>
-        task
+        {t("task")}
       </Button>
     );
   return (
@@ -507,8 +508,8 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
         autoFocus
         value={title}
         className="h-8 text-sm"
-        placeholder="task title — Enter adds"
-        aria-label={`new task in ${status}`}
+        placeholder={t("task title — Enter adds")}
+        aria-label={t("new task in {column}", { column: status })}
         disabled={busy}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e: KeyboardEvent) => {
@@ -523,7 +524,7 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
         }}
         onBlur={() => !title.trim() && setOpen(false)}
       />
-      <IconButton size="sm" icon="close" label="close" onClick={() => { setOpen(false); setTitle(""); }} />
+      <IconButton size="sm" icon="close" label={t("close")} onClick={() => { setOpen(false); setTitle(""); }} />
     </div>
   );
 }
@@ -542,16 +543,16 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const create = async () => {
-    const t = title.trim();
-    if (!t || busy) return;
+    const name = title.trim();
+    if (!name || busy) return;
     setBusy(true);
-    const r = await api.request("tasks.create", { board: at.board, query: queryOf(at.project), body: { title: t, ...(status ? { status } : {}), ...(assignee ? { assignee } : {}), ...(notes.trim() ? { notes: notes.trim() + "\n" } : {}) } });
+    const r = await api.request("tasks.create", { board: at.board, query: queryOf(at.project), body: { title: name, ...(status ? { status } : {}), ...(assignee ? { assignee } : {}), ...(notes.trim() ? { notes: notes.trim() + "\n" } : {}) } });
     setBusy(false);
     if (!r.ok) return setError(failure(r));
     onClose();
   };
   return (
-    <Modal label="new task" title="New task" width={520} onClose={onClose}>
+    <Modal label={t("new task")} title={t("New task")} width={520} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -559,12 +560,12 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
         }}
       >
         <FormStack>
-          <Field label="title">
-            <TextField autoFocus value={title} aria-label="new task title" placeholder="what is to be done" disabled={busy} onChange={(e) => setTitle(e.target.value)} />
+          <Field label={t("title")}>
+            <TextField autoFocus value={title} aria-label={t("new task title")} placeholder={t("what is to be done")} disabled={busy} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <FieldRow>
-            <Field label="column">
-              <Select value={status} aria-label="new task column" disabled={busy} onChange={(e) => setStatus(e.target.value)}>
+            <Field label={t("column")}>
+              <Select value={status} aria-label={t("new task column")} disabled={busy} onChange={(e) => setStatus(e.target.value)}>
                 {columns.map((c) => (
                   <option key={c.slug} value={c.slug}>
                     {c.label}
@@ -572,10 +573,10 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
                 ))}
               </Select>
             </Field>
-            <Field label="assignee">
-              <Select value={assignee} aria-label="new task assignee" disabled={busy} onChange={(e) => setAssignee(e.target.value)}>
-                <option value="">unassigned</option>
-                {me && <option value={me.actor}>👤 {me.handle} (me)</option>}
+            <Field label={t("assignee")}>
+              <Select value={assignee} aria-label={t("new task assignee")} disabled={busy} onChange={(e) => setAssignee(e.target.value)}>
+                <option value="">{t("unassigned")}</option>
+                {me && <option value={me.actor}>👤 {t("{handle} (me)", { handle: me.handle })}</option>}
                 {agents.map((a) => (
                   <option key={a.slug} value={a.slug}>
                     {a.emoji ? `${a.emoji} ` : ""}
@@ -585,16 +586,16 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
               </Select>
             </Field>
           </FieldRow>
-          <Field label="notes" hint="what the task is about; an assigned agent in a work column starts on it right away">
-            <TextArea value={notes} aria-label="new task notes" rows={4} disabled={busy} onChange={(e) => setNotes(e.target.value)} />
+          <Field label={t("notes")} hint={t("what the task is about; an assigned agent in a work column starts on it right away")}>
+            <TextArea value={notes} aria-label={t("new task notes")} rows={4} disabled={busy} onChange={(e) => setNotes(e.target.value)} />
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" onClick={onClose}>
-              cancel
+              {t("cancel")}
             </Button>
             <Button type="submit" variant="primary" icon="add" disabled={busy || !title.trim()}>
-              add task
+              {t("add task")}
             </Button>
           </div>
         </FormStack>

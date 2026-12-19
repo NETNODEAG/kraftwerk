@@ -1,0 +1,31 @@
+/** Français: src/workflows-admin.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "Workflows": "Workflows",
+  "{n} workflow": "{n} workflow",
+  "{n} workflows": "{n} workflows",
+  "{n} unreadable": "{n} illisible(s)",
+  "filter workflows": "filtrer les workflows",
+  "ask Ralv to make a workflow": "demander à Ralv de créer un workflow",
+  "new workflow": "nouveau workflow",
+  "No workflows yet. Ask Ralv to make the first one with \"new workflow\".": "Pas encore de workflows. Demande à Ralv de créer le premier avec « nouveau workflow ».",
+  "No workflow matches \"{q}\".": "Aucun workflow ne correspond à « {q} ».",
+  "workflow": "workflow",
+  "steps": "étapes",
+  "request": "demande",
+  "runs": "exécutions",
+  "last run": "dernière exécution",
+  "error": "erreur",
+  "{n} step": "{n} étape",
+  "{n} steps": "{n} étapes",
+  "{n} agent": "{n} agent",
+  "{n} agents": "{n} agents",
+  "a step reads the request: it asks for one before it runs": "une étape lit la demande : il en demande une avant de s'exécuter",
+  "no step reads a request: it runs straight away": "aucune étape ne lit de demande : il s'exécute tout de suite",
+  "yes": "oui",
+  "no": "non",
+  "never ran": "jamais exécutée",
+  "decision needed": "décision requise",
+  "stopped": "arrêté",
+};
+
+export default d;

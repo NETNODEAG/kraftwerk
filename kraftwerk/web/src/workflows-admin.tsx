@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useApi, type ApiResult } from "./api";
 import { fmtWhen, Link } from "./shared";
-import { runTone } from "./runs";
+import { runStateWord, runTone } from "./runs";
+import { t, tn } from "./i18n";
 import { Button, Dot, Tag, Tr, TitleCell, AdminList } from "./ui";
 
 type Workflow = ApiResult<"workflows.list">["workflows"][number];
@@ -30,19 +31,19 @@ export function WorkflowsAdmin() {
   return (
     <AdminList
       icon="account_tree"
-      title="Workflows"
-      sub={data ? `${all.length} workflow${all.length === 1 ? "" : "s"}${broken ? ` · ${broken} unreadable` : ""}` : undefined}
-      filterLabel="filter workflows"
+      title={t("Workflows")}
+      sub={data ? `${tn(all.length, "{n} workflow", "{n} workflows")}${broken ? ` · ${t("{n} unreadable", { n: broken })}` : ""}` : undefined}
+      filterLabel={t("filter workflows")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/agents/chats" title="ask Ralv to make a workflow">new workflow</Button>}
+      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("ask Ralv to make a workflow")}>{t("new workflow")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
-      empty={<>No workflows yet. Ask Ralv to make the first one with "new workflow".</>}
-      noMatch={<>No workflow matches "{q}".</>}
+      empty={t("No workflows yet. Ask Ralv to make the first one with \"new workflow\".")}
+      noMatch={t("No workflow matches \"{q}\".", { q })}
       name="workflows-admin"
-      columns={["workflow", "steps", "request", "runs", "last run"]}
+      columns={[t("workflow"), t("steps"), t("request"), t("runs"), t("last run")]}
     >
       {shown.map((w) => (
         <Row key={w.slug} w={w} runs={runs ? runsOf(w) : undefined} />
@@ -56,24 +57,24 @@ function Row({ w, runs }: { w: Workflow; runs?: Run[] }) {
   const waiting = !!last?.awaitingDecision && last.status === "running";
   return (
     <Tr data-workflow={w.slug}>
-      <TitleCell href={`/workflows/${encodeURIComponent(w.slug)}`} title={w.name || w.slug} tags={w.error && <Tag tone="bad" title={w.error}>error</Tag>} sub={w.description || w.slug} />
+      <TitleCell href={`/workflows/${encodeURIComponent(w.slug)}`} title={w.name || w.slug} tags={w.error && <Tag tone="bad" title={w.error}>{t("error")}</Tag>} sub={w.description || w.slug} />
       <td className="whitespace-nowrap">
-        {w.steps} step{w.steps === 1 ? "" : "s"}
-        <div className="text-xs text-fg-2">{w.agents} agent{w.agents === 1 ? "" : "s"}</div>
+        {tn(w.steps, "{n} step", "{n} steps")}
+        <div className="text-xs text-fg-2">{tn(w.agents, "{n} agent", "{n} agents")}</div>
       </td>
-      <td className="whitespace-nowrap text-fg-2" title={w.usesRequest ? "a step reads the request: it asks for one before it runs" : "no step reads a request: it runs straight away"}>
-        {w.usesRequest ? "yes" : "no"}
+      <td className="whitespace-nowrap text-fg-2" title={w.usesRequest ? t("a step reads the request: it asks for one before it runs") : t("no step reads a request: it runs straight away")}>
+        {w.usesRequest ? t("yes") : t("no")}
       </td>
       <td className="whitespace-nowrap text-fg-2 tabular-nums">{runs ? runs.length || "—" : ""}</td>
       <td className="whitespace-nowrap text-xs text-fg-2">
         {!runs ? (
           ""
         ) : !last ? (
-          "never ran"
+          t("never ran")
         ) : (
           <Link href={`/runs/${encodeURIComponent(last.id)}`} className="inline-flex items-center gap-1.5">
             <Dot tone={waiting ? "ask" : runTone(last.status)} />
-            {waiting ? "decision needed" : last.status === "aborted" ? "stopped" : last.status} · {fmtWhen(last.updatedAt)}
+            {waiting ? t("decision needed") : last.status === "aborted" ? t("stopped") : runStateWord(last.status)} · {fmtWhen(last.updatedAt)}
           </Link>
         )}
       </td>

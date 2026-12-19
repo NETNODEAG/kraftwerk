@@ -8,6 +8,7 @@ import { fmtAgo, Icon, Link, navigate, PROJECT_ASSISTANT, useFeatures } from "./
 import { Button, cn, Eyebrow, Hint, IconButton, Notice, Select, Tag, TextArea, TextField, Loading, Field } from "./ui";
 import { readLog, span, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent } from "./task-state";
 import type { TaskSession } from "./types";
+import { locale, t, tn, tr } from "./i18n";
 import { BoardAt, queryOf, boardHref, workText, editorHelpers, render, doneColumn, assigneeLabel, today, taskHref, dayOf, whenOf, renderInline, DocEditor } from "./board-shared";
 
 /**
@@ -207,8 +208,8 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
   const commit = (field: "title" | "due" | "tags", value: string | null) => {
     if (value === null) return;
     if (field === "title") {
-      const t = value.trim();
-      if (t && t !== detail.title) void save({ title: t });
+      const v = value.trim();
+      if (v && v !== detail.title) void save({ title: v });
       setTitle(null);
     } else if (field === "due") {
       const d = value.trim();
@@ -232,9 +233,9 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
     if (!actor) return { emoji: "•", name: "" };
     // Someone else on a cloud board is named; you (or the single player's plain "human") are you.
     if (actor.startsWith("human:") && actor !== me?.actor) return { emoji: "👤", name: actor.slice("human:".length) };
-    if (actor.startsWith("human")) return { emoji: "🙂", name: "You" };
+    if (actor.startsWith("human")) return { emoji: "🙂", name: t("You") };
     const slug = actor.split("/")[0];
-    if (slug === "kraftwerk-chat") return project ? { emoji: "🧭", name: "Assistant" } : { emoji: "🎩", name: "Ralv" };
+    if (slug === "kraftwerk-chat") return project ? { emoji: "🧭", name: t("Assistant") } : { emoji: "🎩", name: "Ralv" };
     const a = (agents?.agents ?? []).find((x) => x.slug === slug);
     return a ? { emoji: a.emoji || "🤖", name: a.name } : { emoji: "🤖", name: slug };
   };
@@ -251,7 +252,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
   const holder = !detail.assignee
     ? undefined
     : detail.assignee === me?.actor || detail.assignee === "human"
-      ? { name: "You", me: true }
+      ? { name: t("You"), me: true }
       : detail.assignee.startsWith("human:")
         ? { name: assigneeLabel(detail.assignee) }
         : { name: team.find((a) => a.slug === detail.assignee)?.name ?? detail.assignee, agent: true };
@@ -266,11 +267,11 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
   const toneColor = { live: "text-accent", ask: "text-ask", ok: "text-ok", neutral: "text-fg-2" }[standing.tone];
   /** The "work on this" window is where an agent is told what to do: the buttons of "next" lead into it. */
   const toAsk = () => {
-    const field = rootRef.current?.querySelector<HTMLTextAreaElement>('[aria-label="what to do on the task"]');
+    const field = rootRef.current?.querySelector<HTMLTextAreaElement>(`[aria-label="${t("what to do on the task")}"]`);
     field?.scrollIntoView({ block: "center", behavior: "smooth" });
     field?.focus({ preventScroll: true });
   };
-  const toHistory = () => rootRef.current?.querySelector('[aria-label="activity"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const toHistory = () => rootRef.current?.querySelector(`[aria-label="${t("activity")}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const tick = async (n: number) => {
     const next = toggleStep(notesNow, n);
     if (next === notesNow) return;
@@ -299,6 +300,20 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
   const shown = milestones ? events.filter((e) => e.kind !== "note") : events;
   const mixed = events.some((e) => e.kind === "note") && events.some((e) => e.kind !== "note");
   const H3 = "m-0 text-sm font-semibold text-fg";
+  const historyLink = <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-fg underline decoration-dotted hover:text-accent" onClick={toHistory} />;
+  const entriesSince =
+    events.length === 1
+      ? tr("<1>{n} entry</1> since {date}", { n: events.length, date: detail.created }, historyLink)
+      : tr("<1>{n} entries</1> since {date}", { n: events.length, date: detail.created }, historyLink);
+  /** "Last 3h ago, Developer:" — whichever of when and who is known. */
+  const lastBy = (e: LogEvent): string => {
+    const name = actorOf(e.actor).name;
+    const when = Number.isNaN(e.at) ? "" : whenOf(e.at, now);
+    if (when && name) return t("Last {when}, {name}:", { when, name });
+    if (when) return t("Last {when}:", { when });
+    if (name) return t("Last, {name}:", { name });
+    return t("Last:");
+  };
   const LABEL = "m-0 pt-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2";
 
   return (
@@ -308,28 +323,28 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
         <header className="flex flex-col gap-1.5">
           <div className="flex min-h-7 items-center gap-2 text-sm text-fg-2">
             {!onBoard && (
-              <Link href={taskHref(at, detail.slug)} className="inline-flex items-center gap-1 text-fg-2 no-underline hover:text-fg" title="the board, with this task open on it">
+              <Link href={taskHref(at, detail.slug)} className="inline-flex items-center gap-1 text-fg-2 no-underline hover:text-fg" title={t("the board, with this task open on it")}>
                 <Icon name="view_kanban" className="ms-sm" /> {boardData?.title ?? board}
               </Link>
             )}
             <span className="font-mono">#{detail.number}</span>
-            {detail.stale && <Tag tone="ask">stale</Tag>}
-            {detail.configError && <Tag tone="bad" title={detail.configError}>unreadable frontmatter</Tag>}
+            {detail.stale && <Tag tone="ask">{t("stale@@task")}</Tag>}
+            {detail.configError && <Tag tone="bad" title={detail.configError}>{t("unreadable frontmatter")}</Tag>}
             <span className="flex-1" />
             {confirmRemove ? (
               <>
-                <Button size="sm" variant="danger" onClick={() => void remove()}>move to trash</Button>
-                <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>cancel</Button>
+                <Button size="sm" variant="danger" onClick={() => void remove()}>{t("move to trash")}</Button>
+                <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("cancel")}</Button>
               </>
             ) : (
-              <IconButton icon="delete" label="remove" size="sm" onClick={() => setConfirmRemove(true)} />
+              <IconButton icon="delete" label={t("remove")} size="sm" onClick={() => setConfirmRemove(true)} />
             )}
           </div>
           {/* A textarea, so a long title wraps instead of running out of the column. */}
           <textarea
             rows={1}
             value={title ?? detail.title}
-            aria-label="task title"
+            aria-label={t("task title")}
             className="block w-full resize-none border-0 bg-transparent p-0 font-[inherit] text-xl leading-tight font-semibold text-fg shadow-none outline-none focus:shadow-none focus:outline-none focus-visible:outline-none [field-sizing:content]"
             onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
             onBlur={() => commit("title", title)}
@@ -343,10 +358,10 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
         </header>
         {error && <Notice tone="bad">{error}</Notice>}
 
-        <section className="task-standing flex flex-col gap-4 rounded-card border border-line p-3.5" aria-label="where it stands" data-tone={standing.tone}>
+        <section className="task-standing flex flex-col gap-4 rounded-card border border-line p-3.5" aria-label={t("where it stands")} data-tone={standing.tone}>
           {/* The way through the board: a column is a step, pressed to move the task there. */}
           {columns.length > 0 && (
-            <div className="flex gap-1" role="radiogroup" aria-label="status">
+            <div className="flex gap-1" role="radiogroup" aria-label={t("status")}>
               {stages.map((s) => {
                 const current = s.state === "current";
                 return (
@@ -356,7 +371,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                     role="radio"
                     aria-checked={current}
                     disabled={busy}
-                    title={current ? `in ${s.column.label}${s.since ? ` since ${dayOf(s.since)}` : ""}` : `move to ${s.column.label}`}
+                    title={current ? (s.since ? t("in {column} since {day}", { column: s.column.label, day: dayOf(s.since) }) : t("in {column}", { column: s.column.label })) : t("move to {column}", { column: s.column.label })}
                     className="group flex min-w-0 flex-1 cursor-pointer flex-col gap-1 border-0 bg-transparent p-0 text-left font-[inherit] disabled:cursor-default"
                     onClick={() => !current && void save({ status: s.column.slug })}
                   >
@@ -368,18 +383,18 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
               })}
             </div>
           )}
-          {!column && <Tag tone="ask" title="the task's status names no column of this board">{detail.status || "no column"}</Tag>}
+          {!column && <Tag tone="ask" title={t("the task's status names no column of this board")}>{detail.status || t("no column")}</Tag>}
 
           <dl className="m-0 grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3.5 text-sm">
-            <dt className={LABEL}>Now</dt>
+            <dt className={LABEL}>{t("Now")}</dt>
             <dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-semibold">{column?.label ?? (detail.status || "no column")}</span>
-              {since !== undefined && <span className="text-fg-2" title={`since ${new Date(since).toLocaleString()}`}>for {span(Math.max(0, now - since))}</span>}
-              {detail.due && <Tag tone={overdue ? "bad" : "neutral"}>{overdue ? "overdue" : "due"} {detail.due}</Tag>}
+              <span className="font-semibold">{column?.label ?? (detail.status || t("no column"))}</span>
+              {since !== undefined && <span className="text-fg-2" title={t("since {when}", { when: new Date(since).toLocaleString(locale) })}>{t("for {span}", { span: span(Math.max(0, now - since)) })}</span>}
+              {detail.due && <Tag tone={overdue ? "bad" : "neutral"}>{overdue ? t("overdue {date}", { date: detail.due }) : t("due {date}", { date: detail.due })}</Tag>}
               <span className="flex-1" />
-              <Select value={detail.assignee ?? ""} aria-label="assignee" title="who has it" className="h-7 w-auto max-w-[190px] border-transparent bg-surface-2 px-2 text-sm shadow-none hover:bg-surface-3" disabled={busy} onChange={(e) => void save({ assignee: e.target.value || null })}>
-                <option value="">unassigned</option>
-                {me && <option value={me.actor}>👤 {me.handle} (me)</option>}
+              <Select value={detail.assignee ?? ""} aria-label={t("assignee")} title={t("who has it")} className="h-7 w-auto max-w-[190px] border-transparent bg-surface-2 px-2 text-sm shadow-none hover:bg-surface-3" disabled={busy} onChange={(e) => void save({ assignee: e.target.value || null })}>
+                <option value="">{t("unassigned")}</option>
+                {me && <option value={me.actor}>👤 {t("{handle} (me)", { handle: me.handle })}</option>}
                 {/* A cloud board: everyone on the workspace can take it. */}
                 {people.filter((p) => `human:${p.handle}` !== me?.actor).map((p) => (
                   <option key={p.id} value={`human:${p.handle}`}>👤 {p.handle}</option>
@@ -391,81 +406,75 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
               </Select>
             </dd>
 
-            <dt className={LABEL}>Next</dt>
-            <dd className="m-0 flex min-w-0 flex-col gap-2" aria-label="next">
+            <dt className={LABEL}>{t("Next")}</dt>
+            <dd className="m-0 flex min-w-0 flex-col gap-2" aria-label={t("next")}>
               <p className="m-0 flex items-start gap-1.5 text-md leading-snug font-semibold text-fg">
                 <Icon name={toneIcon} className={cn("ms-sm mt-0.5 flex-none", toneColor)} />
                 <span className="min-w-0">{standing.text}</span>
               </p>
               {handover && (
-                <div className="flex min-w-0 flex-col gap-0.5 rounded-control border border-line bg-surface px-2.5 py-2" aria-label="handed over with">
+                <div className="flex min-w-0 flex-col gap-0.5 rounded-control border border-line bg-surface px-2.5 py-2" aria-label={t("handed over with")}>
                   <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">
-                    {actorOf(handover.actor).name || "Handed over"}{Number.isNaN(handover.at) ? "" : ` · ${whenOf(handover.at, now)}`}
+                    {actorOf(handover.actor).name || t("Handed over")}{Number.isNaN(handover.at) ? "" : ` · ${whenOf(handover.at, now)}`}
                   </span>
                   <LogText text={handover.note} lines={5} />
                 </div>
               )}
               {nextStep >= 0 && (
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-line bg-surface px-2.5 py-2">
-                  <input type="checkbox" className="mt-[3px] flex-none" checked={false} aria-label="tick off the next step" onChange={() => void tick(nextStep)} />
+                  <input type="checkbox" className="mt-[3px] flex-none" checked={false} aria-label={t("tick off the next step")} onChange={() => void tick(nextStep)} />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">Next open step</span>
+                    <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">{t("Next open step")}</span>
                     <span className="task-step line-clamp-3 [overflow-wrap:anywhere]" dangerouslySetInnerHTML={{ __html: renderInline(steps[nextStep].text) }} />
                   </span>
                 </label>
               )}
               <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {standing.act === "watch" && working && (
-                  <Button size="sm" variant="primary" icon="forum" onClick={() => open(working.href)}>watch it work</Button>
+                  <Button size="sm" variant="primary" icon="forum" onClick={() => open(working.href)}>{t("watch it work")}</Button>
                 )}
                 {standing.act === "review" && done && (
-                  <Button size="sm" variant="primary" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={`move to ${done.label}`}>approve · mark {done.label.toLowerCase()}</Button>
+                  <Button size="sm" variant="primary" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={t("move to {column}", { column: done.label })}>{t("approve · mark {column}", { column: done.label.toLowerCase() })}</Button>
                 )}
-                {standing.act === "review" && !embedded && <Button size="sm" icon="edit_note" onClick={toAsk}>ask for changes</Button>}
-                {standing.act === "start" && !embedded && <Button size="sm" variant="primary" icon="play_arrow" onClick={toAsk}>{holder?.me ? "get an agent's help" : "hand it to an agent"}</Button>}
-                {standing.act === "continue" && sessions[0] && <Button size="sm" variant="primary" icon="forum" onClick={() => open(sessions[0].href)}>open its chat</Button>}
-                {standing.act === "continue" && !embedded && <Button size="sm" icon="play_arrow" onClick={toAsk}>say what to do next</Button>}
+                {standing.act === "review" && !embedded && <Button size="sm" icon="edit_note" onClick={toAsk}>{t("ask for changes")}</Button>}
+                {standing.act === "start" && !embedded && <Button size="sm" variant="primary" icon="play_arrow" onClick={toAsk}>{holder?.me ? t("get an agent's help") : t("hand it to an agent")}</Button>}
+                {standing.act === "continue" && sessions[0] && <Button size="sm" variant="primary" icon="forum" onClick={() => open(sessions[0].href)}>{t("open its chat")}</Button>}
+                {standing.act === "continue" && !embedded && <Button size="sm" icon="play_arrow" onClick={toAsk}>{t("say what to do next")}</Button>}
                 {following && standing.act !== "watch" && (
-                  <Button size="sm" variant="quiet" icon="arrow_forward" disabled={busy} onClick={() => void move(following.slug)} title={`move to ${following.label}`}>{following.label}</Button>
+                  <Button size="sm" variant="quiet" icon="arrow_forward" disabled={busy} onClick={() => void move(following.slug)} title={t("move to {column}", { column: following.label })}>{following.label}</Button>
                 )}
               </div>
             </dd>
 
-            <dt className={LABEL}>So far</dt>
-            <dd className="m-0 flex min-w-0 flex-col gap-1.5" aria-label="so far">
+            <dt className={LABEL}>{t("So far")}</dt>
+            <dd className="m-0 flex min-w-0 flex-col gap-1.5" aria-label={t("so far")}>
               {steps.length > 0 && (
                 <div className="flex items-center gap-2.5">
                   <span className="h-1.5 w-28 flex-none overflow-hidden rounded-full bg-surface-3" aria-hidden>
                     <span className="block h-full rounded-full bg-ok" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
                   </span>
-                  <span><b className="font-semibold">{stepsDone} of {steps.length}</b> steps done</span>
+                  <span>{tr("<1>{done} of {total}</1> steps done", { done: stepsDone, total: steps.length }, <b className="font-semibold" />)}</span>
                 </div>
               )}
               {last && last !== handover ? (
                 <div className="flex min-w-0 flex-col gap-0.5 text-fg-2">
                   <span>
-                    <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-fg underline decoration-dotted hover:text-accent" onClick={toHistory}>
-                      {events.length} {events.length === 1 ? "entry" : "entries"}
-                    </button>{" "}
-                    since {detail.created}
-                    {sessions.length > 0 && ` · ${sessions.length} ${sessions.length === 1 ? "chat" : "chats"}`}
-                    {!detail.cloud && detail.files > 0 && ` · ${detail.files} ${detail.files === 1 ? "file" : "files"}`}
+                    {entriesSince}
+                    {sessions.length > 0 && ` · ${tn(sessions.length, "{n} chat", "{n} chats")}`}
+                    {!detail.cloud && detail.files > 0 && ` · ${tn(detail.files, "{n} file", "{n} files")}`}
                   </span>
                   <span className="line-clamp-2 [overflow-wrap:anywhere]">
-                    <span className="text-fg">Last{Number.isNaN(last.at) ? "" : ` ${whenOf(last.at, now)}`}{actorOf(last.actor).name ? `, ${actorOf(last.actor).name}` : ""}:</span> {last.text}
+                    <span className="text-fg">{lastBy(last)}</span> {last.text}
                   </span>
                 </div>
               ) : last ? (
                 <span className="text-fg-2">
-                  <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-fg underline decoration-dotted hover:text-accent" onClick={toHistory}>
-                    {events.length} {events.length === 1 ? "entry" : "entries"}
-                  </button>{" "}
-                  since {detail.created}
-                  {sessions.length > 0 && ` · ${sessions.length} ${sessions.length === 1 ? "chat" : "chats"}`}
-                  {!detail.cloud && detail.files > 0 && ` · ${detail.files} ${detail.files === 1 ? "file" : "files"}`}
+                  {entriesSince}
+                  {sessions.length > 0 && ` · ${tn(sessions.length, "{n} chat", "{n} chats")}`}
+                  {!detail.cloud && detail.files > 0 && ` · ${tn(detail.files, "{n} file", "{n} files")}`}
                 </span>
               ) : (
-                <span className="text-fg-2">Nothing happened yet. Created {detail.created}.</span>
+                <span className="text-fg-2">{t("Nothing happened yet. Created {date}.", { date: detail.created })}</span>
               )}
             </dd>
           </dl>
@@ -473,44 +482,44 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
 
         {/* Work on it: the chat window — the task where the message starts, what to add, who, send. */}
         {!embedded && <FocusComposer><ChatCard
-          label="work on this task"
+          label={t("work on this task")}
           chip={
             <>
               <Icon name="task_alt" className="ms-sm" /> #{detail.number}
             </>
           }
-          chipTitle="the chat starts with this task"
+          chipTitle={t("the chat starts with this task")}
           value={ask}
           onChange={setAsk}
           minRows={1}
-          inputLabel="what to do on the task"
-          placeholder="Work on this — add what to do or look at (optional)"
+          inputLabel={t("what to do on the task")}
+          placeholder={t("Work on this — add what to do or look at (optional)")}
           onSend={workOn}
-          sendLabel="work on this"
+          sendLabel={t("work on this")}
           busy={busy}
           skills
           who={who}
           onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
           attach
-          controls={<WhoPicker label="work with" value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: "the project's assistant" } : RALV} />}
+          controls={<WhoPicker label={t("work with")} value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("the project's assistant") } : RALV} />}
           expert={on.line}
-          hint={focused || onBoard ? undefined : "starts a chat about this task"}
+          hint={focused || onBoard ? undefined : t("starts a chat about this task")}
         /></FocusComposer>}
 
-        <section className="flex flex-col gap-2" aria-label="description">
+        <section className="flex flex-col gap-2" aria-label={t("description")}>
           <div className="flex min-h-7 items-center gap-2">
-            <h3 className={H3}>Description</h3>
-            {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? "saving…" : state === "unsaved" ? "unsaved" : "not saved"}</span>}
+            <h3 className={H3}>{t("Description")}</h3>
+            {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? t("saving…") : state === "unsaved" ? t("unsaved") : t("not saved")}</span>}
             <span className="flex-1" />
             {editing && markdown === null && (
-              <Button size="sm" variant="quiet" icon="code" title="edit the text as markdown" onClick={() => setMarkdown(notesNow)}>
-                markdown
+              <Button size="sm" variant="quiet" icon="code" title={t("edit the text as markdown")} onClick={() => setMarkdown(notesNow)}>
+                {t("markdown")}
               </Button>
             )}
             {editing ? (
-              markdown === null && <Button size="sm" icon="check" onClick={() => void closeEditor()}>done</Button>
+              markdown === null && <Button size="sm" icon="check" onClick={() => void closeEditor()}>{t("done")}</Button>
             ) : (
-              notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" onClick={() => setEditing(true)}>edit</Button>
+              notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" onClick={() => setEditing(true)}>{t("edit")}</Button>
             )}
           </div>
           {!editing ? (
@@ -527,17 +536,17 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
               />
             ) : (
               <button type="button" className="cursor-pointer rounded-card border border-dashed border-line bg-transparent px-3 py-3 text-left font-[inherit] text-sm text-fg-2 hover:border-line-strong hover:text-fg" onClick={() => setEditing(true)}>
-                Add a description: what it is about, its steps as a checklist, when it is done.
+                {t("Add a description: what it is about, its steps as a checklist, when it is done.")}
               </button>
             )
           ) : (
             <div className="overflow-hidden rounded-card border border-line bg-surface">
               {markdown !== null ? (
                 <>
-                  <TextArea value={markdown} aria-label="task markdown" rows={14} className="rounded-none border-0 font-mono text-sm" onChange={(e) => setMarkdown(e.target.value)} />
+                  <TextArea value={markdown} aria-label={t("task markdown")} rows={14} className="rounded-none border-0 font-mono text-sm" onChange={(e) => setMarkdown(e.target.value)} />
                   <div className="flex items-center gap-2 border-t border-line px-[18px] py-2">
-                    <Button size="sm" variant="primary" busy={busy} onClick={() => void saveMarkdown()}>save</Button>
-                    <Button size="sm" variant="quiet" onClick={() => { setMarkdown(null); lastNotesRef.current = null; }}>cancel</Button>
+                    <Button size="sm" variant="primary" busy={busy} onClick={() => void saveMarkdown()}>{t("save")}</Button>
+                    <Button size="sm" variant="quiet" onClick={() => { setMarkdown(null); lastNotesRef.current = null; }}>{t("cancel")}</Button>
                   </div>
                 </>
               ) : (
@@ -549,11 +558,11 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                   onDropCapture={() => (touchedRef.current = true)}
                 >
                   {doc ? (
-                    <Suspense fallback={<Hint className="px-[18px] py-2">loading the editor…</Hint>}>
+                    <Suspense fallback={<Hint className="px-[18px] py-2">{t("loading the editor…")}</Hint>}>
                       <DocEditor key={doc.key} markdown={doc.body} autoFocus onChange={schedule} onError={() => setMarkdown(detail.notes)} />
                     </Suspense>
                   ) : (
-                    <Hint className="px-[18px] py-2">loading…</Hint>
+                    <Hint className="px-[18px] py-2">{t("loading…")}</Hint>
                   )}
                 </div>
               )}
@@ -561,25 +570,25 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
           )}
         </section>
 
-        <section className="flex flex-col gap-2" aria-label="activity">
+        <section className="flex flex-col gap-2" aria-label={t("activity")}>
           <div className="flex min-h-7 items-center gap-2">
-            <h3 className={H3}>History</h3>
+            <h3 className={H3}>{t("History")}</h3>
             {events.length > 0 && <span className="text-xs text-fg-2 tabular-nums">{events.length}</span>}
             <span className="flex-1" />
             {mixed && (
-              <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? "show every entry" : "only where it was made, moved and handed over"} onClick={() => setMilestones((v) => !v)}>
-                milestones
+              <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? t("show every entry") : t("only where it was made, moved and handed over")} onClick={() => setMilestones((v) => !v)}>
+                {t("milestones")}
               </Button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <TextField value={comment} placeholder="Add a comment…" aria-label="log entry" disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
+            <TextField value={comment} placeholder={t("Add a comment…")} aria-label={t("log entry")} disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
             <Button icon="send" busy={busy} disabled={!comment.trim()} onClick={() => void log()}>
-              comment
+              {t("comment")}
             </Button>
           </div>
           {events.length === 0 ? (
-            <Hint className="py-2">nothing happened yet</Hint>
+            <Hint className="py-2">{t("nothing happened yet")}</Hint>
           ) : (
             <ol className="task-history m-0 flex list-none flex-col p-0">
               {shown.map((e, i) => {
@@ -604,8 +613,15 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                         <div className="flex min-h-7 flex-wrap items-baseline gap-x-2 text-xs text-fg-2">
                           {mark ? (
                             <span className="text-sm font-semibold text-fg">
-                              {e.kind === "created" ? `Created in ${e.to}` : e.kind === "moved" ? `${e.from} → ${e.to}` : who ? `Assigned to ${who}` : "Unassigned"}
-                              {e.kind === "created" && who ? `, assigned to ${who}` : ""}
+                              {e.kind === "created"
+                                ? who
+                                  ? t("Created in {column}, assigned to {who}", { column: e.to ?? "", who })
+                                  : t("Created in {column}", { column: e.to ?? "" })
+                                : e.kind === "moved"
+                                  ? `${e.from} → ${e.to}`
+                                  : who
+                                    ? t("Assigned to {who}", { who })
+                                    : t("Unassigned")}
                             </span>
                           ) : (
                             by.name && <span className="font-semibold text-fg" title={e.actor}>{by.name}</span>
@@ -613,8 +629,8 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                           {mark && by.name && <span title={e.actor}>{by.name}</span>}
                           <span className="tabular-nums">{e.time}</span>
                           {s && (
-                            <Link href={s.href} className="text-fg-2 underline decoration-dotted hover:text-fg" title={`open the session ${s.name ?? s.agent} worked in`}>
-                              open session
+                            <Link href={s.href} className="text-fg-2 underline decoration-dotted hover:text-fg" title={t("open the session {name} worked in", { name: s.name ?? s.agent })}>
+                              {t("open session")}
                             </Link>
                           )}
                         </div>
@@ -629,44 +645,44 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
         </section>
 
         {sessions.length > 0 && (
-          <section className="flex flex-col gap-1" aria-label="sessions">
-            <h3 className={H3}>Chats</h3>
+          <section className="flex flex-col gap-1" aria-label={t("sessions")}>
+            <h3 className={H3}>{t("Chats")}</h3>
             <div className="-mx-2 flex flex-col">
               {sessions.map((s) => (
                 <Link key={s.id} href={s.href} className="flex items-center gap-2 rounded-control px-2 py-1 text-sm text-fg no-underline hover:bg-surface-2" title={s.title || s.id}>
                   <span className="flex-none">{s.emoji || "💬"}</span>
                   <span className="min-w-0 flex-1 truncate">{s.name ?? s.agent}</span>
-                  <span className={cn("flex-none text-xs", s.busy ? "font-semibold text-accent" : "text-fg-2")}>{s.busy ? "working" : fmtAgo(s.updatedAt)}</span>
+                  <span className={cn("flex-none text-xs", s.busy ? "font-semibold text-accent" : "text-fg-2")}>{s.busy ? t("working") : fmtAgo(s.updatedAt)}</span>
                 </Link>
               ))}
             </div>
           </section>
         )}
 
-        {!detail.cloud && <section className="flex flex-col gap-2" aria-label="files">
-          <h3 className={H3}>Files</h3>
-          <div className="rounded-card border border-line bg-surface px-2 py-1" title="the task's folder: drop files on the list">
+        {!detail.cloud && <section className="flex flex-col gap-2" aria-label={t("files")}>
+          <h3 className={H3}>{t("Files")}</h3>
+          <div className="rounded-card border border-line bg-surface px-2 py-1" title={t("the task's folder: drop files on the list")}>
             <FileBrowser key={detail.ref} compact scope={`task:${detail.ref}`} dir={filesAt.dir} file={filesAt.file} onOpen={(dir, file) => setFilesAt({ dir, file })} />
           </div>
         </section>}
 
         {/* The facts, last: looked up, not read. */}
-        <section className="flex flex-col gap-2" aria-label="details">
-          <h3 className={H3}>Details</h3>
+        <section className="flex flex-col gap-2" aria-label={t("details")}>
+          <h3 className={H3}>{t("Details")}</h3>
           <dl className="m-0 -mx-2 grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-2 text-sm">
-            <dt className="text-fg-2">Due</dt>
+            <dt className="text-fg-2">{t("Due")}</dt>
             <dd className="m-0">
-              <TextField type="date" value={due ?? detail.due ?? ""} aria-label="due date" className={cn(QUIET, "w-full max-w-[220px]")} onChange={(e) => setDue(e.target.value)} onBlur={() => commit("due", due)} onKeyDown={onEnter(() => commit("due", due))} />
+              <TextField type="date" value={due ?? detail.due ?? ""} aria-label={t("due date")} className={cn(QUIET, "w-full max-w-[220px]")} onChange={(e) => setDue(e.target.value)} onBlur={() => commit("due", due)} onKeyDown={onEnter(() => commit("due", due))} />
             </dd>
-            <dt className="text-fg-2">Tags</dt>
+            <dt className="text-fg-2">{t("Tags")}</dt>
             <dd className="m-0">
-              <TextField value={tags ?? detail.tags.join(", ")} placeholder="none" aria-label="tags" title="comma-separated" className={QUIET} onChange={(e) => setTags(e.target.value)} onBlur={() => commit("tags", tags)} onKeyDown={onEnter(() => commit("tags", tags))} />
+              <TextField value={tags ?? detail.tags.join(", ")} placeholder={t("none")} aria-label={t("tags")} title={t("comma-separated")} className={QUIET} onChange={(e) => setTags(e.target.value)} onBlur={() => commit("tags", tags)} onKeyDown={onEnter(() => commit("tags", tags))} />
             </dd>
           </dl>
           <TaskLinks refs={detail.refs} busy={busy} onChange={(refs) => void save({ refs })} />
           <div className="flex flex-col gap-0.5 text-xs text-fg-2">
-            <span>created {detail.created}{detail.updatedAt ? ` · changed ${fmtAgo(detail.updatedAt)}` : ""}</span>
-            <code className="font-mono text-2xs [overflow-wrap:anywhere]" title="how agents and the CLI refer to this task">task:{detail.slug}</code>
+            <span>{detail.updatedAt ? t("created {date} · changed {ago}", { date: detail.created, ago: fmtAgo(detail.updatedAt) }) : t("created {date}", { date: detail.created })}</span>
+            <code className="font-mono text-2xs [overflow-wrap:anywhere]" title={t("how agents and the CLI refer to this task")}>task:{detail.slug}</code>
           </div>
         </section>
       </div>
@@ -683,7 +699,7 @@ function LogText({ text, quiet, lines = 3 }: { text: string; quiet?: boolean; li
       <span className={cn(long && !open && (lines === 5 ? "line-clamp-5" : "line-clamp-3"))}>{text}</span>
       {long && (
         <button type="button" className="mt-0.5 block cursor-pointer border-0 bg-transparent p-0 text-xs text-accent hover:underline" onClick={() => setOpen(!open)}>
-          {open ? "show less" : "show more"}
+          {open ? t("show less") : t("show more")}
         </button>
       )}
     </div>
@@ -715,8 +731,8 @@ export function TaskLinks({ refs, busy, onChange }: { refs: string[]; busy: bool
   const unlinked = (decks?.presentations ?? []).filter((d) => !refs.includes(`presentation:${d.name}`));
   if (!refs.length && !features.presentations) return null;
   return (
-    <Field label="Links" hint="what this task is about: its agent gets them with the task">
-      <div className="flex flex-wrap items-center gap-1.5" role="list" aria-label="links">
+    <Field label={t("Links")} hint={t("what this task is about: its agent gets them with the task")}>
+      <div className="flex flex-wrap items-center gap-1.5" role="list" aria-label={t("links")}>
         {refs.map((token) => {
           const r = resolved.find((x) => x.token === token);
           return (
@@ -727,15 +743,15 @@ export function TaskLinks({ refs, busy, onChange }: { refs: string[]; busy: bool
                   {r.label || token}
                 </Link>
               ) : (
-                <span className={cn("min-w-0 truncate", r && "text-fg-2 line-through")} title={r ? `${token} — not found` : token}>{token}</span>
+                <span className={cn("min-w-0 truncate", r && "text-fg-2 line-through")} title={r ? t("{token} — not found", { token }) : token}>{token}</span>
               )}
-              <IconButton icon="close" label={`unlink ${token}`} size="sm" disabled={busy} onClick={() => onChange(refs.filter((x) => x !== token))} />
+              <IconButton icon="close" label={t("unlink {token}", { token })} size="sm" disabled={busy} onClick={() => onChange(refs.filter((x) => x !== token))} />
             </span>
           );
         })}
         {features.presentations && unlinked.length > 0 && (
-          <Select value="" aria-label="link a presentation" className="h-7 w-auto max-w-full text-xs" disabled={busy} onChange={(e) => e.target.value && onChange([...refs, e.target.value])}>
-            <option value="">+ link a presentation…</option>
+          <Select value="" aria-label={t("link a presentation")} className="h-7 w-auto max-w-full text-xs" disabled={busy} onChange={(e) => e.target.value && onChange([...refs, e.target.value])}>
+            <option value="">{t("+ link a presentation…")}</option>
             {unlinked.map((d) => (
               <option key={`${d.project ?? ""}/${d.name}`} value={`presentation:${d.name}`}>
                 {d.title}{d.project ? ` · ${d.project}` : ""}

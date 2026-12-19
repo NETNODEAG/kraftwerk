@@ -2,7 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { api, failure, useApi } from "./api";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
-import { DiffView, NOTE, PANEL_EMPTY } from "./git";
+import { DiffView, NOTE, PANEL_EMPTY, STATUS_LABEL } from "./git";
+import { t, tn, tr } from "./i18n";
 import { fmtAgo, fmtSize, Icon, Link } from "./shared";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
 import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Title, Loading, FileTabs } from "./ui";
@@ -28,11 +29,11 @@ const shortUrl = (url: string): string =>
 
 type RepoState = "clean" | "changed" | "behind" | "unreadable";
 const stateOf = (r: RepoInfo): { label: string; state: RepoState } => {
-  if (r.error) return { label: "unreadable", state: "unreadable" };
-  if (r.dirty) return { label: `${r.dirty} changed`, state: "changed" };
-  if (r.ahead) return { label: `${r.ahead} to push`, state: "clean" };
-  if (r.behind) return { label: `${r.behind} behind`, state: "behind" };
-  return { label: "clean", state: "clean" };
+  if (r.error) return { label: t("unreadable"), state: "unreadable" };
+  if (r.dirty) return { label: t("{n} changed", { n: r.dirty }), state: "changed" };
+  if (r.ahead) return { label: t("{n} to push", { n: r.ahead }), state: "clean" };
+  if (r.behind) return { label: t("{n} behind", { n: r.behind }), state: "behind" };
+  return { label: t("clean"), state: "clean" };
 };
 
 /** The state word after the name: green when clean, amber with local changes, red when git cannot read it. */
@@ -57,8 +58,8 @@ function BackHead({ title, embedded, children }: { title: string; embedded?: boo
   return (
     <header className="flex flex-wrap items-center gap-3">
       {!embedded && !focused && (
-        <Button size="sm" variant="quiet" icon="arrow_back" href="/repos" title="all repositories">
-          repositories
+        <Button size="sm" variant="quiet" icon="arrow_back" href="/repos" title={t("all repositories")}>
+          {t("repositories")}
         </Button>
       )}
       {!embedded && <Icon name="folder_data" className="text-[26px] text-fg-2" />}
@@ -78,10 +79,10 @@ export function ReposScreen({ slug }: { slug?: string }) {
       <FocusPage
         key={slug}
         thing={`repos:${slug}`}
-        label={`Repository ${slug}`}
+        label={t("Repository {name}", { name: slug })}
         // The clone's own "work in this repository" window is the composer: its chat is told which clone it is about, and where.
         own
-        empty="Say what to do in this repository: “what changed since yesterday?”, “fix the failing test and commit”. The chat opens here, beside the code."
+        empty={t("Say what to do in this repository: “what changed since yesterday?”, “fix the failing test and commit”. The chat opens here, beside the code.")}
       >
         <RepoPage slug={slug} />
       </FocusPage>
@@ -101,7 +102,7 @@ const LETTER: Record<string, [string, string]> = {
 function StatusLetter({ status }: { status?: string }) {
   const [letter, tone] = (status && LETTER[status]) || ["", ""];
   return letter ? (
-    <span className={cn("flex-none font-mono text-2xs font-semibold", tone)} title={status}>
+    <span className={cn("flex-none font-mono text-2xs font-semibold", tone)} title={status && (STATUS_LABEL[status] ?? status)}>
       {letter}
     </span>
   ) : null;
@@ -203,21 +204,21 @@ function RepoAsk({ slug, where }: { slug: string; where?: string }) {
   };
   return (
     <ChatCard
-      label="work in this repository"
+      label={t("work in this repository")}
       className="repo-ask"
       chip={
         <>
           <Icon name="source" className="ms-sm" /> {slug}
         </>
       }
-      chipTitle="the chat is told which repository it is about"
+      chipTitle={t("the chat is told which repository it is about")}
       value={text}
       onChange={setText}
-      inputLabel="what to do in the repository"
-      placeholder="Say what to do here: “what changed since yesterday?”, “fix the failing test and commit”"
+      inputLabel={t("what to do in the repository")}
+      placeholder={t("Say what to do here: “what changed since yesterday?”, “fix the failing test and commit”")}
       minRows={focused ? 2 : 1}
       onSend={send}
-      sendLabel="send to a new chat"
+      sendLabel={t("send to a new chat")}
       busy={busy}
       error={error}
       who={who}
@@ -225,7 +226,7 @@ function RepoAsk({ slug, where }: { slug: string; where?: string }) {
       attach
       controls={<WhoPicker value={who} onChange={setWho} agents={roster} />}
       expert={on.line}
-      hint={focused ? undefined : "starts a chat beside the repository"}
+      hint={focused ? undefined : t("starts a chat beside the repository")}
     />
   );
 }
@@ -289,7 +290,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
       setDetail(r.data);
       setLoadError("");
     } catch (err) {
-      setLoadError((err as Error).message || "could not load the repository");
+      setLoadError((err as Error).message || t("could not load the repository"));
     }
   }, [slug]);
 
@@ -342,7 +343,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
   }, [active, fileKey, load]);
 
   const open = (p: string, diff?: boolean): void => {
-    setTabs((t) => (t.includes(p) ? t : [...t, p]));
+    setTabs((ts) => (ts.includes(p) ? ts : [...ts, p]));
     setActive(p);
     setCommit(null);
     if (diff !== undefined) setDiffs((d) => ({ ...d, [p]: diff }));
@@ -385,7 +386,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
     try {
       failed = await run();
     } catch (err) {
-      failed = (err as Error).message || "failed";
+      failed = (err as Error).message || t("failed");
     }
     if (failed) setActionError(failed);
     setVerb("");
@@ -396,7 +397,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
   const update = () =>
     act("update", async () => {
       const r = await api.request("repos.update", { slug });
-      if (!r.ok || !r.data.ok) return r.error || "failed";
+      if (!r.ok || !r.data.ok) return r.error || t("failed");
       return r.data.error;
     });
 
@@ -427,9 +428,9 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
   };
 
   const shut = (p: string): void => {
-    setTabs((t) => {
-      const at = t.indexOf(p);
-      const rest = t.filter((x) => x !== p);
+    setTabs((ts) => {
+      const at = ts.indexOf(p);
+      const rest = ts.filter((x) => x !== p);
       setActive((a) => (a === p ? (rest[Math.min(at, rest.length - 1)] ?? null) : a));
       return rest;
     });
@@ -468,7 +469,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
       if (!path) return;
       const r = await api.request("repos.save", { slug, body: { path, content: "" } });
       if (!r.ok || !r.data.ok) return failure(r);
-      setTree((t) => (t && !t.files.includes(path) ? { ...t, files: [...t.files, path].sort() } : t));
+      setTree((tr0) => (tr0 && !tr0.files.includes(path) ? { ...tr0, files: [...tr0.files, path].sort() } : tr0));
       open(path, false);
     });
 
@@ -496,16 +497,16 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
     <div className="repo-page @container flex min-h-0 flex-1 flex-col gap-2.5">
       <BackHead title={detail.slug} embedded={embedded}>
         {detail.branch && <span className={BRANCH}>{detail.branch}</span>}
-        {detail.upstream && <span className={NOTE} title="upstream">→ {detail.upstream}</span>}
+        {detail.upstream && <span className={NOTE} title={t("upstream")}>→ {detail.upstream}</span>}
         <StateWord {...st} />
         <span className={cn(NOTE, "flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-0.5")}>
           {detail.url && <span className="truncate" title={detail.url}>{shortUrl(detail.url)}</span>}
-          {detail.head && <span>at <code>{detail.head}</code>{detail.committedAt ? ` · ${fmtAgo(detail.committedAt)}` : ""}</span>}
-          {!!detail.ahead && <span>{detail.ahead} to push</span>}
-          {!!detail.behind && <span>{detail.behind} behind</span>}
+          {detail.head && <span>{tr("at <1/>", null, <code>{detail.head}</code>)}{detail.committedAt ? ` · ${fmtAgo(detail.committedAt)}` : ""}</span>}
+          {!!detail.ahead && <span>{t("{n} to push", { n: detail.ahead })}</span>}
+          {!!detail.behind && <span>{t("{n} behind", { n: detail.behind })}</span>}
         </span>
-        <Button size="sm" icon="sync" busy={verb === "update"} disabled={busy} onClick={() => void update()} title="git fetch, then fast-forward when clean">
-          {verb === "update" ? "updating…" : "update"}
+        <Button size="sm" icon="sync" busy={verb === "update"} disabled={busy} onClick={() => void update()} title={t("git fetch, then fast-forward when clean")}>
+          {verb === "update" ? t("updating…") : t("update")}
         </Button>
       </BackHead>
       {(detail.error || actionError || loadError) && <Notice tone="bad">{detail.error || actionError || loadError}</Notice>}
@@ -520,22 +521,22 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
           <div className="flex w-[230px] flex-none flex-col border-r border-line @max-[620px]:w-[200px]">
             <Tabs
               bare
-              label="what the repository holds"
+              label={t("what the repository holds")}
               className="flex-none flex-nowrap gap-x-3 overflow-x-auto border-b border-line px-2"
               items={[
-                { id: "files", label: "files" },
-                { id: "changes", label: "changes", count: changes.length || undefined },
-                { id: "commits", label: "commits" },
+                { id: "files", label: t("files") },
+                { id: "changes", label: t("changes"), count: changes.length || undefined },
+                { id: "commits", label: t("commits") },
               ]}
               value={side}
               onChange={setSide}
             />
             {side === "files" && (
-              <div className="repo-tree min-h-0 flex-1 overflow-y-auto py-1" role="tree" aria-label="Files">
+              <div className="repo-tree min-h-0 flex-1 overflow-y-auto py-1" role="tree" aria-label={t("Files")}>
                 <div className="flex items-center gap-1 px-2 pb-1">
                   {newPath === null ? (
-                    <Button size="sm" variant="quiet" icon="note_add" onClick={() => setNewPath("")} title="a new file, by its path in the repository">
-                      new file
+                    <Button size="sm" variant="quiet" icon="note_add" onClick={() => setNewPath("")} title={t("a new file, by its path in the repository")}>
+                      {t("new file")}
                     </Button>
                   ) : (
                     <TextField
@@ -543,7 +544,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                       autoFocus
                       value={newPath}
                       placeholder="src/new-file.ts"
-                      aria-label="Path of the new file"
+                      aria-label={t("Path of the new file")}
                       onChange={(e) => setNewPath(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") void create(newPath);
@@ -566,21 +567,21 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                     onOpen={(p) => open(p)}
                   />
                 )}
-                {tree?.truncated && <p className={cn(NOTE, "m-0 px-3 py-2")}>More files than a tree shows: the rest is reached in a terminal.</p>}
+                {tree?.truncated && <p className={cn(NOTE, "m-0 px-3 py-2")}>{t("More files than a tree shows: the rest is reached in a terminal.")}</p>}
               </div>
             )}
             {side === "changes" && (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="min-h-0 flex-1 overflow-y-auto py-1">
-                  {changes.length === 0 && <p className={cn(NOTE, "m-0 px-3 py-2")}>Clean — nothing changed since the last commit.</p>}
+                  {changes.length === 0 && <p className={cn(NOTE, "m-0 px-3 py-2")}>{t("Clean — nothing changed since the last commit.")}</p>}
                   {changes.map((f) => (
                     // repo-file: one changed file; the tests open its diff and take it back by it.
                     <div key={f.path} className={cn("repo-file group/file flex items-center gap-1.5 py-[3px] pr-1 pl-2 hover:bg-surface-2", !commit && active === f.path && "bg-accent-soft")} data-file={f.path}>
                       <input
                         type="checkbox"
                         className="size-[14px] flex-none accent-accent"
-                        aria-label={`commit ${f.path}`}
-                        title={f.secret ? "a secret or a key: not committed from here" : "in the next commit"}
+                        aria-label={t("commit {path}", { path: f.path })}
+                        title={f.secret ? t("a secret or a key: not committed from here") : t("in the next commit")}
                         checked={!f.secret && !skipped.has(f.path)}
                         disabled={f.secret}
                         onChange={(e) => setSkipped((s) => (e.target.checked ? new Set([...s].filter((x) => x !== f.path)) : new Set([...s, f.path])))}
@@ -588,7 +589,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                       <button
                         type="button"
                         className="min-w-0 flex-1 cursor-pointer truncate border-0 bg-transparent p-0 text-left font-mono text-xs text-fg disabled:cursor-default disabled:opacity-60"
-                        title={f.secret ? `${f.path} · a secret or a key: not shown here` : `${f.path} · ${f.status}: show against the last commit`}
+                        title={f.secret ? t("{path} · a secret or a key: not shown here", { path: f.path }) : t("{path} · {status}: show against the last commit", { path: f.path, status: STATUS_LABEL[f.status] ?? f.status })}
                         disabled={f.secret}
                         onClick={() => open(f.path, true)}
                       >
@@ -596,15 +597,15 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                         <span className="text-fg-2"> {f.path.slice(0, f.path.length - baseOf(f.path).length)}</span>
                       </button>
                       <StatusLetter status={f.status} />
-                      <IconButton icon="undo" size="sm" label={`discard the change of ${f.path}`} disabled={busy} className="opacity-0 group-hover/file:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" onClick={() => setDiscarding(f.path)} />
+                      <IconButton icon="undo" size="sm" label={t("discard the change of {path}", { path: f.path })} disabled={busy} className="opacity-0 group-hover/file:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" onClick={() => setDiscarding(f.path)} />
                     </div>
                   ))}
                 </div>
                 <div className="flex flex-none flex-col gap-1.5 border-t border-line p-2">
-                  <TextArea className="min-h-[58px] text-sm" value={message} placeholder="Commit message" aria-label="Commit message" onChange={(e) => setMessage(e.target.value)} />
-                  {chosenUnsaved.length > 0 && <span className={NOTE}>Save {chosenUnsaved.map(baseOf).join(", ")} first: a commit takes what is on disk.</span>}
-                  <Button size="sm" variant="primary" icon="commit" busy={verb === "commit"} disabled={busy || !message.trim() || !chosen.length || chosenUnsaved.length > 0} onClick={() => void commitNow()} title="commit the checked files; nothing is pushed">
-                    commit {chosen.length} file{chosen.length === 1 ? "" : "s"}
+                  <TextArea className="min-h-[58px] text-sm" value={message} placeholder={t("Commit message")} aria-label={t("Commit message")} onChange={(e) => setMessage(e.target.value)} />
+                  {chosenUnsaved.length > 0 && <span className={NOTE}>{t("Save {files} first: a commit takes what is on disk.", { files: chosenUnsaved.map(baseOf).join(", ") })}</span>}
+                  <Button size="sm" variant="primary" icon="commit" busy={verb === "commit"} disabled={busy || !message.trim() || !chosen.length || chosenUnsaved.length > 0} onClick={() => void commitNow()} title={t("commit the checked files; nothing is pushed")}>
+                    {tn(chosen.length, "commit {n} file", "commit {n} files")}
                   </Button>
                   <span className={NOTE}>
                     {detail.insertions || detail.deletions ? (
@@ -612,14 +613,14 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                         <span className="text-ok">+{detail.insertions}</span> <span className="text-bad">−{detail.deletions}</span> ·{" "}
                       </>
                     ) : null}
-                    pushing stays with the agent or a terminal
+                    {t("pushing stays with the agent or a terminal")}
                   </span>
                 </div>
               </div>
             )}
             {side === "commits" && (
               <div className="min-h-0 flex-1 overflow-y-auto py-1">
-                <p className={cn(NOTE, "m-0 px-3 py-1")}>{unpushed ? `${unpushed} not pushed` : detail.commits.length ? "all pushed" : "No commits yet."}</p>
+                <p className={cn(NOTE, "m-0 px-3 py-1")}>{unpushed ? t("{n} not pushed", { n: unpushed }) : detail.commits.length ? t("all pushed") : t("No commits yet.")}</p>
                 {detail.commits.map((c) => (
                   <button
                     key={c.hash}
@@ -632,7 +633,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                   >
                     <span className="flex min-w-0 items-center gap-1.5 text-sm">
                       <span className="min-w-0 truncate">{c.subject}</span>
-                      {c.local && <Tag tone="accent">not pushed</Tag>}
+                      {c.local && <Tag tone="accent">{t("not pushed")}</Tag>}
                     </span>
                     <span className={NOTE}>
                       <code>{c.short}</code> · {c.author} · {fmtAgo(c.committedAt)}
@@ -646,9 +647,9 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
 
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex flex-none items-stretch border-b border-line">
-            <IconButton icon={sideOpen ? "left_panel_close" : "left_panel_open"} size="sm" label={sideOpen ? "hide the files" : "show the files"} className="m-1" onClick={() => setSideOpen((o) => !o)} />
+            <IconButton icon={sideOpen ? "left_panel_close" : "left_panel_open"} size="sm" label={sideOpen ? t("hide the files") : t("show the files")} className="m-1" onClick={() => setSideOpen((o) => !o)} />
             <FileTabs
-              label="Open files"
+              label={t("Open files")}
               className="flex-1"
               value={commit ? null : active}
               onChange={(p) => (setActive(p), setCommit(null))}
@@ -658,8 +659,8 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                 id: p,
                 label: baseOf(p),
                 title: p,
-                mark: dirty[p] && <span className="ml-1 text-accent" title="edited, not saved">●</span>,
-                closeLabel: `close ${baseOf(p)}`,
+                mark: dirty[p] && <span className="ml-1 text-accent" title={t("edited, not saved")}>●</span>,
+                closeLabel: t("close {name}", { name: baseOf(p) }),
                 attrs: { className: "repo-tab", "data-path": p, "data-dirty": dirty[p] || undefined },
               }))}
             />
@@ -672,7 +673,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                 <code className="text-xs">{commit.short}</code>
                 <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
                 <Button size="sm" variant="quiet" icon="close" onClick={() => setCommit(null)}>
-                  close
+                  {t("close")}
                 </Button>
               </div>
               <div className="min-h-0 flex-1 overflow-auto">
@@ -681,7 +682,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
             </div>
           ) : !active ? (
             <EmptyState icon="code" className="my-auto">
-              Pick a file on the left to open it here.
+              {t("Pick a file on the left to open it here.")}
             </EmptyState>
           ) : (
             <>
@@ -689,38 +690,38 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-2" title={active}>{active}</span>
                 <StatusLetter status={status.get(active)} />
                 {/* repo-mode: the file alone, or against the last commit. */}
-                <div className="repo-mode flex flex-none overflow-hidden rounded-control border border-line text-xs" role="group" aria-label="view">
+                <div className="repo-mode flex flex-none overflow-hidden rounded-control border border-line text-xs" role="group" aria-label={t("view")}>
                   {(["edit", "diff"] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
                       aria-pressed={showDiff === (m === "diff")}
                       className={cn("cursor-pointer border-0 px-2.5 py-1 font-[inherit]", showDiff === (m === "diff") ? "bg-accent-soft text-on-accent-soft" : "bg-transparent text-fg-2 hover:bg-surface-2")}
-                      title={m === "diff" ? "against the last commit (HEAD); the right side can be edited" : "the file alone"}
+                      title={m === "diff" ? t("against the last commit (HEAD); the right side can be edited") : t("the file alone")}
                       onClick={() => setDiffs((d) => ({ ...d, [active]: m === "diff" }))}
                     >
-                      {m}
+                      {m === "diff" ? t("diff") : t("edit")}
                     </button>
                   ))}
                 </div>
                 {changed && (
-                  <Button size="sm" variant="quiet" icon="undo" disabled={busy} onClick={() => setDiscarding(active)} title="take the change back: the file as the last commit has it">
-                    discard
+                  <Button size="sm" variant="quiet" icon="undo" disabled={busy} onClick={() => setDiscarding(active)} title={t("take the change back: the file as the last commit has it")}>
+                    {t("discard")}
                   </Button>
                 )}
-                <Button size="sm" variant={dirty[active] ? "primary" : "secondary"} icon="save" busy={verb === "save"} disabled={busy || !dirty[active] || file?.content === undefined} onClick={() => void save(active)} title="write the file to disk (⌘S)">
-                  save
+                <Button size="sm" variant={dirty[active] ? "primary" : "secondary"} icon="save" busy={verb === "save"} disabled={busy || !dirty[active] || file?.content === undefined} onClick={() => void save(active)} title={t("write the file to disk (⌘S)")}>
+                  {t("save")}
                 </Button>
               </div>
               {cur?.stale && (
                 <div className="flex flex-none flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-3 py-1.5 text-sm" role="alert">
                   <Icon name="warning" className="ms-sm text-bad" />
-                  <span className="min-w-0 flex-1">This file changed on disk while you edited it.</span>
-                  <Button size="sm" onClick={() => void revert(active)} title="drop what was typed here and show the file as it is on disk">
-                    take the disk's
+                  <span className="min-w-0 flex-1">{t("This file changed on disk while you edited it.")}</span>
+                  <Button size="sm" onClick={() => void revert(active)} title={t("drop what was typed here and show the file as it is on disk")}>
+                    {t("take the disk's")}
                   </Button>
-                  <Button size="sm" variant="danger" onClick={() => void save(active, true)} title="write what was typed here over the file on disk">
-                    overwrite
+                  <Button size="sm" variant="danger" onClick={() => void save(active, true)} title={t("write what was typed here over the file on disk")}>
+                    {t("overwrite")}
                   </Button>
                 </div>
               )}
@@ -728,11 +729,11 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                 <Loading className="my-auto" />
               ) : !file ? (
                 <EmptyState icon="visibility_off" className="my-auto">
-                  {cur.error || "could not read the file"}
+                  {cur.error || t("could not read the file")}
                 </EmptyState>
               ) : file.missing === "binary" || file.missing === "large" ? (
                 <EmptyState icon="draft" className="my-auto">
-                  {file.missing === "binary" ? "A binary file: not shown as text." : `A large file (${fmtSize(file.size)}): opened in a terminal or an editor on this machine.`}
+                  {file.missing === "binary" ? t("A binary file: not shown as text.") : t("A large file ({size}): opened in a terminal or an editor on this machine.", { size: fmtSize(file.size) })}
                 </EmptyState>
               ) : (
                 <Suspense fallback={<Loading className="my-auto" />}>
@@ -756,27 +757,27 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
       </div>
 
       {closing && (
-        <Modal label="Close without saving" title={`Close ${baseOf(closing)} without saving?`} onClose={() => setClosing(null)}>
-          <p className="m-0 text-sm text-fg-2">What was typed here and is not saved is gone with the tab.</p>
+        <Modal label={t("Close without saving")} title={t("Close {name} without saving?", { name: baseOf(closing) })} onClose={() => setClosing(null)}>
+          <p className="m-0 text-sm text-fg-2">{t("What was typed here and is not saved is gone with the tab.")}</p>
           <div className="flex justify-end gap-2">
-            <Button onClick={() => setClosing(null)}>keep it open</Button>
+            <Button onClick={() => setClosing(null)}>{t("keep it open")}</Button>
             <Button variant="danger" onClick={() => shut(closing)}>
-              close without saving
+              {t("close without saving")}
             </Button>
           </div>
         </Modal>
       )}
       {discarding && (
-        <Modal label="Discard the change" title={`Discard the change of ${baseOf(discarding)}?`} onClose={() => setDiscarding(null)}>
+        <Modal label={t("Discard the change")} title={t("Discard the change of {name}?", { name: baseOf(discarding) })} onClose={() => setDiscarding(null)}>
           <p className="m-0 text-sm text-fg-2">
             {status.get(discarding) === "untracked" || status.get(discarding) === "added"
-              ? "The file is new: it is moved to the trash, where it can be put back."
-              : "The file goes back to what the last commit has. This cannot be undone."}
+              ? t("The file is new: it is moved to the trash, where it can be put back.")
+              : t("The file goes back to what the last commit has. This cannot be undone.")}
           </p>
           <div className="flex justify-end gap-2">
-            <Button onClick={() => setDiscarding(null)}>keep the change</Button>
+            <Button onClick={() => setDiscarding(null)}>{t("keep the change")}</Button>
             <Button variant="danger" onClick={() => void discard(discarding)}>
-              discard the change
+              {t("discard the change")}
             </Button>
           </div>
         </Modal>
@@ -804,7 +805,7 @@ function ReposList() {
       setView(r.data);
       setLoadError("");
     } catch (err) {
-      setLoadError((err as Error).message || "could not load repositories");
+      setLoadError((err as Error).message || t("could not load repositories"));
     }
   }, []);
 
@@ -831,7 +832,7 @@ function ReposList() {
         verb === "update"
           ? await api.request("repos.update", { slug })
           : await api.request("repos.remove", { slug, query: { force } });
-      if (!r.ok || !r.data.ok) throw new Error(r.error || "failed");
+      if (!r.ok || !r.data.ok) throw new Error(r.error || t("failed"));
       const warning = r.data.error;
       if (warning) setErrors((e) => ({ ...e, [slug]: warning }));
     } catch (err) {
@@ -853,7 +854,7 @@ function ReposList() {
     setAddError("");
     try {
       const r = await api.request("repos.add", { body: { url: url.trim(), name: name.trim() || undefined, branch: branch.trim() || undefined } });
-      if (!r.ok) throw new Error(r.error || "clone failed");
+      if (!r.ok) throw new Error(r.error || t("clone failed"));
       setUrl("");
       setName("");
       setBranch("");
@@ -872,10 +873,10 @@ function ReposList() {
     <Page>
       <PageHeader
         icon="source"
-        title="Repositories"
+        title={t("Repositories")}
         actions={
           <>
-            {view?.enabled && <span className={NOTE}>{repos.length} cloned</span>}
+            {view?.enabled && <span className={NOTE}>{t("{n} cloned", { n: repos.length })}</span>}
             {loadError && <Notice tone="bad">{loadError}</Notice>}
           </>
         }
@@ -888,7 +889,7 @@ function ReposList() {
               <Notice tone="bad">{view.error}</Notice>
             ) : (
               <>
-                Repositories are off. Turn them on in <a href="#/settings">settings</a> or add a <code>repos:</code> block to kraftwerk.yml.
+                {tr("Repositories are off. Turn them on in <1>settings</1> or add a <2>repos:</2> block to kraftwerk.yml.", null, <a href="#/settings" />, <code />)}
               </>
             )}
           </div>
@@ -896,10 +897,10 @@ function ReposList() {
       )}
 
       {view?.enabled && (
-        <Panel title="add a repository" actions={<span className={NOTE}>clones into <code title={view.root}>{view.root}</code></span>}>
+        <Panel title={t("add a repository")} actions={<span className={NOTE}>{tr("clones into <1/>", null, <code title={view.root}>{view.root}</code>)}</span>}>
           <form className="flex flex-col gap-2.5 p-[18px]" onSubmit={(e) => void add(e)}>
             <div className="flex flex-wrap items-end gap-2.5">
-              <Field label="url" className="min-w-[240px] flex-[2]">
+              <Field label={t("url")} className="min-w-[240px] flex-[2]">
                 <TextField
                   value={url}
                   placeholder="https://github.com/org/repo.git, git@host:org/repo.git or github:org/repo"
@@ -907,28 +908,27 @@ function ReposList() {
                   autoFocus
                 />
               </Field>
-              <Field label="name" className="min-w-[140px] flex-1">
-                <TextField value={name} placeholder="from the url" onChange={(e) => setName(e.target.value)} />
+              <Field label={t("name")} className="min-w-[140px] flex-1">
+                <TextField value={name} placeholder={t("from the url")} onChange={(e) => setName(e.target.value)} />
               </Field>
-              <Field label="branch" className="w-[140px]">
-                <TextField value={branch} placeholder="default" onChange={(e) => setBranch(e.target.value)} />
+              <Field label={t("branch")} className="w-[140px]">
+                <TextField value={branch} placeholder={t("default")} onChange={(e) => setBranch(e.target.value)} />
               </Field>
               <Button type="submit" variant="primary" icon="download" busy={adding} disabled={!url.trim()}>
-                {adding ? "cloning…" : "clone"}
+                {adding ? t("cloning…") : t("clone")}
               </Button>
             </div>
             {addError && <Notice tone="bad">{addError}</Notice>}
             <p className={cn(NOTE, "m-0")}>
-              Uses your own git credentials and never prompts: a private remote must already work from a terminal.
-              Agents see every clone here and can add more with <code>kraftwerk repos add</code>.
+              {tr("Uses your own git credentials and never prompts: a private remote must already work from a terminal. Agents see every clone here and can add more with <1>kraftwerk repos add</1>.", null, <code />)}
             </p>
           </form>
         </Panel>
       )}
 
       {view?.enabled && (
-        <Panel title="cloned repositories · newest change first">
-          {repos.length === 0 && <p className={PANEL_EMPTY}>Nothing cloned yet.</p>}
+        <Panel title={t("cloned repositories · newest change first")}>
+          {repos.length === 0 && <p className={PANEL_EMPTY}>{t("Nothing cloned yet.")}</p>}
           {repos.map((r) => {
             const verb = busy[r.slug];
             const st = stateOf(r);
@@ -946,12 +946,12 @@ function ReposList() {
                 </span>
                 <div className="flex min-w-0 flex-col gap-[3px]">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <Link href={`/repos/${encodeURIComponent(r.slug)}`} className="text-md font-semibold text-fg no-underline hover:underline" title="changes and commits">
+                    <Link href={`/repos/${encodeURIComponent(r.slug)}`} className="text-md font-semibold text-fg no-underline hover:underline" title={t("changes and commits")}>
                       {r.slug}
                     </Link>
                     {r.branch && <span className={BRANCH}>{r.branch}</span>}
                     <StateWord {...st} />
-                    {r.updatedAt && <span className={NOTE} title={r.updatedAt}>changed {fmtAgo(r.updatedAt)}</span>}
+                    {r.updatedAt && <span className={NOTE} title={r.updatedAt}>{t("changed {ago}", { ago: fmtAgo(r.updatedAt) })}</span>}
                   </div>
                   {r.url && <div className="font-mono text-xs [overflow-wrap:anywhere] text-fg-2" title={r.url}>{shortUrl(r.url)}</div>}
                   <div className="text-xs [overflow-wrap:anywhere] text-fg-2 opacity-70" title={r.path}>{r.path}</div>
@@ -962,29 +962,29 @@ function ReposList() {
                         {r.committedAt ? ` · ${fmtAgo(r.committedAt)}` : ""}
                       </span>
                     )}
-                    {!!r.behind && !!r.dirty && <span>behind by {r.behind}</span>}
+                    {!!r.behind && !!r.dirty && <span>{t("behind by {n}", { n: r.behind })}</span>}
                     {r.error && <span className="text-bad">{r.error}</span>}
                   </div>
                   {errors[r.slug] && <Notice tone="bad">{errors[r.slug]}</Notice>}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button size="sm" icon="difference" href={`/repos/${encodeURIComponent(r.slug)}`} title="changed files with diffs, recent commits">
-                    changes
+                  <Button size="sm" icon="difference" href={`/repos/${encodeURIComponent(r.slug)}`} title={t("changed files with diffs, recent commits")}>
+                    {t("changes")}
                   </Button>
-                  <Button size="sm" icon="sync" busy={verb === "update"} disabled={!!verb} onClick={() => void call(r.slug, "update")} title="git fetch, then fast-forward when clean">
-                    {verb === "update" ? "updating…" : "update"}
+                  <Button size="sm" icon="sync" busy={verb === "update"} disabled={!!verb} onClick={() => void call(r.slug, "update")} title={t("git fetch, then fast-forward when clean")}>
+                    {verb === "update" ? t("updating…") : t("update")}
                   </Button>
                   {confirmRemove !== r.slug && (
-                    <Button size="sm" icon="delete" disabled={!!verb} onClick={() => setConfirmRemove(r.slug)} title="Move the clone to the trash">
-                      remove
+                    <Button size="sm" icon="delete" disabled={!!verb} onClick={() => setConfirmRemove(r.slug)} title={t("Move the clone to the trash")}>
+                      {t("remove")}
                     </Button>
                   )}
                   {confirmRemove === r.slug && (
                     <>
                       <Button size="sm" variant="danger" icon="delete" onClick={() => void call(r.slug, "remove", needsForce(r))}>
-                        {r.dirty || r.ahead ? "delete with local changes" : needsForce(r) ? "delete anyway" : "confirm remove"}
+                        {r.dirty || r.ahead ? t("delete with local changes") : needsForce(r) ? t("delete anyway") : t("confirm remove")}
                       </Button>
-                      <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(null)}>cancel</Button>
+                      <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(null)}>{t("cancel")}</Button>
                     </>
                   )}
                 </div>

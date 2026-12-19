@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { LangSwitch, t, tr } from "./i18n";
 import { relaunchTo } from "./topbar";
 import type { RunListItem } from "./types";
 import { api } from "./api";
@@ -60,7 +61,7 @@ function NameLine({ name, named }: { name: string; named?: boolean }) {
   return (
     <span
       className={cn("truncate text-md tracking-[0.2px]", unnamed && "italic text-fg-2", "group-data-[missing]/ws:line-through group-data-[stopped]/ws:text-fg-2")}
-      title={unnamed ? `${name} — folder name; set name: in kraftwerk.yml` : name}
+      title={unnamed ? t("{name} — folder name; set name: in kraftwerk.yml", { name }) : name}
     >
       {name}
     </span>
@@ -139,7 +140,7 @@ export function StoppedWorkspace({
         {state === "error" ? (
           <span className={cn(SUB, "text-bad")} title={error}>{error}</span>
         ) : missing ? (
-          <span className={SUB}>folder missing</span>
+          <span className={SUB}>{t("folder missing")}</span>
         ) : (
           <RootLine label={entry.rootLabel} />
         )}
@@ -154,13 +155,13 @@ export function StoppedWorkspace({
           busy={state === "starting"}
           className="text-accent hover:text-accent"
           disabled={missing}
-          title={missing ? "The project folder no longer exists" : "Start the UI for this project"}
+          title={missing ? t("The project folder no longer exists") : t("Start the UI for this project")}
           onClick={(e) => {
             e.stopPropagation();
             void start();
           }}
         >
-          {state === "starting" ? "starting" : "start"}
+          {state === "starting" ? t("starting") : t("start")}
         </Button>
       </span>
     </span>
@@ -176,7 +177,7 @@ export function StoppedWorkspace({
 function Port({ entry }: { entry: SwitcherEntry }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-2xs font-medium tracking-[0.5px] text-fg-2">
-      {entry.live && <Dot tone="ok" title="running" />}
+      {entry.live && <Dot tone="ok" title={t("running")} />}
       {!entry.here && <span className="phone:hidden">{shortHost(entry.url)}</span>}
     </span>
   );
@@ -272,21 +273,21 @@ export function SpaceMenu({
   const ambiguous = (i?: string) => !!i && (iconCount.get(i) ?? 0) > 1;
 
   const groups: { key: string; label: string; items: SwitcherEntry[] }[] = [
-    { key: "running", label: "running", items: entries.filter((e) => e.live === true) },
-    { key: "stopped", label: "stopped", items: entries.filter((e) => e.live === false) },
-    { key: "linked", label: "linked", items: entries.filter((e) => e.live === undefined) },
+    { key: "running", label: t("running"), items: entries.filter((e) => e.live === true) },
+    { key: "stopped", label: t("stopped"), items: entries.filter((e) => e.live === false) },
+    { key: "linked", label: t("linked"), items: entries.filter((e) => e.live === undefined) },
   ].filter((g) => g.items.length > 0);
   const selfSeed = seed || name;
 
   return (
     // space-menu: the tests find the workspaces in the K's panel by it.
-    <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label="workspaces">
-      <Eyebrow className="block px-4 pt-1 pb-1.5">workspaces</Eyebrow>
+    <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label={t("workspaces")}>
+      <Eyebrow className="block px-4 pt-1 pb-1.5">{t("workspaces")}</Eyebrow>
       <span className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")} aria-current="true" style={{ "--ws-c": workspaceColor(color, selfSeed) } as CSSProperties}>
         <WorkspaceTile icon={icon} name={name} color={color} seed={selfSeed} ambiguous={ambiguous(icon)} />
         <span className="flex min-w-0 flex-1 flex-col">
           <NameLine name={name} named={named} />
-          {root ? <RootLine label={root} /> : <span className={SUB}>this workspace</span>}
+          {root ? <RootLine label={root} /> : <span className={SUB}>{t("this workspace")}</span>}
         </span>
         <span className="ml-auto inline-flex flex-none items-center gap-3">
           <Icon name="check" className="text-[24px] text-on-accent-soft" />
@@ -311,7 +312,7 @@ export function SpaceMenu({
           role="menuitem"
           onClick={close}
         >
-          <Icon name="hub" className="text-[22px] text-fg-2" /> manage workspaces
+          <Icon name="hub" className="text-[22px] text-fg-2" /> {t("manage workspaces")}
         </a>
       )}
       <WorkspaceMenu onClose={close} />
@@ -339,11 +340,12 @@ function WorkspaceMenu({ onClose }: { onClose: () => void }) {
   }, []);
   return (
     <div className="ws-menu mt-1.5 flex flex-col gap-0.5 border-t border-line px-1.5 pb-1 pt-2">
-      <MenuLine label="Theme"><ThemeToggle /></MenuLine>
+      <MenuLine label={t("Theme")}><ThemeToggle /></MenuLine>
+      <MenuLine label={t("Language")}><LangSwitch /></MenuLine>
       {(
         <div className="flex flex-col gap-1 px-2.5 py-1.5 text-xs">
-          <div><Eyebrow>Workflows</Eyebrow> {wfs ? `${wfs.workflows.length} discovered` : "…"} <code className="block break-all text-2xs text-fg-2" title={wfs?.root}>{wfs?.root ?? ""}</code></div>
-          <div><Eyebrow>Runs</Eyebrow> {runs ? `${runs.runs.length} total` : "…"} <code className="block break-all text-2xs text-fg-2" title={runs?.outputDir}>{runs?.outputDir ?? ""}</code></div>
+          <div><Eyebrow>{t("Workflows")}</Eyebrow> {wfs ? t("{n} discovered", { n: wfs.workflows.length }) : "…"} <code className="block break-all text-2xs text-fg-2" title={wfs?.root}>{wfs?.root ?? ""}</code></div>
+          <div><Eyebrow>{t("Runs")}</Eyebrow> {runs ? t("{n} total", { n: runs.runs.length }) : "…"} <code className="block break-all text-2xs text-fg-2" title={runs?.outputDir}>{runs?.outputDir ?? ""}</code></div>
         </div>
       )}
       <MenuLine label={<span className="font-mono">{version ? `kraftwerk ${version}` : "…"}</span>}>
@@ -420,7 +422,7 @@ function UpdateCheck() {
     if (!info) return;
     setRefused("");
     const r = await api.request("update.start", { body: { version: info.latest } });
-    if (!r.ok) setRefused(r.error ?? "update refused");
+    if (!r.ok) setRefused(r.error ?? t("update refused"));
     else setJob(r.data);
   }
 
@@ -429,26 +431,27 @@ function UpdateCheck() {
     if (job.state === "running")
       return (
         <span className={cn(RESULT, "basis-full flex-wrap")}>
-          <Icon name="progress_activity" className="ms-sm" /> installing v{info.latest}…
+          <Icon name="progress_activity" className="ms-sm" /> {t("installing v{version}…", { version: info.latest })}
           {last && <code className="max-w-full truncate text-2xs text-fg-2" title={job.log.join("\n")}>{last}</code>}
         </span>
       );
     if (job.state === "done")
       return (
         <span className={cn(RESULT, NEWER)}>
-          v{info.latest} installed —{" "}
-          {job.restartable ? (
-            <Button size="sm" icon="restart_alt" busy={relaunching} onClick={() => { setRelaunching(true); void relaunchTo(info.latest); }}>
-              {relaunching ? "relaunching…" : "relaunch"}
-            </Button>
-          ) : (
-            <>restart <code>kraftwerk ui</code> to use it</>
-          )}
+          {job.restartable
+            ? tr(
+                "v{version} installed — <1/>",
+                { version: info.latest },
+                <Button size="sm" icon="restart_alt" busy={relaunching} onClick={() => { setRelaunching(true); void relaunchTo(info.latest); }}>
+                  {relaunching ? t("relaunching…") : t("relaunch")}
+                </Button>
+              )
+            : tr("v{version} installed — restart <1>kraftwerk ui</1> to use it", { version: info.latest }, <code />)}
         </span>
       );
     return (
       <span className={cn(RESULT, "basis-full flex-wrap text-bad")} title={job.log.join("\n")}>
-        <Icon name="error" className="ms-sm" /> install failed{last ? ` — ${last}` : ""} · <code>npm i -g {info.name}@latest</code>
+        <Icon name="error" className="ms-sm" /> {last ? tr("install failed — {last} · <1/>", { last }, <code>npm i -g {info.name}@latest</code>) : tr("install failed · <1/>", null, <code>npm i -g {info.name}@latest</code>)}
       </span>
     );
   }
@@ -457,26 +460,29 @@ function UpdateCheck() {
     const newer = semverLt(info.current, info.latest);
     return newer ? (
       <span className={cn(RESULT, NEWER)}>
-        v{info.latest} available —{" "}
-        {refused ? (
-          <>
-            <span className="font-normal text-fg-2" title={refused}>{refused}</span> · <code className="text-2xs">npm i -g {info.name}@latest</code>
-          </>
-        ) : (
-          <Button size="sm" icon="download" onClick={() => void install()}>
-            update now
-          </Button>
+        {tr(
+          "v{version} available — <1/>",
+          { version: info.latest },
+          refused ? (
+            <>
+              <span className="font-normal text-fg-2" title={refused}>{refused}</span> · <code className="text-2xs">npm i -g {info.name}@latest</code>
+            </>
+          ) : (
+            <Button size="sm" icon="download" onClick={() => void install()}>
+              {t("update now")}
+            </Button>
+          )
         )}
       </span>
     ) : (
       <span className={RESULT}>
-        <Icon name="check" className="ms-sm text-ok" /> up to date
+        <Icon name="check" className="ms-sm text-ok" /> {t("up to date")}
       </span>
     );
   }
   return (
     <Button size="sm" icon={state === "busy" || state === "err" ? undefined : "sync"} disabled={state === "busy"} onClick={() => void check()}>
-      {state === "busy" ? "checking…" : state === "err" ? "npm unreachable — retry" : "check for updates"}
+      {state === "busy" ? t("checking…") : state === "err" ? t("npm unreachable — retry") : t("check for updates")}
     </Button>
   );
 }
@@ -505,7 +511,7 @@ function ThemeToggle() {
         kept.set("kw-theme", next);
       }}
     >
-      day / night
+      {t("day / night")}
     </Button>
   );
 }
