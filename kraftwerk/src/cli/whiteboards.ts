@@ -5,11 +5,14 @@ import { readFile } from "node:fs/promises";
 import {
   createWhiteboard,
   deleteWhiteboard,
+  exampleJson,
   exportWhiteboard,
   getWhiteboard,
+  layoutHints,
   listAllWhiteboards,
   listWhiteboards,
   saveWhiteboard,
+  whiteboardGuide,
   WHITEBOARD_FILE,
   type ExportFormat,
   type WhiteboardDetail,
@@ -25,12 +28,15 @@ import { fmtAgo } from "./workspaces.js";
  * kraftwerk whiteboards show <name> [--project <slug>] [--json]        every element with its place and text, the warnings
  * kraftwerk whiteboards create "<title>" [--project <slug>] [--slug <s>] [--from <whiteboard.json>]
  * kraftwerk whiteboards add <name> <type> ["<text>"] [--at x,y] [--size wxh] [--color <c>] [--id <id>] [--from <id|x,y> --to <id|x,y>]
- * kraftwerk whiteboards check <name> [--project <slug>]                exits 1 when the file cannot be read
+ * kraftwerk whiteboards check <name> [--project <slug>]                warnings and layout hints; exits 1 when the file cannot be read
+ * kraftwerk whiteboards guide [--example]                              the format in one read: a whole board, every element, layout rules, recipes
  * kraftwerk whiteboards render <name> --svg|--png [--out <dir>] [--width <px>] [--project <slug>]
  * kraftwerk whiteboards remove <name> [--project <slug>]
  *
- * Agents write whiteboard.json directly (show prints the folder) and look
- * at the picture `render --png` writes. The CLI talks to core, not to the
+ * Agents write whiteboard.json directly (show prints the folder): `guide`
+ * tells them the format, `create --from` and `check` say what the layout got
+ * wrong (core/whiteboards/guide.ts), and `render --png` writes the picture
+ * to look at once at the end. The CLI talks to core, not to the
  * server.
  */
 
@@ -43,6 +49,13 @@ const refOf = (name: string, project?: string): WhiteboardRef => ({ ...(project?
 
 const printWarnings = (warnings: WhiteboardWarning[]): void => {
   for (const w of warnings) console.log(`${chalk.yellow("warn ")}  ${chalk.dim(w.id ?? "board")}  ${w.message}`);
+};
+
+/** What the layout got wrong, in words (core/whiteboards/guide.ts): whoever builds a board from a file reads it here, not off a picture. */
+const printHints = (d: WhiteboardDetail): string[] => {
+  const hints = d.error ? [] : layoutHints(d.doc);
+  for (const h of hints) console.log(`${chalk.cyan("layout")} ${h}`);
+  return hints;
 };
 
 const oneLine = (text: string | undefined): string => (text ?? "").replace(/\s+/g, " ").trim();
@@ -65,6 +78,7 @@ function printBoard(d: WhiteboardDetail): void {
   if (d.exports.length) console.log(`\n${chalk.bold("exports")}\n${d.exports.map((a) => `  exports/${a}`).join("\n")}`);
   console.log(`\n${chalk.bold("warnings")}${d.warnings.length ? "" : chalk.dim(" (none)")}`);
   printWarnings(d.warnings);
+  printHints(d);
 }
 
 /** "120,80" → [120, 80]. */
@@ -75,7 +89,19 @@ const pair = (v: string, what: string, sep = ","): [number, number] => {
 };
 
 export function registerWhiteboardCommands(program: Command): void {
-  const cmd = program.command("whiteboards").alias("whiteboard").description("Whiteboards of a project or the workspace: list, show, create, add, check, render, remove");
+  const cmd = program
+    .command("whiteboards")
+    .alias("whiteboard")
+    .description("Whiteboards of a project or the workspace: list, show, create, add, check, render, remove, guide")
+    .addHelpText("after", "\nNew to the format? `kraftwerk whiteboards guide` prints all of it: a whole board to copy, every element, the layout rules and recipes.");
+
+  cmd
+    .command("guide")
+    .description("The whiteboard format in one read: a whole board to copy, every element and its keys, layout rules, recipes")
+    .option("--example", "Only the example board's JSON, to start a file from")
+    .action((opts: { example?: boolean }) => {
+      console.log(opts.example ? exampleJson() : whiteboardGuide());
+    });
 
   cmd
     .command("list", { isDefault: true })
@@ -135,6 +161,7 @@ export function registerWhiteboardCommands(program: Command): void {
       console.log(`${chalk.green("created")} ${chalk.bold(d.title)} ${chalk.dim(`(${d.project ? `${d.project}/` : ""}${d.name})`)}`);
       console.log(chalk.dim(`write ${d.path}/${WHITEBOARD_FILE}`));
       printWarnings(d.warnings);
+      printHints(d);
     });
 
   cmd
@@ -202,10 +229,13 @@ export function registerWhiteboardCommands(program: Command): void {
       await prepare();
       const d = await getWhiteboard(refOf(name, opts.project)).catch((err: Error) => die(err.message));
       if (!d) return die(`no whiteboard "${name}"`);
-      if (opts.json) console.log(JSON.stringify({ name: d.name, project: d.project, elements: d.elements, ...(d.error ? { error: d.error } : {}), warnings: d.warnings }, null, 2));
+      if (opts.json) console.log(JSON.stringify({ name: d.name, project: d.project, elements: d.elements, ...(d.error ? { error: d.error } : {}), warnings: d.warnings, hints: d.error ? [] : layoutHints(d.doc) }, null, 2));
       else if (d.error) console.log(`${chalk.red("error")}  ${WHITEBOARD_FILE}: ${d.error}`);
-      else if (d.warnings.length === 0) console.log(`${chalk.green("ok")} ${d.holds}, no warnings`);
-      else printWarnings(d.warnings);
+      else {
+        if (d.warnings.length === 0) console.log(`${chalk.green("ok")} ${d.holds}, no warnings`);
+        else printWarnings(d.warnings);
+        if (printHints(d).length === 0) console.log(chalk.dim("layout: nothing overlaps, nothing sticks out of a frame"));
+      }
       if (d.error) process.exit(1);
     });
 
