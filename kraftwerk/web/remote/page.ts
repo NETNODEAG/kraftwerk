@@ -225,11 +225,26 @@ async function showJoined(note?: string, good = false): Promise<void> {
     return r;
   };
 
+  /** The code from the mail, typed into a field that replaces the sign-in buttons. */
+  const askCode = (): Promise<string> =>
+    new Promise((resolve) => {
+      msg.className = "dim";
+      msg.textContent = "We sent a code to your email. Enter it to finish signing in.";
+      const row = document.createElement("div");
+      row.innerHTML = `<label for="mailcode">Code from the email</label><input id="mailcode" inputmode="numeric" autocomplete="one-time-code" /><button id="sendcode">Continue</button>`;
+      msg.before(row);
+      for (const id of ["login", "signup"]) document.getElementById(id)?.remove();
+      (document.getElementById("mailcode") as HTMLInputElement).focus();
+      document.getElementById("sendcode")!.onclick = () => resolve(val("mailcode"));
+    });
+
   const auth = (kind: "login" | "signup") => async () => {
     msg.className = "dim";
     msg.textContent = kind === "signup" ? "Creating the account…" : "Signing in…";
     try {
-      await cloud(`/api/auth/${kind}`, { email: val("email"), password: (document.getElementById("password") as HTMLInputElement).value });
+      const r = await cloud<{ code?: boolean; pending?: string }>(`/api/auth/${kind}`, { email: val("email"), password: (document.getElementById("password") as HTMLInputElement).value });
+      // A cloud that mails a code after the password (kraftwerk-cloud task 18): the code starts the session.
+      if (r?.code && r.pending) await cloud("/api/auth/code", { pending: r.pending, code: await askCode() });
       let accepted: Accepted | undefined;
       try {
         accepted = await acceptInvite();
