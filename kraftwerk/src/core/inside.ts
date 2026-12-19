@@ -47,8 +47,30 @@ async function onDisk(p: string): Promise<string | null> {
  * not exist yet is judged by the folder it would be in.
  */
 export async function reallyInside(root: string, abs: string): Promise<boolean> {
+  return (await whereInside(root, abs)) !== null;
+}
+
+/**
+ * Where `abs` is below `root` on disk, with every link followed: its path from the root ("" for the root
+ * itself), or null when it is outside. For a place that must also not be a certain folder inside the root
+ * (a repository's .git), whatever name or link leads there.
+ */
+export async function whereInside(root: string, abs: string): Promise<string | null> {
   const [base, at] = await Promise.all([onDisk(root), onDisk(abs)]);
-  return !!base && !!at && (at === base || at.startsWith(base + path.sep));
+  if (!base || !at) return null;
+  if (at === base) return "";
+  return at.startsWith(base + path.sep) ? at.slice(base.length + 1) : null;
+}
+
+/**
+ * Whether a file system may take a path segment for `.git`: in another case (macOS and Windows do not tell
+ * `.GIT` from `.git`), with characters HFS+ ignores, with the dots and blanks NTFS drops at the end, or by
+ * its short name there (`git~1`). The same names git itself refuses to check out.
+ */
+const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+export function namesDotGit(segment: string): boolean {
+  const s = segment.normalize("NFKC").replace(HFS_IGNORED, "").replace(/[. ]+$/, "").toLowerCase();
+  return s === ".git" || s === "git~1";
 }
 
 /** Both at once: `rel` inside `root` by its text and on disk, as an absolute path; null otherwise. */

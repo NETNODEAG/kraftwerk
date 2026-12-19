@@ -1262,7 +1262,9 @@ async function largeFilesRound(repo: Repo, half: "up" | "down", files: GitFile[]
     failed("files", r.error || "file store failed");
     return;
   }
-  worked("files");
+  // A path the manifest names that is no place inside this repository (a link leads out of it, or into a .git): the rest synced, this stays an error until the manifest is put right.
+  if (r.refused?.length) failed("files", `the large-files list names ${r.refused.join(", ")}, which on this machine is not inside the workspace (a link leads out of it or into .git): left alone. Remove the entry from ${MANIFEST}.`);
+  else worked("files");
   if (r.kept?.length) repaired(`kept this machine's version of ${r.kept.map((k) => k.path).join(", ")} beside the remote's`);
   if (r.uploaded?.length || r.downloaded?.length || r.removed?.length || r.kept?.length) touched();
 }

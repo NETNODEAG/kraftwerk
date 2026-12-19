@@ -6,7 +6,7 @@ import { workspaceRoot } from "./context.js";
 import { moveToTrash } from "./trash.js";
 import { newestMtime } from "./mtime.js";
 import { authorEnv, commitLog, commitPatch, DENY, diffAgainstHead, git, gitNet, label, literal, NET_TIMEOUT, parseStatus, sshCommandFor, type GitCommit, type GitDiff } from "./git.js";
-import { reallyInside } from "./inside.js";
+import { namesDotGit, reallyInside } from "./inside.js";
 
 /**
  * Repositories: the git clones an agent works on, kept under one root
@@ -323,17 +323,6 @@ const MAX_TREE = 20_000;
 const MAX_FILE = 2 * 1024 * 1024;
 
 const revOf = (data: Buffer | string): string => createHash("sha1").update(data).digest("hex");
-
-/**
- * Whether a file system may take a path segment for `.git`: in another case (macOS and Windows do not tell
- * `.GIT` from `.git`), with characters HFS+ ignores, with the dots and blanks NTFS drops at the end, or by
- * its short name there (`git~1`). The same names git itself refuses to check out.
- */
-const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
-export function namesDotGit(segment: string): boolean {
-  const s = segment.normalize("NFKC").replace(HFS_IGNORED, "").replace(/[. ]+$/, "").toLowerCase();
-  return s === ".git" || s === "git~1";
-}
 
 /**
  * A path inside a clone, as the API takes it: relative, forward slashes, no

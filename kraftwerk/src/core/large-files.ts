@@ -3,6 +3,7 @@ import { createReadStream, createWriteStream, existsSync, promises as fsp } from
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { namesDotGit, whereInside } from "./inside.js";
 
 /**
  * kraftwerk sync's second lane: large files go to the workspace's file store
@@ -79,6 +80,8 @@ export interface LargeFilesResult {
   downloaded?: string[];
   removed?: string[];
   kept?: { path: string; copy: string }[];
+  /** Manifest paths that are not a place inside the repository on this machine: nothing was read or written there. */
+  refused?: string[];
 }
 
 /** One path as a .gitignore line that matches it and nothing else: anchored, wildcards and trailing blanks escaped. */
@@ -118,10 +121,26 @@ export async function readManifest(file: string): Promise<Record<string, LargeFi
   return out;
 }
 
-/** A manifest path names a file inside the repo, never above it or in .git. */
+/**
+ * A manifest path names a file inside the repo, never above it or in a .git — under any name a file system
+ * takes for it (.GIT on macOS and Windows). The manifest comes with a pull: whoever can push writes it.
+ */
 function safeRel(p: string): boolean {
   if (!p || p.startsWith("/") || p.includes("\\") || p.includes("\0")) return false;
-  return p.split("/").every((seg) => seg && seg !== "." && seg !== ".." && seg !== ".git");
+  return p.split("/").every((seg) => seg && seg !== "." && seg !== ".." && !namesDotGit(seg));
+}
+
+/**
+ * Where a manifest path is on this machine, or null when that is not inside the repository on disk: behind
+ * a link that leads out of it (a committed link to ~/.ssh), or in a .git a link leads into. A download
+ * moves the file that is there aside and puts the store's in its place, so the text of the path is not
+ * enough. A file that is not there yet is judged by the folder it would be in.
+ */
+async function placeOf(repoRoot: string, file: string): Promise<string | null> {
+  if (!safeRel(file)) return null;
+  const abs = path.join(repoRoot, file);
+  const real = await whereInside(repoRoot, abs);
+  return real === null || real.split(path.sep).some(namesDotGit) ? null : abs;
 }
 
 async function writeAtomic(file: string, text: string): Promise<void> {
@@ -233,7 +252,7 @@ async function upload(store: FileStore, abs: string, sha: string, size: number):
 }
 
 /** Download into .git/kraftwerk/tmp, check the hash, then move into place. */
-async function download(ctx: LargeFilesContext, file: string, e: LargeFileEntry): Promise<void> {
+async function download(ctx: LargeFilesContext, file: string, abs: string, e: LargeFileEntry): Promise<void> {
   const r = await storeCall(ctx.store, e.sha256);
   if (!r.body) throw new Error(`file store: no body for ${file}`);
   const tmpDir = path.join(ctx.gitDir, "kraftwerk", "tmp");
@@ -249,7 +268,6 @@ async function download(ctx: LargeFilesContext, file: string, e: LargeFileEntry)
   try {
     await pipeline(Readable.fromWeb(r.body as never), tap, createWriteStream(tmp));
     if (h.digest("hex") !== e.sha256) throw new Error(`file store: ${file} arrived damaged (hash differs)`);
-    const abs = path.join(ctx.repoRoot, file);
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     await fsp.rename(tmp, abs);
   } finally {
@@ -280,7 +298,9 @@ export async function largeFilesUp(ctx: LargeFilesContext): Promise<LargeFilesRe
     let changed = false;
     const removed: string[] = [];
     for (const file of new Set([...Object.keys(manifest), ...Object.keys(base), ...candidates])) {
-      const abs = path.join(ctx.repoRoot, file);
+      // A path that is not a place in this repository is neither read (and uploaded) nor taken for deleted.
+      const abs = await placeOf(ctx.repoRoot, file);
+      if (!abs) continue;
       const st = await fsp.stat(abs).catch(() => null);
       const m = manifest[file];
       const b = base[file];
@@ -339,8 +359,13 @@ export async function largeFilesDown(ctx: LargeFilesContext): Promise<LargeFiles
     const downloaded: string[] = [];
     const removed: string[] = [];
     const kept: { path: string; copy: string }[] = [];
+    const refused: string[] = [];
     for (const [file, e] of Object.entries(manifest)) {
-      const abs = path.join(ctx.repoRoot, file);
+      const abs = await placeOf(ctx.repoRoot, file);
+      if (!abs) {
+        refused.push(file);
+        continue;
+      }
       const st = await fsp.stat(abs).catch(() => null);
       const b = base[file];
       if (st?.isFile()) {
@@ -357,16 +382,16 @@ export async function largeFilesDown(ctx: LargeFilesContext): Promise<LargeFiles
           kept.push({ path: file, copy });
         }
       } else if (st) continue; // a folder where the file should be: left for a person
-      await download(ctx, file, e);
+      await download(ctx, file, abs, e);
       const now = await fsp.stat(abs);
       base[file] = { ...e, mtimeMs: now.mtimeMs };
       downloaded.push(file);
     }
     for (const [file, b] of Object.entries(base)) {
       if (manifest[file]) continue;
-      const abs = path.join(ctx.repoRoot, file);
-      const st = await fsp.stat(abs).catch(() => null);
-      if (st?.isFile() && (await hashOf(abs, st, b)) === b.sha256) {
+      const abs = await placeOf(ctx.repoRoot, file);
+      const st = abs ? await fsp.stat(abs).catch(() => null) : null;
+      if (abs && st?.isFile() && (await hashOf(abs, st, b)) === b.sha256) {
         await ctx.discard(abs, file);
         removed.push(file);
       }
@@ -374,7 +399,7 @@ export async function largeFilesDown(ctx: LargeFilesContext): Promise<LargeFiles
     }
     await writeState(ctx.gitDir, base);
     await writeExclude(ctx.gitDir, [...Object.keys(manifest), ...ctx.candidates.filter(safeRel)]);
-    return { ok: true, downloaded, removed, kept };
+    return { ok: true, downloaded, removed, kept, refused };
   } catch (err) {
     return fail(err);
   }

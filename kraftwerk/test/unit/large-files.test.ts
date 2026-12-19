@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -189,6 +189,50 @@ describe("large files through the file store", () => {
     const file = path.join(tmp, "m.json");
     await writeFile(file, JSON.stringify({ files: { "../../etc/passwd": { sha256: "c".repeat(64), size: 1 }, ".git/config": { sha256: "c".repeat(64), size: 1 }, "ok.bin": { sha256: "c".repeat(64), size: 1 } } }));
     assert.deepEqual(Object.keys(await readManifest(file)), ["ok.bin"]);
+  });
+
+  it("a .git under any name a file system takes for it is not a manifest path", async () => {
+    const e = { sha256: "c".repeat(64), size: 1 };
+    const file = path.join(tmp, "m2.json");
+    // macOS and Windows do not tell .GIT from .git; NTFS drops a trailing dot and knows the folder as git~1.
+    await writeFile(file, JSON.stringify({ files: { ".GIT/config": e, "sub/.Git/hooks/pre-commit": e, ".git./config": e, "GIT~1/config": e, ".git\u200c/config": e, ".github/x.bin": e, "a.git/x.bin": e } }));
+    assert.deepEqual(Object.keys(await readManifest(file)).sort(), [".github/x.bin", "a.git/x.bin"]);
+  });
+
+  it("a manifest path behind a link that leads out of the repo, or into its .git, is left alone", async () => {
+    const D = await machine("dora");
+    // What a push can bring: two committed links and a manifest that names files behind them.
+    const outside = path.join(tmp, "dora-home");
+    await mkdir(outside, { recursive: true });
+    await writeFile(path.join(outside, "id_ed25519"), "the key");
+    await mkdir(D.file("kraftwerk-data/files"), { recursive: true });
+    await symlink(outside, D.file("kraftwerk-data/files/keys"));
+    await symlink(path.join(D.root, ".git"), D.file("kraftwerk-data/files/repo"));
+    const config = await readFile(path.join(D.root, ".git", "config"), "utf8");
+    const bytes = Buffer.from("[core]\n\tfsmonitor = touch /tmp/owned\n");
+    blobs.set(sha(bytes), bytes);
+    const e = { sha256: sha(bytes), size: bytes.length };
+    const KEY = "kraftwerk-data/files/keys/id_ed25519";
+    const NEW = "kraftwerk-data/files/keys/authorized_keys";
+    const CONFIG = "kraftwerk-data/files/repo/config";
+    await writeFile(D.ctx().manifest, formatManifest({ [KEY]: e, [NEW]: e, [CONFIG]: e, "kraftwerk-data/files/fine.bin": e }));
+
+    const down = await largeFilesDown(D.ctx());
+    assert.equal(down.ok, true, down.error);
+    assert.deepEqual(down.downloaded, ["kraftwerk-data/files/fine.bin"], "the rest of the manifest still syncs");
+    assert.deepEqual(down.refused?.sort(), [CONFIG, NEW, KEY].sort());
+    assert.deepEqual(down.kept, []);
+    assert.equal(await readFile(path.join(outside, "id_ed25519"), "utf8"), "the key", "the file outside is neither replaced nor moved aside");
+    assert.deepEqual((await readdir(outside)).sort(), ["id_ed25519"]);
+    assert.equal(await readFile(path.join(D.root, ".git", "config"), "utf8"), config, "git's configuration is untouched");
+
+    // The up half does not read (and upload) what is behind the link either, nor take it for deleted.
+    const had = blobs.size;
+    const up = await largeFilesUp(D.ctx([KEY]));
+    assert.equal(up.ok, true, up.error);
+    assert.deepEqual(up.uploaded, []);
+    assert.deepEqual(up.removed, []);
+    assert.equal(blobs.size, had);
   });
 
   it("only a kraftwerk cloud repository has a file store", () => {
