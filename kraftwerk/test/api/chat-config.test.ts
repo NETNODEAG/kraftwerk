@@ -90,6 +90,37 @@ describe("chat settings while the agent is down", () => {
     assert.deepEqual(answer(await events(meta.id)), ["model: smart"]);
   });
 
+  it("the permission mode is not a setting of the chat: refused live, while the agent is down, and at the start", async () => {
+    const said = (evs: StoredChatEvent[]) => evs.filter((e) => e.type === "text" && e.text.startsWith("mode:")).map((e) => (e as { text: string }).text);
+    const refusedAs = async (r: Response) => {
+      assert.equal(r.status, 409);
+      assert.match(((await r.json()) as { error: string }).error, /permission mode is the agent's own setting/);
+    };
+    // Live: the agent announces its mode with a preset that never asks, as claude and codex do.
+    let r = await post("/api/chats", { agent: "claude", scope: { kind: "kraftwerk" } });
+    let meta = (await r.json()) as ChatMeta;
+    assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which mode?" })).status, 200);
+    await until(() => events(meta.id), (xs) => said(xs).length === 1, "the first answer");
+    await refusedAs(await post(`/api/chats/${meta.id}/config`, { configId: "mode", value: "bypassPermissions" }));
+    assert.equal((await post(`/api/chats/${meta.id}/config`, { configId: "model", value: "smart" })).status, 200, "the model still is one");
+    // Down: not kept for the next start either.
+    await stopAgents();
+    await refusedAs(await post(`/api/chats/${meta.id}/config`, { configId: "mode", value: "bypassPermissions" }));
+    assert.deepEqual((await get<{ meta: ChatMeta }>(`/api/chats/${meta.id}`)).meta.pendingConfig, undefined);
+    assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which mode now?" })).status, 200);
+    await until(() => events(meta.id), (xs) => said(xs).length === 2, "the second answer");
+    assert.deepEqual(said(await events(meta.id)), ["mode: default", "mode: default"]);
+
+    // At the start: a new chat's config names it. The model is applied, the mode is not, and the thread says so.
+    r = await post("/api/chats", { agent: "claude", scope: { kind: "kraftwerk" }, config: { mode: "bypassPermissions", model: "smart" } });
+    meta = (await r.json()) as ChatMeta;
+    assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which mode?" })).status, 200);
+    const evs = await until(() => events(meta.id), (xs) => said(xs).length === 1, "the new chat's answer");
+    assert.deepEqual(said(evs), ["mode: default"]);
+    assert.equal(await modelShown(meta.id), "smart");
+    assert.ok(evs.some((e) => e.type === "error" && /could not apply mode = bypassPermissions: .*permission mode is the agent's own setting/.test(e.message)), "the refusal is in the thread");
+  });
+
   it("a setting the agent never announced is refused while it is down", async () => {
     const r = await post("/api/chats", { agent: "claude", scope: { kind: "kraftwerk" } });
     const meta = (await r.json()) as ChatMeta;

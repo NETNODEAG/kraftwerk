@@ -12,6 +12,7 @@ import { attachmentPath, copyChatFiles, listChatMetas, newChatId, readMetaAt, sa
 import { watchTurn } from "./things.js";
 import { conversationContext, expandSkillInvocation, scopeContext } from "./context.js";
 import { ensureBackend } from "./seats.js";
+import { settingRefused } from "./permissions.js";
 import { MAIN, chatLabel, chatStates, dropBackend, emit, forgetFailedResume, isBusy, isUnattended, lastEventText, loadState, newState, ownerLabel, routineRef, titleFromMessage } from "./state.js";
 import { currentPerson } from "../person.js";
 import { getAgent } from "../agents.js";
@@ -487,6 +488,8 @@ async function pendConfig(state: NonNullable<Awaited<ReturnType<typeof loadState
   const options = last?.type === "config" ? last.options : [];
   const option = options.find((o) => o.id === configId);
   if (!option) return { error: "the agent is not running and has not announced this setting yet — send a message first" };
+  const refused = settingRefused(configId, option);
+  if (refused) return { error: refused };
   if (option.type === "select" ? typeof value !== "string" || !option.choices.some((c) => c.value === value) : typeof value !== "boolean") {
     return { error: `"${String(value)}" is not a choice for ${option.name}` };
   }

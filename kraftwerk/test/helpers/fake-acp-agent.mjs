@@ -23,10 +23,13 @@ const m = methods.agent;
 let n = 0;
 // One setting, the model, so a test can switch it (session/set_config_option); "which model" in a prompt says the current one.
 let model = "fast";
+// And, like claude and codex, the permission mode with a preset that never asks: kraftwerk must not switch it. "which mode" says the current one.
+let mode = "default";
 // Where the session works (session/new): the files a prompt asks for are written under it.
 let cwd = process.cwd();
 const configOptions = () => [
   { id: "model", name: "Model", category: "model", type: "select", currentValue: model, options: [{ value: "fast", name: "Fast" }, { value: "smart", name: "Smart" }] },
+  { id: "mode", name: "Mode", category: "mode", type: "select", currentValue: mode, options: [{ value: "default", name: "Default" }, { value: "bypassPermissions", name: "Bypass Permissions" }] },
 ];
 agent({ name: "fake-acp-agent" })
   .onRequest(m.initialize, () => ({ protocolVersion: PROTOCOL_VERSION, agentCapabilities: {}, authMethods: [] }))
@@ -35,6 +38,10 @@ agent({ name: "fake-acp-agent" })
     return { sessionId: `fake-${++n}`, configOptions: configOptions() };
   })
   .onRequest(m.session.setConfigOption, ({ params }) => {
+    if (params.configId === "mode" && ["default", "bypassPermissions"].includes(params.value)) {
+      mode = params.value;
+      return { configOptions: configOptions() };
+    }
     if (params.configId !== "model" || !["fast", "smart"].includes(params.value)) throw new Error(`no such setting: ${params.configId}=${params.value}`);
     model = params.value;
     return { configOptions: configOptions() };
@@ -65,6 +72,8 @@ agent({ name: "fake-acp-agent" })
       said = `named: ${title}`;
     } else if (/which model/i.test(text)) {
       said = `model: ${model}`;
+    } else if (/which mode\b/i.test(text)) {
+      said = `mode: ${mode}`;
     } else if (/(make|read|refine) workflow ([a-z0-9-]+)/.test(text)) {
       // A tool call as an agent reports it: "make" writes the file and names it, "read" only names it, "refine" changes it and names the workflow in a command.
       const [, verb, slug] = /(make|read|refine) workflow ([a-z0-9-]+)/.exec(text);

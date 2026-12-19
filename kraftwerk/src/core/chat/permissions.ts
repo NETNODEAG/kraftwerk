@@ -51,3 +51,22 @@ export function unattendedMode(agent: "claude" | "codex" | "antigravity", curren
   if (agent === "antigravity") return current === "auto" || current === "accept-edits" ? null : "accept-edits";
   return current === "auto" || current === "acceptEdits" ? null : "acceptEdits";
 }
+
+/**
+ * The session settings a chat's client may change: the model and the thinking depth. An adapter announces
+ * more than these as `configOptions` — claude and codex their permission mode among them, with the presets
+ * that never ask (bypassPermissions, agent-full-access). That one is the harness's own configuration: whoever
+ * may post to a chat (a member, a paired device) must not be able to switch the asking off, and an unattended
+ * session's mode is ruled by `unattendedMode`, which a setting applied afterwards would undo. Everything not
+ * named here is closed, so a category an adapter adds later is too.
+ */
+const CLIENT_SETTINGS = new Set(["model", "thought_level"]);
+
+/** Why the client may not set this option, or undefined when it may. `option` is what the agent announced under the id. */
+export function settingRefused(configId: string, option: { category?: string; name?: string } | undefined): string | undefined {
+  if (!option) return `the agent has no setting "${configId}"`;
+  if (CLIENT_SETTINGS.has(option.category ?? "")) return undefined;
+  return option.category === "mode"
+    ? "the permission mode is the agent's own setting (its configuration decides when it asks): kraftwerk does not change it"
+    : `${option.name || configId} is not a setting kraftwerk changes: a chat takes the model and the thinking depth`;
+}

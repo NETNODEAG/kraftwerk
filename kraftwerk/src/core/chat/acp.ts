@@ -27,7 +27,7 @@ import {
 } from "../../acp.js";
 import { identityEnv, type BackendHooks, type BackendTuning, type ChatBackend, type PromptFile, type TurnEnd } from "./backend.js";
 import { tempEnv } from "../temp.js";
-import { unattendedMode } from "./permissions.js";
+import { settingRefused, unattendedMode } from "./permissions.js";
 import type {
   AgentCommand,
   AuthStatus,
@@ -441,6 +441,8 @@ export async function startAcpBackend(
   // the session is still opening (agy does, during session/new and while its
   // settings are set) — before the backend object exists.
   let commands: AgentCommand[] | undefined;
+  // The settings as last announced: what `setConfig` may touch is judged by them (settingRefused).
+  let announced: ConfigOption[] = [];
   let made: ChatBackend | undefined;
   const client: AcpClient = {
     sessionUpdate(params: SessionNotification): void {
@@ -454,6 +456,7 @@ export async function startAcpBackend(
         commands = ev.commands;
         if (made) made.commands = ev.commands;
       }
+      if (ev.type === "config") announced = ev.options;
       if (ev.type === "usage") {
         const pct = ev.size > 0 ? Math.floor((100 * ev.used) / ev.size) : 0;
         if (ev.costUsd == null && pct === usagePercent) return;
@@ -543,7 +546,10 @@ export async function startAcpBackend(
   const opened = await applyTuningConfig(agent, conn, sessionId, tuning, session.configOptions, (message) =>
     hooks.emit({ type: "error", message: `${message} — the ${agent} default applies` })
   );
-  if (opened?.length) hooks.emit({ type: "config", options: configOptions(opened) });
+  if (opened?.length) {
+    announced = configOptions(opened);
+    hooks.emit({ type: "config", options: announced });
+  }
   if (tuning.unattended) {
     // Nobody is watching: keep the harness's configured mode unless it is
     // one that never asks (see unattendedMode). The harness keeps deciding
@@ -627,11 +633,15 @@ export async function startAcpBackend(
     },
     async setConfig(configId: string, value: string | boolean): Promise<ConfigOption[]> {
       if (dead) throw new Error(`${agent} agent process is gone`);
+      // Only the model and the thinking depth: never the permission mode, whoever asks (permissions.ts).
+      const refused = settingRefused(configId, announced.find((o) => o.id === configId));
+      if (refused) throw new Error(refused);
       try {
         const res = await conn.setSessionConfigOption(
           typeof value === "boolean" ? { sessionId, configId, type: "boolean", value } : { sessionId, configId, value }
         );
         const options = configOptions(res.configOptions);
+        announced = options;
         hooks.emit({ type: "config", options });
         return options;
       } catch (err) {
