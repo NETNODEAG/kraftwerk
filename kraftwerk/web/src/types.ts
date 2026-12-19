@@ -47,7 +47,8 @@ export type { ResolvedRef } from "../../src/core/refs";
 export type { BoardDef, BoardDetail, BoardRef, BoardSummary, BoardsView, Column, TaskDetail, TaskSummary } from "../../src/core/boards";
 export type { TaskSession } from "../../src/core/board-wake";
 export type { DeckDoc, SlideDef, LayoutInfo, SlotInfo, PresentationDetail, PresentationRef, PresentationSummary, PresentationsView, RenderWarning, TemplateSummary } from "../../src/core/presentations/index";
-export type { TaskHit, DeckHit } from "../../src/core/search";
+export type { TaskHit, DeckHit, WhiteboardHit } from "../../src/core/search";
+export type { WhiteboardDetail, WhiteboardRef, WhiteboardSummary, WhiteboardsView } from "../../src/core/whiteboards/index";
 export type {
   RoutineStatus,
 } from "../../src/core/routines";

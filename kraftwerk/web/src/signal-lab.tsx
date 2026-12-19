@@ -35,6 +35,7 @@ const NAMES: Record<SignalGlyph, string> = {
   runs: "Run",
   tasks: "Task",
   presentations: "Slides",
+  whiteboards: "Whiteboard",
   vibeables: "App",
   knowledge: "Knowledge",
   repos: "Repository",

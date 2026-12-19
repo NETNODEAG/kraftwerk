@@ -6,14 +6,14 @@ import { LiveSignal } from "./signal";
 import { Button, EmptyState, ListRow, Loading, MenuItem, Popover, Tabs } from "./ui";
 
 /** What the page lists, in the order of its filters: the things that are made and come back to. */
-const MADE = ["presentations", "vibeables", "boards", "knowledge"] as const;
+const MADE = ["presentations", "whiteboards", "vibeables", "boards", "knowledge"] as const;
 type Made = (typeof MADE)[number];
 /** The list shows this many until "show all". */
 const FIRST = 40;
 
 /**
  * Artifacts (`/?view=artifacts`, the sidebar's fourth button): what was made in the workspace and its projects —
- * slides, apps, boards, knowledge — as one list, the newest first, with the kinds as filters above it
+ * slides, whiteboards, apps, boards, knowledge — as one list, the newest first, with the kinds as filters above it
  * (Lukas, 2026-12-17: one list and filters, not a section per kind). A row has the thing's glyph, alive as in
  * the list, says what kind it is and which project it is in, and opens the thing in the workpane, as a row of the
  * list does; what it is for is one click away (a deck has Present on its row). Chats, runs, tasks and what starts work (routines, workflows, skills) are not here: the list beside
@@ -24,7 +24,7 @@ export function ArtifactsView() {
   const { all, loading, projectTitle } = useArtifacts({ kind: "workspace" });
   const [only, setOnly] = useState<Made | "all">("all");
   const [whole, setWhole] = useState(false);
-  const on: Record<Made, boolean> = { presentations: features.presentations, vibeables: features.vibeables, boards: features.boards, knowledge: true };
+  const on: Record<Made, boolean> = { presentations: features.presentations, whiteboards: features.whiteboards, vibeables: features.vibeables, boards: features.boards, knowledge: true };
   const kinds = MADE.filter((k) => on[k]);
   const made = all.filter((i) => (kinds as readonly string[]).includes(i.kind)).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
   const filter = only !== "all" && kinds.includes(only) ? only : "all";

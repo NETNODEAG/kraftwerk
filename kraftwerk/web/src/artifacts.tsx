@@ -7,6 +7,7 @@ import { PlacesMap, type MapPlace } from "./places-map";
 import { EventsCalendar, type CalEvent } from "./events-calendar";
 import { BoardGlance, TaskPage, boardHref } from "./boards";
 import { DeckGlance } from "./presentations";
+import { WhiteboardGlance } from "./whiteboards";
 import { ContactsDirectory, EntityPage } from "./entities";
 import { VibePane } from "./vibeables";
 import { WorkflowView, type WorkflowTab } from "./workflow-view";
@@ -26,7 +27,7 @@ import type { ChatMeta, EntitiesView, EntityBase } from "./types";
 
 /**
  * What a place holds, in one stream (the shell's sidebar, `ArtifactsList`): for the workspace everything
- * in it — chats, workflows, their runs, routines, knowledge, skills, apps (vibeables), presentations, boards,
+ * in it — chats, workflows, their runs, routines, knowledge, skills, apps (vibeables), presentations, whiteboards, boards,
  * repositories, contacts, places and events, its own and every project's — for a project or an agent what is
  * theirs, newest first. What is going on right now (a run under way or waiting for a decision, a chat whose
  * agent is working or asks for approval) is pinned on top under "Now". The menu on top, in three groups (what
@@ -35,7 +36,7 @@ import type { ChatMeta, EntitiesView, EntityBase } from "./types";
  * conversation in the chat column; every other row selects the thing, which shows beside the chat
  * (`ArtifactPreview`, `?open=<key>`) with "open" leading to where it lives. Only the kinds whose feature is on show.
  */
-export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "boards" | "repos" | "contacts" | "places" | "events";
+export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "whiteboards" | "boards" | "repos" | "contacts" | "places" | "events";
 
 /** The tiles' groups: what you start and steer work with, what the work made, what the agents work from. */
 type Group = "create" | "results" | "context";
@@ -115,6 +116,7 @@ const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where 
   // A task is added on its board: the + leads to them.
   { id: "tasks", group: "results", label: "Tasks", one: "Task", icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: "pick a board to add a task" },
   { id: "presentations", group: "results", label: "Presentations", short: "Slides", one: "Slides", icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
+  { id: "whiteboards", group: "results", label: "Whiteboards", short: "Boards", one: "Whiteboard", icon: "draw", hue: "#0d9488", newHref: "/whiteboards/new" },
   { id: "vibeables", group: "results", label: "Apps", one: "App", icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
   { id: "knowledge", group: "context", label: "Knowledge", one: "Knowledge bundle", icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
   { id: "repos", group: "context", label: "Repos", one: "Repository", icon: "source", hue: "#475569", newHref: "/repos", newTitle: "clone a repository" },
@@ -209,7 +211,7 @@ export function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place:
  * the workspace's skills — they are not the project's, but every session in it can use them, so the rail's Skills
  * row shows them in a project as on Home.
  */
-const PROJECT_KINDS = new Set<Kind>(["chats", "workflows", "skills", "routines", "boards", "tasks", "presentations", "runs", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
+const PROJECT_KINDS = new Set<Kind>(["chats", "workflows", "skills", "routines", "boards", "tasks", "presentations", "whiteboards", "runs", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
 /** An agent's: its sessions and routines, and what it is linked to. */
 const AGENT_KINDS = new Set<Kind>(["chats", "routines", "runs", "workflows", "knowledge", "vibeables"]);
 export const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : null);
@@ -235,6 +237,7 @@ export function useArtifacts(place: Place) {
   const repos = useApi("repos.list", features.repos ? {} : null, { interval: 30_000 });
   const vibes = useApi("vibeables.list", features.vibeables ? {} : null, { interval: 30_000 });
   const decks = useApi("presentations.list", features.presentations ? { query: { all: "1" } } : null, { interval: 30_000 });
+  const whiteboards = useApi("whiteboards.list", features.whiteboards ? { query: { all: "1" } } : null, { interval: 30_000 });
   const boards = useApi("boards.list", features.boards ? { query: { all: "1" } } : null, { interval: 30_000 });
   const tasks = useApi("tasks.list", features.boards ? {} : null, { interval: 30_000 });
   const contacts = useApi("contacts.list", features.contacts ? {} : null, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
@@ -395,6 +398,16 @@ export function useArtifacts(place: Place) {
       updatedAt: d.updatedAt,
       broken: !!d.error,
     })),
+    ...(whiteboards?.whiteboards ?? []).map((w) => ({
+      key: `whiteboards:${w.project ?? ""}:${w.name}`,
+      kind: "whiteboards" as const,
+      title: w.title,
+      href: w.project ? `/projects/${enc(w.project)}/whiteboards/${enc(w.name)}` : `/whiteboards/${enc(w.name)}`,
+      project: w.project,
+      updatedAt: w.updatedAt,
+      broken: !!w.error,
+      sub: w.error ? undefined : w.holds,
+    })),
     ...(boards?.boards ?? []).map((b) => ({
       key: `boards:${b.project ?? ""}:${b.board}`,
       kind: "boards" as const,
@@ -511,7 +524,7 @@ export function ArtifactsList() {
   const newHref = (k: (typeof KINDS)[number]): string => {
     if (k.id === "chats") return placeNewChat(at0);
     if (!only) return k.newHref;
-    if (k.id === "boards" || k.id === "presentations") return `${at}/${k.id}/new`;
+    if (k.id === "boards" || k.id === "presentations" || k.id === "whiteboards") return `${at}/${k.id}/new`;
     if (k.id === "routines") return artifactsHref({ kind: "routines", open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}` });
     if (k.id === "runs") return artifactsHref({ kind: "workflows" });
     if (k.id === "tasks") return artifactsHref({ kind: "boards" });
@@ -771,7 +784,7 @@ export function ArtifactsList() {
       <section className="flex flex-col" aria-label="everything">
         {kinds.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
-            Nothing to list yet: turn on apps, presentations, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
+            Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
           </p>
         )}
         {!loading && kinds.length > 0 && shown.length === 0 && (
@@ -1135,6 +1148,7 @@ export function ArtifactPreview() {
                 {/* Beside a chat the clone needs no chat window of its own. */}
                 {item.kind === "repos" && <RepoPage slug={a} embedded ask={!chatShows(state)} />}
                 {item.kind === "presentations" && <DeckGlance project={a || undefined} name={b} />}
+                {item.kind === "whiteboards" && <WhiteboardGlance project={a || undefined} name={b} />}
                 {item.kind === "boards" && <BoardPreview project={a || undefined} board={b} kind={kind} href={artifactsHref} />}
                 {/* Beside a chat the task is what that chat works on: no "work on this" of its own. */}
                 {item.kind === "tasks" && <div className="p-3"><TaskPage project={a || undefined} board={b} task={c} embedded={state.talking} /></div>}

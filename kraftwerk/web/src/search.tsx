@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { AgentSummary, AgentSearch, DeckHit, EntityHit, ProjectHit, TaskHit, WorkspaceAgents } from "./types";
+import type { AgentSummary, AgentSearch, DeckHit, EntityHit, ProjectHit, TaskHit, WhiteboardHit, WorkspaceAgents } from "./types";
 import { api, useApi } from "./api";
 import { chatHref } from "./dashboard";
 import { OpenHere } from "./chat-card";
@@ -46,6 +46,7 @@ type Hit = { ws: WorkspaceAgents; key: string } & (
   | { kind: "entity"; entity: EntityHit }
   | { kind: "task"; task: TaskHit }
   | { kind: "deck"; deck: DeckHit }
+  | { kind: "whiteboard"; board: WhiteboardHit }
   | { kind: "thing"; thing: Thing }
 );
 
@@ -84,10 +85,11 @@ const flatten = (data: AgentSearch | null, workspaces = false): Hit[] =>
     // Tasks are this workspace's only: the registry carries none for the others.
     ...(ws.current ? (ws.tasks ?? []) : []).map((task): Hit => ({ kind: "task", task, ws, key: `${ws.url}|task|${task.project ?? ""}|${task.board}|${task.slug}` })),
     ...(ws.current ? (ws.decks ?? []) : []).map((deck): Hit => ({ kind: "deck", deck, ws, key: `${ws.url}|deck|${deck.project ?? ""}|${deck.name}` })),
+    ...(ws.current ? (ws.whiteboards ?? []) : []).map((board): Hit => ({ kind: "whiteboard", board, ws, key: `${ws.url}|whiteboard|${board.project ?? ""}|${board.name}` })),
   ]);
 
 const nameOf = (hit: Hit): string =>
-  hit.kind === "workspace" ? hit.ws.name : hit.kind === "thing" ? hit.thing.name : hit.kind === "agent" ? hit.agent.name : hit.kind === "project" ? hit.project.title : hit.kind === "entity" ? hit.entity.title : hit.kind === "task" ? hit.task.title : hit.deck.title;
+  hit.kind === "workspace" ? hit.ws.name : hit.kind === "thing" ? hit.thing.name : hit.kind === "agent" ? hit.agent.name : hit.kind === "project" ? hit.project.title : hit.kind === "entity" ? hit.entity.title : hit.kind === "task" ? hit.task.title : hit.kind === "whiteboard" ? hit.board.title : hit.deck.title;
 const subOf = (hit: Hit): string | undefined =>
   hit.kind === "workspace"
     ? [hit.ws.slug, (hit.ws as { rootLabel?: string }).rootLabel].filter(Boolean).join(" · ") || undefined
@@ -101,6 +103,8 @@ const subOf = (hit: Hit): string | undefined =>
         ? hit.entity.detail
         : hit.kind === "task"
           ? `${hit.task.project ? `${hit.task.project} · ` : ""}${hit.task.board} · ${hit.task.status}`
+          : hit.kind === "whiteboard"
+            ? `${hit.board.project ? `${hit.board.project} · ` : ""}${hit.board.holds}`
           : `${hit.deck.project ? `${hit.deck.project} · ` : ""}${hit.deck.slides} ${hit.deck.slides === 1 ? "slide" : "slides"}`;
 const hrefOf = (hit: Hit): string =>
   hit.kind === "workspace" ? "/" : hit.kind === "thing"
@@ -113,6 +117,8 @@ const hrefOf = (hit: Hit): string =>
         ? `/${hit.entity.kind}/${encodeURIComponent(hit.entity.slug)}`
         : hit.kind === "task"
           ? hit.task.href
+          : hit.kind === "whiteboard"
+            ? hit.board.href
           : hit.deck.href;
 /** The singular of a hit's kind, for the tag beside its name: contact, place, event. */
 const ENTITY_WORD: Record<EntityHit["kind"], string> = { contacts: "contact", places: "place", events: "event" };
@@ -132,6 +138,8 @@ const emojiOf = (hit: Hit): React.ReactNode =>
     <Icon name={ENTITY_ICON[hit.entity.kind]} className="text-[18px] text-fg-2" />
   ) : hit.kind === "task" ? (
     <Icon name="task" className="text-[18px] text-fg-2" />
+  ) : hit.kind === "whiteboard" ? (
+    <Icon name="draw" className="text-[18px] text-fg-2" />
   ) : (
     <Icon name="slideshow" className="text-[18px] text-fg-2" />
   );
@@ -167,6 +175,8 @@ function filter(hits: Hit[], query: string): Hit[] {
             ? [hit.entity.slug, hit.entity.detail ?? "", ENTITY_WORD[hit.entity.kind], `${ENTITY_WORD[hit.entity.kind]}:${hit.entity.slug}`]
             : hit.kind === "task"
               ? [hit.task.slug, `task:${hit.task.slug}`, hit.task.board, hit.task.project ?? "", hit.task.status, "task"]
+              : hit.kind === "whiteboard"
+                ? [hit.board.name, `whiteboard:${hit.board.name}`, hit.board.project ?? "", "whiteboard", "canvas"]
               : [hit.deck.name, `presentation:${hit.deck.name}`, hit.deck.project ?? "", "presentation", "deck"];
     const hay = [name, ...own, hit.ws.name].join(" ").toLowerCase();
     if (!tokens.every((t) => hay.includes(t))) continue;
@@ -586,6 +596,7 @@ function useThings(here: boolean): Thing[] {
       page("Files", "/files", "folder_open"),
       ...(features.boards ? [page("All boards", "/boards", "view_kanban")] : []),
       ...(features.presentations ? [page("All presentations", "/presentations", "slideshow", "slides decks")] : []),
+      ...(features.whiteboards ? [page("All whiteboards", "/whiteboards", "draw", "canvas sticky notes")] : []),
       ...(features.vibeables ? [page("All apps", "/settings/apps", "web", "vibeables")] : []),
       ...(features.repos ? [page("Repositories", "/repos", "source", "repos")] : []),
       ...(features.git ? [page("Git", "/git", "commit", "sync changes commit")] : []),

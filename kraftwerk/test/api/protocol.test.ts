@@ -36,6 +36,7 @@ const ROUTES = [
   "DELETE /api/temp temp.clean",
   "DELETE /api/trash trash.empty",
   "DELETE /api/vibeables/:slug vibeables.delete",
+  "DELETE /api/whiteboards/:name whiteboards.delete",
   "DELETE /api/workflows/:slug workflows.delete",
   "GET /api/agent-options agents.options",
   "GET /api/agent-sessions agents.sessions",
@@ -121,6 +122,10 @@ const ROUTES = [
   "GET /api/vibeables vibeables.list",
   "GET /api/vibeables/:slug vibeables.get",
   "GET /api/vibeables/:slug/events vibeables.events",
+  "GET /api/whiteboards whiteboards.list",
+  "GET /api/whiteboards/:name whiteboards.get",
+  "GET /api/whiteboards/:name/export whiteboards.export",
+  "GET /api/whiteboards/:name/svg whiteboards.svg",
   "GET /api/workflows workflows.list",
   "GET /api/workflows/:slug workflows.get",
   "GET /api/workflows/:slug/run workflows.runner",
@@ -216,6 +221,7 @@ const ROUTES = [
   "POST /api/vibeables vibeables.create",
   "POST /api/vibeables/:slug/dev/start vibeables.devStart",
   "POST /api/vibeables/:slug/dev/stop vibeables.devStop",
+  "POST /api/whiteboards whiteboards.create",
   "POST /api/workflows/:slug/run workflows.run",
   "POST /api/workspace/cloud workspace.cloud.set",
   "POST /api/workspaces/forget workspaces.forget",
@@ -234,6 +240,7 @@ const ROUTES = [
   "PUT /api/projects/:slug projects.save",
   "PUT /api/repos/:slug/file repos.save",
   "PUT /api/settings settings.save",
+  "PUT /api/whiteboards/:name whiteboards.save",
 ];
 
 describe("protocol", () => {
@@ -258,7 +265,7 @@ describe("protocol", () => {
     assert.ok(body.routes.every((x) => x.summary), "every route has a summary");
     assert.deepEqual(
       body.routes.filter((x) => x.raw).map((x) => x.name).sort(),
-      ["chats.attachment", "chats.events", "files.raw", "presentations.export", "presentations.file", "presentations.slide", "presentations.templateFile", "runs.file", "vibeables.events"],
+      ["chats.attachment", "chats.events", "files.raw", "presentations.export", "presentations.file", "presentations.slide", "presentations.templateFile", "runs.file", "vibeables.events", "whiteboards.export", "whiteboards.svg"],
       "streams and files are the only raw routes",
     );
   });

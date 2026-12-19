@@ -225,6 +225,28 @@ export function presentationsRootFor(project: ResolvedWorkspace): string | undef
   return path.resolve(project.root, b.root ?? PRESENTATIONS_DEFAULT_ROOT);
 }
 
+/**
+ * Whiteboards: free canvases of notes, shapes and connectors as folders
+ * (whiteboard.json, exports/) under a project (projects/<p>/whiteboards/)
+ * or the workspace root below. Part of the workspace and synced by the
+ * workspace git.
+ */
+export interface WhiteboardsConfig {
+  /** false keeps the block but turns the feature off. Default: true. */
+  enabled?: boolean;
+  /** Where the workspace whiteboards live, relative to the project root. Default: kraftwerk-data/whiteboards */
+  root?: string;
+}
+
+export const WHITEBOARDS_DEFAULT_ROOT = "kraftwerk-data/whiteboards";
+
+/** Absolute workspace whiteboards root when the feature is on, undefined otherwise. */
+export function whiteboardsRootFor(project: ResolvedWorkspace): string | undefined {
+  const b = project.config.whiteboards;
+  if (!b || b.enabled === false) return undefined;
+  return path.resolve(project.root, b.root ?? WHITEBOARDS_DEFAULT_ROOT);
+}
+
 /** Where a kind's files live when its `root` is not set. */
 export const entityDefaultRoot = (kind: EntityKind): string => `kraftwerk-data/${kind}`;
 
@@ -399,6 +421,8 @@ export interface WorkspaceConfig {
   boards?: BoardsConfig;
   /** Presentations: slide decks as folders, per project and workspace-wide. Absent = off. */
   presentations?: PresentationsConfig;
+  /** Whiteboards: free canvases as folders, per project and workspace-wide. Absent = off. */
+  whiteboards?: WhiteboardsConfig;
   /** The machine's cloud record lists this workspace. Absent = listed; `enabled: false` leaves it out. */
   cloud?: CloudConfig;
   /** Who the people working here are: local (default) or signed in with a cloud account. */
@@ -546,7 +570,7 @@ export async function addWorkspaceId(configPath: string): Promise<string> {
   return id;
 }
 
-const KNOWN_KEYS = ["id", "name", "slug", "icon", "color", "port", "workflows", "output", "knowledge", "agents", "skills", "switcher", "git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations", "cloud", "users"];
+const KNOWN_KEYS = ["id", "name", "slug", "icon", "color", "port", "workflows", "output", "knowledge", "agents", "skills", "switcher", "git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations", "whiteboards", "cloud", "users"];
 
 /**
  * kraftwerk.yml, parsed and checked — from the file cache while the file is
@@ -623,7 +647,7 @@ function checkConfig(configPath: string, text: string): WorkspaceConfig {
     } else if (key === "vibeables") {
       if (config[key] === null) config[key] = {};
       validateRootBlock(configPath, "vibeables", config[key]);
-    } else if (key === "projects" || key === "contacts" || key === "places" || key === "events" || key === "presentations") {
+    } else if (key === "projects" || key === "contacts" || key === "places" || key === "events" || key === "presentations" || key === "whiteboards") {
       if (config[key] === null) config[key] = {};
       validateRootBlock(configPath, key, config[key]);
     } else if (key === "boards") {
@@ -751,7 +775,7 @@ function validateBoards(configPath: string, value: unknown): void {
   validateRootBlock(configPath, "boards", rest);
 }
 
-function validateRootBlock(configPath: string, block: "repos" | "vibeables" | "projects" | "boards" | "presentations" | EntityKind, value: unknown): void {
+function validateRootBlock(configPath: string, block: "repos" | "vibeables" | "projects" | "boards" | "presentations" | "whiteboards" | EntityKind, value: unknown): void {
   const file = path.basename(configPath);
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`${file}: ${block} must be a mapping (enabled, root)`);

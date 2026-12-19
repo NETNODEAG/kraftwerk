@@ -9,6 +9,7 @@ import { getBoard, listAllBoards } from "./boards.js";
 
 /** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
 const listAllDecks = async () => (await import("./presentations/index.js")).listAllDecks();
+const listAllWhiteboards = async () => (await import("./whiteboards/index.js")).listAllWhiteboards();
 
 /**
  * The ⌘K palette: every active agent and project in every workspace
@@ -40,6 +41,22 @@ export interface WorkspaceAgents {
   tasks: TaskHit[];
   /** Decks of this instance; empty for other workspaces and while presentations are off. */
   decks: DeckHit[];
+  /** Whiteboards of this instance; empty for other workspaces and while whiteboards are off. */
+  whiteboards: WhiteboardHit[];
+}
+
+/** What the palette needs of a whiteboard. */
+export interface WhiteboardHit {
+  name: string;
+  title: string;
+  project?: string;
+  /** What is on it, in words. */
+  holds: string;
+  href: string;
+}
+
+async function whiteboardHits(): Promise<WhiteboardHit[]> {
+  return (await listAllWhiteboards().catch(() => [])).map((w) => ({ name: w.name, title: w.title, ...(w.project ? { project: w.project } : {}), holds: w.holds, href: w.project ? `/projects/${w.project}/whiteboards/${w.name}` : `/whiteboards/${w.name}` }));
 }
 
 /** What the palette needs of a presentation. */
@@ -118,6 +135,7 @@ export async function searchAgents(): Promise<AgentSearch> {
     entities: (await Promise.all([CONTACTS, PLACES, EVENTS].map(entityHits))).flat(),
     tasks: await taskHits(),
     decks: await deckHits(),
+    whiteboards: await whiteboardHits(),
   };
   const [workspaces, known] = await Promise.all([discoverWorkspaces(), listWorkspaceRecords()]);
   const records = new Map(known.map((p) => [p.root, p]));
@@ -136,6 +154,7 @@ export async function searchAgents(): Promise<AgentSearch> {
       entities: [],
       tasks: [],
       decks: [],
+      whiteboards: [],
     }));
   return { workspaces: [self, ...others] };
 }

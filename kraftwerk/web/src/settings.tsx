@@ -53,6 +53,7 @@ interface SettingsData {
     events?: { enabled?: boolean; root?: string };
     boards?: { enabled?: boolean; root?: string };
     presentations?: { enabled?: boolean; root?: string };
+    whiteboards?: { enabled?: boolean; root?: string };
   };
   resolved: { workflowsRoot: string | null; outputDir: string; port: number };
 }
@@ -107,6 +108,13 @@ function boardsForm(d: SettingsData): ReposForm {
 /** The presentations block, same shape. */
 function presentationsForm(d: SettingsData): ReposForm {
   const b = d.config.presentations;
+  if (!b) return REPOS_OFF;
+  return { enabled: b.enabled !== false, root: b.root ?? "" };
+}
+
+/** The whiteboards block, same shape. */
+function whiteboardsForm(d: SettingsData): ReposForm {
+  const b = d.config.whiteboards;
   if (!b) return REPOS_OFF;
   return { enabled: b.enabled !== false, root: b.root ?? "" };
 }
@@ -317,6 +325,7 @@ export function SettingsScreen() {
   const [projects, setProjects] = useState<ReposForm>(REPOS_OFF);
   const [boards, setBoards] = useState<ReposForm>(REPOS_OFF);
   const [decks, setDecks] = useState<ReposForm>(REPOS_OFF);
+  const [whiteboards, setWhiteboards] = useState<ReposForm>(REPOS_OFF);
   const [entities, setEntities] = useState<EntityForms>(ENTITIES_OFF);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -339,6 +348,7 @@ export function SettingsScreen() {
         setProjects(projectsForm(d));
         setBoards(boardsForm(d));
         setDecks(presentationsForm(d));
+        setWhiteboards(whiteboardsForm(d));
         setEntities(entityForms(d));
       })
       .catch(() => setError("could not load settings"));
@@ -367,6 +377,7 @@ export function SettingsScreen() {
           projects,
           boards,
           presentations: decks,
+          whiteboards,
           ...entities,
         },
       });
@@ -380,6 +391,7 @@ export function SettingsScreen() {
       setProjects(projectsForm(d));
       setBoards(boardsForm(d));
       setDecks(presentationsForm(d));
+        setWhiteboards(whiteboardsForm(d));
       setEntities(entityForms(d));
       setDirty(false);
       setSaved(true);
@@ -419,6 +431,10 @@ export function SettingsScreen() {
     setDecks((b) => ({ ...b, ...patch }));
     touch();
   };
+  const setWhiteboardsField = (patch: Partial<ReposForm>): void => {
+    setWhiteboards((b) => ({ ...b, ...patch }));
+    touch();
+  };
   const setEntityField = (kind: EntityKind, patch: Partial<ReposForm>): void => {
     setEntities((e) => ({ ...e, [kind]: { ...e[kind], ...patch } }));
     touch();
@@ -442,6 +458,7 @@ export function SettingsScreen() {
     { key: "projects", icon: "folder_special", title: "Projects", what: "gather a goal, its brief and its links in one folder, and chat inside it", files: "One folder per project (project.yml, brief.md, state.md, log.md), versioned with the workspace. A chat opened in a project starts with all of it as context.", href: "/projects", form: projects, set: setProjectsField, placeholder: "kraftwerk-data/projects" },
     { key: "boards", icon: "view_kanban", title: "Boards", what: "keep the work as boards of tasks; an assigned agent wakes up", files: "One folder per workspace board; a project's boards live in projects/<slug>/boards/. Each task is a folder with task.md, log.md and its files. Agents use `kraftwerk tasks`.", href: "/boards", form: boards, set: setBoardsField, placeholder: "kraftwerk-data/boards" },
     { key: "presentations", icon: "slideshow", title: "Presentations", what: "make slide decks from markdown, presented and exported as PowerPoint or PDF", files: "One folder per deck (deck.md and its pictures), templates under templates/<slug>/template.yml; a project's decks live in projects/<slug>/presentations/. Agents use `kraftwerk presentations`.", href: "/presentations", form: decks, set: setDecksField, placeholder: "kraftwerk-data/presentations" },
+    { key: "whiteboards", icon: "draw", title: "Whiteboards", what: "think on a free canvas of sticky notes, shapes and arrows, together with the agents", files: "One folder per whiteboard (whiteboard.json); a project's whiteboards live in projects/<slug>/whiteboards/. Agents write the file and use `kraftwerk whiteboards`.", href: "/whiteboards", form: whiteboards, set: setWhiteboardsField, placeholder: "kraftwerk-data/whiteboards" },
     ...ENTITY_KINDS.map((kind) => ({
       key: kind,
       icon: ENTITY_COPY[kind].icon,

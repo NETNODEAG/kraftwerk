@@ -25,6 +25,7 @@ function useNavItems(): NavItem[] {
     { id: "files", main: true, href: "/files", label: "files", icon: "folder_open" },
     ...(features.boards ? [{ id: "boards", main: true, href: "/settings/boards", label: "boards", icon: "view_kanban" }] : []),
     ...(features.presentations ? [{ id: "presentations", href: "/presentations", label: "presentations", icon: "slideshow" }] : []),
+    ...(features.whiteboards ? [{ id: "whiteboards", href: "/whiteboards", label: "whiteboards", icon: "draw" }] : []),
     ...(features.vibeables ? [{ id: "vibeables", href: "/settings/apps", label: "apps", icon: "web" }] : []),
     { id: "skills", main: true, href: "/settings/skills", label: "skills", icon: "extension" },
     { id: "harnesses", href: "/settings/harnesses", label: "harnesses", icon: "key" },
@@ -37,7 +38,7 @@ function useNavItems(): NavItem[] {
 }
 
 /** The pages the settings navigation sits above: the settings and every overview it links to. */
-const SECTION = new Set(["settings", "workflows", "runs", "knowledge", "files", "boards", "presentations", "vibeables", "skills", "repos", "contacts", "places", "events", "workspaces"]);
+const SECTION = new Set(["settings", "workflows", "runs", "knowledge", "files", "boards", "presentations", "whiteboards", "vibeables", "skills", "repos", "contacts", "places", "events", "workspaces"]);
 
 /** The overviews under #/settings/<id>, named like their entry in the navigation. */
 const OVERVIEWS = new Set(["agents", "routines", "workflows", "knowledge", "boards", "skills", "harnesses"]);

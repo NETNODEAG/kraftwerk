@@ -5,7 +5,7 @@ import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "
 import { DiagnoseButton, NextButton, useAttention, useFocusRequest } from "./attention";
 import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, boardOfPath, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, thingAt, workpane, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
+import { COLUMN_PATH_EVENT, boardOfPath, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, isWhiteboardPath, Icon, fmtAgo, navigate, thingAt, workpane, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
 import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
 import { ArtifactPreview, ArtifactsList } from "./artifacts";
@@ -37,6 +37,7 @@ import { SideNav } from "./rail";
 import { EntitiesScreen } from "./entities";
 import { BoardPlace, BoardsScreen } from "./boards";
 import { PresentationsScreen } from "./presentations";
+import { WhiteboardsScreen } from "./whiteboards";
 import { SearchPalette } from "./search";
 import { AgentsAdmin } from "./agents/admin";
 import { RoutinesAdmin } from "./routines-admin";
@@ -352,7 +353,7 @@ export function App() {
         setWorkspaceNamed(d.workspaceNamed !== false);
         setWorkspaceRootLabel(d.workspaceRootLabel ?? "");
         setWorkspaceRootAbs(d.workspaceRoot ?? "");
-        setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations });
+        setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations, whiteboards: !!d.whiteboards });
         setSwitcher(Array.isArray(d.switcher) ? (d.switcher as SwitcherEntry[]) : []);
   }, [meta]);
   // The browser tab carries the workspace's identity, so several open kraftwerks stay apart (kraftwerk.yml: name, icon);
@@ -374,6 +375,7 @@ export function App() {
   if (boardUp) globalScreen = null;
   else if (isBoardPage) globalScreen = <BoardsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
   else if (isDeckPage) globalScreen = <PresentationsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
+  else if (isWhiteboardPath(path)) globalScreen = <WhiteboardsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
   else if (seg[0] === "runs" && seg[1]) globalScreen = <RunsScreen id={decodeURIComponent(seg[1])} />;
   else if (seg[0] === "runs") globalScreen = <Loading />;
   else if (seg[0] === "workflows")
@@ -420,6 +422,7 @@ export function App() {
   else if (seg[0] === "contacts" || seg[0] === "places" || seg[0] === "events") globalScreen = <EntitiesScreen kind={seg[0]} slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
   else if (seg[0] === "boards") globalScreen = seg[1] ? <BoardsScreen seg={seg.slice(1)} /> : <Loading />;
   else if (seg[0] === "presentations") globalScreen = <PresentationsScreen seg={seg.slice(1)} />;
+  else if (seg[0] === "whiteboards") globalScreen = <WhiteboardsScreen seg={seg.slice(1)} />;
 
   // Board and deck pages of a project are not overviews: no settings navigation above them.
   const subnav = !!globalScreen && !isFocusPath(path) && inSettingsSection(path) && !(seg[0] === "boards" && seg[2] === "settings");

@@ -125,6 +125,11 @@ export const isPresentationPath = (path: string): boolean => {
   const seg = path.split("?")[0].split("/").filter(Boolean);
   return seg[0] === "projects" && seg[2] === "presentations";
 };
+/** A project's whiteboards page (#/projects/<slug>/whiteboards/…): a page of its own, like its decks. */
+export const isWhiteboardPath = (path: string): boolean => {
+  const seg = path.split("?")[0].split("/").filter(Boolean);
+  return seg[0] === "projects" && seg[2] === "whiteboards";
+};
 /** An app's page (#/vibeables/<slug>) is its focus mode: the app, its chat and what runs it (`app-focus.tsx`). */
 export const isAppFocusPath = (path: string): boolean => {
   const seg = path.split("?")[0].split("/").filter(Boolean);
@@ -152,8 +157,8 @@ const FOCUS_KINDS: Record<string, string> = { workflows: "Workflow", runs: "Work
 
 /**
  * The focus page at `path`, if it is one. Every thing's own address is its focus page: a workflow, a run, a
- * knowledge bundle, a skill, a repository, a contact, place or event, an app, a deck — the workspace's
- * (#/presentations/<name>) and a project's. A kind's bare address (#/repos, #/contacts) and its "new" form are
+ * knowledge bundle, a skill, a repository, a contact, place or event, an app, a deck or a whiteboard — the
+ * workspace's (#/presentations/<name>, #/whiteboards/<name>) and a project's. A kind's bare address (#/repos, #/contacts) and its "new" form are
  * not: they are lists and forms, not a thing. Nor is a board or a task on it: a board is a place (`boardOfPath`),
  * its settings a page with its own way back.
  */
@@ -165,7 +170,7 @@ export function focusOf(path: string): FocusThing | undefined {
       return s;
     }
   });
-  const inProject = seg[0] === "projects" && (seg[2] === "boards" || seg[2] === "presentations");
+  const inProject = seg[0] === "projects" && (seg[2] === "boards" || seg[2] === "presentations" || seg[2] === "whiteboards");
   const project = inProject ? seg[1] : undefined;
   const kind = inProject ? seg[2] : seg[0];
   const [a] = inProject ? seg.slice(3) : seg.slice(1);
@@ -173,6 +178,10 @@ export function focusOf(path: string): FocusThing | undefined {
   if (kind === "presentations") {
     if (!a || a === "new") return project ? { kind, what: "Presentations", name: "", project } : undefined;
     return { key: `presentations:${project ?? ""}:${a}`, kind, what: "Slides", name: a, project };
+  }
+  if (kind === "whiteboards") {
+    if (!a || a === "new") return project ? { kind, what: "Whiteboards", name: "", project } : undefined;
+    return { key: `whiteboards:${project ?? ""}:${a}`, kind, what: "Whiteboard", name: a, project };
   }
   if (!a || a === "new" || !FOCUS_KINDS[kind]) return undefined;
   return { key: `${kind}:${a}`, kind, what: FOCUS_KINDS[kind], name: a };
@@ -204,7 +213,7 @@ export const workpane: { take?: (to: string) => string | undefined } = {};
 export const isColumnsPath = (path: string): boolean => {
   const first = path.split("?")[0].split("/").filter(Boolean)[0];
   if (first === undefined || first === "artifacts" || first === "today") return true;
-  return CHAT_ROUTES.has(first) && !isBoardPath(path) && !isPresentationPath(path);
+  return CHAT_ROUTES.has(first) && !isBoardPath(path) && !isPresentationPath(path) && !isWhiteboardPath(path);
 };
 export const columnOf = (path: string): "chat" | "side" => (isColumnsPath(path) ? "chat" : "side");
 
@@ -377,9 +386,10 @@ export interface Features {
   events: boolean;
   boards: boolean;
   presentations: boolean;
+  whiteboards: boolean;
 }
-const FEATURE_KEYS = ["git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations"] as const;
-let features: Features = { git: false, repos: false, vibeables: false, projects: false, contacts: false, places: false, events: false, boards: false, presentations: false };
+const FEATURE_KEYS = ["git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations", "whiteboards"] as const;
+let features: Features = { git: false, repos: false, vibeables: false, projects: false, contacts: false, places: false, events: false, boards: false, presentations: false, whiteboards: false };
 const featureListeners = new Set<() => void>();
 
 export function setFeatures(next: Features): void {
