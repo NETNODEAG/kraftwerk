@@ -1,6 +1,6 @@
 import type { ApiResult } from "./api";
 import { kept } from "./storage";
-import { t } from "./i18n";
+import { t } from "./i18n-core";
 
 /**
  * What the machine's page (machine-home.tsx) makes of hub.activity: what

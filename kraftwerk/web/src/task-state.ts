@@ -5,7 +5,7 @@
  * the task view (boards.tsx) only lays it out; test/unit/task-state.test.ts.
  */
 
-import { t, tn } from "./i18n";
+import { t, tn } from "./i18n-core";
 
 export interface LogLine {
   day: string;
