@@ -1,7 +1,7 @@
 /**
  * References in rendered text: `contact:anna-meier`, `place:…`, `event:…`,
  * `project:…`, `agent:…`, `workflow:…`, `repo:…`, `vibeable:…`,
- * `knowledge:…` become links to the thing's page. The same token rule as
+ * `knowledge:…`, `presentation:…`, `whiteboard:…` become links to the thing's page. The same token rule as
  * the server's registry (src/core/refs.ts): only these tokens, followed by
  * a slug, not inside a word, a path or a URL — so `https:` never matches.
  * The page says whether the target exists; nothing is resolved here.
@@ -19,6 +19,7 @@ export const REF_ROUTES: Record<string, string> = {
   place: "places",
   event: "events",
   presentation: "presentations",
+  whiteboard: "whiteboards",
 };
 
 export const REF_TOKEN_RE = new RegExp(`(?<![\\w/:.@-])(${Object.keys(REF_ROUTES).join("|")}):([a-z0-9][a-z0-9-]{0,48})(?![\\w-])`, "g");
@@ -37,8 +38,8 @@ export function refKey(href: string): string | undefined {
   const [route, slug, more] = href.replace(/^#\//, "").split("/");
   if (!slug || more !== undefined) return undefined;
   const name = decodeURIComponent(slug);
-  // A reference names a workspace deck; a project's is reached from its project.
-  if (route === "presentations") return `presentations::${name}`;
+  // A reference names a workspace deck or whiteboard; a project's is reached from its project.
+  if (route === "presentations" || route === "whiteboards") return `${route}::${name}`;
   return THING_ROUTES.has(route) ? `${route}:${name}` : undefined;
 }
 

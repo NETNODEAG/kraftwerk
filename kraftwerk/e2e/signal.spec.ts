@@ -177,7 +177,7 @@ test.describe("the signal", () => {
   test("the lab shows every glyph and state; the K is the logo's, named Kraftwerk AI", async ({ page }) => {
     await page.goto("/#/signal");
     const lab = page.locator(".signal-lab");
-    await expect(lab.locator(".signal-glyph")).toHaveCount(16);
+    await expect(lab.locator(".signal-glyph")).toHaveCount(17);
     await expect(lab.locator(".signal-state")).toHaveCount(11);
     // The states are shown for the glyph that is picked.
     await expect(lab.locator(".signal-state[data-state=thinking] .kw-signal").first()).toHaveAttribute("data-glyph", "chats");
@@ -202,6 +202,6 @@ test.describe("the signal", () => {
       }),
     );
     for (const d of drawn) expect(d.lit).toBeGreaterThan(100);
-    expect(new Set(drawn.map((d) => d.sum)).size).toBe(16);
+    expect(new Set(drawn.map((d) => d.sum)).size).toBe(17);
   });
 });

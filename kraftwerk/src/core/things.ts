@@ -1,10 +1,11 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { presentationsRootFor, projectsRootFor, resolveWorkspace, vibeablesRootFor } from "../config.js";
+import { presentationsRootFor, projectsRootFor, resolveWorkspace, vibeablesRootFor, whiteboardsRootFor } from "../config.js";
 import { knowledgeRoot } from "../okf.js";
 import { workspaceRoot } from "./context.js";
 import { DECK_FILE, PRESENTATIONS_DIR, TEMPLATES_DIR } from "./presentations/names.js";
 import { listSkills } from "./skills.js";
+import { WHITEBOARD_FILE, WHITEBOARDS_DIR } from "./whiteboards/names.js";
 import { SLUG_RE } from "./slug.js";
 import { workflowPaths } from "./workflows.js";
 
@@ -18,11 +19,12 @@ import { workflowPaths } from "./workflows.js";
  *   boards:<project>:<board>     tasks:<project>:<board>:<task>
  *   runs:<id>                    repos:<slug>                routines:<owner>:<id>
  *   contacts:<slug>              places:<slug>               events:<slug>
+ *   whiteboards:<project>:<name>      (project empty for the workspace's own)
  *
  * A chat keeps the keys of the things it works on (`ChatMeta.things`), and a
  * client opens a thing by its key.
  */
-export const THING_KINDS: readonly string[] = ["workflows", "knowledge", "skills", "vibeables", "presentations", "boards", "tasks", "runs", "repos", "routines", "contacts", "places", "events"];
+export const THING_KINDS: readonly string[] = ["workflows", "knowledge", "skills", "vibeables", "presentations", "boards", "tasks", "runs", "repos", "routines", "contacts", "places", "events", "whiteboards"];
 
 /** Whether a string is a thing's key: a known kind, then what names the thing. */
 export function isThingKey(key: string): boolean {
@@ -49,10 +51,19 @@ async function decksIn(dir: string, project: string): Promise<ThingOnDisk[]> {
   return out;
 }
 
+async function whiteboardsIn(dir: string, project: string): Promise<ThingOnDisk[]> {
+  const out: ThingOnDisk[] = [];
+  for (const name of await dirsIn(dir)) {
+    if (!SLUG_RE.test(name)) continue;
+    if (await fs.stat(path.join(dir, name, WHITEBOARD_FILE)).catch(() => null)) out.push({ key: `whiteboards:${project}:${name}`, path: path.join(dir, name) });
+  }
+  return out;
+}
+
 /**
  * The things an agent makes by writing files, where they are on disk:
- * workflows, knowledge bundles, the workspace's skills, apps and decks (the
- * workspace's and each project's). Only folders are read, nothing is
+ * workflows, knowledge bundles, the workspace's skills, apps, decks and
+ * whiteboards (the workspace's and each project's). Only folders are read, nothing is
  * parsed: this runs while an agent works (chat/things.ts). Boards and tasks
  * are left out — a chat names the task it works on itself (`ChatMeta.task`).
  */
@@ -67,10 +78,16 @@ export async function thingsOnDisk(): Promise<ThingOnDisk[]> {
   const apps = vibeablesRootFor(ws);
   if (apps) for (const slug of await dirsIn(apps)) if (SLUG_RE.test(slug)) out.push({ key: `vibeables:${slug}`, path: path.join(apps, slug) });
   const decks = presentationsRootFor(ws);
+  const whiteboards = whiteboardsRootFor(ws);
+  const projects = decks || whiteboards ? projectsRootFor(ws) : undefined;
+  const projectSlugs = projects ? (await dirsIn(projects)).filter((p) => SLUG_RE.test(p)) : [];
   if (decks) {
     out.push(...(await decksIn(decks, "")));
-    const projects = projectsRootFor(ws);
-    if (projects) for (const p of await dirsIn(projects)) if (SLUG_RE.test(p)) out.push(...(await decksIn(path.join(projects, p, PRESENTATIONS_DIR), p)));
+    for (const p of projectSlugs) out.push(...(await decksIn(path.join(projects!, p, PRESENTATIONS_DIR), p)));
+  }
+  if (whiteboards) {
+    out.push(...(await whiteboardsIn(whiteboards, "")));
+    for (const p of projectSlugs) out.push(...(await whiteboardsIn(path.join(projects!, p, WHITEBOARDS_DIR), p)));
   }
   return out;
 }

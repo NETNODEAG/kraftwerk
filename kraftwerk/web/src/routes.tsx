@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { boardOfPath, isAppFocusPath, isBoardPath, isFocusPath, isPresentationPath, type BoardUp } from "./shared";
+import { boardOfPath, isAppFocusPath, isBoardPath, isFocusPath, isPresentationPath, isWhiteboardPath, type BoardUp } from "./shared";
 import { Loading } from "./ui";
 import { inSettingsSection } from "./workspace-tabs";
 import { RunsScreen } from "./runs";
@@ -22,6 +22,7 @@ import { AppFocus } from "./app-focus";
 import { EntitiesScreen } from "./entities";
 
 import { PresentationsScreen } from "./presentations";
+import { WhiteboardsScreen } from "./whiteboards";
 import { AgentsAdmin } from "./agents/admin";
 import { RoutinesAdmin } from "./routines-admin";
 import { WorkflowsAdmin } from "./workflows-admin";
@@ -97,6 +98,7 @@ const PAGES: Record<string, (seg: string[], at: { path: string; hash: string }) 
   places: entities("places"),
   events: entities("events"),
   presentations: (seg) => <PresentationsScreen seg={seg.slice(1)} />,
+  whiteboards: (seg) => <WhiteboardsScreen seg={seg.slice(1)} />,
 };
 
 /**
@@ -115,6 +117,8 @@ export function routeOf(hash: string): Route {
     <BoardsScreen seg={seg.slice(3)} project={dec(seg[1])} />
   ) : isPresentationPath(path) ? (
     <PresentationsScreen seg={seg.slice(3)} project={dec(seg[1])} />
+  ) : isWhiteboardPath(path) ? (
+    <WhiteboardsScreen seg={seg.slice(3)} project={dec(seg[1])} />
   ) : Object.hasOwn(PAGES, seg[0] ?? "") ? (
     PAGES[seg[0]](seg, { path, hash })
   ) : null;

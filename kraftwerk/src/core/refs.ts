@@ -2,6 +2,7 @@ import { listAgents } from "./agents.js";
 import { CONTACTS, EVENTS, listEntities, PLACES } from "./entities.js";
 import { boardKey, listAllBoards, type BoardSummary } from "./boards.js";
 import type { PresentationSummary } from "./presentations/index.js";
+import type { WhiteboardSummary } from "./whiteboards/index.js";
 import { knowledgeIndex } from "./knowledge.js";
 import { listProjects } from "./projects.js";
 import { listRepos } from "./repos.js";
@@ -10,6 +11,7 @@ import { listWorkflows } from "./workflows.js";
 
 /** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
 const listAllDecks = async (): Promise<PresentationSummary[]> => (await import("./presentations/index.js")).listAllDecks();
+const listAllWhiteboards = async (): Promise<WhiteboardSummary[]> => (await import("./whiteboards/index.js")).listAllWhiteboards();
 
 /**
  * The reference registry: everything in a workspace that can be pointed
@@ -27,7 +29,7 @@ const listAllDecks = async (): Promise<PresentationSummary[]> => (await import("
  * never an error — the same rule project links have always followed.
  */
 
-export const REF_KIND_NAMES = ["knowledge", "vibeables", "repos", "workflows", "agents", "projects", "contacts", "places", "events", "boards", "tasks", "presentations"] as const;
+export const REF_KIND_NAMES = ["knowledge", "vibeables", "repos", "workflows", "agents", "projects", "contacts", "places", "events", "boards", "tasks", "presentations", "whiteboards"] as const;
 /** The kind's plural: the link-list name in project.yml and the folder/route name. */
 export type RefKind = (typeof REF_KIND_NAMES)[number];
 
@@ -153,6 +155,13 @@ export const REF_KINDS: readonly RefKindDef[] = [
     noun: "presentation",
     // A deck's name is unique within its project; across the workspace the first match wins and the label names where it is.
     list: async () => (await safe(listAllDecks(), [] as PresentationSummary[])).map((d) => ({ slug: d.name, label: d.project ? `${d.title} · project ${d.project}` : d.title, href: d.project ? `/projects/${d.project}/presentations/${d.name}` : `/presentations/${d.name}` })),
+  },
+  {
+    kind: "whiteboards",
+    token: "whiteboard",
+    noun: "whiteboard",
+    // As with decks: a name is unique within its project; across the workspace the first match wins.
+    list: async () => (await safe(listAllWhiteboards(), [] as WhiteboardSummary[])).map((w) => ({ slug: w.name, label: w.project ? `${w.title} · project ${w.project}` : w.title, href: w.project ? `/projects/${w.project}/whiteboards/${w.name}` : `/whiteboards/${w.name}` })),
   },
 ];
 

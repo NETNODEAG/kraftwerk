@@ -25,6 +25,7 @@ const KINDS: Record<string, { label: string; icon: string }> = {
   boards: { label: "boards", icon: "view_kanban" },
   tasks: { label: "tasks", icon: "task" },
   presentations: { label: "presentations", icon: "slideshow" },
+  whiteboards: { label: "whiteboards", icon: "draw" },
   workflows: { label: "workflows", icon: "account_tree" },
   knowledge: { label: "knowledge bundles", icon: "menu_book" },
   vibeables: { label: "apps", icon: "web" },

@@ -244,6 +244,24 @@
         }
       }
     },
+    "whiteboards": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "description": "Whiteboards: free canvases of sticky notes, shapes, text and connectors as folders (whiteboard.json, exports/) per project (projects/<p>/whiteboards/) and workspace-wide under the root. Absent = feature off, a bare `whiteboards:` = on with defaults.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Turn the feature off while keeping the config. Default: true when this block exists"
+        },
+        "root": {
+          "type": "string",
+          "description": "Where the workspace whiteboards live, relative to the project root. Default: kraftwerk-data/whiteboards"
+        }
+      }
+    },
     "boards": {
       "type": [
         "object",

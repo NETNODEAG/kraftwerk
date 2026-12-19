@@ -38,7 +38,7 @@ export function ArtifactsList() {
   const newHref = (k: (typeof KINDS)[number]): string => {
     if (k.id === "chats") return placeNewChat(at0);
     if (!only) return k.newHref;
-    if (k.id === "boards" || k.id === "presentations") return `${at}/${k.id}/new`;
+    if (k.id === "boards" || k.id === "presentations" || k.id === "whiteboards") return `${at}/${k.id}/new`;
     if (k.id === "routines") return artifactsHref({ kind: "routines", open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}` });
     if (k.id === "runs") return artifactsHref({ kind: "workflows" });
     if (k.id === "tasks") return artifactsHref({ kind: "boards" });
@@ -298,7 +298,7 @@ export function ArtifactsList() {
       <section className="flex flex-col" aria-label="everything">
         {kinds.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
-            Nothing to list yet: turn on apps, presentations, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
+            Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
           </p>
         )}
         {!loading && kinds.length > 0 && shown.length === 0 && (

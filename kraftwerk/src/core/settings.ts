@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parseDocument } from "yaml";
-import { BOARDS_DEFAULT_ROOT, PRESENTATIONS_DEFAULT_ROOT, ENTITY_KINDS, entityDefaultRoot, ignoreEntryFor, PROJECTS_DEFAULT_ROOT, REPOS_DEFAULT_ROOT, resolveWorkspace, VIBEABLES_DEFAULT_ROOT, type EntitiesConfig, type GitConfig, type WorkspaceConfig, type ProjectsConfig, type ReposConfig, type SwitcherEntry, type VibeablesConfig, isSafeGitName } from "../config.js";
+import { BOARDS_DEFAULT_ROOT, PRESENTATIONS_DEFAULT_ROOT, WHITEBOARDS_DEFAULT_ROOT, ENTITY_KINDS, entityDefaultRoot, ignoreEntryFor, PROJECTS_DEFAULT_ROOT, REPOS_DEFAULT_ROOT, resolveWorkspace, VIBEABLES_DEFAULT_ROOT, type EntitiesConfig, type GitConfig, type WorkspaceConfig, type ProjectsConfig, type ReposConfig, type SwitcherEntry, type VibeablesConfig, isSafeGitName } from "../config.js";
 import { ensureBoardsRoot } from "./boards.js";
 import { ensureEntitiesRoot } from "./entities.js";
 import { ensureProjectsRoot } from "./projects.js";
@@ -52,6 +52,8 @@ export interface SaveSettingsInput {
   boards?: ReposSettingsInput;
   /** Omitted = untouched. Same shape and rules as repos. */
   presentations?: ReposSettingsInput;
+  /** Omitted = untouched. Same shape and rules as repos. */
+  whiteboards?: ReposSettingsInput;
 }
 
 export interface ReposSettingsInput {
@@ -136,6 +138,7 @@ const ROOT_DEFAULTS = {
   events: entityDefaultRoot("events"),
   boards: BOARDS_DEFAULT_ROOT,
   presentations: PRESENTATIONS_DEFAULT_ROOT,
+  whiteboards: WHITEBOARDS_DEFAULT_ROOT,
 } as const;
 
 /** The repos, vibeables, projects, contacts, places or events block to write; null when the feature is off and nothing else is set. */
@@ -225,6 +228,11 @@ export async function saveSettings(input: SaveSettingsInput): Promise<SettingsVi
     if (block === null) doc.delete("presentations");
     else doc.set("presentations", block);
   }
+  if (input.whiteboards !== undefined) {
+    const block = cleanRootBlock("whiteboards", input.whiteboards, project.root);
+    if (block === null) doc.delete("whiteboards");
+    else doc.set("whiteboards", block);
+  }
 
   await fs.writeFile(configPath, doc.toString());
   // Turning repositories on prepares the folder so the first clone and the
@@ -235,5 +243,6 @@ export async function saveSettings(input: SaveSettingsInput): Promise<SettingsVi
   for (const kind of ENTITY_KINDS) if (input[kind]?.enabled) await ensureEntitiesRoot(kind).catch(() => {});
   if (input.boards?.enabled) await ensureBoardsRoot().catch(() => {});
   if (input.presentations?.enabled) await (await import("./presentations/index.js")).ensurePresentationsRoot().catch(() => {});
+  if (input.whiteboards?.enabled) await (await import("./whiteboards/index.js")).ensureWhiteboardsRoot().catch(() => {});
   return getSettings();
 }

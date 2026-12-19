@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, promises as fsp, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { boardsRootFor, presentationsRootFor, ENTITY_KINDS, entitiesRootFor, projectsRootFor, reposRootFor, resolveWorkspace, vibeablesRootFor, type ResolvedWorkspace, isSafeGitName, CLOUD_FORMER_URLS, cloudOrigin } from "../config.js";
+import { boardsRootFor, presentationsRootFor, whiteboardsRootFor, ENTITY_KINDS, entitiesRootFor, projectsRootFor, reposRootFor, resolveWorkspace, vibeablesRootFor, type ResolvedWorkspace, isSafeGitName, CLOUD_FORMER_URLS, cloudOrigin } from "../config.js";
 import { ENV_FILE } from "../runner/docker.js";
 import { getOutputDir, workspaceRoot } from "./context.js";
 import { perWorkspace, workspaceOpen } from "./workspace.js";
@@ -471,6 +471,8 @@ function scopeFor({ project, repoRoot }: Repo): Scope {
     boardsRootFor(project),
     // Workspace presentations: decks, their assets and templates (project decks sit inside the projects root).
     presentationsRootFor(project),
+    // Workspace whiteboards (a project's sit inside the projects root).
+    whiteboardsRootFor(project),
     // Workspace files: shared material, versioned (files over 25 MB ignore themselves, see files.ts).
     path.resolve(project.root, "kraftwerk-data/files"),
     project.configPath,

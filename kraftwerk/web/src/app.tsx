@@ -115,7 +115,7 @@ export function App() {
   const seed = meta?.workspaceRoot || workspaceName;
   useEffect(() => {
     const d = meta;
-    if (d) setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations });
+    if (d) setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations, whiteboards: !!d.whiteboards });
   }, [meta]);
   // What the address shows and the shape the shell takes for it (routes.tsx): the columns, a board in their shell,
   // or a page under the top bar — one with no sidebar beside it, a thing at full width, a deck being presented.

@@ -42,6 +42,7 @@ const SettingsFields = z.looseObject({
   events: RootBlock.optional(),
   boards: RootBlock.optional(),
   presentations: RootBlock.optional(),
+  whiteboards: RootBlock.optional(),
 });
 
 /** A start's answer; `here` (with its slug) when the hub answering serves it now. */
@@ -118,6 +119,7 @@ export const workspaceRoutes = [
       events: (ws?.config.events && ws.config.events.enabled !== false) === true,
       boards: (ws?.config.boards && ws.config.boards.enabled !== false) === true,
       presentations: (ws?.config.presentations && ws.config.presentations.enabled !== false) === true,
+      whiteboards: (ws?.config.whiteboards && ws.config.whiteboards.enabled !== false) === true,
       // The machine's cloud record (only the daemon registers one); `included`: this workspace rides along (no cloud.enabled: false veto).
       cloud: { ...cloudStatus(), included: ws ? cloudIncluded(ws.config) : true },
       switcher,
