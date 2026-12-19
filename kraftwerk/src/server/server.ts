@@ -20,7 +20,7 @@ import { acceptWebSocket } from "./ws.js";
 import { json, loadedAsCode } from "./api/router.js";
 import { serveStatic } from "./static.js";
 import { getPkgVersion, RESTART_EXIT_CODE } from "./version.js";
-import { trustOf, type Trust, type TrustOptions } from "./trust.js";
+import { trustOf, trustOptionsFor, type Trust, type TrustOptions } from "./trust.js";
 import { fromBrowser, handleAuth, signedIn, type SigninTarget } from "./users.js";
 import { fromOutside, sandboxOrigin } from "./sandbox.js";
 import { configAt, usersMode } from "../config.js";
@@ -48,14 +48,17 @@ import { forwardedHost, hostnameOf, IN_CONTAINER, INSPECTOR_HOST, LOOPBACK_BIND,
  * 127.0.0.1 after it loaded (DNS rebinding) and then talk to us as if it
  * were same-origin — every check that compares Origin to Host passes,
  * because both say evil.example. So while bound to loopback, only loopback
- * names are served. Bound elsewhere (a container behind a proxy) the name
- * is whatever the proxy forwards, and the proxy is the boundary.
+ * names are served. Bound elsewhere (a container, a proxy in front) any
+ * name is answered, and who counts as this machine there is decided by the
+ * name too (trust.ts `namedAsOurs`): under a foreign one, a caller pairs.
  *
  * A reverse proxy on the same machine talks to the loopback bind with the
  * browser's Host, which is not a loopback name. It says so in
- * X-Forwarded-Host, and that header cannot come from a rebinding page: a
- * browser only sends it after a CORS preflight, which this server never
- * answers, and a form post cannot set headers at all.
+ * X-Forwarded-Host. A rebinding page can send that header as well (after
+ * the rebind its requests are same-origin, so no preflight stands in the
+ * way) — it only gets the request past this check, not trusted: a forwarded
+ * request is never this machine (trust.ts), and the page has no device's
+ * token, which is kept under the real name.
  */
 function hostAllowed(req: http.IncomingMessage): boolean {
   if (!LOOPBACK_BIND) return true;
@@ -112,10 +115,6 @@ export interface InspectorOptions {
   trustLoopback?: boolean;
 }
 
-/** Other peers count as this machine inside a container (the port mapping is the boundary) or when asked to — the behaviour before devices. */
-const TRUST_NETWORK = IN_CONTAINER || process.env.KRAFTWERK_UI_TRUST_NETWORK === "1";
-/** Every request pairs, this machine's too — behind a local reverse proxy that does not send X-Forwarded-* headers. */
-const REQUIRE_PAIRING = process.env.KRAFTWERK_UI_REQUIRE_PAIRING === "1";
 
 /** A workspace a hub serves. */
 export interface OpenWorkspace {
@@ -278,7 +277,9 @@ async function withUser(req: http.IncomingMessage, trust: Trust, cu: SigninTarge
 const prefixOf = (req: http.IncomingMessage, target: Target): string => (target.slug !== undefined && /^\/w\//.test(req.url ?? "") ? `/w/${target.slug}` : "");
 
 export async function startHub(opts: HubOptions): Promise<Hub> {
-  const trustOpts: TrustOptions = { trustLoopback: opts.trustLoopback !== false && !REQUIRE_PAIRING, trustNetwork: TRUST_NETWORK };
+  // Inside a container (the port mapping is the boundary) or with KRAFTWERK_UI_TRUST_NETWORK=1 other peers count as this machine;
+  // KRAFTWERK_UI_REQUIRE_PAIRING=1 makes every request pair, wherever it runs (trust.ts).
+  const trustOpts: TrustOptions = trustOptionsFor({ inContainer: IN_CONTAINER, env: process.env, trustLoopback: opts.trustLoopback });
   const bySlug = new Map<string, OpenWorkspace>();
   const aliasServers = new Map<string, http.Server>();
   /** The workspace reached without a slug on the hub's own port (standalone: the one it serves). */

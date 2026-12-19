@@ -29,6 +29,11 @@
 # agents with full access to the workspace folder. The port is published
 # to 127.0.0.1 only; keep it that way. On a server, reach it through an
 # SSH tunnel, or put a reverse proxy with a login in front.
+#
+# Without pairing it answers to localhost, <slug>.localhost and IP
+# addresses only. A reverse proxy that passes its own hostname on needs
+# that name in KRAFTWERK_UI_ALLOWED_HOSTS (.env); under any other name the
+# UI asks to pair. KRAFTWERK_UI_REQUIRE_PAIRING=1 makes everyone pair.
 
 name: kraftwerk
 
@@ -56,7 +61,7 @@ services:
         WORKDIR /work
         EXPOSE 1981
         HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-          CMD curl -fsS http://localhost:1981/api/runs > /dev/null || exit 1
+          CMD curl -fsS http://localhost:1981/api/protocol > /dev/null || exit 1
     # A fixed name: routines remember the machine they run on.
     hostname: kraftwerk
     env_file:

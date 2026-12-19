@@ -529,13 +529,22 @@ an HttpOnly cookie. An app sends it as `Authorization: Bearer`, or as
 `?token=` on the socket. A paired device can use everything except
 managing devices, which stays on the machine itself. Requests from the
 machine itself need no pairing.
-Inside a container nothing changes: the port mapping is the boundary.
-`KRAFTWERK_UI_TRUST_NETWORK=1` brings back the old behaviour of trusting
-every network caller, and `kraftwerk doctor` warns while it is set.
+Inside a container the port mapping is the boundary: whoever reaches the
+published port by a name the server goes by needs no pairing. Those names
+are `localhost` and `<slug>.localhost`, an IP address, the container's
+hostname, and what `KRAFTWERK_UI_ALLOWED_HOSTS` lists (comma separated;
+`.example.com` takes every name below it). Under any other name a caller
+pairs like a device. The port mapping keeps other machines out, but not a
+page in your own browser that points its domain at the published port; the
+name is what tells it from you. A reverse proxy that passes the browser's
+`Host` on to the container therefore needs its hostname in
+`KRAFTWERK_UI_ALLOWED_HOSTS`.
+`KRAFTWERK_UI_TRUST_NETWORK=1` trusts network callers the same way outside
+a container, and `kraftwerk doctor` warns while it is set.
 Behind a reverse proxy on the same machine, the proxy must send
 `X-Forwarded-For` (or `X-Forwarded-Host`), so its visitors pair like any
 other device. If it cannot, set `KRAFTWERK_UI_REQUIRE_PAIRING=1`, which
-makes every request pair, this machine's own included.
+makes every request pair, this machine's own included, in a container too.
 
 ### From anywhere: the relay
 

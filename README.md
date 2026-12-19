@@ -477,7 +477,9 @@ works as it is. It publishes the port to the server's `127.0.0.1` only, so
 you reach it through an SSH tunnel (`ssh -L 1981:127.0.0.1:1981 you@server`).
 To put it on a hostname, a reverse proxy with a login in front is mandatory,
 not optional hardening. In a container the UI has no login of its own, and
-the chat runs coding agents with full access to the workspace.
+the chat runs coding agents with full access to the workspace. Name the
+hostname in `KRAFTWERK_UI_ALLOWED_HOSTS` (`.env`): under a name it does not
+know, the UI asks to pair a device.
 
 Without a server, the relay makes kraftwerk on your own machine reachable
 from your phone or another computer, anywhere: no open port, no

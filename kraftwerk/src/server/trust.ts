@@ -1,5 +1,8 @@
 import type http from "node:http";
+import { isIP } from "node:net";
+import os from "node:os";
 import { hostnameOf, loopbackName } from "./bind.js";
+import { sandboxOrigin } from "./sandbox.js";
 import { deviceForToken, type Device } from "../core/devices.js";
 import { MEMBER_HEADER, memberSession, type Member } from "./members.js";
 import type { SignedIn } from "./users.js";
@@ -17,7 +20,10 @@ import type { SignedIn } from "./users.js";
  *   used — or set KRAFTWERK_UI_REQUIRE_PAIRING=1, which makes every request
  *   pair). Inside a container — where the published port mapping is the
  *   boundary — and with KRAFTWERK_UI_TRUST_NETWORK=1, other peers count as
- *   local too (the behaviour before devices existed).
+ *   local too (the behaviour before devices existed), under the same
+ *   condition: they address the server by a name it goes by (`namedAsOurs`).
+ *   The port mapping keeps other machines out, not a page in the host's own
+ *   browser, which reaches the published port under its own rebound name.
  * - `device`: a paired device's token — `Authorization: Bearer` (apps),
  *   the `kw_device` cookie (a phone's browser, set on pairing), or `?token=`
  *   on the socket for runtimes whose WebSocket cannot send headers.
@@ -76,10 +82,46 @@ export function tokenOf(req: http.IncomingMessage, url: URL, allowQuery: boolean
   return allowQuery ? (url.searchParams.get("token") ?? undefined) : undefined;
 }
 
+/**
+ * Whether the request addresses this server by a name it goes by: a loopback name (localhost, <slug>.localhost),
+ * an IP address, this machine's hostname (a compose service reached by its name), a sandbox's public origin, or a
+ * name listed in KRAFTWERK_UI_ALLOWED_HOSTS (comma separated; `.example.com` takes every name below it) — for a
+ * reverse proxy that passes the browser's Host on.
+ *
+ * What it keeps out is DNS rebinding where the network counts as this machine: a page on evil.example points
+ * its name at the published port and talks to it same-origin, so Origin and Host agree and the peer is the
+ * container's gateway like everyone's. The one thing the page cannot choose is the Host its browser sends — and
+ * a name has to be the page's own to rebind, which an IP address and the names above never are. Forwarding
+ * headers are not asked: after the rebind the page's requests are same-origin and may carry any X-Forwarded-*.
+ * A request without a Host is not a browser's.
+ */
+export function namedAsOurs(req: http.IncomingMessage): boolean {
+  const host = req.headers.host;
+  if (!host) return true;
+  const name = hostnameOf(host).toLowerCase();
+  if (!name) return false;
+  if (loopbackName(name) || isIP(name.replace(/^\[|\]$/g, "")) !== 0) return true;
+  if (name === os.hostname().toLowerCase() || name === sandboxOrigin()?.hostname.toLowerCase()) return true;
+  return (process.env.KRAFTWERK_UI_ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .some((h) => !!h && (h.startsWith(".") ? name.endsWith(h) || name === h.slice(1) : name === h));
+}
+
+/**
+ * Who is trusted without a token, from where the server runs and what its environment asks for.
+ * KRAFTWERK_UI_REQUIRE_PAIRING=1 means every request pairs: it switches the network's trust off as well as
+ * loopback's, in a container too.
+ */
+export function trustOptionsFor(o: { inContainer: boolean; env: NodeJS.ProcessEnv; trustLoopback?: boolean }): TrustOptions {
+  const pairing = o.env.KRAFTWERK_UI_REQUIRE_PAIRING === "1";
+  return { trustLoopback: o.trustLoopback !== false && !pairing, trustNetwork: (o.inContainer || o.env.KRAFTWERK_UI_TRUST_NETWORK === "1") && !pairing };
+}
+
 export interface TrustOptions {
   /** A loopback peer is this machine (default). Off, every request needs a token — for tests and hardened setups. */
   trustLoopback: boolean;
-  /** Non-loopback peers count as local: a container behind its port mapping, or KRAFTWERK_UI_TRUST_NETWORK=1. */
+  /** Non-loopback peers count as local where they address the server by one of its names (`namedAsOurs`): a container behind its port mapping, or KRAFTWERK_UI_TRUST_NETWORK=1. */
   trustNetwork: boolean;
 }
 
@@ -92,7 +134,7 @@ export async function trustOf(req: http.IncomingMessage, url: URL, opts: TrustOp
     const s = memberSession(tag);
     return s ? { kind: "member", member: s.member, workspaceId: s.workspaceId, slug: s.slug } : { kind: "none" };
   }
-  if ((opts.trustLoopback && LOOPBACK_PEER.test(peer) && addressedLocally(req)) || (opts.trustNetwork && !LOOPBACK_PEER.test(peer))) return { kind: "local" };
+  if ((opts.trustLoopback && LOOPBACK_PEER.test(peer) && addressedLocally(req)) || (opts.trustNetwork && !LOOPBACK_PEER.test(peer) && namedAsOurs(req))) return { kind: "local" };
   const token = tokenOf(req, url, allowQueryToken);
   const device = token ? await deviceForToken(token) : null;
   if (!device) return { kind: "none" };

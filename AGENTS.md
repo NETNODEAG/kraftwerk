@@ -44,6 +44,9 @@ When asked to ship (or "release"), do the full cycle without asking:
 
 - The harness is the security layer: never auto-approve a permission, never keep a kraftwerk tool allowlist.
 - `local` trust needs a loopback peer, a loopback Host and no forwarding headers. Relay requests are marked forwarded and need a device token (`test/api/relay.test.ts`).
+- Where the network counts as this machine (a container, `KRAFTWERK_UI_TRUST_NETWORK=1`), a peer is `local` only under a name the server goes by (`namedAsOurs`); `KRAFTWERK_UI_REQUIRE_PAIRING=1` switches that off too (`test/unit/trust.test.ts`).
+- A chat's settings are the model and the thinking depth, never the permission mode (`settingRefused`, `test/api/chat-config.test.ts`).
+- A path that comes with a pull (the large-files manifest, a template's `css:`) is checked like a caller's: inside its root on disk, and never in a `.git` under any name.
 - `MEMBER_FAMILIES` is an allow-list; a new route family is closed to members until named (`test/api/member-access.test.ts`).
 - Standalone `kraftwerk ui` and test fixtures never talk to the cloud.
 - No LAN mode: kraftwerk listens on loopback, devices come through the relay (Lukas, 2026-12-13).
