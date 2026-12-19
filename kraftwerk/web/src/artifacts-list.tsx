@@ -8,7 +8,8 @@ import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
 import { cn, Eyebrow, IconButton, ListRow, Popover } from "./ui";
 import { LiveSignal, Signal } from "./signal";
-import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, ofTrigger, TRIGGER_KINDS, startedBy, NEW_TITLES, dayOf, RECENT_MIN, justMade, specOf, GROUPS, short } from "./artifacts";
+import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, ofTrigger, TRIGGER_KINDS, startedBy, NEW_TITLES, dayOf, RECENT_MIN, justMade, specOf, GROUPS, short, TASK_ACTIVE_MS } from "./artifacts";
+import { kept } from "./storage";
 
 /**
  * The second column: everything in the place you are in, in one stream. A chat row opens the conversation, with
@@ -16,6 +17,9 @@ import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, o
  * chat that is open — a look that leaves the chat as it is, until the row's pin (or the one in the thing's head)
  * links it to that chat — and with no chat open, with the chat that worked on it last, or alone.
  * The tiles above are the filter and each has a + to make a new one.
+ * Unfiltered, the boards lead the list, above the stream: each board that has tasks somebody worked on in the last
+ * hours (`TASK_ACTIVE_MS`), with those tasks under it, indented; a press on its fold puts them away. A board whose
+ * tasks all rest is not listed, nor are they: they are a filter away, and on the board (Lukas, 2026-12-19).
  */
 export function ArtifactsList() {
   const features = useFeatures();
@@ -97,7 +101,11 @@ export function ArtifactsList() {
   // A run that is open stays listed when it ends: a row does not vanish under the reader. (Not a chat: a routine's
   // row opens with the chat that ran it last, which is no news.)
   const started = (i: Item): boolean => filter !== "all" && TRIGGER_KINDS.includes(filter) && startedBy(i, filter) && (!!i.live || (i.kind !== "chats" && open === i.key));
-  const shown = items.filter((i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i));
+  // Unfiltered, the boards and their tasks are not rows of the stream: they are above it (`groups`).
+  const grouping = folding;
+  const shown = items.filter(
+    (i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i) && !(grouping && (i.kind === "boards" || i.kind === "tasks")),
+  );
   const loading = kinds.length > 0 && none;
   // What is going on right now leads the stream: what waits for you first, then what is working.
   const rank = (i: Item) => (i.live === "waiting" ? 0 : i.live === "working" ? 1 : 2);
@@ -147,11 +155,133 @@ export function ArtifactsList() {
   const openItem = items.find(open1);
   const openIn = openItem && folded(openItem) ? standsFor(openItem) : undefined;
   const current = (i: Item): boolean => open1(i) || i.key === openIn;
+  // The boards above the stream. A task is there while it is at hand: something goes on in it, it was made or it
+  // changed in the last hours (its chats count: a task is as recent as the newest of them), or it is the one open —
+  // a row does not vanish under the reader. What needs you first, then what is worked on, then the newest.
+  const [boardFolds, foldBoard] = useBoardFolds();
+  const atHand = (i: Item): boolean => !!i.signal || justMade.has(i.key) || current(i) || (!!i.updatedAt && Date.now() - new Date(i.updatedAt).getTime() < TASK_ACTIVE_MS);
+  const urgency = (i: Item) => (i.signal === "waiting" ? 0 : i.signal ? 1 : 2);
+  const groups: { head: Item; tasks: Item[]; folded: boolean }[] = [];
+  if (grouping) {
+    const byHead = new Map<string, (typeof groups)[number]>();
+    const group = (head: Item) => {
+      let g = byHead.get(head.key);
+      if (!g) byHead.set(head.key, (g = { head, tasks: [], folded: !!boardFolds[head.key] })), groups.push(g);
+      return g;
+    };
+    const boardRow = new Map(items.filter((i) => i.kind === "boards").map((i) => [i.key, i]));
+    const tasks = items.filter((i) => i.kind === "tasks" && i.board && atHand(i));
+    for (const t of [...tasks].sort((a, b) => urgency(a) - urgency(b))) {
+      const key = `boards:${t.board!.key}`;
+      // A board the list does not hold (it is not loaded yet) still heads its tasks, by what they say of it.
+      group(boardRow.get(key) ?? { key, kind: "boards", title: t.board!.title, href: t.board!.href, project: t.project }).tasks.push(t);
+    }
+    // A board that is open and has nothing at hand is listed by itself.
+    for (const b of boardRow.values()) if (open1(b) || justMade.has(b.key)) group(b);
+  }
   // Unfiltered, the list ends after yesterday (but not before a dozen rows): most visits are about the last day or two. The rest is one press away, and shown when what is open is in it.
   const firstOld = folding && !older ? stream.findIndex((i) => dayOf(i) === "This week" || dayOf(i) === "Older") : -1;
   const cut = firstOld < 0 ? stream.length : Math.max(firstOld, RECENT_MIN);
   const visible = stream.slice(cut).some(current) ? stream : stream.slice(0, cut);
   const hidden = stream.length - visible.length;
+
+  /**
+   * One row: what it is (the glyph), its name, and when — or, while something is going on, what. `under` is a task
+   * under its board, indented; `board` is a board that heads its tasks, with the fold that puts them away.
+   */
+  const row = (i: Item, o: { under?: boolean; board?: (typeof groups)[number] } = {}) => {
+    const k = specOf(i.kind);
+    const project = projectTitle(i.project);
+    const g = o.board;
+    const away = g?.folded ? g.tasks : [];
+    // Folded away, the board says what goes on in its tasks, and is the row that is current when one of them is open.
+    const signal = i.signal ?? (away.some((t) => t.signal === "waiting") ? "waiting" : away.find((t) => t.signal)?.signal);
+    const when = g ? undefined : i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
+    // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
+    const marked = inCtx(i);
+    const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
+    const foldable = !!g && g.tasks.length > 0;
+    return (
+      <div className={cn("group/row relative", o.under && "ml-4", foldable && "flex items-center gap-0.5")} data-context={marked ? "" : undefined} data-under={o.under ? "" : undefined}>
+        {/* Of the project or agent you are in. */}
+        {marked && <span aria-hidden className="pointer-events-none absolute top-1.5 bottom-1.5 -left-1.5 w-[3px] rounded-full bg-accent" />}
+        <Link
+          data-live={i.live}
+          href={rowHref(i)}
+          data-artifact={i.kind}
+          data-key={i.key}
+          aria-current={current(i) || away.some(current) ? "true" : undefined}
+          title={`${i.title} — ${about}`}
+          className="artifact-row flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
+        >
+          {/*
+            One line a row. The glyph is the thing's signal (`signal.tsx`): at rest it stands in the text's ink without
+            a tile, red when the thing is broken; the dark tile is there only while something is going on in it (lit and
+            moving), for the check or cross when that ends, and for the sweep when the thing was just made or changed —
+            a chat and a run change with every step, their signal says what goes on instead. Whose it is and where it is
+            filed are in the tooltip and read to a screen reader, not on the row: with them every row was two lines
+            and the list a wall (Lukas, 2026-12-08).
+          */}
+          <LiveSignal
+            calm
+            glyph={i.kind}
+            state={signal}
+            progress={i.progress}
+            failed={i.broken}
+            tone={i.broken ? "bad" : undefined}
+            rest="idle"
+            changed={i.kind === "chats" || i.kind === "runs" || g ? undefined : i.updatedAt}
+            fresh={justMade.has(i.key)}
+            size={24}
+            className="text-fg-2"
+          />
+          <span className={cn("min-w-0 truncate text-sm", !g && "flex-1", i.broken && "text-on-bad-soft")}>{i.title}</span>
+          {/* Every project's first board is named "Tasks": the board that heads its tasks says whose it is. */}
+          {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
+          <span className="sr-only"> {about} </span>
+          {when && (
+            <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
+              {when}
+              {i.since && <> <Elapsed since={i.since} /></>}
+            </span>
+          )}
+          {/* How many it holds is only news while they are folded away. */}
+          {away.length > 0 && <span className="section-count flex-none text-2xs tabular-nums text-fg-2">{away.length}</span>}
+        </Link>
+        {chatHere && here && i.kind !== "chats" && !thingsOf(here).includes(i.key) && (
+          // row-link: the tests link a thing to the open chat by it.
+          <button
+            type="button"
+            aria-label={`link ${i.title} to the chat`}
+            title="link to the chat that is open: one of the things it works on, kept with it"
+            className={cn(
+              "row-link absolute top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100",
+              foldable ? "right-8" : "right-1",
+            )}
+            onClick={() => {
+              void link(chatHere, i.key);
+              navigate(artifactsHref({ kind: filter, open: i.key }));
+            }}
+          >
+            <Icon name="push_pin" className="text-[16px]" />
+          </button>
+        )}
+        {foldable && (
+          // board-fold: the tests put a board's tasks away by it.
+          <button
+            type="button"
+            aria-expanded={!g.folded}
+            aria-label={g.folded ? `show the tasks of ${i.title}` : `fold ${i.title}`}
+            title={g.folded ? `show the ${g.tasks.length === 1 ? "task" : `${g.tasks.length} tasks`} of ${i.title} that ${g.tasks.length === 1 ? "was" : "were"} worked on in the last hours` : `fold ${i.title}: put its tasks away`}
+            className="board-fold grid size-7 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 hover:bg-surface-2 hover:text-fg"
+            onClick={() => foldBoard(i.key, !g.folded)}
+          >
+            <Icon name="chevron_right" className={cn("ms-sm text-[15px] transition-transform", !g.folded && "rotate-90")} />
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="artifacts-list flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-2 pb-6">
@@ -295,13 +425,26 @@ export function ArtifactsList() {
         </button>
       )}
 
+      {groups.length > 0 && (
+        // list-boards: the tests find the boards above the stream by it.
+        <section className="list-boards -mb-1 flex flex-col" aria-label="boards">
+          {groups.map((g) => (
+            // data-board: the tests find a board and the tasks under it by it.
+            <div key={g.head.key} role="group" aria-label={g.head.title} data-board={g.head.key} className="flex flex-col">
+              {row(g.head, { board: g })}
+              {!g.folded && g.tasks.map((t) => <Fragment key={t.key}>{row(t, { under: true })}</Fragment>)}
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="flex flex-col" aria-label="everything">
         {kinds.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
             Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <Link href="/settings" className="text-accent">settings</Link>.
           </p>
         )}
-        {!loading && kinds.length > 0 && shown.length === 0 && (
+        {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
             {needle ? (
               `Nothing matches “${q.trim()}”.`
@@ -324,20 +467,16 @@ export function ArtifactsList() {
           </p>
         )}
         {visible.map((i, n) => {
-          const k = specOf(i.kind);
-          const project = projectTitle(i.project);
           // "Now" over what is going on, "Earlier" where the rest begins.
           // A divider where the stream goes on to another time: what is going on now, then today, yesterday, the week, the rest.
           const head = byBoard ? undefined : n === 0 || dayOf(visible[n - 1]) !== dayOf(i) ? dayOf(i) : undefined;
           const board = byBoard && i.board && (n === 0 || visible[n - 1].board?.key !== i.board.key) ? i.board : undefined;
-          const when = i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
-          // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
-          const marked = inCtx(i);
-          const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? "last run failed" : "unreadable")}` : ""}`;
+          // The boards are above: the stream's first divider sets it off from them.
+          const set = n > 0 || groups.length > 0;
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
-            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>{head}</Eyebrow>}
+            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", set && "mt-2 border-t border-line pt-3")}>{head}</Eyebrow>}
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
               <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>
@@ -346,65 +485,7 @@ export function ArtifactsList() {
                 </Link>
               </Eyebrow>
             )}
-            <div className="group/row relative" data-context={marked ? "" : undefined}>
-            {/* Of the project or agent you are in. */}
-            {marked && <span aria-hidden className="pointer-events-none absolute top-1.5 bottom-1.5 -left-1.5 w-[3px] rounded-full bg-accent" />}
-            <Link
-              data-live={i.live}
-              href={rowHref(i)}
-              data-artifact={i.kind}
-              data-key={i.key}
-              aria-current={current(i) ? "true" : undefined}
-              title={`${i.title} — ${about}`}
-              className="artifact-row flex items-center gap-2 rounded-lg px-1.5 py-1 text-fg no-underline hover:bg-surface-2 aria-[current=true]:bg-accent-soft aria-[current=true]:text-on-accent-soft"
-            >
-              {/*
-                One line a row: what it is (the glyph), its name, and when — or, while something is going on, what. The
-                glyph is the thing's signal (`signal.tsx`): at rest it stands in the text's ink without a tile, red when
-                the thing is broken; the dark tile is there only while something is going on in it (lit and moving), for
-                the check or cross when that ends, and for the sweep when the thing was just made or changed — a chat
-                and a run change with every step, their signal says what goes on instead. Whose it is and where it is
-                filed are in the tooltip and read to a screen reader, not on the row: with them every row was two lines
-                and the list a wall (Lukas, 2026-12-08).
-              */}
-              <LiveSignal
-                calm
-                glyph={i.kind}
-                state={i.signal}
-                progress={i.progress}
-                failed={i.broken}
-                tone={i.broken ? "bad" : undefined}
-                rest="idle"
-                changed={i.kind === "chats" || i.kind === "runs" ? undefined : i.updatedAt}
-                fresh={justMade.has(i.key)}
-                size={24}
-                className="text-fg-2"
-              />
-              <span className={cn("min-w-0 flex-1 truncate text-sm", i.broken && "text-on-bad-soft")}>{i.title}</span>
-              <span className="sr-only"> {about} </span>
-              {when && (
-                <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? `last run ${i.updatedAt}` : "never ran") : i.updatedAt}>
-                  {when}
-                  {i.since && <> <Elapsed since={i.since} /></>}
-                </span>
-              )}
-            </Link>
-            {chatHere && here && i.kind !== "chats" && !thingsOf(here).includes(i.key) && (
-              // row-link: the tests link a thing to the open chat by it.
-              <button
-                type="button"
-                aria-label={`link ${i.title} to the chat`}
-                title="link to the chat that is open: one of the things it works on, kept with it"
-                className="row-link absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100"
-                onClick={() => {
-                  void link(chatHere, i.key);
-                  navigate(artifactsHref({ kind: filter, open: i.key }));
-                }}
-              >
-                <Icon name="push_pin" className="text-[16px]" />
-              </button>
-            )}
-            </div>
+            {row(i)}
             </Fragment>
           );
         })}
@@ -444,4 +525,22 @@ function useOpenStarted(): (href: string) => boolean {
     navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, path: to }) : to);
     return true;
   };
+}
+
+const BOARD_FOLDS_KEY = "kw-list-board-folds";
+
+/** Which boards of the list have their tasks put away (by the board's list key), remembered per browser. */
+function useBoardFolds(): [Record<string, boolean>, (key: string, folded: boolean) => void] {
+  const [folds, setFolds] = useState<Record<string, boolean>>(() => {
+    const v: unknown = kept.json(BOARD_FOLDS_KEY, null);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, boolean>) : {};
+  });
+  const fold = (key: string, folded: boolean) =>
+    setFolds((prev) => {
+      const { [key]: _was, ...rest } = prev;
+      const next = folded ? { ...rest, [key]: true } : rest;
+      kept.setJson(BOARD_FOLDS_KEY, next);
+      return next;
+    });
+  return [folds, fold];
 }

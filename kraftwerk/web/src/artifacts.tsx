@@ -49,6 +49,8 @@ export function dayOf(i: Item): "Now" | "Recent" | "Today" | "Yesterday" | "This
 
 /** How long something that changed stays under "Recent" (Lukas, 2026-12-08). */
 const RECENT_MS = 3 * 3_600_000;
+/** How long a task that was worked on stays in the unfiltered list, under its board (Lukas, 2026-12-19). */
+export const TASK_ACTIVE_MS = 6 * 3_600_000;
 /** The start of the day the page was loaded on: where something with no time of its own, but a place among today's, stands in the stream — last of today's, never among what really changed. */
 const TODAY_0 = (() => {
   const d = new Date();

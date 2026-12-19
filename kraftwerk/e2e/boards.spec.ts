@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, utimesSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -233,6 +233,61 @@ test.describe("boards", () => {
     await preview.locator(".board-glance").getByRole("link", { name: /Write a press release/ }).click();
     await expect(page).toHaveURL(/open=tasks/);
     await expect(preview.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
+  });
+
+  test("Home leads with the board and, under it, the tasks worked on in the last hours; its fold puts them away; a board whose tasks all rest is not listed", async ({ page }) => {
+    const key = `boards:${project}:tasks`;
+    const taskFile = (slug: string) => path.join(boardDir(), "tasks", slug, "task.md");
+    const age = (slug: string, hours: number) => utimesSync(taskFile(slug), new Date(Date.now() - hours * 3_600_000), new Date(Date.now() - hours * 3_600_000));
+    try {
+      await page.goto("/#/");
+      const list = page.getByRole("region", { name: "Contents" });
+      const board = list.locator(`.list-boards [data-board='${key}']`);
+      // The board is the list's first row, above the chats and the rest; it leads to its columns.
+      await expect(list.locator(".artifact-row").first()).toHaveAttribute("data-key", key);
+      await expect(board.locator(".artifact-row[data-artifact='boards']")).toHaveAttribute("href", `#/projects/${project}/boards/tasks`);
+      // Its tasks follow it, indented; they and the board are not rows of the stream too.
+      const under = board.locator("[data-under] .artifact-row[data-artifact='tasks']");
+      await expect(under).toHaveCount(2);
+      await expect(under.filter({ hasText: "Write a press release" })).toBeVisible();
+      await expect(list.getByRole("region", { name: "everything" }).locator(".artifact-row[data-artifact='tasks'], .artifact-row[data-artifact='boards']")).toHaveCount(0);
+
+      // The fold puts the tasks away: the board says how many, and stays folded in this browser.
+      const fold = board.locator(".board-fold");
+      await expect(fold).toHaveAttribute("aria-expanded", "true");
+      await fold.click();
+      await expect(fold).toHaveAttribute("aria-expanded", "false");
+      await expect(under).toHaveCount(0);
+      await expect(board.locator(".section-count")).toHaveText("2");
+      await page.reload();
+      await expect(board.locator(".board-fold")).toHaveAttribute("aria-expanded", "false");
+      await expect(under).toHaveCount(0);
+      await board.locator(".board-fold").click();
+      await expect(under).toHaveCount(2);
+
+      // A task nobody touched for more than six hours is not under the board.
+      age("2-book-the-venue", 7);
+      await page.reload();
+      await expect(under).toHaveCount(1);
+      await expect(under).toContainText("Write a press release");
+      // All of them rest: the board is not listed either. Filtered to tasks, they are all there.
+      age("1-write-a-press-release", 7);
+      await page.reload();
+      await expect(list.getByRole("region", { name: "everything" })).toBeVisible();
+      await expect(list.locator(".list-boards")).toHaveCount(0);
+      await expect(list.locator(".artifact-row[data-artifact='tasks'], .artifact-row[data-artifact='boards']")).toHaveCount(0);
+      await showOnly(page, "tasks");
+      await expect(list.locator(".artifact-row[data-artifact='tasks']")).toHaveCount(2);
+      // The task that is open stays listed under its board, however long it rested.
+      await list.locator(".artifact-row", { hasText: "Book the venue" }).click();
+      await showOnly(page, "everything");
+      await expect(under).toHaveCount(1);
+      await expect(under).toHaveAttribute("aria-current", "true");
+      await expect(under).toContainText("Book the venue");
+    } finally {
+      age("1-write-a-press-release", 0);
+      age("2-book-the-venue", 0);
+    }
   });
 
   test("the palette finds the task and opens it", async ({ page }) => {
