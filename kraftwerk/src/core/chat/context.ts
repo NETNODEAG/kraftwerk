@@ -467,13 +467,17 @@ export async function scopeContext(meta: ChatMeta): Promise<string> {
             .catch(() => "")
         : Promise.resolve(""),
     // Whiteboards, as the decks: a project chat sees the project's; an agent the workspace's, plus its project's when filed under one.
+    // The workspace's own chat (Ralv) too: it is the chat beside a workspace board, and where "make me a whiteboard" is said —
+    // told nothing, an agent spent its first ten calls reading folders and source to learn the format (2026-12-19).
     scope.kind === "project"
       ? whiteboardsContext(scope.slug).catch(() => "")
-      : scope.kind === "agent"
-        ? Promise.all([whiteboardsContext(undefined), meta.project ? whiteboardsContext(meta.project) : Promise.resolve("")])
-            .then((xs) => xs.filter(Boolean).join("\n\n"))
-            .catch(() => "")
-        : Promise.resolve(""),
+      : scope.kind === "kraftwerk"
+        ? whiteboardsContext(undefined).catch(() => "")
+        : scope.kind === "agent"
+          ? Promise.all([whiteboardsContext(undefined), meta.project ? whiteboardsContext(meta.project) : Promise.resolve("")])
+              .then((xs) => xs.filter(Boolean).join("\n\n"))
+              .catch(() => "")
+          : Promise.resolve(""),
   ]);
   // Every session has a scratch folder of its own (core/temp.ts), named by its absolute path: a run chat or a
   // vibeable session works in another folder than the workspace root. The block comes after the files blocks it refers to.

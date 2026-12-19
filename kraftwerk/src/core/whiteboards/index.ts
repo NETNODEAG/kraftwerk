@@ -7,13 +7,15 @@ import { openProjects, safeProjectSlug } from "../projects.js";
 import { replaceFile } from "../replace-file.js";
 import { SLUG_RE, slugify } from "../slug.js";
 import { moveToTrash } from "../trash.js";
-import { COLOR_NAMES, describeElements, parseWhiteboard, readWhiteboard, serializeWhiteboard, starterWhiteboard, type WbElement, type WhiteboardDoc, type WhiteboardWarning } from "./doc.js";
+import { describeElements, parseWhiteboard, readWhiteboard, serializeWhiteboard, starterWhiteboard, type WbElement, type WhiteboardDoc, type WhiteboardWarning } from "./doc.js";
 import { WHITEBOARD_FILE, WHITEBOARDS_DIR } from "./names.js";
+import { whiteboardBrief } from "./guide.js";
 import { PAPER, viewOf, whiteboardSvg } from "./svg.js";
 
 export { parseWhiteboard, readWhiteboard, serializeWhiteboard, describeElements, boundsOf, COLORS, COLOR_NAMES, ELEMENT_TYPES, type WbElement, type WhiteboardDoc, type WhiteboardWarning, type ColorName, type ElementType, type Point } from "./doc.js";
 export { whiteboardSvg, elementSvg, viewOf } from "./svg.js";
 export { mergeWhiteboards } from "./merge.js";
+export { EXAMPLE_BOARD, exampleJson, layoutHints, whiteboardBrief, whiteboardGuide } from "./guide.js";
 export { WHITEBOARD_FILE, WHITEBOARDS_DIR };
 
 /**
@@ -340,19 +342,12 @@ export const whiteboardCliScope = (ref: WhiteboardRef): string => (ref.project ?
 export async function whiteboardsContext(project: string | undefined): Promise<string> {
   const view = await listWhiteboards(project).catch(() => ({ enabled: false, whiteboards: [] as WhiteboardSummary[] }));
   if (!view.enabled) return "";
-  const scope = project ? `--project ${project}` : "";
+  const scope = project ? ` --project ${project}` : "";
   const list = view.whiteboards.length ? view.whiteboards.map((w) => `- ${w.name}: "${w.title}" (${w.holds})${w.error ? ` — broken: ${w.error}` : ""}`).join("\n") : "(none yet)";
   return (
     `## Whiteboards${project ? "" : " (workspace)"}\n` +
-    `A whiteboard is a free canvas people and agents think on together: a folder with a whiteboard.json — \`{"title": "…", "elements": [ … ]}\`, one element a line, in pixels (x right, y down, any origin), later elements on top. ` +
-    `Elements: \`{"id","type":"note","x","y","w","h","text","color"}\` a sticky note (180 × 120 when w/h are left out); \`rect\`, \`ellipse\`, \`diamond\` shapes with the same keys; \`frame\` a named area to group things (\`text\` is its name); ` +
-    `\`{"type":"text","x","y","text","size"}\` free text (\`w\` wraps it); \`{"type":"arrow"|"line","from","to","text","dashed"}\` a connector whose ends are an element's id or a point \`[x, y]\` — it follows the elements it joins; \`{"type":"pen","points":[[x,y],…]}\` a stroke. ` +
-    `Colors: ${COLOR_NAMES.join(", ")}. Give every element a short id of its own; words wrap and shrink to fit their note or shape.\n` +
-    `${list}\n` +
-    `Work with the CLI (${scope ? `${scope} on every command` : "no --project: these are the workspace's boards"}):\n` +
-    `- \`npx kraftwerk whiteboards create "<title>" ${scope}\` makes the folder and prints the path; then write its whiteboard.json directly (the person who has it open sees your change within seconds, and you keep theirs: read the file again right before you write it)\n` +
-    `- \`npx kraftwerk whiteboards show <name> ${scope}\` lists every element with its place and text; \`whiteboards check <name> ${scope}\` fails when the file cannot be read and names what is wrong\n` +
-    `- \`npx kraftwerk whiteboards render <name> --png ${scope}\` writes exports/<name>.png (\`--svg\` the vector file) — look at it to judge your layout: nothing overlapping by accident, related things near each other, a grid of equal gaps\n` +
+    `${whiteboardBrief(scope)}\n` +
+    `The boards${project ? " of this project" : ""}:\n${list}\n` +
     `\`whiteboard:<name>\` in a message, a task's refs or a note points at one of these boards; write it in your answers so people can click through, and show the board inline with \`![<title>](/api/whiteboards/<name>/svg${project ? `?project=${project}` : ""})\`.`
   );
 }

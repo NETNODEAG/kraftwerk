@@ -7,7 +7,9 @@ import { makeProject, startServer, type Fixture, type RunningServer } from "../h
 import { taskContext } from "../../src/core/boards.js";
 import { thingsOnDisk } from "../../src/core/things.js";
 import { Workspace } from "../../src/core/workspace.js";
-import { whiteboardsContext, type WhiteboardDetail, type WhiteboardsView } from "../../src/core/whiteboards/index.js";
+import { exampleJson, whiteboardsContext, type WhiteboardDetail, type WhiteboardsView } from "../../src/core/whiteboards/index.js";
+import { scopeContext } from "../../src/core/chat/context.js";
+import type { ChatMeta } from "../../src/core/chat/types.js";
 import type { AgentSearch } from "../../src/core/search.js";
 
 /**
@@ -210,6 +212,13 @@ describe("whiteboards api", () => {
     assert.match(block, /- launch-plan: "Launch plan 2027" \(1 note, 1 shape, 1 frame, 1 connector\)/);
     assert.match(block, /npx kraftwerk whiteboards render <name> --png --project netnode/);
     assert.match(await inWorkspace(() => whiteboardsContext(undefined)), /^## Whiteboards \(workspace\)\n[\s\S]*- retro: "Retro"/);
+    // The block carries a whole board to copy, and the one-go way to make one: nobody learns the format from other boards or the source.
+    assert.ok(block.includes(exampleJson()));
+    assert.ok(block.includes('npx kraftwerk whiteboards create "<title>" --from $KRAFTWERK_TEMP/board.json --project netnode'));
+    // The workspace's own chat (Ralv) is told too: it is the chat beside a workspace board, and where a board is asked for.
+    const ralv = await inWorkspace(() => scopeContext({ id: "chat-2026-01-01-0000-00-wbrd", agent: "claude", title: "t", cwd: fx.root, scope: { kind: "kraftwerk" }, createdAt: "", updatedAt: "" } as ChatMeta));
+    assert.match(ralv, /## Whiteboards \(workspace\)\n[\s\S]*- retro: "Retro"/);
+    assert.ok(ralv.includes("npx kraftwerk whiteboards guide"));
 
     const things = (await inWorkspace(() => thingsOnDisk())).filter((t) => t.key.startsWith("whiteboards:")).map((t) => t.key).sort();
     assert.deepEqual(things, ["whiteboards::broken", "whiteboards::retro", "whiteboards:netnode:launch-plan"]);

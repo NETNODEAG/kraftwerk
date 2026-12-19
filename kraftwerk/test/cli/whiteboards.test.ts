@@ -90,6 +90,7 @@ describe("kraftwerk whiteboards", () => {
     let r = await run(["whiteboards", "check", "plan", "--project", "netnode"]);
     assert.equal(r.code, 0, r.all);
     assert.match(r.stdout, /ok 2 notes, 2 shapes, 1 text, 2 connectors, no warnings/);
+    assert.match(r.stdout, /layout: nothing overlaps, nothing sticks out of a frame/);
     const good = await readFile(file(), "utf8");
     await writeFile(file(), good.replace('"to":"ship"', '"to":"gone"'));
     r = await run(["whiteboards", "check", "plan", "--project", "netnode"]);
@@ -101,6 +102,31 @@ describe("kraftwerk whiteboards", () => {
     assert.match(r.stdout, /error {2}whiteboard\.json: element 1 \("a", note\): x must be a number/);
     assert.equal((await run(["whiteboards", "add", "plan", "note", "x", "--project", "netnode"])).code, 1, "nothing is added to a file that cannot be read");
     await writeFile(file(), good);
+  });
+
+  it("guide prints the format with a whole board to copy; a board made from it has nothing to fix, one with a pile says what overlaps", async () => {
+    const guide = await run(["whiteboards", "guide"]);
+    assert.equal(guide.code, 0, guide.all);
+    assert.match(guide.stdout, /^# Whiteboards: the format and how to lay one out/);
+    assert.match(guide.stdout, /## Recipes/);
+    assert.match((await run(["whiteboards", "--help"])).stdout, /New to the format\? `kraftwerk whiteboards guide`/);
+
+    const example = await run(["whiteboards", "guide", "--example"]);
+    const src = path.join(fx.root, "example.json");
+    await writeFile(src, example.stdout);
+    let r = await run(["whiteboards", "create", "Order flow", "--from", src]);
+    assert.equal(r.code, 0, r.all);
+    assert.doesNotMatch(r.stdout, /warn|layout /, "the example needs no fixing");
+    r = await run(["whiteboards", "check", "order-flow"]);
+    assert.match(r.stdout, /ok 2 notes, 2 shapes, 1 text, 1 frame, 3 connectors, no warnings\nlayout: nothing overlaps/);
+
+    await writeFile(src, JSON.stringify({ elements: [{ id: "a", type: "note", x: 0, y: 0, text: "One" }, { id: "b", type: "note", x: 60, y: 40, text: "Two" }] }));
+    r = await run(["whiteboards", "create", "Pile", "--from", src]);
+    assert.equal(r.code, 0, r.all);
+    assert.match(r.stdout, /layout a \("One"\) and b \("Two"\) overlap: move one/, "said at once, on creation");
+    r = await run(["whiteboards", "check", "pile", "--json"]);
+    assert.deepEqual(json<{ hints: string[] }>(r).hints, ['a ("One") and b ("Two") overlap: move one (they are 180 × 120 at 0,0 and 180 × 120 at 60,40)']);
+    assert.match((await run(["whiteboards", "show", "pile"])).stdout, /layout a \("One"\) and b \("Two"\) overlap/);
   });
 
   it("render writes the SVG into exports/ (or --out); it needs a format", async () => {

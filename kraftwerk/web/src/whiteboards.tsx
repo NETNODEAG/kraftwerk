@@ -845,7 +845,8 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
       project={project}
       about={
         `This chat is about the whiteboard "${doc.title}" (whiteboard:${name}, file ${detail.path}/whiteboard.json), which I have open beside you; I see every change you save within seconds. ` +
-        `Read the file again right before you write it (I may have moved things meanwhile), keep the ids of what is there, and look at the picture \`npx kraftwerk whiteboards render ${name} --png${flag}\` writes before you answer.`
+        `Read the file again right before you write it (I may have moved things meanwhile) and keep the ids of what is there. \`npx kraftwerk whiteboards guide\` has the format and the layout rules; ` +
+        `\`npx kraftwerk whiteboards check ${name}${flag}\` says what overlaps, and look at the picture \`npx kraftwerk whiteboards render ${name} --png${flag}\` writes before you answer.`
       }
       hint="edits whiteboard.json; the canvas follows"
       empty="Ask here: “cluster these notes by theme”, “turn the notes into a flow with arrows”, “add a frame per quarter and sort everything into them”. The agent edits the board and you watch it change."
