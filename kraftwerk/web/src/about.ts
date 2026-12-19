@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import type { ChatMeta } from "./types";
+import { kept } from "./storage";
 
 /**
  * What a chat works on: the things linked to it, each of which can show
@@ -95,7 +96,7 @@ let cached: ReadonlySet<string> | null = null;
 function closed(): ReadonlySet<string> {
   if (cached) return cached;
   try {
-    cached = new Set(JSON.parse(localStorage.getItem(CLOSED) ?? "[]") as string[]);
+    cached = new Set(kept.json(CLOSED, []) as string[]);
   } catch {
     cached = new Set();
   }
@@ -103,12 +104,8 @@ function closed(): ReadonlySet<string> {
 }
 
 function writeClosed(ids: string[]): void {
-  try {
-    // The chats closed longest ago are forgotten first.
-    localStorage.setItem(CLOSED, JSON.stringify(ids.slice(-200)));
-  } catch {
-    /* not remembered */
-  }
+  // The chats closed longest ago are forgotten first.
+  kept.setJson(CLOSED, ids.slice(-200));
   cached = null;
   window.dispatchEvent(new Event(CHANGED));
 }
@@ -156,17 +153,16 @@ export async function migratePairs(): Promise<void> {
   const pairs: Array<[string, string]> = [];
   const keys: string[] = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k?.startsWith(DECK)) continue;
+    for (const k of kept.keys()) {
+      if (!k.startsWith(DECK)) continue;
       const at = k.slice(DECK.length);
       const cut = at.indexOf("/");
-      const id = localStorage.getItem(k);
+      const id = kept.get(k);
       if (id && cut >= 0) pairs.push([id, `presentations:${at.slice(0, cut)}:${at.slice(cut + 1)}`]);
       keys.push(k);
     }
-    pairs.push(...Object.entries(JSON.parse(localStorage.getItem(PAIRS) ?? "{}") as Record<string, string>));
-    if (localStorage.getItem(PAIRS) !== null) keys.push(PAIRS);
+    pairs.push(...Object.entries(kept.json(PAIRS, {}) as Record<string, string>));
+    if (kept.get(PAIRS) !== null) keys.push(PAIRS);
   } catch {
     return;
   }
@@ -174,7 +170,7 @@ export async function migratePairs(): Promise<void> {
   // Kept for the next visit while the server cannot be reached.
   for (const [id, key] of pairs) if (!(await api.request("chats.link", { id, body: { thing: key } }).catch(() => null))) return;
   try {
-    for (const k of keys) localStorage.removeItem(k);
+    for (const k of keys) kept.set(k, null);
   } catch {
     /* tried */
   }

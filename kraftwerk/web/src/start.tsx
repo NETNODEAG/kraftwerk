@@ -34,11 +34,11 @@ export function StartPanel() {
     <Panel className="start-section" title="start">
       <div className="flex flex-col gap-2.5 px-[18px] py-3.5">
         {rows.map((r) => (
-          <div key={r.kind} data-start={r.kind} className="flex items-start gap-3 max-[800px]:flex-col max-[800px]:gap-1.5">
+          <div key={r.kind} data-start={r.kind} className="flex items-start gap-3 phone:flex-col phone:gap-1.5">
             <Link
               href={state.href({ kind: r.kind })}
               title={`${r.all} beside this`}
-              className="flex w-[168px] flex-none items-center gap-2 py-1 text-sm text-fg-2 no-underline hover:text-fg max-[800px]:w-auto"
+              className="flex w-[168px] flex-none items-center gap-2 py-1 text-sm text-fg-2 no-underline hover:text-fg phone:w-auto"
             >
               <LiveSignal calm glyph={r.kind} rest="idle" size={20} className="flex-none text-fg-2" />
               <span className="truncate">{r.does}</span>

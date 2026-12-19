@@ -8,7 +8,7 @@ const controlBase =
 /** Which utilities a default competes with: a caller's `h-7` replaces the default `h-9`, `w-auto` the default `w-full`. */
 const GROUPS: Array<[RegExp, RegExp]> = [
   [/^font-(sans|mono|reading|serif)$/, /^font-(sans|mono|reading|serif)$/],
-  [/^text-(2xs|xs|sm|base|md|lg|xl)$/, /^text-(2xs|xs|sm|base|md|lg|xl|2xl|\[\d)/],
+  [/^text-(3xs|2xs|xs|sm|base|md|title|lg|xl)$/, /^text-(3xs|2xs|xs|sm|base|md|title|lg|xl|2xl|\[\d)/],
   [/^w-/, /^w-/],
   [/^h-/, /^h-/],
   [/^px-/, /^px-/],

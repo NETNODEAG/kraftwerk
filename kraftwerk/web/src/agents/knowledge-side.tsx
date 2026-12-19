@@ -141,7 +141,7 @@ export function KnowledgeSide({
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
         <span className="flex min-w-0 flex-col gap-px">
           <Eyebrow>knowledge</Eyebrow>
-          <span className="truncate text-[10.5px] text-fg-2">read &amp; kept current by this agent</span>
+          <span className="truncate text-2xs text-fg-2">read &amp; kept current by this agent</span>
         </span>
         <span className="flex-1" />
         <Button size="sm" variant="quiet" onClick={onHide} title="Hide knowledge sidebar">
@@ -163,7 +163,7 @@ export function KnowledgeSide({
                 >
                   <Chevron open={!shut} />
                   <span className="truncate text-xs font-semibold text-fg">{b}</span>
-                  {detail && <span className="flex-none rounded-full bg-surface-2 px-[7px] text-[10.5px] leading-[17px] tabular-nums text-fg-2">{detail.concepts.length}</span>}
+                  {detail && <span className="flex-none rounded-full bg-surface-2 px-[7px] text-2xs leading-[17px] tabular-nums text-fg-2">{detail.concepts.length}</span>}
                 </button>
                 <IconButton icon="picture_as_pdf" label="Export this bundle as PDF" size="sm" onClick={() => void exportBundlePdf(b)} />
                 <IconButton icon="arrow_outward" label="Open this bundle on the knowledge screen" size="sm" href={`/knowledge/${encodeURIComponent(b)}`} />
@@ -231,7 +231,7 @@ export function KnowledgeSide({
                               <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-[7px]">
                                 {c.type && <Tag>{c.type}</Tag>}
                                 {conceptUpdatedAt(c) && (
-                                  <span className="text-[10.5px] tabular-nums text-fg-2">
+                                  <span className="text-2xs tabular-nums text-fg-2">
                                     updated {fmtWhen(conceptUpdatedAt(c)!)}
                                   </span>
                                 )}

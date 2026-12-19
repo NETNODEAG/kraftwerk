@@ -14,6 +14,7 @@ import { api, failure, useApi } from "./api";
 import { Icon, useExpertMode } from "./shared";
 import { cn, Popover, Select } from "./ui";
 import type { Agent, ChatAgentId, ConfigOption } from "./types";
+import { kept } from "./storage";
 
 /** A quiet select in the card's row, as wide as what it shows. */
 export const QUIET_SELECT = "h-8 w-auto max-w-[240px] [field-sizing:content] rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2";
@@ -163,7 +164,7 @@ interface Free {
 
 function readFree(): Free {
   try {
-    const v = JSON.parse(localStorage.getItem(FREE_KEY) ?? "null") as { agent?: ChatAgentId; picks?: Record<string, string> } | null;
+    const v = kept.json(FREE_KEY, null) as { agent?: ChatAgentId; picks?: Record<string, string> } | null;
     if (v?.agent && HARNESSES.includes(v.agent)) return { harness: v.agent, picks: v.picks ?? {} };
   } catch {
     /* no storage: the defaults */
@@ -172,12 +173,8 @@ function readFree(): Free {
 }
 
 function saveFree(f: Free): void {
-  try {
-    // `agent` is the key's old name for the harness: a choice made before stays.
-    localStorage.setItem(FREE_KEY, JSON.stringify({ agent: f.harness, picks: f.picks }));
-  } catch {
-    /* not remembered */
-  }
+  // `agent` is the key's old name for the harness: a choice made before stays.
+  kept.setJson(FREE_KEY, { agent: f.harness, picks: f.picks });
 }
 
 /** What the harness offers (agents.options): asked only while the expert line shows, it starts the harness. */

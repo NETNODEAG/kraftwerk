@@ -472,7 +472,7 @@ export function SettingsScreen() {
           <>
             {error && <Notice tone="bad">{error}</Notice>}
             {saved && !dirty && (
-              <span className="inline-flex items-center gap-1 text-[12.5px] text-ok">
+              <span className="inline-flex items-center gap-1 text-sm text-ok">
                 <Icon name="check" className="ms-sm" /> saved
               </span>
             )}

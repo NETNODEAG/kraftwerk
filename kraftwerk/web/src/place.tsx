@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { useHashPath } from "./shared";
+import { keptInTab } from "./storage";
 
 /**
  * A place is where you work: the workspace itself, a project or an agent.
@@ -110,11 +111,7 @@ export const COLUMNS_KEY = "kw-chat-path";
 
 /** The chat open in the columns, also while a page (a thing's focus page) is over them. */
 export function columnsChat(): string | undefined {
-  try {
-    return chatOfPath(sessionStorage.getItem(COLUMNS_KEY) ?? "");
-  } catch {
-    return undefined;
-  }
+  return chatOfPath(keptInTab.get(COLUMNS_KEY) ?? "");
 }
 
 /** The location the columns show: the shell provides it, so a modal's or a page's route over the columns does not move them. */

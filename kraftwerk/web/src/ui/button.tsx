@@ -105,3 +105,35 @@ export function IconButton({
     </button>
   );
 }
+
+/** How a toolbar's button looks (`ToolButton`), for a link that stands among them. */
+export function toolButtonClass(size: "sm" | "md" = "sm", opts: { pressed?: boolean; framed?: boolean } = {}, extra?: string): string {
+  const { pressed, framed } = opts;
+  return cn(
+    "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control text-sm no-underline transition-colors disabled:cursor-default disabled:opacity-45",
+    size === "sm" ? "h-7 min-w-7 px-1" : "h-8 min-w-8 px-2",
+    framed && "border",
+    pressed ? cn("bg-accent-soft text-on-accent-soft", framed && "border-accent") : cn("text-fg-2 hover:bg-surface-2 hover:text-fg", framed && "border-line"),
+    extra
+  );
+}
+
+/**
+ * A button of a toolbar: quiet and compact — an icon, a glyph or a short label, whatever it is given to hold.
+ * `pressed` is a switch that is on, and says so (aria-pressed); `framed` gives it a hairline where such buttons
+ * stand in a panel rather than in a bar. `md` is the height of a bar of its own (an editor's).
+ */
+export function ToolButton({
+  size = "sm",
+  pressed,
+  framed,
+  className,
+  children,
+  ...rest
+}: { size?: "sm" | "md"; pressed?: boolean; framed?: boolean; className?: string; children: ReactNode } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
+  return (
+    <button type="button" aria-pressed={pressed} className={toolButtonClass(size, { pressed, framed }, className)} {...rest}>
+      {children}
+    </button>
+  );
+}

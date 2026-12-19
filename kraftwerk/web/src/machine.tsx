@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, failure, useApi, useServerVersion, workspaceInPath } from "./api";
-import { App, Topbar } from "./app";
+import { App } from "./app";
+import { Topbar } from "./topbar";
 import { DoctorScreen } from "./doctor";
 import { MachineHome } from "./machine-home";
 import { useHashPath, workspaceHref } from "./shared";
@@ -98,14 +99,14 @@ function MachineApp() {
           </a>
         }
         place={
-          <a href="/" className="rounded-xl px-2 py-1 text-[15px] font-bold tracking-[0.02em] whitespace-nowrap text-fg no-underline transition-colors hover:bg-surface-2">
+          <a href="/" className="rounded-xl px-2 py-1 text-md font-bold tracking-[0.02em] whitespace-nowrap text-fg no-underline transition-colors hover:bg-surface-2">
             All workspaces
           </a>
         }
         tools={
           local && (
             <>
-              {version && <Hint className="max-[800px]:hidden">kraftwerk {version}</Hint>}
+              {version && <Hint className="phone:hidden">kraftwerk {version}</Hint>}
               <a href="/doctor" className={buttonClass(doctor ? "secondary" : "quiet", "sm")} aria-current={doctor ? "page" : undefined}>
                 Doctor
               </a>
@@ -118,7 +119,7 @@ function MachineApp() {
           )
         }
       />
-      <main className="px-5 py-6 max-[800px]:px-3">
+      <main className="px-5 py-6 phone:px-3">
         {doctor ? (
           local ? <DoctorScreen /> : self ? <EmptyState icon="lock">The doctor is this machine's.</EmptyState> : <Loading />
         ) : (

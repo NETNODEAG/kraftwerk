@@ -90,4 +90,4 @@ export function DecisionPanel({ runId, decision }: { runId: string; decision: De
 }
 
 const PANEL = "mb-[18px] overflow-hidden rounded-card border border-line bg-surface";
-const TITLE = "text-[16px] font-medium text-fg";
+const TITLE = "text-title font-medium text-fg";

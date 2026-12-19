@@ -8,6 +8,7 @@ import { KnowledgeSide } from "./knowledge-side";
 import { AgentHome, RalvHome, AgentsLanding, AgentsHome } from "./landing";
 import { AgentView } from "./profile";
 import { AgentEditor } from "./editor";
+import { kept } from "../storage";
 
 /**
  * Agents: persistent agents ("employees"), each defined in
@@ -52,7 +53,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
   // still-empty group lives in localStorage until an agent is dropped into it.
   const [extraGroups, setExtraGroups] = useState<string[]>(() => {
     try {
-      const v = JSON.parse(localStorage.getItem("kw-agent-groups") ?? "[]");
+      const v = kept.json("kw-agent-groups", []);
       return Array.isArray(v) ? v.map(String) : [];
     } catch {
       return [];
@@ -97,9 +98,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
 
   function saveExtraGroups(gs: string[]): void {
     setExtraGroups(gs);
-    try {
-      localStorage.setItem("kw-agent-groups", JSON.stringify(gs));
-    } catch {}
+    kept.setJson("kw-agent-groups", gs);
   }
 
   function addGroup(): void {
@@ -230,16 +229,16 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
     (mode === "agent" || mode === "info" || mode === "chat") && slug
       ? (agents.find((m) => m.slug === slug)?.knowledge ?? [])
       : [];
-  const [kOpen, setKOpen] = useState(() => localStorage.getItem("kw-kside") !== "hidden");
-  const [kWidth, setKWidth] = useState(() => Number(localStorage.getItem("kw-kside-w")) || 460);
+  const [kOpen, setKOpen] = useState(() => kept.get("kw-kside") !== "hidden");
+  const [kWidth, setKWidth] = useState(() => Number(kept.get("kw-kside-w")) || 460);
   const showKnowledge = kBundles.length > 0 && kOpen;
   function toggleKnowledge(open: boolean): void {
     setKOpen(open);
-    localStorage.setItem("kw-kside", open ? "open" : "hidden");
+    kept.set("kw-kside", open ? "open" : "hidden");
   }
   function resizeKnowledge(w: number): void {
     setKWidth(w);
-    localStorage.setItem("kw-kside-w", String(w));
+    kept.set("kw-kside-w", String(w));
   }
 
   return (
@@ -285,7 +284,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
                   ) : (
                     <Eyebrow>{g}</Eyebrow>
                   )}
-                  <span className="text-[10px] tabular-nums text-fg-2">{its.length}</span>
+                  <span className="text-3xs tabular-nums text-fg-2">{its.length}</span>
                   <span className="flex-1" />
                   {renaming !== g && (
                     <IconButton
@@ -323,7 +322,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
                 onClick={() => setShowArchived((v) => !v)}
               >
                 <Eyebrow className="group-hover/arch:text-fg">archived</Eyebrow>
-                <span className="text-[10px] tabular-nums">{archivedMembers.length}</span>
+                <span className="text-3xs tabular-nums">{archivedMembers.length}</span>
                 <span className="flex-1" />
                 <Icon name={showArchived ? "expand_less" : "expand_more"} className="ms-sm" />
               </button>
@@ -368,7 +367,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
       {kBundles.length > 0 && !kOpen && (
         <button
           type="button"
-          className="kside-reopen fixed top-[60px] right-3.5 z-5 inline-flex cursor-pointer items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1 text-2xs text-fg-2 hover:text-fg"
+          className="kside-reopen fixed top-[60px] right-3.5 z-head inline-flex cursor-pointer items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1 text-2xs text-fg-2 hover:text-fg"
           onClick={() => toggleKnowledge(true)}
           title="Show knowledge sidebar"
         >

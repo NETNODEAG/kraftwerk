@@ -179,7 +179,7 @@ export function DevicesPanel() {
       {pairing && (
         <FormStack className="border-b border-line">
           <div className="flex flex-wrap items-baseline gap-3">
-            <span className="font-mono text-[22px] font-semibold tracking-widest text-fg" aria-label="pairing code">{pairing.code}</span>
+            <span className="font-mono text-xl font-semibold tracking-widest text-fg" aria-label="pairing code">{pairing.code}</span>
             <span className="text-xs text-fg-2">once, until {new Date(pairing.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
           {pairing.remote && (

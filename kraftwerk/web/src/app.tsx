@@ -1,65 +1,39 @@
 import { ChatAsideHost } from "./chat-aside";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import type { AttentionItem, Notification, NotificationKind, NotificationsView, RunListItem } from "./types";
-import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
-import { DiagnoseButton, NextButton, useAttention, useFocusRequest } from "./attention";
-import { Button, cn, Dot, Eyebrow, IconButton, ListRow, Popover, Section, Loading } from "./ui";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useApi } from "./api";
+import { NextButton, useFocusRequest } from "./attention";
+import { IconButton } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, boardOfPath, columnOf, isAppFocusPath, isBoardPath, isColumnsPath, isFocusPath, isPresentationPath, Icon, fmtAgo, navigate, thingAt, workpane, setAttentionCount, setBaseTitle, startWorkspace, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures, workspaceHref } from "./shared";
-import { RunsScreen } from "./runs";
-import { WorkflowsScreen } from "./workflows";
-import { ArtifactPreview, ArtifactsList } from "./artifacts";
+import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures } from "./shared";
+
 import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, paneOf, parsePlace, placeHome, placeOf, placeViewOf, samePlace } from "./place";
 import { aboutOf, link, migratePairs, openOf } from "./about";
 import { refKey } from "./refs";
 import { ChatWatch, bringsAlong, useSplit } from "./workpane-tabs";
 import { OpenHere } from "./chat-card";
-import { NavButtons, PlaceTitle } from "./place-title";
+import { NavButtons, PlaceTitle, SpaceHead, TitleRow } from "./place-title";
+import { chatScreenOf, routeOf } from "./routes";
 import { FocusBar } from "./focus-bar";
-import { KnowledgeScreen } from "./knowledge";
-import { SkillsScreen } from "./skills";
-import { AgentsScreen } from "./agents";
-import { SettingsScreen } from "./settings";
-import { CloudScreen, ModeChip } from "./cloud-mode";
-import { TrashScreen } from "./trash";
-import { FilesScreen } from "./files";
-import { UiGallery } from "./ui-gallery";
-import { SignalLab } from "./signal-lab";
+import { ModeChip } from "./cloud-mode";
 import { ExpertToggle, Pulse } from "./pulse";
 import { useTab } from "./tab";
-import { WorkspacesScreen } from "./workspaces";
-import { GitScreen } from "./git";
-import { ReposScreen } from "./repos";
-import { VibeablesScreen } from "./vibeables";
-import { AppFocus } from "./app-focus";
-import { ProjectsScreen } from "./projects";
 import { SideNav } from "./rail";
-import { EntitiesScreen } from "./entities";
-import { BoardPlace, BoardsScreen } from "./boards";
-import { PresentationsScreen } from "./presentations";
+import { BoardPlace } from "./boards";
 import { SearchPalette } from "./search";
-import { AgentsAdmin } from "./agents/admin";
-import { RoutinesAdmin } from "./routines-admin";
-import { WorkflowsAdmin } from "./workflows-admin";
-import { KnowledgeAdmin } from "./knowledge-admin";
-import { BoardsAdmin } from "./boards-admin";
-import { AppsAdmin } from "./apps-admin";
-import { HarnessesAdmin } from "./harnesses-admin";
-import { ProjectsAdmin } from "./projects-admin";
-import { SkillsAdmin } from "./skills-admin";
-import { inSettingsSection, SettingsNav, TopbarTools } from "./workspace-tabs";
+import { SettingsNav, TopbarTools } from "./workspace-tabs";
 import { ContextPanel } from "./context-panel";
+import { NotificationBell, PersonMenu, RelaunchNote, Topbar } from "./topbar";
+import { SpaceMenu, type SwitcherEntry } from "./space-menu";
+import { kept, keptInTab } from "./storage";
+import { ArtifactPreview } from "./artifact-preview";
+import { ArtifactsList } from "./artifacts-list";
 
 const CHAT_PATH_KEY = COLUMNS_KEY;
 /** Width of the context column in px, set by dragging the divider; absent = two thirds. */
 const CTX_W_KEY = "kw-ctx-w";
 const readCtxW = (): number | null => {
-  try {
-    const n = Number(localStorage.getItem(CTX_W_KEY));
-    return n > 0 ? n : null;
-  } catch {
-    return null;
-  }
+  const n = Number(kept.get(CTX_W_KEY));
+  return n > 0 ? n : null;
 };
 
 /**
@@ -101,42 +75,13 @@ function SplitHandle({ onResize }: { onResize: (px: number | null) => void }) {
   );
 }
 
-const remembered = (key: string, fallback: string): string => {
-  try {
-    return sessionStorage.getItem(key) || fallback;
-  } catch {
-    return fallback;
-  }
-};
-const remember = (key: string, value: string): void => {
-  try {
-    sessionStorage.setItem(key, value);
-  } catch {
-    /* the column simply starts over next time */
-  }
-};
-
 /** Below this width there is no room for the sidebar: it waits in the drawer. */
 const NO_LIST = "(max-width: 1099px)";
-/** A phone: one column at a time (shell.css has the same number). */
-const PHONE = "(max-width: 800px)";
 const NAV_KEY = "kw-nav";
 
-/** Whether a media query matches, live. */
-function useMedia(query: string): boolean {
-  const [on, setOn] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const onChange = () => setOn(m.matches);
-    onChange();
-    m.addEventListener("change", onChange);
-    return () => m.removeEventListener("change", onChange);
-  }, [query]);
-  return on;
-}
-
 /**
- * Shell + hash router. One sidebar and the workpane: the sidebar is the
+ * The shell: it lays out what the address shows, in the shape `routeOf` says (routes.tsx: the columns, a board in
+ * them, a page, a thing at full width, the stage), under the top bar (topbar.tsx). One sidebar and the workpane: the sidebar is the
  * place you are in — its name heads it, and three buttons under it lead
  * to another (Home, Projects, Agents: `SideNav` in rail.tsx; the projects
  * and the agents open in the workpane) — and what
@@ -159,29 +104,26 @@ export function App() {
   // "#/runs/<id>?workflow=x": the query rides along the hash path.
   const [path] = hash.split("?");
   const seg = path.split("/").filter(Boolean);
-  const [workspaceName, setWorkspaceName] = useState("");
-  const [workspaceIcon, setWorkspaceIcon] = useState("");
-  const [configuredColor, setConfiguredColor] = useState("");
-  const [workspaceNamed, setWorkspaceNamed] = useState(true);
-  const [workspaceRootLabel, setWorkspaceRootLabel] = useState("");
-  const [workspaceRootAbs, setWorkspaceRootAbs] = useState("");
-  const [switcher, setSwitcher] = useState<SwitcherEntry[]>([]);
-  // A column route shows the four columns; every other route is a page of the workspace (workflows, knowledge,
-  // settings, …) under the top bar. The columns keep their last location meanwhile and come back with the next link into them.
-  // A project's decks (#/projects/<slug>/presentations/…) are pages: they need the width. That is focus mode,
-  // and the bar above them says so and leads back (focus-bar.tsx); a deck being presented has the screen to itself.
-  // A board shows in this shell with the sidebar beside it (Lukas, 2026-12-10: one click to its columns) — its columns
-  // where the chat is, the task open on it beside them (boards.tsx). What else lives under a board's
-  // address (its settings, the form for a new one) is a page.
-  const boardUp = boardOfPath(path);
-  const isBoardPage = isBoardPath(path);
-  const isDeckPage = isPresentationPath(path);
-  // An app's page is its focus mode too (#/vibeables/<slug>): the app, its chat and what runs it.
-  // A deck being presented has the screen to itself: no bar.
-  const presenting = (isDeckPage && (seg[4] === "present" || seg[4] === "presenter")) || (seg[0] === "presentations" && (seg[2] === "present" || seg[2] === "presenter"));
-  const focusPage = isFocusPath(path) && !presenting;
+  // Who the workspace is (kraftwerk.yml: name, icon, colour) and what it has. Watched (not fetched once): settings
+  // saves push at once, and the switcher auto-discovers other running instances via ~/.kraftwerk/instances, so
+  // entries come and go (the 30 s interval).
+  const meta = useApi("meta.get", {}, { interval: 30_000 });
+  const workspaceName = meta?.workspaceName ?? "";
+  const workspaceIcon = meta?.workspaceIcon ?? "";
+  const configuredColor = meta?.workspaceColor ?? "";
+  // What its colour is derived from where none is configured: the root, the same one other instances hash.
+  const seed = meta?.workspaceRoot || workspaceName;
+  useEffect(() => {
+    const d = meta;
+    if (d) setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations });
+  }, [meta]);
+  // What the address shows and the shape the shell takes for it (routes.tsx): the columns, a board in their shell,
+  // or a page under the top bar — one with no sidebar beside it, a thing at full width, a deck being presented.
+  // The columns keep their last location while a page is up and come back with the next link into them.
+  const { layout, screen, nav: settingsNav, board: boardUp } = routeOf(hash);
+  const page = layout === "page" || layout === "focus" || layout === "stage";
   const isColumns = isColumnsPath(path);
-  const [colsAt, setColsAt] = useState(() => remembered(CHAT_PATH_KEY, "/"));
+  const [colsAt, setColsAt] = useState(() => keptInTab.get(CHAT_PATH_KEY) || "/");
   // Editing the thing you talk to (its /info or /edit route) is a modal over the columns.
   const editScreen = isColumns ? editScreenOf(path) : null;
   // Where the columns are: the hash, or where they were while a modal or a page is up.
@@ -197,7 +139,7 @@ export function App() {
   const beside = besideOf(at);
   const chatIn = phone || chatShows(at);
   const split = useSplit();
-  const pane = focusPage ? "page" : boardUp ? "board" : phone ? undefined : paneOf(at, split);
+  const pane = boardUp ? "board" : phone ? undefined : paneOf(at, split);
   // Things put beside a chat were remembered per browser before the server kept them: handed over once.
   useEffect(() => void migratePairs(), []);
   // Side by side, a chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it
@@ -249,26 +191,22 @@ export function App() {
   };
   // The sidebar folds away: the chat and what is beside it take the window. Remembered per browser.
   const [navOpen, setNavOpen] = useState(() => {
-    try {
-      return localStorage.getItem(NAV_KEY) !== "closed";
-    } catch {
-      return true;
-    }
+    return kept.get(NAV_KEY) !== "closed";
   });
   // The sidebar is a column while it is unfolded and the window has room for it; otherwise it waits in the drawer,
-  // which the title row opens over the columns. shell.css lays the grid out by it (data-list).
+  // which the title row opens over the columns (`side` below; shell.css lays the grid out by it).
   const canFold = !useMedia(NO_LIST);
   const listIn = canFold && navOpen;
-  // A thing at full width (its own address) has the window: that is what the width is. It is in the same shell all
-  // the same — its bar opens the sidebar over it as a drawer, with its row marked.
+  // Out of the columns it waits in a drawer. So it does under a thing at full width (its own address), which has the
+  // window: that is what the width is — its bar opens the sidebar over it, with its row marked. Under any other page
+  // it is away.
   const [drawer, setDrawer] = useState(false);
-  const sideOverPage = focusPage && drawer;
+  const side: "in" | "out" | "open" | "away" | "over" = page ? (layout === "focus" && drawer ? "over" : "away") : listIn ? "in" : drawer ? "open" : "out";
+  const drawerButton = { open: drawer, toggle: () => setDrawer((d) => !d) };
   const toggleNav = () => {
     setDrawer(false);
     setNavOpen((o) => {
-      try {
-        localStorage.setItem(NAV_KEY, o ? "closed" : "open");
-      } catch {}
+      kept.set(NAV_KEY, o ? "closed" : "open");
       return !o;
     });
   };
@@ -288,10 +226,7 @@ export function App() {
   const [ctxW, setCtxW] = useState<number | null>(readCtxW);
   const resizeCtx = (px: number | null) => {
     setCtxW(px);
-    try {
-      if (px === null) localStorage.removeItem(CTX_W_KEY);
-      else localStorage.setItem(CTX_W_KEY, String(px));
-    } catch {}
+    kept.set(CTX_W_KEY, px === null ? null : String(px));
   };
   // A pick goes one column on, on a phone: a place shows its list, a chat the conversation, a thing the column beside it.
   const was = useRef(at);
@@ -311,7 +246,7 @@ export function App() {
   useEffect(() => {
     if (isColumns && !editScreenOf(path)) {
       setColsAt(hash);
-      remember(CHAT_PATH_KEY, hash);
+      keptInTab.set(CHAT_PATH_KEY, hash);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
@@ -333,28 +268,12 @@ export function App() {
       const to = (e as CustomEvent<string>).detail;
       if (columnOf(to) === "chat") {
         setColsAt(to);
-        remember(CHAT_PATH_KEY, to);
+        keptInTab.set(CHAT_PATH_KEY, to);
       } else window.location.replace(`#${to}`);
     };
     window.addEventListener(COLUMN_PATH_EVENT, onPath);
     return () => window.removeEventListener(COLUMN_PATH_EVENT, onPath);
   }, []);
-  // Watched (not fetched once): settings saves push at once, and the switcher
-  // auto-discovers other running instances via ~/.kraftwerk/instances, so
-  // entries come and go (the 30 s interval).
-  const meta = useApi("meta.get", {}, { interval: 30_000 });
-  useEffect(() => {
-    const d = meta;
-    if (!d) return;
-        setWorkspaceName(d.workspaceName ?? "");
-        setWorkspaceIcon(d.workspaceIcon ?? "");
-        setConfiguredColor(d.workspaceColor ?? "");
-        setWorkspaceNamed(d.workspaceNamed !== false);
-        setWorkspaceRootLabel(d.workspaceRootLabel ?? "");
-        setWorkspaceRootAbs(d.workspaceRoot ?? "");
-        setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations });
-        setSwitcher(Array.isArray(d.switcher) ? (d.switcher as SwitcherEntry[]) : []);
-  }, [meta]);
   // The browser tab carries the workspace's identity, so several open kraftwerks stay apart (kraftwerk.yml: name, icon);
   // what is open in it, and what that is doing, is the tab's own (tab.tsx).
   useEffect(() => {
@@ -362,75 +281,12 @@ export function App() {
   }, [workspaceName]);
   useTab(workspaceIcon);
 
-  const chatSeg = effPath.split("/").filter(Boolean);
-  // The chat column: the screens the conversation routes already answer. The workspace itself (#/) talks to Ralv.
-  let chatScreen: React.ReactNode;
-  if (chatSeg.length === 0 || chatSeg[0] === "artifacts" || chatSeg[0] === "today") chatScreen = <AgentsScreen seg={["chats"]} />;
-  else if (chatSeg[0] === "chats") chatScreen = <AgentsScreen seg={chatSeg} />;
-  else if (chatSeg[0] === "projects") chatScreen = <ProjectsScreen seg={chatSeg.slice(1)} />;
-  else chatScreen = <AgentsScreen seg={chatSeg.slice(1)} />;
-
-  let globalScreen: React.ReactNode = null;
-  if (boardUp) globalScreen = null;
-  else if (isBoardPage) globalScreen = <BoardsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
-  else if (isDeckPage) globalScreen = <PresentationsScreen seg={seg.slice(3)} project={decodeURIComponent(seg[1])} />;
-  else if (seg[0] === "runs" && seg[1]) globalScreen = <RunsScreen id={decodeURIComponent(seg[1])} />;
-  else if (seg[0] === "runs") globalScreen = <Loading />;
-  else if (seg[0] === "workflows")
-    globalScreen = <WorkflowsScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} tab={seg[2] === "details" || seg[2] === "runs" ? seg[2] : "overview"} />;
-  else if (isAppFocusPath(path)) globalScreen = <AppFocus key={seg[1]} slug={decodeURIComponent(seg[1])} />;
-  else if (seg[0] === "vibeables") globalScreen = <VibeablesScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
-  else if (seg[0] === "knowledge") {
-    // Concept ids are paths — everything after the bundle segment.
-    globalScreen = (
-      <KnowledgeScreen
-        bundle={seg[1] ? decodeURIComponent(seg[1]) : undefined}
-        conceptId={seg.length > 2 ? seg.slice(2).map(decodeURIComponent).join("/") : undefined}
-      />
-    );
-  }
-  else if (seg[0] === "skills") globalScreen = <SkillsScreen name={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
-  else if (seg[0] === "settings") globalScreen =
-      seg[1] === "agents" ? <AgentsAdmin />
-      : seg[1] === "routines" ? <RoutinesAdmin />
-      : seg[1] === "workflows" ? <WorkflowsAdmin />
-      : seg[1] === "knowledge" ? <KnowledgeAdmin />
-      : seg[1] === "boards" ? <BoardsAdmin />
-      : seg[1] === "apps" ? <AppsAdmin />
-      : seg[1] === "harnesses" ? <HarnessesAdmin />
-      : seg[1] === "projects" ? <ProjectsAdmin />
-      : seg[1] === "skills" ? <SkillsAdmin />
-      : seg[1] === "cloud" ? <CloudScreen />
-      : <SettingsScreen />;
-  else if (seg[0] === "trash") globalScreen = <TrashScreen />;
-  else if (seg[0] === "ui") globalScreen = <UiGallery />;
-  // The signal study (signal.tsx): an experiment, not linked anywhere.
-  else if (seg[0] === "signal") globalScreen = <SignalLab />;
-  else if (seg[0] === "files")
-    globalScreen = (
-      <FilesScreen
-        scope={seg[1] ? decodeURIComponent(seg[1]) : "workspace"}
-        dir={seg.slice(2).map(decodeURIComponent).join("/")}
-        file={new URLSearchParams(hash.split("?")[1] ?? "").get("file") ?? undefined}
-      />
-    );
-  else if (seg[0] === "workspaces") globalScreen = <WorkspacesScreen />;
-  else if (seg[0] === "git") globalScreen = <GitScreen />;
-  else if (seg[0] === "repos") globalScreen = <ReposScreen slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
-  else if (seg[0] === "contacts" || seg[0] === "places" || seg[0] === "events") globalScreen = <EntitiesScreen kind={seg[0]} slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
-  else if (seg[0] === "boards") globalScreen = seg[1] ? <BoardsScreen seg={seg.slice(1)} /> : <Loading />;
-  else if (seg[0] === "presentations") globalScreen = <PresentationsScreen seg={seg.slice(1)} />;
-
-  // Board and deck pages of a project are not overviews: no settings navigation above them.
-  const subnav = !!globalScreen && !isFocusPath(path) && inSettingsSection(path) && !(seg[0] === "boards" && seg[2] === "settings");
-
   // The workspace colour is the accent: derive the primary roles from it and
   // hand them to the stylesheet ([data-ws-accent] in tokens.css). Set only
   // once the project is known, so the default accent shows until then instead
   // of a colour derived from an empty seed.
   useEffect(() => {
     const el = document.documentElement;
-    const seed = workspaceRootAbs || workspaceName;
     const pal = seed ? wsPalette(workspaceColor(configuredColor, seed)) : null;
     if (!pal) {
       delete el.dataset.wsAccent;
@@ -438,31 +294,28 @@ export function App() {
     }
     for (const [k, v] of Object.entries(pal)) el.style.setProperty(k, v);
     el.dataset.wsAccent = "";
-  }, [configuredColor, workspaceRootAbs, workspaceName]);
+  }, [configuredColor, seed]);
+
+  // The space's tile and name head the title row: the sidebar's head over the columns, the bar of a page that has none.
+  const tile = workspaceName ? <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={seed} /> : undefined;
+  const spaceHead = workspaceName ? <SpaceHead name={workspaceName} tile={tile} /> : null;
 
   return (
     <>
       <Topbar
-        color={workspaceColor(configuredColor, workspaceRootAbs || workspaceName)}
+        color={workspaceColor(configuredColor, seed)}
         logo={
           <Pulse
             menu={
               workspaceName
-                ? (close) => <SpaceMenu name={workspaceName} icon={workspaceIcon} color={configuredColor} named={workspaceNamed} root={workspaceRootLabel} seed={workspaceRootAbs || workspaceName} entries={switcher} close={close} />
+                ? (close) => <SpaceMenu name={workspaceName} icon={workspaceIcon} color={configuredColor} named={meta?.workspaceNamed !== false} root={meta?.workspaceRootLabel ?? ""} seed={seed} entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []} close={close} />
                 : undefined
             }
           />
         }
-        place={
-          // The space says which one it is at the head of the sidebar (place-title.tsx); the other spaces are under the K. A page
-          // that has no sidebar beside it (the settings, a thing at full width) names it here instead: the way back Home.
-          globalScreen && workspaceName ? (
-            <a href="#/" className="space-home flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 text-[15px] font-bold tracking-[0.02em] text-fg no-underline hover:bg-surface-2 max-[800px]:gap-1.5" title={`${workspaceName}: Home`}>
-              <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={workspaceRootAbs || workspaceName} />
-              <span className="min-w-0 max-w-[220px] truncate max-[800px]:hidden">{workspaceName}</span>
-            </a>
-          ) : null
-        }
+        // The space says which one it is under the K, not in the bar: at the head of the title row (place-title.tsx),
+        // over the columns and on a page alike. The other spaces are under the K.
+        place={null}
         tools={
           <>
         <SearchPalette />
@@ -477,36 +330,30 @@ export function App() {
           </>
         }
       />
-      {/* The settings section: its navigation under the top bar, and the page below counts both as the bar above it. */}
-      {subnav && <SettingsNav path={path} />}
-      {/* page-area: a page under the top bar — a thing at full width under its bar, the settings. */}
-      <div className="page-area">
-        {focusPage && <FocusBar path={path} columns={colsAt} nav={<NavButtons drawer={{ open: drawer, toggle: () => setDrawer((d) => !d) }} />} />}
-        {globalScreen && (
-          <main className="shell shell-global" style={subnav || focusPage ? ({ "--topbar-h": "108px" } as CSSProperties) : undefined}>
-            <ChatAsideHost>{globalScreen}</ChatAsideHost>
-          </main>
-        )}
-      </div>
-      {sideOverPage && <button type="button" className="page-scrim" aria-label="close the list" onClick={() => setDrawer(false)} />}
-      <main
-        className="shell cols"
-        data-focus={focus}
-        data-pane={pane}
-        data-list={listIn ? undefined : "out"}
-        data-drawer={drawer && !listIn && !focusPage ? "open" : undefined}
-        data-over={sideOverPage ? "" : undefined}
-        hidden={!!globalScreen && !sideOverPage}
-        style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as React.CSSProperties) : undefined}
-      >
+      {/* A page under the top bar: its bar — the space's name where the sidebar's head has it, then the settings' navigation on the pages of that section; a thing at full width has its own —, then the page, which counts both bars as what is above it (shell.css). */}
+      {layout === "page" && (
+        // space-bar: the tests find the row by it.
+        <TitleRow bar className="space-bar gap-3">
+          {spaceHead}
+          {settingsNav && <SettingsNav path={path} />}
+        </TitleRow>
+      )}
+      {layout === "focus" && <FocusBar path={path} columns={colsAt} nav={<><NavButtons drawer={drawerButton} />{spaceHead}</>} />}
+      {page && (
+        <main className="shell shell-global">
+          <ChatAsideHost>{screen}</ChatAsideHost>
+        </main>
+      )}
+      {/* The sidebar as a drawer, over the columns or over a thing at full width: a click beside it closes it. */}
+      {(side === "open" || side === "over") && <button type="button" className="side-scrim" aria-label="close the list" onClick={() => setDrawer(false)} />}
+      <main className="shell cols" data-focus={focus} data-pane={pane} data-side={side} hidden={side === "away"} style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as CSSProperties) : undefined}>
         <PlaceLocation.Provider value={effLoc}>
           <PlaceTitle
-            bare={!!boardUp || focusPage}
-            workspace={{
-              name: workspaceName,
-              icon: workspaceIcon,
-              tile: workspaceName ? <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={workspaceRootAbs || workspaceName} /> : undefined,
-            }} fold={canFold && !focusPage ? { open: navOpen, toggle: toggleNav } : undefined} drawer={listIn || focusPage ? undefined : { open: drawer, toggle: () => setDrawer((d) => !d) }} />
+            bare={!!boardUp || side === "over"}
+            workspace={{ name: workspaceName, icon: workspaceIcon, tile }}
+            fold={canFold && side !== "over" ? { open: navOpen, toggle: toggleNav } : undefined}
+            drawer={side === "out" || side === "open" ? drawerButton : undefined}
+          />
           {/* A board is up: its columns take the workpane's room, the open task is beside them. The chat and what is beside it wait under it as they were. */}
           {boardUp && <BoardPlace key={`${boardUp.project ?? ""}/${boardUp.board}`} {...boardUp} />}
           <section className="col-list" aria-label="Contents">
@@ -517,7 +364,7 @@ export function App() {
             <section className="col-chat" aria-label="Conversation" onClickCapture={openRef}>
               {/* What the agent makes or changes in the open chat marks its tab, or shows beside the chat (workpane-tabs.tsx). */}
               {at.chatId && <ChatWatch key={at.chatId} chatId={at.chatId} />}
-              <OpenHere.Provider value={openBeside}>{chatScreen}</OpenHere.Provider>
+              <OpenHere.Provider value={openBeside}>{chatScreenOf(effPath)}</OpenHere.Provider>
               <SplitHandle onResize={resizeCtx} />
             </section>
           )}
@@ -525,12 +372,11 @@ export function App() {
           {/* A place with nothing open is on its info, and starts there: its composer heads the info (a phone has it in the chat column). */}
           <ContextPanel chatPath={effPath} hidden={beside === "thing" || (beside === "none" && !phone)} compose={!phone && !at.view && placeViewOf(at) === OVERVIEW_KEY} />
           {beside === "thing" && <ArtifactPreview />}
-          {drawer && !listIn && !focusPage && <button type="button" className="nav-scrim" aria-label="close the list" onClick={() => setDrawer(false)} />}
           {editScreen && <EditModal back={effLoc}>{editScreen}</EditModal>}
         </PlaceLocation.Provider>
       </main>
       {/* Phones show one column at a time; this picks which. */}
-      {!globalScreen && (
+      {!page && (
         <nav className="places" aria-label="Sections">
           <button className={focus === "list" ? "active" : ""} onClick={() => setFocus("list")}><Icon name="list" /> list</button>
           {boardUp ? (
@@ -547,845 +393,5 @@ export function App() {
         </nav>
       )}
     </>
-  );
-}
-
-/** One workspace-switcher entry (kraftwerk.yml `switcher:` or auto-discovered). */
-export interface SwitcherEntry {
-  name: string;
-  url: string;
-  icon?: string;
-  /** kraftwerk.yml `color`; derived from the root/url when absent. */
-  color?: string;
-  /** false = the name is just the folder name (no `name:` in kraftwerk.yml). */
-  named?: boolean;
-  /** true = verified running (probe); false = known project, not running; absent = manual entry. */
-  live?: boolean;
-  /** Absolute project root (known workspaces only) — the key for start/forget. */
-  root?: string;
-  /** Root with ~ for home, for display. */
-  rootLabel?: string;
-  /** false when the root folder is gone (start impossible). */
-  exists?: boolean;
-  /** Its slug, and whether the hub serving this page serves it too (see workspaceHref). */
-  slug?: string;
-  here?: boolean;
-}
-
-/**
- * The bar at the top of every screen: the logo on the left, the place (the workspace's name, or the machine) in the
- * middle, the tools on the right. The workspace's UI and the machine's own screens (machine.tsx) share it.
- */
-export function Topbar({ color, logo, place, tools }: { color?: string; logo: ReactNode; place: ReactNode; tools: ReactNode }) {
-  return (
-    // topbar: the global nav and the search button still style through it (workspace-tabs.tsx, search.tsx).
-    <header
-      className="topbar sticky top-0 z-10 flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 min-[801px]:grid min-[801px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 max-[800px]:gap-1.5 max-[800px]:px-3"
-      style={color ? ({ "--ws-c": color } as CSSProperties) : undefined}
-    >
-      {/* The logo as the workspace's pulse (pulse.tsx) on the left, the workspace's name in the middle of the bar:
-          the two sides are columns of equal width wherever the tools on the right fit theirs, so the name is centred
-          there, and stands as near the middle as the tools allow where they do not. A phone keeps one row from the left. */}
-      <span className="flex flex-none items-center">{logo}</span>
-      {/* topbar-place: the tests measure where the workspace's name stands by it. */}
-      <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 max-[800px]:flex-[0_1_auto] max-[800px]:gap-1">{place}</span>
-      <span className="hidden flex-[1_1_8px] max-[800px]:block" />
-      <span className="flex items-center justify-end gap-3.5 max-[1520px]:gap-2.5 max-[800px]:contents">{tools}</span>
-    </header>
-  );
-}
-
-/** "localhost:2027" → ":2027"; anything else keeps its host. */
-function shortHost(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.hostname === "localhost" || u.hostname === "127.0.0.1" ? `:${u.port || (u.protocol === "https:" ? 443 : 80)}` : u.host;
-  } catch {
-    return url.replace(/^https?:\/\//, "");
-  }
-}
-
-/** A switcher row's second line. */
-const SUB = "truncate text-sm text-fg-2 group-aria-[current=true]/ws:text-on-accent-soft group-aria-[current=true]/ws:opacity-80";
-/** One row of the switcher: the tile, name and path, then what is on the right. */
-const ROW = "group/ws relative flex min-h-[60px] items-center gap-3.5 px-4 py-2.5 text-fg no-underline transition-colors";
-
-/** Path line under a workspace name, left-truncated so the tail stays readable. */
-function RootLine({ label }: { label?: string }) {
-  if (!label) return null;
-  return (
-    // Truncated from the left, so the distinguishing tail of the path stays visible.
-    <span className={cn(SUB, "[direction:rtl] text-left")} title={label}>
-      <span dir="ltr" className="[unicode-bidi:isolate]">{label}</span>
-    </span>
-  );
-}
-
-/** Name line; a folder-derived name is set lighter so it is obvious `name:` is unset. */
-function NameLine({ name, named }: { name: string; named?: boolean }) {
-  const unnamed = named === false;
-  return (
-    <span
-      className={cn("truncate text-md tracking-[0.2px]", unnamed && "italic text-fg-2", "group-data-[missing]/ws:line-through group-data-[stopped]/ws:text-fg-2")}
-      title={unnamed ? `${name} — folder name; set name: in kraftwerk.yml` : name}
-    >
-      {name}
-    </span>
-  );
-}
-
-/** Open what `url` resolves to: here, or in a tab of its own opened at once (while the click still allows it) and sent there after. */
-export async function openWhenReady(url: Promise<string>, newTab?: boolean): Promise<void> {
-  const tab = newTab ? window.open("", "_blank") : null;
-  try {
-    const to = await url;
-    if (!tab) return window.location.assign(to);
-    tab.opener = null;
-    tab.location.replace(to);
-  } catch (err) {
-    tab?.close();
-    throw err;
-  }
-}
-
-/**
- * A known project that is not running: no link, a Start button instead.
- * Start asks this instance to spawn `kraftwerk ui` in the project's root
- * (detached) and follows the link once the new inspector answers. The
- * machine's page (machine-home.tsx) lists them too: there `start` is the
- * daemon's (hub.open) and the workspace opens in a tab of its own.
- */
-export function StoppedWorkspace({
-  entry,
-  ambiguous,
-  start: starter = startWorkspace,
-  newTab,
-  role = "menuitem",
-  extra,
-  selected,
-}: {
-  entry: SwitcherEntry;
-  ambiguous: boolean;
-  start?: (root: string) => Promise<string>;
-  newTab?: boolean;
-  role?: string;
-  /** More on the right: what the machine's page says of it. */
-  extra?: ReactNode;
-  /** The row the arrow keys are on (the machine's page). */
-  selected?: boolean;
-}) {
-  const [state, setState] = useState<"idle" | "starting" | "error">("idle");
-  const [error, setError] = useState("");
-  const missing = entry.exists === false;
-
-  const start = async () => {
-    setState("starting");
-    setError("");
-    try {
-      await openWhenReady(starter(entry.root!), newTab);
-      setState("idle");
-    } catch (err) {
-      setState("error");
-      setError((err as Error).message);
-    }
-  };
-
-  return (
-    <span
-      className={cn(ROW, "cursor-default", selected && "bg-surface-2")}
-      role={role}
-      aria-selected={role === "option" ? !!selected : undefined}
-      data-start-root={entry.root}
-      data-stopped=""
-      data-missing={missing ? "" : undefined}
-      style={{ "--ws-c": workspaceColor(entry.color, entry.root ?? entry.url) } as CSSProperties}
-    >
-      <WorkspaceTile className="opacity-60 grayscale-50" icon={entry.icon} name={entry.name} color={entry.color} seed={entry.root ?? entry.url} ambiguous={ambiguous} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <NameLine name={entry.name} named={entry.named} />
-        {state === "error" ? (
-          <span className={cn(SUB, "text-bad")} title={error}>{error}</span>
-        ) : missing ? (
-          <span className={SUB}>folder missing</span>
-        ) : (
-          <RootLine label={entry.rootLabel} />
-        )}
-      </span>
-      <span className="ml-auto inline-flex flex-none items-center gap-3">
-        {extra}
-        <Port entry={entry} />
-        <Button
-          variant="quiet"
-          size="sm"
-          icon="play_arrow"
-          busy={state === "starting"}
-          className="text-accent hover:text-accent"
-          disabled={missing}
-          title={missing ? "The project folder no longer exists" : "Start the UI for this project"}
-          onClick={(e) => {
-            e.stopPropagation();
-            void start();
-          }}
-        >
-          {state === "starting" ? "starting" : "start"}
-        </Button>
-      </span>
-    </span>
-  );
-}
-
-/**
- * Where a workspace answers (":2027"), with a green light when it is running.
- * One this daemon serves shows no address: it is reached by its name, and
- * <slug>.localhost means nothing on a phone. Phones show the light only —
- * the name needs the room.
- */
-function Port({ entry }: { entry: SwitcherEntry }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-2xs font-medium tracking-[0.5px] text-fg-2">
-      {entry.live && <Dot tone="ok" title="running" />}
-      {!entry.here && <span className="max-[800px]:hidden">{shortHost(entry.url)}</span>}
-    </span>
-  );
-}
-
-/**
- * A running or linked workspace: a link to its inspector. The machine's page (machine-home.tsx) lists its workspaces
- * with it too: opening in a tab of its own, with a line of its own under the name (what goes on in it), and `extra`
- * beside the link — what is at work there, each a button.
- */
-export function LinkedWorkspace({
-  entry,
-  ambiguous,
-  newTab,
-  role = "menuitem",
-  sub,
-  extra,
-  selected,
-}: {
-  entry: SwitcherEntry;
-  ambiguous: boolean;
-  newTab?: boolean;
-  role?: string;
-  sub?: ReactNode;
-  extra?: ReactNode;
-  selected?: boolean;
-}) {
-  const seed = entry.root ?? entry.url;
-  const link = (
-    <a
-      className={cn(ROW, "hover:bg-surface-2 active:bg-surface-2", extra !== undefined && "min-w-0 flex-1", selected && "bg-surface-2")}
-      role={role}
-      aria-selected={role === "option" ? !!selected : undefined}
-      href={workspaceHref(entry)}
-      {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
-      style={{ "--ws-c": workspaceColor(entry.color, seed) } as CSSProperties}
-    >
-      <WorkspaceTile icon={entry.icon} name={entry.name} color={entry.color} seed={seed} ambiguous={ambiguous} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <NameLine name={entry.name} named={entry.named} />
-        {sub !== undefined ? <span className={SUB}>{sub}</span> : <RootLine label={entry.rootLabel ?? (entry.root ? undefined : entry.url.replace(/^https?:\/\//, ""))} />}
-      </span>
-      <span className="ml-auto inline-flex flex-none items-center gap-3">
-        <Port entry={entry} />
-      </span>
-    </a>
-  );
-  if (extra === undefined) return link;
-  return (
-    <div className="flex items-center gap-1.5 pr-3">
-      {link}
-      {extra}
-    </div>
-  );
-}
-
-/**
- * The workspace name in the header. Becomes a dropdown when other
- * workspaces are known — running local instances are discovered
- * automatically (~/.kraftwerk/instances), workspaces that ran before are
- * remembered (~/.kraftwerk/workspaces) and can be started from here, and
- * `switcher:` entries in kraftwerk.yml add manual/remote ones. Plain label
- * otherwise. Rows are grouped running / stopped / linked, each carries
- * its workspace colour (rail + tile) and its root path, so which is
- * which is readable without memorising ports.
- */
-function SpaceMenu({
-  name,
-  icon,
-  color,
-  named,
-  root,
-  seed,
-  entries,
-  close,
-}: {
-  name: string;
-  icon: string;
-  color: string;
-  named: boolean;
-  /** Root with ~ for display. */
-  root: string;
-  /** Absolute root: the colour seed, the same one other instances hash. */
-  seed: string;
-  entries: SwitcherEntry[];
-  /** Closes the menu it is in. */
-  close: () => void;
-}) {
-  // An emoji shared by two listed workspaces (this one included) is no
-  // identifier — those tiles get the monogram badge.
-  const iconCount = new Map<string, number>();
-  for (const i of [icon, ...entries.map((e) => e.icon)]) if (i) iconCount.set(i, (iconCount.get(i) ?? 0) + 1);
-  const ambiguous = (i?: string) => !!i && (iconCount.get(i) ?? 0) > 1;
-
-  const groups: { key: string; label: string; items: SwitcherEntry[] }[] = [
-    { key: "running", label: "running", items: entries.filter((e) => e.live === true) },
-    { key: "stopped", label: "stopped", items: entries.filter((e) => e.live === false) },
-    { key: "linked", label: "linked", items: entries.filter((e) => e.live === undefined) },
-  ].filter((g) => g.items.length > 0);
-  const selfSeed = seed || name;
-
-  return (
-    // space-menu: the tests find the workspaces in the K's panel by it.
-    <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label="workspaces">
-      <Eyebrow className="block px-4 pt-1 pb-1.5">workspaces</Eyebrow>
-      <span className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")} aria-current="true" style={{ "--ws-c": workspaceColor(color, selfSeed) } as CSSProperties}>
-        <WorkspaceTile icon={icon} name={name} color={color} seed={selfSeed} ambiguous={ambiguous(icon)} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <NameLine name={name} named={named} />
-          {root ? <RootLine label={root} /> : <span className={SUB}>this workspace</span>}
-        </span>
-        <span className="ml-auto inline-flex flex-none items-center gap-3">
-          <Icon name="check" className="text-[24px] text-on-accent-soft" />
-        </span>
-      </span>
-      {groups.map((g) => (
-        <div key={g.key} className="mt-2 border-t border-line pt-1" role="group" aria-label={g.label}>
-          <Eyebrow className="block px-4 pt-2 pb-1">{g.label}</Eyebrow>
-          {g.items.map((e) =>
-            e.live === false && e.root ? (
-              <StoppedWorkspace key={e.root} entry={e} ambiguous={ambiguous(e.icon)} />
-            ) : (
-              <LinkedWorkspace key={e.root ?? e.url} entry={e} ambiguous={ambiguous(e.icon)} />
-            )
-          )}
-        </div>
-      ))}
-      {entries.length > 0 && (
-        <a
-          className="mt-2 flex min-h-12 items-center gap-4 border-t border-line px-4 text-md text-fg no-underline transition-colors hover:bg-surface-2"
-          href="#/workspaces"
-          role="menuitem"
-          onClick={close}
-        >
-          <Icon name="hub" className="text-[22px] text-fg-2" /> manage workspaces
-        </a>
-      )}
-      <WorkspaceMenu onClose={close} />
-    </div>
-  );
-}
-
-/**
- * "vX ready — relaunch": shown when a newer install landed on disk while
- * this server keeps running the old code (npm upgrade, dev release). Click
- * restarts the supervised server (POST /api/restart), waits for the new
- * version to answer, then reloads the page.
- */
-/** Restart the supervised server and reload once it answers with `target`. */
-async function relaunchTo(target: string): Promise<void> {
-  await api.request("server.restart").catch(() => {});
-  // Wait until the respawned server answers with the on-disk version.
-  for (let i = 0; i < 60; i++) {
-    await new Promise((r) => setTimeout(r, 500));
-    try {
-      const d = await api.call("meta.get");
-      if (d.version === target) break;
-    } catch {}
-  }
-  location.reload();
-}
-
-const NOTE_PILL =
-  "mr-2.5 inline-flex flex-none cursor-pointer items-center gap-1 rounded-full border border-accent bg-accent/10 px-3 py-1 font-[inherit] text-xs text-accent hover:bg-accent/18 disabled:cursor-default disabled:opacity-70";
-
-function RelaunchNote() {
-  // A finished self-update changes diskVersion; the server pushes it at once.
-  const meta = useApi("meta.get", {}, { interval: 30_000 });
-  const [restarting, setRestarting] = useState(false);
-  const outdated = usePageOutdated();
-
-  const target =
-    meta?.restartable && meta.diskVersion && meta.diskVersion !== meta.version
-      ? meta.diskVersion
-      : null;
-
-  async function relaunch(): Promise<void> {
-    if (!target) return;
-    setRestarting(true);
-    await relaunchTo(target);
-  }
-
-  // The server was replaced under this page (updated from another tab, the CLI): the page is the old UI. Reloading gets the new one.
-  if (outdated !== null && !restarting) {
-    return (
-      <button
-        type="button"
-        data-page-outdated
-        className={NOTE_PILL}
-        title={`kraftwerk was updated${outdated ? ` to v${outdated}` : ""} while this page was open. Click to reload it.`}
-        onClick={() => location.reload()}
-      >
-        <Icon name="refresh" className="ms-sm" /> updated — reload
-      </button>
-    );
-  }
-  if (!target && !restarting) return null;
-  return (
-    <button
-      type="button"
-      className={NOTE_PILL}
-      disabled={restarting}
-      title={`v${target} is installed on disk, the server still runs v${meta?.version}. Click to relaunch with the new version.`}
-      onClick={() => void relaunch()}
-    >
-      {restarting ? "relaunching…" : <><Icon name="restart_alt" className="ms-sm" /> v{target} ready — relaunch</>}
-    </button>
-  );
-}
-
-/**
- * Who is signed in, where the workspace signs people in with their cloud
- * account (kraftwerk.yml `users: cloud`): their handle as an initial, the
- * account and a way to sign out. Nothing where the workspace is local.
- */
-function PersonMenu() {
-  const me = useApi("me.get", {}, { interval: 60_000 });
-  const [busy, setBusy] = useState(false);
-  if (!me || me.mode !== "cloud" || !me.signedIn) return null;
-  const signOut = async () => {
-    setBusy(true);
-    const r = await fetch(`${api.baseUrl}/auth/signout`, { method: "POST" }).catch(() => null);
-    const to = r?.ok ? ((await r.json()) as { signin?: string }).signin : undefined;
-    location.assign(to ?? `${api.baseUrl}/`);
-  };
-  return (
-    <Popover
-      align="end"
-      trigger={({ toggle }) => (
-        <button
-          type="button"
-          aria-label={`signed in as ${me.handle}`}
-          title={`${me.handle} · ${me.email ?? ""}`}
-          onClick={toggle}
-          className="grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-accent/15 text-xs font-semibold text-accent uppercase hover:bg-accent/25"
-        >
-          {me.handle.slice(0, 1)}
-        </button>
-      )}
-    >
-      {() => (
-        <div className="flex min-w-[220px] flex-col gap-1 p-3 text-sm">
-          <span className="font-medium">@{me.handle}</span>
-          {me.email && <span className="text-xs text-fg-2">{me.email}</span>}
-          <span className="text-xs text-fg-2">{me.role} · signed in with kraftwerk cloud</span>
-          <Button size="sm" variant="quiet" icon="logout" busy={busy} onClick={() => void signOut()} className="mt-2 self-start">
-            sign out
-          </Button>
-        </div>
-      )}
-    </Popover>
-  );
-}
-
-const NOTIF_ICON: Record<NotificationKind, string> = {
-  approval: "gavel",
-  routine_done: "schedule",
-  routine_failed: "schedule",
-  run_done: "account_tree",
-  run_failed: "account_tree",
-  task_woken: "view_kanban",
-  task_wake_failed: "view_kanban",
-  task_assigned: "assignment_ind",
-};
-
-const NOTIF_TOAST_DISMISSED = "kw.notif.toast.dismissed";
-
-/**
- * The bell: attention items (a session waiting for approval, a routine or
- * run that ended). Unread count on the badge and in the tab title; a browser
- * notification for each new item while the tab is open but not looking at
- * that very page. The list itself comes from /api/notifications.
- */
-function NotificationBell() {
-  const [open, setOpen] = useState(false);
-  const data = useApi("notifications.list", {}, { interval: 5000 });
-  const [perm, setPerm] = useState<NotificationPermission | "unsupported">(() =>
-    typeof Notification === "undefined" ? "unsupported" : Notification.permission
-  );
-  const [toastDismissed, setToastDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(NOTIF_TOAST_DISMISSED) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const seen = useRef<Set<string> | null>(null);
-  // Actions (read, clear) answer with the fresh view: show it at once and
-  // let the next poll take over again.
-  const [fresh, setFresh] = useState<NotificationsView | null>(null);
-  const [diagnosing, setDiagnosing] = useState<string | null>(null);
-  useEffect(() => setFresh(null), [data]);
-  const view = fresh ?? data;
-  const items = view?.items ?? [];
-  // Needs you: what blocks an agent (live requests) and failures nobody opened yet. The tab's title counts it; the list is "next"'s.
-  const needs = useAttention() ?? [];
-  const needIds = new Set(needs.map((i) => i.notificationId).filter(Boolean));
-  // Updates: what the bell keeps — finished runs and routines, failures already seen. Approvals and what else waits are in the queue.
-  const updates = items.filter((n) => n.kind !== "approval" && !needIds.has(n.id));
-  const unreadUpdates = updates.filter((n) => !n.readAt).length;
-
-  useEffect(() => setAttentionCount(needs.length), [needs.length]);
-
-  // Browser notifications: the first poll seeds "seen" silently (no toast
-  // storm for history); afterwards every new unread item that is not the
-  // page currently on screen gets one. Clicking it opens the item.
-  useEffect(() => {
-    if (!data) return;
-    if (!seen.current) {
-      seen.current = new Set(items.map((n) => n.id));
-      return;
-    }
-    for (const n of items) {
-      if (seen.current.has(n.id)) continue;
-      seen.current.add(n.id);
-      if (n.readAt || perm !== "granted") continue;
-      if (!document.hidden && location.hash === `#${n.href}`) continue;
-      try {
-        const toast = new Notification(n.title, { body: n.body, tag: n.id });
-        toast.onclick = () => {
-          window.focus();
-          openItem(n);
-          toast.close();
-        };
-      } catch {}
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!(e.target as HTMLElement).closest("[data-bell]")) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
-
-  async function act(req: Promise<ApiResponse<ApiResult<"notifications.read"> | ApiResult<"notifications.clear">>>): Promise<void> {
-    try {
-      const r = await req;
-      if (!r.ok) return;
-      const d = r.data;
-      setFresh("items" in d ? d : { items: [], unread: 0 });
-    } catch {}
-  }
-  const markRead = (ids: string[]) => act(api.request("notifications.read", { body: { ids } }));
-  const clearAll = () => act(api.request("notifications.clear"));
-
-  function openItem(n: Notification): void {
-    setOpen(false);
-    if (!n.readAt) void markRead([n.id]);
-    navigate(n.href);
-  }
-
-  /** Failure items: open a chat that investigates and fixes the cause. */
-  async function diagnose(n: Notification): Promise<void> {
-    setDiagnosing(n.id);
-    try {
-      const r = await api.request("notifications.diagnose", { id: n.id });
-      if (r.ok) {
-        setOpen(false);
-        navigate(r.data.href);
-      } else if (r.error) alert(r.error);
-    } catch {}
-    setDiagnosing(null);
-  }
-
-  async function enableToasts(): Promise<void> {
-    if (typeof Notification === "undefined") return;
-    setPerm(await Notification.requestPermission());
-  }
-
-  function dismissToastHint(): void {
-    setToastDismissed(true);
-    try {
-      localStorage.setItem(NOTIF_TOAST_DISMISSED, "1");
-    } catch {}
-  }
-
-  const showToastHint = perm === "default" && !toastDismissed;
-  return (
-    <span className="relative inline-flex" data-bell="">
-      <button
-        type="button"
-        className={cn(
-          "relative grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent transition-colors hover:bg-surface-2 hover:text-fg",
-          unreadUpdates ? "text-fg" : "text-fg-2"
-        )}
-        title={unreadUpdates ? `${unreadUpdates} update${unreadUpdates === 1 ? "" : "s"}` : "Notifications"}
-        aria-label="Notifications"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Icon name="notifications" />
-        {/* What waits is counted on "next"; the bell only marks unread updates. */}
-        {unreadUpdates > 0 && <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-accent" />}
-      </button>
-      {open && (
-        <div className="notif-pop absolute right-0 top-[calc(100%+8px)] z-50 flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-pop" role="menu">
-          <div className="flex items-center gap-1 border-b border-line px-4 py-2">
-            <Eyebrow className="text-fg">notifications</Eyebrow>
-            <span className="flex-1" />
-            {unreadUpdates > 0 && (
-              <Button variant="quiet" size="sm" onClick={() => void markRead(updates.filter((n) => !n.readAt).map((n) => n.id))}>
-                mark updates read
-              </Button>
-            )}
-            {items.length > 0 && (
-              <Button variant="quiet" size="sm" onClick={() => void clearAll()}>
-                clear
-              </Button>
-            )}
-          </div>
-          <div className="min-h-0 overflow-y-auto overscroll-contain pb-1.5">
-            {showToastHint && (
-              <div className="m-2 flex flex-col gap-2 rounded-control bg-surface-2 p-3 text-sm">
-                <span>Get a system notification when something needs you, even with this tab in the background.</span>
-                <span className="flex gap-2">
-                  <Button variant="primary" size="sm" onClick={() => void enableToasts()}>enable</Button>
-                  <Button variant="quiet" size="sm" onClick={dismissToastHint}>not now</Button>
-                </span>
-              </div>
-            )}
-            {perm === "denied" && (
-              <p className="m-0 px-4 pt-2 text-xs text-fg-2">Browser notifications are blocked for this site — allow them in the address bar to get system alerts.</p>
-            )}
-            {/* What waits for you is the queue beside the bell ("next", attention.tsx): here are the updates. */}
-            <Section title="updates" className="px-1.5 pt-1.5">
-              {updates.length === 0 ? (
-                <p className="m-0 px-2.5 py-2 text-sm text-fg-2">no updates</p>
-              ) : (
-                updates.slice(0, 50).map((n) => (
-                  <ListRow
-                    key={n.id}
-                    className={cn("notif-row", !n.readAt && "bg-accent/5")}
-                    onClick={() => openItem(n)}
-                    leading={<Icon name={NOTIF_ICON[n.kind]} className={cn("ms-sm", n.kind.endsWith("failed") ? "text-bad" : n.kind.endsWith("done") ? "text-ok" : "")} />}
-                    title={n.title}
-                    sub={n.body}
-                    meta={fmtAgo(n.at)}
-                    actionsAlways
-                    actions={n.diagnose ? <DiagnoseButton busy={diagnosing === n.id} onClick={() => void diagnose(n)} /> : undefined}
-                  />
-                ))
-              )}
-            </Section>
-          </div>
-        </div>
-      )}
-    </span>
-  );
-}
-
-/** Project facts behind an ⓘ icon: dirs, workflow + run counts. */
-/**
- * The workspace menu's own part (under the workspaces, in the K's panel): the theme
- * and which kraftwerk runs it. The trash sits beside the search. What sat in the top bar as the ⓘ
- * popover; the expert switch and settings sit beside the search.
- */
-function WorkspaceMenu({ onClose }: { onClose: () => void }) {
-  const [runs, setRuns] = useState<{ outputDir: string; runs: RunListItem[] } | null>(null);
-  const [wfs, setWfs] = useState<{ root?: string; workflows: unknown[] } | null>(null);
-  const [version, setVersion] = useState("");
-  useEffect(() => {
-    api
-      .call("meta.get")
-      .then((d) => setVersion(d.version))
-      .catch(() => {});
-    api.call("runs.list").then(setRuns).catch(() => {});
-    api.call("workflows.list").then(setWfs).catch(() => {});
-  }, []);
-  return (
-    <div className="ws-menu mt-1.5 flex flex-col gap-0.5 border-t border-line px-1.5 pb-1 pt-2">
-      <MenuLine label="Theme"><ThemeToggle /></MenuLine>
-      {(
-        <div className="flex flex-col gap-1 px-2.5 py-1.5 text-xs">
-          <div><Eyebrow>Workflows</Eyebrow> {wfs ? `${wfs.workflows.length} discovered` : "…"} <code className="block break-all text-2xs text-fg-2" title={wfs?.root}>{wfs?.root ?? ""}</code></div>
-          <div><Eyebrow>Runs</Eyebrow> {runs ? `${runs.runs.length} total` : "…"} <code className="block break-all text-2xs text-fg-2" title={runs?.outputDir}>{runs?.outputDir ?? ""}</code></div>
-        </div>
-      )}
-      <MenuLine label={<span className="font-mono">{version ? `kraftwerk ${version}` : "…"}</span>}>
-        <UpdateCheck />
-      </MenuLine>
-    </div>
-  );
-}
-
-/** One line of the workspace menu: what it is on the left, its control on the right. */
-function MenuLine({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
-      <span className="text-sm text-fg-2">{label}</span>
-      {children}
-    </div>
-  );
-}
-
-function semverLt(a: string, b: string): boolean {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
-  }
-  return false;
-}
-
-/**
- * "check for updates" asks the server to query the npm registry; a newer
- * version gets an "update now" that runs `npm i -g` through the server
- * (POST /api/update) with its output shown here, then hands over to the
- * relaunch. Where the server refuses (container, global folder not
- * writable) the command is shown to run by hand, as before.
- */
-function UpdateCheck() {
-  const [state, setState] = useState<"idle" | "busy" | "done" | "err">("idle");
-  const [info, setInfo] = useState<{ name: string; current: string; latest: string } | null>(null);
-  const [job, setJob] = useState<UpdateJob | null>(null);
-  const [refused, setRefused] = useState("");
-  const [relaunching, setRelaunching] = useState(false);
-
-  async function check(): Promise<void> {
-    setState("busy");
-    try {
-      const d = await api.call("update.check");
-      if (!d.latest) throw new Error();
-      setInfo(d);
-      setState("done");
-    } catch {
-      setState("err");
-    }
-  }
-
-  // Follow a running install until it ends; then tell the relaunch pill.
-  const running = job?.state === "running";
-  useEffect(() => {
-    if (!running) return;
-    let alive = true;
-    const timer = setInterval(async () => {
-      try {
-        const d = (await api.call("update.status")) as UpdateJob;
-        if (!alive) return;
-        setJob(d);
-      } catch {}
-    }, 1000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [running]);
-
-  async function install(): Promise<void> {
-    if (!info) return;
-    setRefused("");
-    const r = await api.request("update.start", { body: { version: info.latest } });
-    if (!r.ok) setRefused(r.error ?? "update refused");
-    else setJob(r.data);
-  }
-
-  if (job && job.state !== "idle" && info) {
-    const last = job.log[job.log.length - 1] ?? "";
-    if (job.state === "running")
-      return (
-        <span className={cn(RESULT, "basis-full flex-wrap")}>
-          <Icon name="progress_activity" className="ms-sm" /> installing v{info.latest}…
-          {last && <code className="max-w-full truncate text-2xs text-fg-2" title={job.log.join("\n")}>{last}</code>}
-        </span>
-      );
-    if (job.state === "done")
-      return (
-        <span className={cn(RESULT, NEWER)}>
-          v{info.latest} installed —{" "}
-          {job.restartable ? (
-            <Button size="sm" icon="restart_alt" busy={relaunching} onClick={() => { setRelaunching(true); void relaunchTo(info.latest); }}>
-              {relaunching ? "relaunching…" : "relaunch"}
-            </Button>
-          ) : (
-            <>restart <code>kraftwerk ui</code> to use it</>
-          )}
-        </span>
-      );
-    return (
-      <span className={cn(RESULT, "basis-full flex-wrap text-bad")} title={job.log.join("\n")}>
-        <Icon name="error" className="ms-sm" /> install failed{last ? ` — ${last}` : ""} · <code>npm i -g {info.name}@latest</code>
-      </span>
-    );
-  }
-
-  if (state === "done" && info) {
-    const newer = semverLt(info.current, info.latest);
-    return newer ? (
-      <span className={cn(RESULT, NEWER)}>
-        v{info.latest} available —{" "}
-        {refused ? (
-          <>
-            <span className="font-normal text-fg-2" title={refused}>{refused}</span> · <code className="text-2xs">npm i -g {info.name}@latest</code>
-          </>
-        ) : (
-          <Button size="sm" icon="download" onClick={() => void install()}>
-            update now
-          </Button>
-        )}
-      </span>
-    ) : (
-      <span className={RESULT}>
-        <Icon name="check" className="ms-sm text-ok" /> up to date
-      </span>
-    );
-  }
-  return (
-    <Button size="sm" icon={state === "busy" || state === "err" ? undefined : "sync"} disabled={state === "busy"} onClick={() => void check()}>
-      {state === "busy" ? "checking…" : state === "err" ? "npm unreachable — retry" : "check for updates"}
-    </Button>
-  );
-}
-
-/** How the update check reads: a small line; a newer version takes the whole row in the accent. */
-const RESULT = "inline-flex items-center gap-[5px] text-xs text-fg-2";
-const NEWER = "basis-full flex-wrap font-medium text-accent";
-
-interface UpdateJob {
-  state: "idle" | "running" | "done" | "failed";
-  version?: string;
-  log: string[];
-  exitCode?: number | null;
-  restartable?: boolean;
-}
-
-function ThemeToggle() {
-  return (
-    <Button
-      size="sm"
-      icon="contrast"
-      onClick={() => {
-        const el = document.documentElement;
-        const next = el.dataset.theme === "light" ? "dark" : "light";
-        el.dataset.theme = next;
-        try {
-          localStorage.setItem("kw-theme", next);
-        } catch {}
-      }}
-    >
-      day / night
-    </Button>
   );
 }

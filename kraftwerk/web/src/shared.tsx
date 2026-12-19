@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 // cn straight from its module: ui/ imports this file, the index would be a cycle.
 import { cn } from "./ui/cn";
 import { api, failure, workspaceInPath } from "./api";
+import { kept } from "./storage";
 
 /* ---------- icons ---------- */
 
@@ -119,6 +120,20 @@ export function boardOfPath(path: string): BoardUp | undefined {
   const [board, task, more] = inProject ? seg.slice(3) : seg.slice(1);
   if (!board || board === "new" || task === "settings" || more) return undefined;
   return { ...(inProject ? { project: seg[1] } : {}), board, ...(task ? { task } : {}) };
+}
+/** A phone: one column at a time (`phone:` in styles.css and shell.css have the same number). */
+export const PHONE = "(max-width: 800px)";
+/** Whether a media query matches, live. */
+export function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const onChange = () => setOn(m.matches);
+    onChange();
+    m.addEventListener("change", onChange);
+    return () => m.removeEventListener("change", onChange);
+  }, [query]);
+  return on;
 }
 /** A project's presentations page (#/projects/<slug>/presentations/…): a page of its own, like its boards. */
 export const isPresentationPath = (path: string): boolean => {
@@ -334,11 +349,7 @@ export function Link({
 // browser; also mirrored to <html data-expert> so CSS can hide chrome.
 const EXPERT_KEY = "kw-expert";
 let expertOn = (() => {
-  try {
-    return localStorage.getItem(EXPERT_KEY) !== "off";
-  } catch {
-    return true;
-  }
+  return kept.get(EXPERT_KEY) !== "off";
 })();
 const expertListeners = new Set<() => void>();
 document.documentElement.dataset.expert = expertOn ? "on" : "off";
@@ -346,9 +357,7 @@ document.documentElement.dataset.expert = expertOn ? "on" : "off";
 export function setExpertMode(on: boolean): void {
   expertOn = on;
   document.documentElement.dataset.expert = on ? "on" : "off";
-  try {
-    localStorage.setItem(EXPERT_KEY, on ? "on" : "off");
-  } catch {}
+  kept.set(EXPERT_KEY, on ? "on" : "off");
   expertListeners.forEach((fn) => fn());
 }
 
@@ -526,7 +535,7 @@ export function WorkspaceTile({
         size === "sm" ? "size-8" : "size-10",
         icon
           ? size === "sm" ? "text-[18px]" : "text-[22px]"
-          : cn("font-sans font-medium tracking-[0.15px] text-[var(--ws-c,var(--text))]", size === "sm" ? "text-[13px]" : "text-base"),
+          : cn("font-sans font-medium tracking-[0.15px] text-[var(--ws-c,var(--text))]", size === "sm" ? "text-sm" : "text-base"),
         className
       )}
       style={style}
@@ -534,7 +543,7 @@ export function WorkspaceTile({
     >
       {icon || monogram(name)}
       {icon && ambiguous && (
-        <span className="absolute -right-[3px] -bottom-[3px] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--ws-c,var(--text))] px-1 font-sans text-[10px] font-medium leading-none tracking-[0.4px] text-white shadow-[0_0_0_2px_var(--surface-1)]">
+        <span className="absolute -right-[3px] -bottom-[3px] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--ws-c,var(--text))] px-1 font-sans text-3xs font-medium leading-none tracking-[0.4px] text-white shadow-[0_0_0_2px_var(--surface-1)]">
           {monogram(name)}
         </span>
       )}

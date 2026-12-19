@@ -7,9 +7,13 @@ import { AGENTS_KEY, ARTIFACTS_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, p
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, EmptyState, ListRow, Loading, Tag } from "./ui";
+import { Badge, Button, EmptyState, ListRow, Loading, Tag, cn } from "./ui";
 import { LiveSignal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
+import { kept } from "./storage";
+
+/** The head of the title row: the space's tile and the place's name beside it, in the title's type — at the head of the sidebar and of a page that has none. */
+export const PLACE_HEAD = "flex min-w-0 items-center gap-1 text-title leading-[1.15] font-[750] tracking-[-0.015em]";
 
 /**
  * The name of the place you are in, at the head of the one sidebar: the space's tile, which leads Home, and the
@@ -17,6 +21,7 @@ import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
  * says where you are and leads to that place's start; it is not a menu: the ways to another place are the sidebar's
  * three buttons (`SideNav`).
  * Another workspace is the K's to lead to (pulse.tsx): the logo is every workspace's.
+ * A page that has no sidebar beside it shows the same two, the space's own (`SpaceHead` in place-title.tsx): `page`.
  */
 export function PlaceName({
   title,
@@ -24,6 +29,7 @@ export function PlaceName({
   lead,
   over,
   home,
+  page,
 }: {
   title: string;
   /** The start of the place the name names: its overview, nothing open. */
@@ -34,6 +40,8 @@ export function PlaceName({
   lead?: ReactNode;
   /** Home is up with nothing open: the tile leads where you are. */
   home?: boolean;
+  /** At the head of a page, not of the sidebar: the columns wait under the page with their own name, so the tests find this one by other names. A phone keeps the tile. */
+  page?: boolean;
 }) {
   return (
     <>
@@ -44,13 +52,17 @@ export function PlaceName({
           aria-label="Home"
           aria-current={home ? "page" : undefined}
           title={home ? "Home" : "Home: the workspace's start"}
-          className="place-home flex-none rounded-full no-underline outline-offset-2 transition-[box-shadow,scale] hover:ring-2 hover:ring-line active:scale-96"
+          className={cn(!page && "place-home", "flex-none rounded-full no-underline outline-offset-2 transition-[box-shadow,scale] hover:ring-2 hover:ring-line active:scale-96")}
         >
           {lead}
         </Link>
       )}
-      {/* place-name: the tests read where they are by it. */}
-      <Link href={href} className="place-name flex min-w-0 flex-col rounded-control px-1 py-0.5 text-fg no-underline hover:bg-surface-2" title={`${title}: its start, with nothing open`}>
+      {/* place-name: the tests read where they are by it; space-home: they go Home from a page by it. */}
+      <Link
+        href={href}
+        className={cn(page ? "space-home phone:hidden" : "place-name", "flex min-w-0 flex-col rounded-control px-1 py-0.5 text-fg no-underline hover:bg-surface-2")}
+        title={page ? `${title}: Home` : `${title}: its start, with nothing open`}
+      >
         {/* place-space: the tests read which space a project's or an agent's place is in by it. */}
         {over && <span className="place-space truncate pb-px text-2xs leading-none font-medium tracking-normal text-fg-2">{over}</span>}
         <span className="min-w-0 truncate">{title}</span>
@@ -160,7 +172,7 @@ export function SideNav() {
 export function ViewHead({ title, count, children }: { title: string; count?: number; children?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-center gap-2 pb-3">
-      <h2 className="m-0 text-[22px] leading-tight font-[750] tracking-[-0.015em]">{title}</h2>
+      <h2 className="m-0 text-xl leading-tight font-[750] tracking-[-0.015em]">{title}</h2>
       {count !== undefined && <span className="text-sm tabular-nums text-fg-2">{count}</span>}
       <span className="flex-1" />
       {children}
@@ -242,7 +254,7 @@ export function ProjectsView() {
   const off = projects && !projects.enabled;
   return (
     // places-view: the tests find the projects and the agents by it.
-    <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+    <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title="Projects" count={projects?.enabled ? projectList.length : undefined}>
         {projects?.layout && projectList.length > 0 && (
           <Button variant="quiet" size="sm" icon="create_new_folder" title="new section: drag projects into it" onClick={() => void addSection()}>
@@ -295,7 +307,7 @@ export function AgentsView() {
   const waiting = useAttention() ?? [];
   const list = (agents?.agents ?? []).filter((a) => !a.archived);
   return (
-    <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+    <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title="Agents" count={agents ? list.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href="/agents/new">
           new agent
@@ -350,7 +362,7 @@ export function WorkflowsView() {
   const runsOf = (w: (typeof list)[number]) =>
     (runs?.runs ?? []).filter((r) => r.workflow === w.slug || (!!w.name && r.workflow === w.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
-    <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+    <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title="Workflows" count={wfs ? list.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href="/agents/chats" title="describe a workflow and Ralv makes it">
           new workflow
@@ -421,7 +433,7 @@ export function RoutinesView() {
   // Paused ones last, then by name.
   const rows = [...(list?.routines ?? [])].sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
   return (
-    <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 max-[800px]:px-3">
+    <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title="Routines" count={list ? rows.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title="a prompt that runs by itself, on a schedule">
           new routine
@@ -488,7 +500,7 @@ interface Fold {
 function useFold(): [Fold, (f: (prev: Fold) => Fold) => void] {
   const [fold, setFold] = useState<Fold>(() => {
     try {
-      const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? "null") as Partial<Fold> | null;
+      const v = kept.json(FOLD_KEY, null) as Partial<Fold> | null;
       return { sections: v?.sections && typeof v.sections === "object" ? v.sections : {} };
     } catch {
       return { sections: {} };
@@ -497,9 +509,7 @@ function useFold(): [Fold, (f: (prev: Fold) => Fold) => void] {
   const update = (f: (prev: Fold) => Fold) =>
     setFold((prev) => {
       const next = f(prev);
-      try {
-        localStorage.setItem(FOLD_KEY, JSON.stringify(next));
-      } catch {}
+      kept.setJson(FOLD_KEY, next);
       return next;
     });
   return [fold, update];

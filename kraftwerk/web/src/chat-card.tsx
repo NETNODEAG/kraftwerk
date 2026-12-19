@@ -279,7 +279,7 @@ export function ChatCard({
                   m.pick();
                 }}
               >
-                <b className="max-w-[42%] flex-none truncate font-mono text-[12.5px] font-medium">{m.label}</b>
+                <b className="max-w-[42%] flex-none truncate font-mono text-sm font-medium">{m.label}</b>
                 {m.hint && <span className="min-w-0 flex-1 truncate text-xs text-fg-2">— {m.hint}</span>}
               </button>
             ))}

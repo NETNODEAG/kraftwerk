@@ -86,10 +86,10 @@ export function DashboardScreen() {
   );
 
   return (
-    <div className="w-full px-7 pt-6 pb-10 max-[800px]:px-3 max-[800px]:pt-3">
+    <div className="w-full px-7 pt-6 pb-10 phone:px-3 phone:pt-3">
       <Today runs={runs} chats={chats} agents={agentsData?.agents ?? []} workflows={wfData?.workflows ?? []} projectTitle={projectTitle} />
       {/* The inventory and the whole activity, filterable, below what is open. */}
-      <div className="mx-0.5 mb-3 flex flex-wrap justify-end gap-x-[18px] gap-y-1 text-xs text-fg-2 max-[800px]:justify-start max-[800px]:gap-x-3.5">
+      <div className="mx-0.5 mb-3 flex flex-wrap justify-end gap-x-[18px] gap-y-1 text-xs text-fg-2 phone:justify-start phone:gap-x-3.5">
         {mini.map(([count, label, href]) => (
           <Link key={label} href={href} className="group/mini text-inherit no-underline hover:text-accent hover:underline">
             <b className="font-semibold tabular-nums text-fg group-hover/mini:text-accent">{count ?? "…"}</b> {label}
@@ -100,7 +100,7 @@ export function DashboardScreen() {
       {failed.length > 0 && filter !== "failed" && (
         <button
           type="button"
-          className="mb-3.5 flex w-full cursor-pointer items-center gap-2 rounded-xl border border-bad/40 bg-bad-soft px-3.5 py-[9px] text-left text-[12.5px] text-on-bad-soft hover:brightness-104"
+          className="mb-3.5 flex w-full cursor-pointer items-center gap-2 rounded-xl border border-bad/40 bg-bad-soft px-3.5 py-[9px] text-left text-sm text-on-bad-soft hover:brightness-104"
           onClick={() => setFilter("failed")}
         >
           ⚠ {failed.length} run{failed.length === 1 ? "" : "s"} failed in the last 24 h — review
@@ -302,13 +302,13 @@ function ActivityFeed({
                   }
                   title={trimTitle(f.title)}
                   // On a phone the face says what it is; the name needs the room.
-                  titleExtra={<span className="max-[800px]:hidden"><Tag tone={KIND_TONE[f.kind]}>{f.kind === "session" ? "chat" : f.kind}</Tag></span>}
+                  titleExtra={<span className="phone:hidden"><Tag tone={KIND_TONE[f.kind]}>{f.kind === "session" ? "chat" : f.kind}</Tag></span>}
                   sub={f.sub && trimTitle(f.sub)}
                   meta={
                     <span className="flex items-center gap-2">
                       {f.status && <Tag tone={STATUS_TONE[f.lamp] ?? "neutral"}>{f.status}</Tag>}
                       <span title={new Date(f.at).toLocaleString()}>{fmtAgo(f.at)}</span>
-                      <Icon name="chevron_right" className="ms-sm max-[800px]:hidden" />
+                      <Icon name="chevron_right" className="ms-sm phone:hidden" />
                     </span>
                   }
                 />

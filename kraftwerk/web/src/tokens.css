@@ -16,6 +16,26 @@
   --radius-s: 9px;
   /* The top bar's height: the columns and sticky sidebars subtract it from the viewport. */
   --topbar-h: 64px;
+  /* The row under the top bar (TitleRow in place-title.tsx): the columns' title row, and the bar of a page that has
+     no sidebar beside it. Its height, the room above it and the room below — together the bar's height. */
+  --title-h: 32px;
+  --title-pt: 14px;
+  --title-pb: 10px;
+  --bar-h: calc(var(--title-pt) + var(--title-h) + var(--title-pb));
+  /* Where a page starts: under the top bar and its own bar. */
+  --page-top: calc(var(--topbar-h) + var(--bar-h));
+
+  /* What lies over what, of all that is fixed to the window or sticks to it (z-head … z-stage in styles.css).
+     Inside a component its own parts are ordered by small numbers (z-1 … z-30): they never leave it. */
+  --z-head: 5;       /* a page's own sticky head */
+  --z-bar: 9;        /* the title row as a page's bar */
+  --z-topbar: 10;    /* the top bar, and a phone's bar at the bottom */
+  --z-aside: 20;     /* a panel beside the page: the chat aside */
+  --z-scrim: 40;     /* under a drawer, over the rest */
+  --z-modal: 40;     /* a dialog and its backdrop */
+  --z-drawer: 41;    /* the sidebar as a drawer */
+  --z-popover: 50;   /* a menu, a panel under its button, the palette */
+  --z-stage: 1000;   /* a deck being presented: the screen to itself */
 
   /* Grounds and lines */
   --bg: #151514;

@@ -109,7 +109,11 @@
 }
 
 @theme {
-  /* One type scale for the whole interface. */
+  /* One type scale for the whole interface: every text size is one of these, and brings its line height. `3xs` is
+     the micro label (a counter, a tag in capitals), `title` what heads a place, a panel or a page. An icon or an
+     emoji is a glyph, not text: its size is its own (`text-[20px]` on the icon). */
+  --text-3xs: 10px;
+  --text-3xs--line-height: 12px;
   --text-2xs: 11px;
   --text-2xs--line-height: 14px;
   --text-xs: 12px;
@@ -120,6 +124,11 @@
   --text-base--line-height: 20px;
   --text-md: 15px;
   --text-md--line-height: 22px;
+  --text-title: 17px;
+  --text-title--line-height: 22px;
+  /* What an agent says, in the reading serif (chat/thread.tsx). */
+  --text-reading: 17px;
+  --text-reading--line-height: 1.62;
   --text-lg: 18px;
   --text-lg--line-height: 24px;
   --text-xl: 22px;
@@ -127,6 +136,21 @@
   --text-2xl: 26px;
   --text-2xl--line-height: 32px;
 }
+
+/*
+ * A phone: one column at a time. `phone:` is that width and narrower, `not-phone:` anything wider. shell.css lays
+ * the columns out by the same width, and PHONE in shared.tsx is it for scripts.
+ */
+@custom-variant phone (@media (max-width: 800px));
+
+/* The layers of what is fixed to the window (tokens.css says which is which). */
+@utility z-head { z-index: var(--z-head); }
+@utility z-bar { z-index: var(--z-bar); }
+@utility z-topbar { z-index: var(--z-topbar); }
+@utility z-aside { z-index: var(--z-aside); }
+@utility z-modal { z-index: var(--z-modal); }
+@utility z-popover { z-index: var(--z-popover); }
+@utility z-stage { z-index: var(--z-stage); }
 
 @theme static {
   /* Motion: things that appear rise in, states cross-fade; static so shell.css can use them too. */

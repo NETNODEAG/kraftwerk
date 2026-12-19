@@ -5,7 +5,7 @@ import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { DiffView, NOTE, PANEL_EMPTY } from "./git";
 import { fmtAgo, fmtSize, Icon, Link } from "./shared";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
-import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Title, Loading } from "./ui";
+import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Title, Loading, FileTabs } from "./ui";
 import type { CodeHandle } from "./repo-editor";
 import type { RepoCommit, RepoDetail, RepoFileText, RepoInfo, ReposView, RepoTree } from "./types";
 
@@ -136,7 +136,7 @@ const baseOf = (p: string): string => p.slice(p.lastIndexOf("/") + 1);
 /** Every folder on the way down to a path. */
 const parentsOf = (p: string): string[] => p.split("/").slice(0, -1).map((_, k, parts) => parts.slice(0, k + 1).join("/"));
 
-const TREE_ROW = "flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent py-[3px] pr-2 text-left font-[inherit] text-[12.5px] text-fg hover:bg-surface-2";
+const TREE_ROW = "flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent py-[3px] pr-2 text-left font-[inherit] text-sm text-fg hover:bg-surface-2";
 
 /** The clone's files as folders that open and close; a changed file carries its status letter. */
 function FileTree({ dir, depth, open, onToggle, active, status, onOpen }: { dir: Dir; depth: number; open: Set<string>; onToggle: (p: string) => void; active: string | null; status: Map<string, string>; onOpen: (p: string) => void }) {
@@ -630,7 +630,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                     title={c.hash}
                     onClick={() => setCommit(c)}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5 text-[12.5px]">
+                    <span className="flex min-w-0 items-center gap-1.5 text-sm">
                       <span className="min-w-0 truncate">{c.subject}</span>
                       {c.local && <Tag tone="accent">not pushed</Tag>}
                     </span>
@@ -647,18 +647,22 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex flex-none items-stretch border-b border-line">
             <IconButton icon={sideOpen ? "left_panel_close" : "left_panel_open"} size="sm" label={sideOpen ? "hide the files" : "show the files"} className="m-1" onClick={() => setSideOpen((o) => !o)} />
-            <div className="flex min-w-0 flex-1 overflow-x-auto" role="tablist" aria-label="Open files">
-              {tabs.map((p) => (
-                // repo-tab: an open file; the tests switch and close by it.
-                <div key={p} className={cn("repo-tab group/tab flex flex-none items-center border-r border-line text-[12.5px]", !commit && active === p ? "bg-surface text-fg" : "bg-surface-2/60 text-fg-2")} data-path={p} data-dirty={dirty[p] || undefined}>
-                  <button type="button" role="tab" aria-selected={!commit && active === p} className="cursor-pointer border-0 bg-transparent py-1.5 pr-1 pl-3 font-[inherit] text-inherit" title={p} onClick={() => (setActive(p), setCommit(null))}>
-                    {baseOf(p)}
-                    {dirty[p] && <span className="ml-1 text-accent" title="edited, not saved">●</span>}
-                  </button>
-                  <IconButton icon="close" size="sm" label={`close ${baseOf(p)}`} className="mr-1 scale-90" onClick={() => (dirty[p] ? setClosing(p) : shut(p))} />
-                </div>
-              ))}
-            </div>
+            <FileTabs
+              label="Open files"
+              className="flex-1"
+              value={commit ? null : active}
+              onChange={(p) => (setActive(p), setCommit(null))}
+              onClose={(p) => (dirty[p] ? setClosing(p) : shut(p))}
+              // repo-tab: an open file; the tests switch and close by it.
+              items={tabs.map((p) => ({
+                id: p,
+                label: baseOf(p),
+                title: p,
+                mark: dirty[p] && <span className="ml-1 text-accent" title="edited, not saved">●</span>,
+                closeLabel: `close ${baseOf(p)}`,
+                attrs: { className: "repo-tab", "data-path": p, "data-dirty": dirty[p] || undefined },
+              }))}
+            />
           </div>
 
           {commit ? (
@@ -951,7 +955,7 @@ function ReposList() {
                   </div>
                   {r.url && <div className="font-mono text-xs [overflow-wrap:anywhere] text-fg-2" title={r.url}>{shortUrl(r.url)}</div>}
                   <div className="text-xs [overflow-wrap:anywhere] text-fg-2 opacity-70" title={r.path}>{r.path}</div>
-                  <div className={cn(NOTE, "flex flex-wrap gap-x-3.5 gap-y-1 [&_code]:text-[11.5px]")}>
+                  <div className={cn(NOTE, "flex flex-wrap gap-x-3.5 gap-y-1 [&_code]:text-xs")}>
                     {r.head && (
                       <span title={r.committedAt}>
                         <code>{r.head}</code> {r.subject}

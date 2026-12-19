@@ -209,7 +209,7 @@ function AgentMessage({ text, small }: { text: string; small?: boolean }) {
     <div
       className={cn(
         "md-body h-auto self-stretch overflow-visible p-0 break-words text-fg",
-        small ? "font-sans text-[12.5px] leading-[1.6]" : "font-reading text-[17px] leading-[1.62]",
+        small ? "font-sans text-sm leading-[1.6]" : "font-reading text-reading",
         "[&_img]:my-1 [&_img]:block [&_img]:rounded-xl [&_pre]:max-w-full"
       )}
       dangerouslySetInnerHTML={{ __html: html }}
@@ -221,12 +221,12 @@ function AgentMessage({ text, small }: { text: string; small?: boolean }) {
 function Activity({ tone, kind, kindTone, children, extra }: { tone: DotTone; kind?: string; kindTone?: "ask"; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
     // On a phone the text goes under the kind instead of a column beside it, which left it a third of the width.
-    <div className="flex max-w-[min(90ch,100%)] items-start gap-2 self-start px-0.5 font-mono text-2xs text-fg-2 max-[800px]:flex-wrap max-[800px]:gap-y-0.5">
+    <div className="flex max-w-[min(90ch,100%)] items-start gap-2 self-start px-0.5 font-mono text-2xs text-fg-2 phone:flex-wrap phone:gap-y-0.5">
       <span className="mt-[3px] grid">
         <Dot tone={tone} />
       </span>
-      <span className={cn("min-w-16 shrink-0 text-[10px] tracking-[0.5px] uppercase", kindTone === "ask" && "text-ask")}>{kind}</span>
-      <span className="min-w-0 leading-[1.5] [overflow-wrap:anywhere] whitespace-pre-wrap max-[800px]:basis-full max-[800px]:ps-4">{children}</span>
+      <span className={cn("min-w-16 shrink-0 text-3xs tracking-[0.5px] uppercase", kindTone === "ask" && "text-ask")}>{kind}</span>
+      <span className="min-w-0 leading-[1.5] [overflow-wrap:anywhere] whitespace-pre-wrap phone:basis-full phone:ps-4">{children}</span>
       {extra}
     </div>
   );
@@ -245,10 +245,10 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
             b.steered && "border-l-[3px] border-ask"
           )}
         >
-          {b.steered && <Eyebrow className="mb-0.5 block text-[10px] opacity-70">steered in</Eyebrow>}
+          {b.steered && <Eyebrow className="mb-0.5 block text-3xs opacity-70">steered in</Eyebrow>}
           {/* A remote member's message says who sent it; this machine's own stay as they were. */}
           {b.by?.email && (
-            <Eyebrow className="mb-0.5 block text-[10px] normal-case opacity-70">
+            <Eyebrow className="mb-0.5 block text-3xs normal-case opacity-70">
               <span title={b.by.email}>@{b.by.handle}</span>
             </Eyebrow>
           )}
@@ -314,7 +314,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
             (b.state === "running" || b.state === "paused") && (
               <button
                 type="button"
-                className="ml-2 cursor-pointer rounded-lg border border-line bg-transparent px-1.5 py-px font-[inherit] text-[10px] tracking-[0.5px] text-inherit uppercase hover:border-bad hover:text-bad"
+                className="ml-2 cursor-pointer rounded-lg border border-line bg-transparent px-1.5 py-px font-[inherit] text-3xs tracking-[0.5px] text-inherit uppercase hover:border-bad hover:text-bad"
                 title="stop this background task (the turn goes on)"
                 onClick={() =>
                   api.request("chats.stopTask", { id: chatId, body: { taskId: b.taskId } }).catch(() => {})
@@ -331,7 +331,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       );
     case "plan":
       return (
-        <div className={cn("max-w-[76ch] self-start rounded-xl bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-fg-2", b.removed && "opacity-55")}>
+        <div className={cn("max-w-[76ch] self-start rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-fg-2", b.removed && "opacity-55")}>
           <div className="mb-1 flex items-baseline gap-2">
             <Eyebrow>plan</Eyebrow>
             <span className="font-mono text-2xs">
@@ -371,7 +371,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       return <PermissionCard b={b} chatId={chatId} />;
     case "error":
       return (
-        <div className="flex items-center gap-1 self-start text-[12.5px] text-bad">
+        <div className="flex items-center gap-1 self-start text-sm text-bad">
           <Icon name="error" className="ms-sm" /> {b.text}
         </div>
       );
@@ -434,7 +434,7 @@ function FailureCard({ b, chatId }: { b: Extract<Block, { kind: "failure" }>; ch
         !live && "opacity-70"
       )}
     >
-      <div className="flex items-center gap-1.5 text-[13.5px]">
+      <div className="flex items-center gap-1.5 text-base">
         <Icon name={f.severity === "warning" ? "warning" : "error"} className="ms-sm" />
         <Eyebrow className="mr-1 font-bold text-inherit">{f.category}</Eyebrow> {f.title}
       </div>

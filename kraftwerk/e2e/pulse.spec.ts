@@ -47,26 +47,40 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     const more = page.locator(".topbar .pulse-more");
 
     // The space says which one it is at the head of the sidebar, under the K, not in the bar beside it: the bar's
-    // middle is empty there. A page with no sidebar beside it (the settings) names the space in the middle of the
-    // bar instead, as the way back Home. The quiet default chips are icons until the bar is very wide.
+    // middle is empty. A page with no sidebar beside it (the settings, the trash, a thing at full width) names the
+    // space in the row under the bar, as the way back Home: in the very place the sidebar's head has it, so the name
+    // does not move when the page opens. The quiet default chips are icons until the bar is very wide.
     await expect(page.locator(".place-name")).toContainText("fixture");
     await expect(page.locator(".topbar-place")).toHaveText("");
     expect((await page.locator(".place-name").boundingBox())!.y).toBeGreaterThan((await k.boundingBox())!.y + (await k.boundingBox())!.height);
+    const at = async (sel: string) => {
+      const b = (await page.locator(sel).boundingBox())!;
+      return [b.x, b.y, b.height].map(Math.round);
+    };
+    const [tile, name] = [await at(".place-home"), await at(".place-name")];
+    for (const hash of ["/#/settings", "/#/trash"]) {
+      await page.goto(hash);
+      await expect(page.locator(".space-bar .space-home")).toHaveAttribute("href", "#/");
+      await expect(page.locator(".space-bar .space-home")).toHaveText("fixture");
+      await expect(page.locator(".topbar-place")).toHaveText("");
+      expect(await at(".space-bar .space-head a >> nth=0")).toEqual(tile);
+      expect(await at(".space-bar .space-home")).toEqual(name);
+    }
+    // The settings' navigation follows the name in that row, and shows the labels it has room for: none is cut off.
     await page.goto("/#/settings");
-    await expect(page.locator(".topbar-place .space-home")).toHaveAttribute("href", "#/");
-    await expect(page.locator(".topbar-place")).toContainText("fixture");
-    const off = () =>
-      page.evaluate(() => {
-        const bar = document.querySelector("header.topbar")!.getBoundingClientRect();
-        const name = document.querySelector(".topbar-place")!.getBoundingClientRect();
-        return Math.abs((name.left + name.right) / 2 - (bar.left + bar.right) / 2);
-      });
-    expect(await off()).toBeLessThanOrEqual(2);
+    const nav = page.locator(".settings-nav");
+    const fits = () => nav.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(await fits()).toBe(true);
+    await expect(nav.locator("a", { hasText: "base settings" }).locator("span:not(.ms)")).toBeVisible();
+    await page.setViewportSize({ width: 700, height: 900 });
+    await expect.poll(fits).toBe(true);
+    await expect(nav.locator("a[aria-current=page] span:not(.ms)")).toBeVisible();
+    await expect(nav.locator("a[title=workspaces] span:not(.ms)")).toBeHidden();
+    await page.setViewportSize({ width: 1728, height: 900 });
     const runsOn = page.locator(".runs-chip span", { hasText: "runs on this machine" });
     await expect(runsOn).toBeHidden();
     await page.setViewportSize({ width: 2000, height: 900 });
     await expect(runsOn).toBeVisible();
-    expect(await off()).toBeLessThanOrEqual(2);
     await page.setViewportSize({ width: 1728, height: 900 });
     await page.goto("/#/");
 
@@ -79,7 +93,6 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(expert).toHaveAttribute("aria-pressed", was === "true" ? "false" : "true");
     await expert.click();
     await expect(expert).toHaveAttribute("aria-pressed", was!);
-    expect(await off()).toBeLessThanOrEqual(2);
 
     // Nothing at work: the panel says so; the expert switch is no longer in it.
     await more.click();

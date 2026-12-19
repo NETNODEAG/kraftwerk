@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useApi } from "./api";
 import { Icon, Link } from "./shared";
 import { isPageView, placeViewOf, placeHome, placeNewChat, usePlace } from "./place";
 import { WorkpaneTabs } from "./workpane-tabs";
 import { SessionCrumb } from "./sessions";
-import { PlaceName } from "./rail";
+import { PLACE_HEAD, PlaceName } from "./rail";
 import { cn, IconButton } from "./ui";
 
 /** A small round target in the place's head. */
@@ -19,7 +19,7 @@ export function NavButtons({ fold, drawer, foldClassName }: { fold?: { open: boo
     <>
       {drawer && (
         // nav-drawer: the tests open the drawer by it. Not on a phone, whose bar at the bottom picks the column.
-        <IconButton size="sm" icon="menu" label="open the list" title="what this place holds" aria-expanded={drawer.open} className="nav-drawer flex-none max-[800px]:hidden" onClick={drawer.toggle} />
+        <IconButton size="sm" icon="menu" label="open the list" title="what this place holds" aria-expanded={drawer.open} className="nav-drawer flex-none phone:hidden" onClick={drawer.toggle} />
       )}
       {fold && (
         <IconButton
@@ -34,6 +34,40 @@ export function NavButtons({ fold, drawer, foldClassName }: { fold?: { open: boo
         />
       )}
     </>
+  );
+}
+
+/**
+ * The row under the top bar, the same on every screen: it starts with the space's tile and the name of where you
+ * are. Over the columns it is the first row of their grid (`PlaceTitle`); a page that has no sidebar beside it has
+ * it as a bar of its own (`bar`: the settings with their navigation, the trash, a thing at full width in
+ * focus-bar.tsx), which stays under the top bar while the page scrolls. Its height and the room above and below it
+ * are the same tokens either way (tokens.css: --title-pt, --title-h, --title-pb), so the tile and the name stand in
+ * the same place whichever it is: the name does not move when a page opens.
+ */
+export function TitleRow({ bar, as: Tag = "div", className, ...rest }: { bar?: boolean; as?: "div" | "nav" } & ComponentProps<"div">) {
+  return (
+    <Tag
+      className={cn(
+        "flex min-h-[var(--title-h)] min-w-0 items-center",
+        bar && "sticky top-[var(--topbar-h)] z-bar h-[var(--bar-h)] bg-bg px-5 pt-[var(--title-pt)] pb-[var(--title-pb)] shadow-[inset_0_-1px_0_var(--line)] phone:px-3",
+        className
+      )}
+      {...rest}
+    />
+  );
+}
+
+/**
+ * The space's tile and name at the head of a page's bar: what the sidebar's head shows on Home (`PlaceName`), the
+ * space's own. Both lead Home.
+ */
+export function SpaceHead({ name, tile }: { name: string; tile: ReactNode }) {
+  return (
+    // space-head: the tests measure where the space's name stands on a page by it.
+    <span className={cn("space-head max-w-[230px] flex-none", PLACE_HEAD)}>
+      <PlaceName title={name} href="/" lead={tile} page />
+    </span>
   );
 }
 
@@ -88,12 +122,12 @@ export function PlaceTitle({
         ? [`${home}/info`, "edit the agent: profile and settings"]
         : ["/settings", "workspace settings"];
   return (
-    <div className="space-title group/title flex min-w-0 items-center gap-2">
+    <TitleRow className="space-title group/title gap-2">
       {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the head starts with the space's tile, on the list's edge. */}
       <NavButtons fold={fold?.open ? undefined : fold} drawer={drawer} />
       <div className="place-head flex min-w-0 items-center gap-1">
         {/* Keyed by the name: a new place fades its title in. */}
-        <h1 key={title} className="m-0 flex min-w-0 flex-1 items-center gap-1 animate-fade text-[16px] leading-[1.15] font-[750] tracking-[-0.015em] [&>span]:min-w-0">
+        <h1 key={title} className={cn("m-0 flex-1 animate-fade [&>span]:min-w-0", PLACE_HEAD)}>
           <PlaceName title={title} href={home} over={place.kind === "workspace" ? undefined : workspace.name || undefined} lead={workspace.tile} home={place.kind === "workspace" && (state.location || "/") === "/"} />
         </h1>
         {/* ctx-edit: the tests open the editor by it. */}
@@ -114,6 +148,6 @@ export function PlaceTitle({
       <div className={cn("order-last ml-auto flex max-w-[62%] flex-none items-center gap-1 pl-2", (bare || isPageView(view)) && "hidden")}>
         <WorkpaneTabs />
       </div>
-    </div>
+    </TitleRow>
   );
 }

@@ -369,7 +369,7 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (t: string) =
                 ) : (
                   <span className="font-medium text-fg-2">{w.name}</span>
                 )}
-                <span className="block font-mono text-[11.5px] text-fg-2 [overflow-wrap:anywhere]" title={w.root}>
+                <span className="block font-mono text-xs text-fg-2 [overflow-wrap:anywhere]" title={w.root}>
                   {w.rootLabel}
                 </span>
               </td>

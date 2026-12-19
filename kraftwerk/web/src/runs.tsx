@@ -19,6 +19,7 @@ import {
   Icon,
 } from "./shared";
 import { Button, cn, Dot, EmptyState, Hint, Panel, Pre, Stat, Tabs, Tag, Title, type DotTone, Loading } from "./ui";
+import { kept } from "./storage";
 
 // The flow diagram brings its own library; it loads when the tab is first opened.
 const RunFlow = lazy(() => import("./run-flow"));
@@ -181,10 +182,10 @@ export function RunDetailView({ id }: { id: string }) {
 
 function RunTab({ run, live }: { run: RunDetail; live: boolean }) {
   // Timeline or flow diagram; the choice sticks across runs.
-  const [view, setView] = useState<RunViewMode>(() => (localStorage.getItem(RUN_VIEW_KEY) === "flow" ? "flow" : "timeline"));
+  const [view, setView] = useState<RunViewMode>(() => (kept.get(RUN_VIEW_KEY) === "flow" ? "flow" : "timeline"));
   function pick(v: RunViewMode) {
     setView(v);
-    localStorage.setItem(RUN_VIEW_KEY, v);
+    kept.set(RUN_VIEW_KEY, v);
   }
   return (
     <div className={view === "flow" ? "max-w-[1500px]" : "max-w-[1080px]"}>
@@ -268,7 +269,7 @@ function PhaseRow({ p }: { p: PhaseView }) {
           <Tag>script</Tag>
         )}
         {p.status === "skipped" && <RunStatus status="skipped" />}
-        <span className="ml-auto flex gap-3.5 font-mono text-[11.5px] tabular-nums text-fg-2">
+        <span className="ml-auto flex gap-3.5 font-mono text-xs tabular-nums text-fg-2">
           {p.attempts > 1 && <span>att {p.attempts}</span>}
           {p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null && <span>{fmtDuration(p.durationMs)}</span>}
           {p.kind === "agent" && p.tokensIn != null && (
@@ -279,8 +280,8 @@ function PhaseRow({ p }: { p: PhaseView }) {
           {p.costUsd != null && p.costUsd > 0 && <span>{fmtCost(p.costUsd)}</span>}
         </span>
       </div>
-      {p.status === "running" && p.lastActivity && <div className="mt-[3px] font-mono text-[11.5px] text-accent">▸ {p.lastActivity}</div>}
-      {p.summary && p.status !== "running" && <div className="mt-[3px] max-w-[72ch] text-[12.5px] text-fg-2">{p.summary}</div>}
+      {p.status === "running" && p.lastActivity && <div className="mt-[3px] font-mono text-xs text-accent">▸ {p.lastActivity}</div>}
+      {p.summary && p.status !== "running" && <div className="mt-[3px] max-w-[72ch] text-sm text-fg-2">{p.summary}</div>}
       {p.gates.length > 0 && (
         <div className="mt-[5px] flex flex-wrap gap-1.5">
           {p.gates.map((g) => (
@@ -355,7 +356,7 @@ function ArtifactsTab({ id, files, live }: { id: string; files: FileView[]; live
               key={f.name}
               type="button"
               className={cn(
-                "flex w-full cursor-pointer items-center gap-2.5 border-0 border-b border-line/55 px-[18px] py-2 text-left font-mono text-[12.5px] transition-colors last:border-b-0",
+                "flex w-full cursor-pointer items-center gap-2.5 border-0 border-b border-line/55 px-[18px] py-2 text-left font-mono text-sm transition-colors last:border-b-0",
                 selected === f.name ? "bg-accent-soft text-on-accent-soft" : "bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg"
               )}
               onClick={() => setSelected(f.name)}

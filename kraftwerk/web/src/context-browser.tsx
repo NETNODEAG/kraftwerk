@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./shared";
-import { cn, IconButton } from "./ui";
+import { cn, IconButton, FileTabs } from "./ui";
+import { keptInTab } from "./storage";
 
 /** Ask the context column to show a url in its browser (a new tab, or the tab that already has this exact url). */
 export const BROWSE_EVENT = "kw-browse";
@@ -79,7 +80,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
   const store = `${STORE}:${storeKey}`;
   const [tabs, setTabs] = useState<Tab[]>(() => {
     try {
-      const v = JSON.parse(sessionStorage.getItem(store) ?? "[]") as Tab[];
+      const v = keptInTab.json(store, []) as Tab[];
       return Array.isArray(v) ? v.filter((t) => typeof t.url === "string" && typeof t.id === "number") : [];
     } catch {
       return [];
@@ -91,9 +92,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
   const nextId = useRef(Math.max(0, ...tabs.map((t) => t.id)) + 1);
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(store, JSON.stringify(tabs));
-    } catch {}
+    keptInTab.setJson(store, tabs);
     onTabs?.(tabs.length);
   }, [tabs, onTabs, store]);
 
@@ -138,31 +137,26 @@ export function ContextBrowser({ storeKey, onTabs }: {
   const bar = "grid size-[30px] flex-none place-items-center rounded-full text-fg-2 no-underline transition-colors hover:bg-surface hover:text-fg";
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-surface">
-      <div className="flex flex-none items-center gap-0.5 overflow-x-auto px-1.5 pt-1.5 [scrollbar-width:none]" role="tablist" aria-label="Browser tabs">
-        {tabs.map((t) => (
-          <div key={t.id} className={cn("flex max-w-[180px] items-center rounded-t-lg", t.id === active ? "bg-surface-2 text-fg" : "text-fg-2")}>
-            <button
-              role="tab"
-              aria-selected={t.id === active}
-              className="min-w-0 cursor-pointer truncate border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-[12.5px] font-semibold text-inherit"
-              title={t.url}
-              onClick={() => setActive(t.id)}
-            >
-              {hostOf(t.url)}
-            </button>
-            <IconButton icon="close" label={`Close ${hostOf(t.url)}`} className="size-6 text-inherit" onClick={() => close(t.id)} />
-          </div>
-        ))}
-        <IconButton
-          icon="add"
-          label="New tab"
-          className="ml-1 size-6"
-          onClick={() => {
-            setActive(null);
-            setAddress("");
-          }}
-        />
-      </div>
+      <FileTabs
+        label="Browser tabs"
+        className="flex-none"
+        value={active}
+        onChange={setActive}
+        onClose={close}
+        items={tabs.map((t) => ({ id: t.id, label: hostOf(t.url), title: t.url, closeLabel: `Close ${hostOf(t.url)}` }))}
+        end={
+          <IconButton
+            icon="add"
+            size="sm"
+            label="New tab"
+            className="m-1 flex-none"
+            onClick={() => {
+              setActive(null);
+              setAddress("");
+            }}
+          />
+        }
+      />
       <form
         className="flex flex-none items-center gap-1 border-y border-line bg-surface-2 px-2 py-1.5"
         onSubmit={(e) => {
@@ -181,7 +175,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
           <Icon name="refresh" />
         </button>
         <input
-          className="h-[30px] min-w-0 flex-1 rounded-full border border-line bg-surface px-3 font-sans text-[13px] text-fg focus:border-fg focus:outline-none"
+          className="h-[30px] min-w-0 flex-1 rounded-full border border-line bg-surface px-3 font-sans text-sm text-fg focus:border-fg focus:outline-none"
           value={address}
           placeholder="https://…"
           aria-label="Address"
@@ -218,7 +212,7 @@ export function ContextBrowser({ storeKey, onTabs }: {
         {!current && (
           <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 bg-surface p-6 text-center text-fg-2">
             <Icon name="public" className="text-[32px]" />
-            <p className="m-0 max-w-[36ch] text-[13.5px]">
+            <p className="m-0 max-w-[36ch] text-base">
               Read a page beside the conversation: type an address, or click the <Icon name="open_in_new" className="ms-sm align-[-3px]" /> next to a link in the chat.
             </p>
           </div>

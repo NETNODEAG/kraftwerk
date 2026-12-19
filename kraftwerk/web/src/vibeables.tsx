@@ -4,6 +4,7 @@ import { sendFirst } from "./chat-card";
 import { Icon, navigate } from "./shared";
 import { Button, cn, Dot, EmptyState, Hint, IconButton, Notice, TextField, type DotTone, Loading } from "./ui";
 import type { ChatAgentId, ChatMeta, VibeableStatus } from "./types";
+import { kept } from "./storage";
 
 /**
  * Vibeable: an app folder rendered live next to a chat. The picker opens one
@@ -217,7 +218,7 @@ export function VibePane({
       {!src && !error && <EmptyState className="m-auto">loading…</EmptyState>}
       {showLog && d && (
         <pre
-          className="m-0 max-h-[180px] flex-none overflow-auto border-t border-line bg-surface-2 px-3.5 py-2 font-mono text-[11.5px] leading-[1.5] break-words whitespace-pre-wrap text-fg-2"
+          className="m-0 max-h-[180px] flex-none overflow-auto border-t border-line bg-surface-2 px-3.5 py-2 font-mono text-xs leading-[1.5] break-words whitespace-pre-wrap text-fg-2"
           aria-label="dev server log"
         >
           {d.log.length ? d.log.join("\n") : "(no output yet)"}
@@ -234,7 +235,7 @@ export function VibePane({
 const PANE_BASE = "vibeable-pane flex flex-col overflow-hidden rounded-2xl bg-surface-2";
 const PANE = `${PANE_BASE} min-h-0 min-w-0 flex-1`;
 const BAR = "flex min-h-11 flex-none items-center gap-2 border-b border-line py-1.5 pr-2 pl-3.5";
-const ERR = "flex flex-none items-center gap-2.5 bg-bad-soft py-1.5 pr-2 pl-3.5 text-[12.5px] text-on-bad-soft";
+const ERR = "flex flex-none items-center gap-2.5 bg-bad-soft py-1.5 pr-2 pl-3.5 text-sm text-on-bad-soft";
 
 /** How the app is served right now: "static", "dev :5173", "starting…". `vibeable-mode` is a test hook. */
 function Mode({ tone, title, children }: { tone: DotTone; title?: string; children: React.ReactNode }) {
@@ -291,20 +292,14 @@ export const VibeHosted = createContext(false);
 /** The harness a chat about an app starts on, remembered per browser. */
 export function useAppAgent(): [ChatAgentId, (a: ChatAgentId) => void] {
   const [agent, setAgent] = useState<ChatAgentId>(() => {
-    try {
-      const v = localStorage.getItem(AGENT_KEY);
-      return v === "codex" || v === "pi" || v === "antigravity" ? v : "claude";
-    } catch {
-      return "claude";
-    }
+    const v = kept.get(AGENT_KEY);
+    return v === "codex" || v === "pi" || v === "antigravity" ? v : "claude";
   });
   return [
     agent,
     (a) => {
       setAgent(a);
-      try {
-        localStorage.setItem(AGENT_KEY, a);
-      } catch {}
+      kept.set(AGENT_KEY, a);
     },
   ];
 }

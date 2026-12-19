@@ -108,7 +108,7 @@ export function DiffView({ source, refresh }: { source: DiffSource; refresh?: un
 
 /** `git-diff`: what the tests look for inside a file or commit row. */
 const DIFF =
-  "git-diff mt-1.5 mb-0.5 max-h-[420px] basis-full overflow-auto rounded-xl bg-surface-2 px-3 py-2.5 font-mono text-[11.5px] leading-[1.5] whitespace-pre";
+  "git-diff mt-1.5 mb-0.5 max-h-[420px] basis-full overflow-auto rounded-xl bg-surface-2 px-3 py-2.5 font-mono text-xs leading-[1.5] whitespace-pre";
 
 const STATUS_TONE: Record<string, string> = {
   modified: "text-accent",
@@ -123,7 +123,7 @@ export function FileStatus({ status, muted }: { status: string; muted?: boolean 
   return (
     <span
       className={cn(
-        "flex-none rounded-full border border-line px-2 py-0.5 text-[10.5px] font-semibold tracking-[0.4px] uppercase",
+        "flex-none rounded-full border border-line px-2 py-0.5 text-2xs font-semibold tracking-[0.4px] uppercase",
         muted ? "text-fg-2" : (STATUS_TONE[status] ?? "text-fg-2")
       )}
     >
@@ -313,7 +313,7 @@ export function GitScreen() {
               <strong className="font-mono">{st.branch}</strong>
               <span className={NOTE}>{st.upstream ? `tracking ${st.upstream}` : "no upstream yet, push sets one"}</span>
             </div>
-            <div className="flex items-center gap-2.5 text-[12.5px] font-semibold">
+            <div className="flex items-center gap-2.5 text-sm font-semibold">
               {st.diverged && <span className="text-bad">diverged</span>}
               {!!st.behind && <span className="text-accent">{st.behind} behind</span>}
               {!!st.ahead && <span className="text-ok">{st.ahead} ahead</span>}
@@ -478,7 +478,7 @@ export function GitScreen() {
 
         {blocked.length > 0 && (
           <details className="border-t border-line px-[18px] py-2.5">
-            <summary className="cursor-pointer text-[12.5px] text-fg-2">
+            <summary className="cursor-pointer text-sm text-fg-2">
               {blocked.length}
               {st.blockedHidden ? "+" : ""} change{blocked.length === 1 && !st.blockedHidden ? "" : "s"} outside
               the workspace paths
@@ -556,7 +556,7 @@ function SyncHealth({ st, busy, onPush, onResolve }: { st: GitStatus; busy: stri
       <div className="flex flex-wrap items-start gap-3">
         <Icon name={tone === "bad" ? "sync_problem" : tone === "warn" ? "schedule" : "cloud_done"} className={cn("mt-0.5", tone === "bad" ? "text-bad" : tone === "warn" ? "text-accent" : "text-ok")} />
         <div className="flex min-w-[240px] flex-1 flex-col gap-1">
-          <strong className="text-[15px]">
+          <strong className="text-md">
             {p ? p.title : late ? "Waiting to push" : held.length ? "In sync, with files held back" : st.behind ? "Changes from the remote waiting" : "In sync"}
           </strong>
           {p && <span className="text-sm">{p.hint}</span>}
@@ -595,7 +595,7 @@ function SyncHealth({ st, busy, onPush, onResolve }: { st: GitStatus; busy: stri
       {p && st.lastError && (
         <details className="mt-2">
           <summary className={cn(NOTE, "cursor-pointer")}>what git said</summary>
-          <pre className="git-error m-0 mt-1.5 max-h-48 overflow-auto rounded-lg bg-surface-2 px-2.5 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{st.lastError.trim()}</pre>
+          <pre className="git-error m-0 mt-1.5 max-h-48 overflow-auto rounded-lg bg-surface-2 px-2.5 py-2 font-mono text-xs whitespace-pre-wrap">{st.lastError.trim()}</pre>
         </details>
       )}
       {!!st.repairs?.length && (
@@ -655,7 +655,7 @@ function Repository({ st }: { st: GitStatus }) {
         {st.remoteUrl ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className={NOTE}>{st.remote ?? "origin"}</span>
-            <code className="git-remote-url min-w-0 flex-1 truncate rounded-lg bg-surface-2 px-2.5 py-1.5 font-mono text-[12.5px]" title={st.remoteUrl}>
+            <code className="git-remote-url min-w-0 flex-1 truncate rounded-lg bg-surface-2 px-2.5 py-1.5 font-mono text-sm" title={st.remoteUrl}>
               {st.remoteUrl}
             </code>
             <Button
@@ -727,7 +727,7 @@ function History({ refresh }: { refresh: string }) {
             <Icon name={open === c.hash ? "expand_more" : "chevron_right"} className="ms-sm" />
             <code className="text-xs">{c.short}</code>
             <span className="min-w-0 truncate text-sm group-hover/item:underline">{c.subject}</span>
-            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-[10.5px] font-semibold tracking-wide text-accent uppercase">not pushed</span>}
+            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-2xs font-semibold tracking-wide text-accent uppercase">not pushed</span>}
             <span className={cn(NOTE, "ml-auto flex-none")}>
               {c.author} · {fmtAgo(c.committedAt)}
             </span>
@@ -749,11 +749,11 @@ function Ignored({ st }: { st: GitStatus }) {
         <div className={NOTE}>Files matching these rules never reach git: they are not listed above, not committed and not synced. Edit a <code>.gitignore</code> to change that.</div>
         {files.map((f, i) => (
           <details key={f.path} open={i === 0} className="git-ignore-file rounded-lg border border-line">
-            <summary className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[12.5px]">
+            <summary className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm">
               <code className="min-w-0 flex-1 truncate font-mono">{f.path}</code>
               <span className={NOTE}>{f.rules.length + (f.more ?? 0)}</span>
             </summary>
-            <pre className="m-0 overflow-x-auto border-t border-line bg-surface-2 px-2.5 py-2 font-mono text-[12.5px] leading-relaxed">
+            <pre className="m-0 overflow-x-auto border-t border-line bg-surface-2 px-2.5 py-2 font-mono text-sm leading-relaxed">
               {f.rules.length ? f.rules.join("\n") : "(no rules)"}
               {f.more ? `\n… ${f.more} more` : ""}
             </pre>
@@ -873,4 +873,4 @@ export function SyncSetup({ onDone }: { onDone: () => void }) {
 
 /** One file line in a panel; hairlines between them. */
 const ROW = "flex flex-wrap items-center gap-2.5 py-2 [&+&]:border-t [&+&]:border-line";
-const PATH = "truncate font-mono text-[12.5px]";
+const PATH = "truncate font-mono text-sm";

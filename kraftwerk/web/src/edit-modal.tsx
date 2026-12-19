@@ -1,8 +1,9 @@
 import { useCallback } from "react";
 import { isEditPath, navigate } from "./shared";
 import { Modal } from "./ui";
-import { NewProjectPage, ProjectPage } from "./projects";
+import { NewProjectPage } from "./projects";
 import { AgentEditor, AgentView } from "./agents";
+import { ProjectPage } from "./project-page";
 
 /**
  * Editing the thing you are talking to — a project's page, an agent's

@@ -243,9 +243,9 @@ export function Composer({
                 s.pick();
               }}
             >
-              <b className="max-w-[42%] flex-none truncate font-mono text-[12.5px] font-medium">{s.label}</b>
+              <b className="max-w-[42%] flex-none truncate font-mono text-sm font-medium">{s.label}</b>
               {s.hint && <span className="min-w-0 flex-1 truncate text-xs text-fg-2">— {s.hint}</span>}
-              {s.src && <span className="ml-auto flex-none text-[10.5px] tracking-[0.04em] text-fg-2 uppercase">{s.src}</span>}
+              {s.src && <span className="ml-auto flex-none text-2xs tracking-[0.04em] text-fg-2 uppercase">{s.src}</span>}
             </button>
           ))}
         </div>
