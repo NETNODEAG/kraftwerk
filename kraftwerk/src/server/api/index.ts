@@ -13,6 +13,7 @@ import { gitRoutes } from "./git.js";
 import { harnessRoutes } from "./harnesses.js";
 import { knowledgeRoutes } from "./knowledge.js";
 import { presentationRoutes } from "./presentations.js";
+import { whiteboardRoutes } from "./whiteboards.js";
 import { projectRoutes } from "./projects.js";
 import { createRouter, route, type BodyInputOf, type PathOf, type ResultOf, type Route } from "./router.js";
 import { runRoutes } from "./runs.js";
@@ -43,6 +44,7 @@ const domainRoutes = [
   ...projectRoutes,
   ...boardRoutes,
   ...presentationRoutes,
+  ...whiteboardRoutes,
   ...contactRoutes,
   ...placeRoutes,
   ...eventRoutes,

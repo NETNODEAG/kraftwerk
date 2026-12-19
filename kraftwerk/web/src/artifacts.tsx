@@ -12,7 +12,7 @@ import { boardHref } from "./board-shared";
 
 /**
  * What a place holds, in one stream (the shell's sidebar, `ArtifactsList`): for the workspace everything
- * in it — chats, workflows, their runs, routines, knowledge, skills, apps (vibeables), presentations, boards,
+ * in it — chats, workflows, their runs, routines, knowledge, skills, apps (vibeables), presentations, whiteboards, boards,
  * repositories, contacts, places and events, its own and every project's — for a project or an agent what is
  * theirs, newest first. What is going on right now (a run under way or waiting for a decision, a chat whose
  * agent is working or asks for approval) is pinned on top under "Now". The menu on top, in three groups (what
@@ -21,7 +21,7 @@ import { boardHref } from "./board-shared";
  * conversation in the chat column; every other row selects the thing, which shows beside the chat
  * (`ArtifactPreview`, `?open=<key>`) with "open" leading to where it lives. Only the kinds whose feature is on show.
  */
-export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "boards" | "repos" | "contacts" | "places" | "events";
+export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "whiteboards" | "boards" | "repos" | "contacts" | "places" | "events";
 
 /** The tiles' groups: what you start and steer work with, what the work made, what the agents work from. */
 type Group = "create" | "results" | "context";
@@ -101,6 +101,7 @@ export const KINDS: { id: Kind; group: Group; label: string; /** Under its tile,
   // A task is added on its board: the + leads to them.
   { id: "tasks", group: "results", label: "Tasks", one: "Task", icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: "pick a board to add a task" },
   { id: "presentations", group: "results", label: "Presentations", short: "Slides", one: "Slides", icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
+  { id: "whiteboards", group: "results", label: "Whiteboards", short: "Boards", one: "Whiteboard", icon: "draw", hue: "#0d9488", newHref: "/whiteboards/new" },
   { id: "vibeables", group: "results", label: "Apps", one: "App", icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
   { id: "knowledge", group: "context", label: "Knowledge", one: "Knowledge bundle", icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
   { id: "repos", group: "context", label: "Repos", one: "Repository", icon: "source", hue: "#475569", newHref: "/repos", newTitle: "clone a repository" },
@@ -195,7 +196,7 @@ export function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place:
  * the workspace's skills — they are not the project's, but every session in it can use them, so the rail's Skills
  * row shows them in a project as on Home.
  */
-const PROJECT_KINDS = new Set<Kind>(["chats", "workflows", "skills", "routines", "boards", "tasks", "presentations", "runs", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
+const PROJECT_KINDS = new Set<Kind>(["chats", "workflows", "skills", "routines", "boards", "tasks", "presentations", "whiteboards", "runs", "knowledge", "vibeables", "repos", "contacts", "places", "events"]);
 /** An agent's: its sessions and routines, and what it is linked to. */
 const AGENT_KINDS = new Set<Kind>(["chats", "routines", "runs", "workflows", "knowledge", "vibeables"]);
 export const kindsOf = (place: Place): Set<Kind> | null => (place.kind === "project" ? PROJECT_KINDS : place.kind === "agent" ? AGENT_KINDS : null);
@@ -221,6 +222,7 @@ export function useArtifacts(place: Place) {
   const repos = useApi("repos.list", features.repos ? {} : null, { interval: 30_000 });
   const vibes = useApi("vibeables.list", features.vibeables ? {} : null, { interval: 30_000 });
   const decks = useApi("presentations.list", features.presentations ? { query: { all: "1" } } : null, { interval: 30_000 });
+  const whiteboards = useApi("whiteboards.list", features.whiteboards ? { query: { all: "1" } } : null, { interval: 30_000 });
   const boards = useApi("boards.list", features.boards ? { query: { all: "1" } } : null, { interval: 30_000 });
   const tasks = useApi("tasks.list", features.boards ? {} : null, { interval: 30_000 });
   const contacts = useApi("contacts.list", features.contacts ? {} : null, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
@@ -380,6 +382,16 @@ export function useArtifacts(place: Place) {
       project: d.project,
       updatedAt: d.updatedAt,
       broken: !!d.error,
+    })),
+    ...(whiteboards?.whiteboards ?? []).map((w) => ({
+      key: `whiteboards:${w.project ?? ""}:${w.name}`,
+      kind: "whiteboards" as const,
+      title: w.title,
+      href: w.project ? `/projects/${enc(w.project)}/whiteboards/${enc(w.name)}` : `/whiteboards/${enc(w.name)}`,
+      project: w.project,
+      updatedAt: w.updatedAt,
+      broken: !!w.error,
+      sub: w.error ? undefined : w.holds,
     })),
     ...(boards?.boards ?? []).map((b) => ({
       key: `boards:${b.project ?? ""}:${b.board}`,

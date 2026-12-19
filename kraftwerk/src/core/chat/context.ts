@@ -17,6 +17,7 @@ import { sessionTemp, tempContext } from "../temp.js";
 
 /** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
 const presentationsContext = async (project: string | undefined): Promise<string> => (await import("../presentations/index.js")).presentationsContext(project);
+const whiteboardsContext = async (project: string | undefined): Promise<string> => (await import("../whiteboards/index.js")).whiteboardsContext(project);
 
 /**
  * What an agent is told about where it works: the skills it may use and
@@ -442,7 +443,7 @@ export async function scopeContext(meta: ChatMeta): Promise<string> {
   const { scope, agent } = meta;
   // The repositories block reads every clone from git, so it runs alongside
   // the rest instead of adding its spawns to the first prompt's latency.
-  const [base, repos, vibe, skills, entities, boards, decks] = await Promise.all([
+  const [base, repos, vibe, skills, entities, boards, decks, whiteboards] = await Promise.all([
     baseScopeContext(scope, agent),
     scope.kind === "agent" || scope.kind === "kraftwerk" ? reposContext() : Promise.resolve(""),
     meta.vibeable ? vibeableContext(meta.vibeable, meta.cwd) : Promise.resolve(""),
@@ -465,13 +466,21 @@ export async function scopeContext(meta: ChatMeta): Promise<string> {
             .then((xs) => xs.filter(Boolean).join("\n\n"))
             .catch(() => "")
         : Promise.resolve(""),
+    // Whiteboards, as the decks: a project chat sees the project's; an agent the workspace's, plus its project's when filed under one.
+    scope.kind === "project"
+      ? whiteboardsContext(scope.slug).catch(() => "")
+      : scope.kind === "agent"
+        ? Promise.all([whiteboardsContext(undefined), meta.project ? whiteboardsContext(meta.project) : Promise.resolve("")])
+            .then((xs) => xs.filter(Boolean).join("\n\n"))
+            .catch(() => "")
+        : Promise.resolve(""),
   ]);
   // Every session has a scratch folder of its own (core/temp.ts), named by its absolute path: a run chat or a
   // vibeable session works in another folder than the workspace root. The block comes after the files blocks it refers to.
   const temp = await sessionTemp(meta.id).catch(() => null);
   // "Work on this" from a task page: the chat is tagged with the task (meta.task) and reads it like the agent's own task session would.
   const task = meta.task && !(scope.kind === "agent" && scope.task === meta.task) ? await taskContext(meta.task).catch(() => "") : "";
-  return [base, boards, task, decks, repos, entities, vibe, temp ? tempContext(temp.abs) : "", RENDERING_BLOCK, skillsBlock(skills)].filter(Boolean).join("\n\n");
+  return [base, boards, task, decks, whiteboards, repos, entities, vibe, temp ? tempContext(temp.abs) : "", RENDERING_BLOCK, skillsBlock(skills)].filter(Boolean).join("\n\n");
 }
 
 /* ---------- the conversation so far ---------- */

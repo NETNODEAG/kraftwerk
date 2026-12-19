@@ -345,6 +345,7 @@ kraftwerk remote on|off|pair            # reach this machine from anywhere throu
 kraftwerk projects                      # goal-scoped project folders; projects create|show|link|log|remove
 kraftwerk boards|tasks                  # task boards per project or workspace; tasks create|show|move|assign|log|pick|remove
 kraftwerk presentations                 # slide decks (HTML slides, themes, PPTX/PDF/HTML export) per project or workspace; show|create|check|render|remove|templates
+kraftwerk whiteboards                   # free canvases of sticky notes, shapes and arrows per project or workspace; show|create|add|check|render|remove
 kraftwerk contacts|places|events        # who, where and when, one Markdown file each; … show|create|set|remove, events --from/--to
 kraftwerk ref <kind:slug>               # resolve a reference (contact:anna-meier, project:relaunch, …); --file <md> resolves every one in a file
 kraftwerk trash                         # what was deleted; trash restore|purge <id>, trash empty
@@ -921,7 +922,7 @@ in any chat.
 
 **Artifacts.** The sidebar lists everything made in the place you are in —
 on Home the workspace and its projects: chats, workflows, routines, knowledge bundles, skills, apps,
-presentations, boards, repositories,
+presentations, whiteboards, boards, repositories,
 contacts, places and events — newest first, with the project each belongs to. The filter
 above the list ("Everything") names every enabled kind with how many there are: one
 filters the list to that kind (again, or "Everything", for all of it),
@@ -970,7 +971,7 @@ room: a row per project with what it is about, who works on it, what waits
 there and when it last changed; a row per agent with its status line. A
 click on a row enters the project or the agent, and the sidebar then lists
 what that place holds. Artifacts is what was made, in the workspace and its
-projects: presentations, apps, boards and knowledge in one list, newest
+projects: presentations, whiteboards, apps, boards and knowledge in one list, newest
 first, each row with its kind and its project. The kinds are filters above
 the list ("All", then one per kind with how many there are); "new" makes
 one of the kind picked, or offers the kinds. A row opens the thing in the
@@ -1442,6 +1443,124 @@ itself, live, and works like ChatGPT's presentation editor:
 decks in their context with the format, the theme's pieces and the
 commands; agents write `deck.md` directly, put pictures into `assets/`, and
 look at the slide images `render --png` writes before handing the deck over.
+
+## Whiteboards
+
+Turn on `whiteboards:` in `kraftwerk.yml` (or the checkbox in settings)
+and every project can have whiteboards, and the workspace its own: a free
+canvas of sticky notes, shapes, frames, text, arrows and pen strokes that
+people and agents think on together.
+
+```yaml
+whiteboards:
+  root: kraftwerk-data/whiteboards   # default; the workspace's whiteboards (a project's live in projects/<slug>/whiteboards/)
+```
+
+```
+projects/<slug>/whiteboards/<name>/whiteboard.json   # the board: a title and its elements
+projects/<slug>/whiteboards/<name>/exports/          # what `render` wrote: <name>.svg, <name>.png
+kraftwerk-data/whiteboards/<name>/…                  # workspace whiteboards, same shape
+```
+
+**The file** is the board — the editor, the CLI and an agent all read and
+write it, one element a line so a change is one line in a diff:
+
+```json
+{
+  "title": "Launch plan",
+  "elements": [
+    {"id":"now","type":"frame","x":0,"y":0,"w":460,"h":330,"text":"Now"},
+    {"id":"a","type":"note","x":24,"y":48,"w":180,"h":120,"text":"Pricing page","color":"yellow"},
+    {"id":"b","type":"rect","x":560,"y":60,"w":180,"h":90,"text":"Review","color":"blue"},
+    {"id":"a-b","type":"arrow","from":"a","to":"b","text":"then"},
+    {"id":"h","type":"text","x":0,"y":-80,"text":"Q1 launch","size":32},
+    {"id":"p","type":"pen","points":[[600,380],[640,360],[680,390]],"color":"red"}
+  ]
+}
+```
+
+Positions are pixels on an endless canvas (x to the right, y down, any
+origin); later elements lie on top.
+
+| type | keys | what it is |
+|---|---|---|
+| `note` | `x y w h text color size` | a sticky note (180 × 120 without `w`/`h`); its words wrap and shrink to fit |
+| `rect`, `ellipse`, `diamond` | `x y w h text color size` | a shape with its words in the middle |
+| `frame` | `x y w h text color` | a named area that groups what stands in it; moving it in the editor takes that along |
+| `text` | `x y text size color w` | free text; `w` wraps it |
+| `arrow`, `line` | `from to text color dashed` | a connector; each end is an element's id (it follows the element, on its outline) or a point `[x, y]` |
+| `pen` | `points color width` | a stroke through `[x, y]` points |
+
+Colors are `yellow`, `orange`, `red`, `pink`, `purple`, `blue`, `green`,
+`gray`, `white` and `black`. What can be put right when the file is read
+is, and is reported as a warning (a missing id is given, an unknown color
+or key is left out, a connector whose end names nothing is not drawn);
+what cannot be read (no JSON, an unknown type, an element without its
+position, an id used twice) is an error that names the element, and the
+board's page then shows the file to put right.
+
+```sh
+kraftwerk whiteboards [--project <p>] [--all]             # the whiteboards
+kraftwerk whiteboards create "<title>" --project relaunch [--from board.json]
+kraftwerk whiteboards show launch-plan --project relaunch     # every element with its place and text, the warnings
+kraftwerk whiteboards add launch-plan note "Ship it" --color green [--at 120,80] [--size 180x120] [--id ship]
+kraftwerk whiteboards add launch-plan arrow --from a --to ship [--dashed]
+kraftwerk whiteboards check launch-plan --project relaunch    # exit 1 when the file cannot be read
+kraftwerk whiteboards render launch-plan --svg --png [--out <dir>] [--width <px>]
+kraftwerk whiteboards remove launch-plan --project relaunch   # into the trash
+```
+
+`add` without `--at` puts the element on a free spot right of what is
+there. `render --png` draws the board with a headless browser (the one
+the slide exports use; `npx playwright install chromium` or an installed
+Chrome); `--svg` needs none.
+
+**The canvas** (`#/whiteboards/<name>`, `#/projects/<slug>/whiteboards/<name>`)
+is the board at full width with its chat beside it:
+
+- **Tools** in the bar, each with a key: select (V), move the canvas (H),
+  sticky note (N), text (T), rectangle (R), ellipse (O), diamond (D),
+  frame (F), arrow (A), line (L), pen (P). A click places a note or a shape
+  at its usual size, a drag draws it; its words are typed right away. A
+  double click on the bare canvas is a sticky note, on an element edits
+  its words.
+- **Moving around.** The wheel (two fingers on a trackpad) moves the
+  canvas, with ⌘ or ctrl (a pinch) it zooms where the pointer is; the
+  space bar or the middle button drags it. The percentage in the bar shows
+  the whole board.
+- **Selecting.** Click, shift-click, or drag a box over the canvas. What
+  is selected moves by dragging or with the arrow keys (shift: ten
+  pixels), is sized by its corners, and has a bar above the canvas: its
+  color, larger and smaller text, to the front or the back, a copy (⌘D),
+  delete (⌫). A connector's bar turns it around, makes it dashed, or an
+  arrow a line; its ends are dragged onto another element, or into the
+  open. ⌘C and ⌘V copy and paste, ⌘A selects everything, ⌘Z and ⇧⌘Z undo
+  and redo.
+- **Connectors hold on.** An arrow drawn from one element to another keeps
+  joining them wherever they are moved; deleting an element takes its
+  connectors along.
+- **Saved as you go.** Every change is written to `whiteboard.json` half a
+  second later. What an agent, the CLI or another window writes meanwhile
+  shows on the canvas within seconds; a save over a file that changed is
+  merged element by element (what only one side touched is kept from that
+  side, the editor's change wins where both changed the same element).
+  Undo covers this editor's own steps: once somebody else's change is on
+  the board, the steps before it are forgotten, so going back never takes
+  their work away.
+- **The agent beside it.** The chat panel is the board's chat: "cluster
+  these notes by theme", "turn the notes into a flow with arrows". The
+  agent gets the file's path and edits it; in every chat of a project (or
+  of an agent, for the workspace's boards) the boards are listed with the
+  file format and the CLI.
+- **Share.** The share menu copies the board's reference and downloads it
+  as SVG or PNG. `whiteboard:<name>` in a message, a note or a task's
+  `refs:` links to the board (`kraftwerk ref whiteboard:<name>`), the ⌘K
+  palette finds it, and `![Launch plan](/api/whiteboards/<name>/svg)` shows
+  its picture inline in a chat (`?project=<slug>` for a project's board).
+
+A board is among the Artifacts and in the sidebar's list (kind
+"Whiteboards"); a row opens its picture in the workpane, "full width"
+the canvas. Removing a board moves its folder to the trash.
 
 ## Contacts, places and events
 

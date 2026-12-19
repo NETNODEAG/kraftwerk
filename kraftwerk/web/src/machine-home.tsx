@@ -133,7 +133,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
           projects: e.projects,
           entities: [],
           tasks: [],
-          decks: [],
+          decks: [], whiteboards: [],
         })),
       }),
       start: hubStart,

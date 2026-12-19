@@ -247,6 +247,10 @@ body.kw-resizing iframe { pointer-events: none; }
 /* A repository in focus mode is an editor: it takes the window's height, and the code scrolls inside it. In the workpane it fills the column. */
 .focus-main:has(> .repo-page) { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h)); min-height: 560px; padding-bottom: 12px; }
 .ctx-embed > .repo-page { flex: 1 0 auto; animation: none; }
+/* A whiteboard in focus mode is a canvas: it takes the window's height, and the board moves inside it. */
+.focus-main:has(> .wb-page) { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h)); min-height: 480px; padding-bottom: 12px; }
+/* A whiteboard at a glance: its picture at the column's width. */
+.wb-glance svg { display: block; width: 100%; height: auto; }
 .ctx-body.ctx-files { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 10px; }
 /* A place's info has the workpane to itself: a column that reads, its composer (a place with nothing open) at its head. */
 .place-info { width: 100%; max-width: 900px; margin-inline: auto; }

@@ -1105,8 +1105,11 @@ async function linkedBlock(refs: string[]): Promise<string> {
   const resolved = await resolveTokens(parsed).catch(() => []);
   const { listAllDecks, presentationCliScope } = await import("./presentations/index.js");
   const decks = resolved.some((r) => r.kind === "presentations") ? await listAllDecks().catch(() => []) : [];
+  const wbs = resolved.some((r) => r.kind === "whiteboards") ? await (await import("./whiteboards/index.js")).listAllWhiteboards().catch(() => []) : [];
   const lines = resolved.map((r) => {
     if (!r.found) return `- ${r.token} — not found (renamed or removed?)`;
+    const wb = r.kind === "whiteboards" ? wbs.find((w) => w.name === r.slug) : undefined;
+    if (wb) return `- ${r.token} — "${wb.title}"${wb.project ? ` in project ${wb.project}` : ""}, ${wb.holds}, folder ${wb.path} (\`npx kraftwerk whiteboards show ${wb.name}${wb.project ? ` --project ${wb.project}` : ""}\`)`;
     const deck = r.kind === "presentations" ? decks.find((d) => d.name === r.slug) : undefined;
     return deck
       ? `- ${r.token} — "${deck.title}"${deck.project ? ` in project ${deck.project}` : ""}, ${deck.slides} slides, folder ${deck.path} (\`npx kraftwerk presentations show ${deck.name}${deck.project ? ` ${presentationCliScope({ name: deck.name, project: deck.project })}` : ""}\`)`

@@ -23,6 +23,7 @@ import { LAN_REMOVED, lanOption } from "./lan-removed.js";
  *   kraftwerk projects ...            goal-scoped project folders (list/create/show/link/log/remove)
  *   kraftwerk boards|tasks ...        task boards per project or workspace: list/show/create; tasks list/show/create/move/assign/log/pick/remove
  *   kraftwerk presentations ...       slide decks per project or workspace: list/show/create/check/render/remove/templates
+ *   kraftwerk whiteboards ...         whiteboards per project or workspace: list/show/create/check/render/remove
  *   kraftwerk contacts|places|events  who, where and when: one Markdown file each (list/show/create/set/remove)
  *   kraftwerk ref <kind:slug>         resolve a reference (contact:anna-meier) or every one in a file
  *   kraftwerk vibeables ...           small apps built live in a chat (list/create/remove)
@@ -502,6 +503,7 @@ const SECTIONS: Array<{ names: string[]; add(program: Command): void | Promise<v
   { names: ["projects"], add: async (p) => (await import("./projects.js")).registerProjectCommands(p) },
   { names: ["boards", "tasks"], add: async (p) => (await import("./boards.js")).registerBoardCommands(p) },
   { names: ["presentations", "decks"], add: async (p) => (await import("./presentations.js")).registerPresentationCommands(p) },
+  { names: ["whiteboards", "whiteboard"], add: async (p) => (await import("./whiteboards.js")).registerWhiteboardCommands(p) },
   { names: ["contacts"], add: async (p) => (await import("./entities.js")).registerContactCommands(p) },
   { names: ["places"], add: async (p) => (await import("./entities.js")).registerPlaceCommands(p) },
   { names: ["events"], add: async (p) => (await import("./entities.js")).registerEventCommands(p) },

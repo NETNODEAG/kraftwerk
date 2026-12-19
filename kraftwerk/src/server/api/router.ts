@@ -169,6 +169,7 @@ const MEMBER_FAMILIES = new Set([
   "tasks",
   "temp",
   "vibeables",
+  "whiteboards",
   "workflows",
 ]);
 /** …and asking who it is. */

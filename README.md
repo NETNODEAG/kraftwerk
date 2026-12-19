@@ -100,6 +100,18 @@ have decks under `projects/<slug>/presentations/`, the workspace under
 `kraftwerk-data/presentations/`. Switched on by `presentations:` in
 `kraftwerk.yml`.
 
+**Whiteboards.** A free canvas of sticky notes, shapes, frames, text,
+arrows and pen strokes that people and agents think on together. A board
+is a folder with a `whiteboard.json` — a title and a list of elements, one
+a line — which the canvas in the browser saves as you go and an agent
+edits directly; what either writes shows up for the other within seconds,
+merged element by element. `kraftwerk whiteboards` lists, shows, adds to
+and renders a board (SVG, and PNG for an agent to look at), and
+`whiteboard:<name>` links to one. Projects have boards under
+`projects/<slug>/whiteboards/`, the workspace under
+`kraftwerk-data/whiteboards/`. Switched on by `whiteboards:` in
+`kraftwerk.yml`.
+
 **Boards and tasks.** The work of a project as columns of cards, stored as
 plain folders. A board has columns (Draft, Todo, In progress, Review, Done
 by default, configured in its `board.md`); a task is a numbered folder with

@@ -5,6 +5,7 @@ import { closeBeside, isGiven, link, thingsOf, unlink } from "./about";
 import { PlacesMap, type MapPlace } from "./places-map";
 import { EventsCalendar, type CalEvent } from "./events-calendar";
 import { DeckGlance } from "./presentations";
+import { WhiteboardGlance } from "./whiteboards";
 import { ContactsDirectory, EntityPage } from "./entities";
 import { VibePane } from "./vibeables";
 import { WorkflowView, type WorkflowTab } from "./workflow-view";
@@ -238,6 +239,7 @@ export function ArtifactPreview() {
                 {/* Beside a chat the clone needs no chat window of its own. */}
                 {item.kind === "repos" && <RepoPage slug={a} embedded ask={!chatShows(state)} />}
                 {item.kind === "presentations" && <DeckGlance project={a || undefined} name={b} />}
+                {item.kind === "whiteboards" && <WhiteboardGlance project={a || undefined} name={b} />}
                 {item.kind === "boards" && <BoardPreview project={a || undefined} board={b} kind={kind} href={artifactsHref} />}
                 {/* Beside a chat the task is what that chat works on: no "work on this" of its own. */}
                 {item.kind === "tasks" && <div className="p-3"><TaskPage project={a || undefined} board={b} task={c} embedded={state.talking} /></div>}
