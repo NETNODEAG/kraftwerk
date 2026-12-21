@@ -6,6 +6,7 @@ import { WorkpaneTabs } from "./workpane-tabs";
 import { SessionCrumb } from "./sessions";
 import { PLACE_HEAD, PlaceName } from "./rail";
 import { cn, IconButton } from "./ui";
+import { shortName } from "./board-shared";
 import { t } from "./i18n";
 
 /** A small round target in the place's head. */
@@ -113,7 +114,7 @@ export function PlaceTitle({
         workspace.name || t("Home")
       : place.kind === "project"
         ? (project?.title ?? place.slug)
-        : `${agent?.emoji ? `${agent.emoji} ` : ""}${agent?.name ?? place.slug}`;
+        : `${agent?.emoji ? `${agent.emoji} ` : ""}${agent ? shortName(agent.name) : place.slug}`;
   const home = placeHome(place);
   // The pencil: you are working in this project or with this agent — its page is where it is edited.
   const [editHref, editTitle] =

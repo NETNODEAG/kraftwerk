@@ -231,7 +231,7 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
               }}
               className={cn(
                 "flex flex-col gap-1.5 self-start rounded-card bg-surface-2 p-1.5 transition-shadow",
-                col.done ? "w-[136px] flex-none" : "min-w-[176px] flex-1 basis-0",
+                col.done ? "w-[136px] flex-none" : tasks.length ? "min-w-[176px] max-w-[320px] flex-1 basis-0" : "w-[124px] flex-none",
                 col.review && tasks.length > 0 && "bg-ask-soft",
                 over === col.slug && "ring-2 ring-accent",
               )}
@@ -273,12 +273,12 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
                       actions={
                           <>
                             {col.review && done && (
-                              <Button size="sm" variant="primary" icon="check" onClick={() => void move(task, done.slug)} title={t("approve: move to {column}", { column: done.label })}>
+                              <Button size="sm" icon="check" onClick={() => void move(task, done.slug)} title={t("approve: move to {column}", { column: done.label })}>
                                 {t("approve")}
                               </Button>
                             )}
                             {chat ? (
-                              <Button size="sm" icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? t("an agent is working on it: open its chat") : t("open the chat that works on it")}>
+                              <Button size="sm" variant={col.review ? "quiet" : "secondary"} icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? t("an agent is working on it: open its chat") : t("open the chat that works on it")}>
                                 {chat.busy ? t("watch") : t("open chat")}
                               </Button>
                             ) : (

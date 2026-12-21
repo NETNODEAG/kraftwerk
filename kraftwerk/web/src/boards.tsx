@@ -9,7 +9,7 @@ import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint,
 import type { Column, TaskSummary } from "./types";
 import { TaskPage } from "./board-task";
 import { t, tn } from "./i18n";
-import { BoardAt, queryOf, byOrder, render, taskHref, boardHref, enc, assigneeLabel, today } from "./board-shared";
+import { BoardAt, queryOf, byOrder, render, taskHref, boardHref, enc, assigneeLabel, shortName, today } from "./board-shared";
 
 /**
  * Boards and tasks: the work of a project (or of the whole workspace) as
@@ -443,9 +443,9 @@ export function TaskCard({ at, task, agent, dragging, current, actions, ...drag 
       {task.configError && <span className="text-2xs text-bad">{t("unreadable frontmatter")}</span>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-fg-2">
         {task.assignee ? (
-          <span className="inline-flex h-5 items-center gap-1 rounded-full bg-surface-2 px-1.5 font-medium text-fg" title={agent ? t("assigned to {name} ({id})", { name: agent.name, id: task.assignee }) : t("assigned to {id}", { id: task.assignee })}>
+          <span className="inline-flex h-5 max-w-full items-center gap-1 rounded-full bg-surface-2 px-1.5 font-medium text-fg" title={agent ? t("assigned to {name} ({id})", { name: agent.name, id: task.assignee }) : t("assigned to {id}", { id: task.assignee })}>
             {agent?.emoji ? <span aria-hidden>{agent.emoji}</span> : <Icon name="person" className="ms-sm text-[13px]" />}
-            {agent?.name ?? assigneeLabel(task.assignee)}
+            <span className="truncate">{agent ? shortName(agent.name) : assigneeLabel(task.assignee)}</span>
           </span>
         ) : (
           <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-fg-2 ring-1 ring-inset ring-line" title={t("nobody is assigned")}>
@@ -463,15 +463,12 @@ export function TaskCard({ at, task, agent, dragging, current, actions, ...drag 
           </span>
         )}
         {task.stale && <Tag tone="ask" title={t("assigned, in a work column, and nothing logged for a while")}>{t("stale@@task")}</Tag>}
+        {task.tags.map((x) => (
+          <Tag key={x}>{x}</Tag>
+        ))}
       </div>
-      {task.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {task.tags.map((x) => (
-            <Tag key={x}>{x}</Tag>
-          ))}
-        </div>
-      )}
-      {task.lastLog && (
+      {/* With actions on it (the project's home) the card is for moving the task on: the last log line is on the board. */}
+      {task.lastLog && !actions && (
         <div className="truncate text-2xs text-fg-2 opacity-80" title={task.lastLog}>
           {task.lastLog}
         </div>

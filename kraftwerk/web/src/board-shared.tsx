@@ -15,6 +15,9 @@ export interface BoardAt {
   board: string;
 }
 
+/** An agent's name where there is little room: "Kai" of "Kai - Kraftwerk Architect". */
+export const shortName = (name: string): string => name.split(/\s+[-–—]\s+/)[0] || name;
+
 export const enc = encodeURIComponent;
 /** The `?project=` a project's board needs on every call. */
 export const queryOf = (project?: string) => (project ? { project } : {});
