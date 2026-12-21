@@ -112,9 +112,10 @@ async function superviseUi(opts: { port?: string; output?: string }): Promise<vo
 
 /** The respawn loop for any long-running kraftwerk process (`ui`, `daemon`): see superviseUi. */
 export async function supervise(argv: string[], what: string): Promise<void> {
-  const { cmd, args } = selfCommand(argv);
   let backoff = 1000;
   for (;;) {
+    // Looked up for every launch: node may have been upgraded since the last one.
+    const { cmd, args } = selfCommand(argv);
     const started = Date.now();
     const child = spawn(cmd, args, {
       stdio: "inherit",

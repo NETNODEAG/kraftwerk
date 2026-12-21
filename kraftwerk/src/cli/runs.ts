@@ -5,6 +5,7 @@ import path from "node:path";
 import chalk from "chalk";
 import Table from "cli-table3";
 import { resolveWorkspace } from "../config.js";
+import { stableNodePath } from "../core/node-path.js";
 import { fmtDuration, fmtTokens } from "../stats.js";
 import { runDirFor } from "../workflow.js";
 
@@ -40,7 +41,7 @@ export function startDetached(o: { runId: string; runDir: string; args: string[]
   const log = path.join(o.runDir, "trigger.log");
   const fd = openSync(log, "a");
   // No terminal is left to ask: gates are confirmed, as for a run started in the web UI.
-  const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "run", "--yes", "--run-id", o.runId, ...o.args], {
+  const child = spawn(stableNodePath(), [...process.execArgv, process.argv[1], "run", "--yes", "--run-id", o.runId, ...o.args], {
     cwd: process.cwd(),
     detached: true,
     stdio: ["ignore", fd, fd],

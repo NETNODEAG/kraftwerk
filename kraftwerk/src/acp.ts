@@ -31,6 +31,7 @@ import {
 } from "@agentclientprotocol/sdk/unstable";
 import type { McpServerConfig } from "./harness.js";
 import { workspaceEnv } from "./core/env.js";
+import { stableNodePath } from "./core/node-path.js";
 
 /**
  * Agent Client Protocol plumbing shared by the inspector's chats and the
@@ -378,8 +379,8 @@ export async function connectAcp(
   const fake = process.env.KRAFTWERK_ACP_ADAPTER;
   const native = NATIVE[agent];
   const [command, args] = fake
-    ? [process.execPath, [fake]]
-    : native ?? [process.execPath, [adapterEntry(agent as "claude" | "codex")]];
+    ? [stableNodePath(), [fake]]
+    : native ?? [stableNodePath(), [adapterEntry(agent as "claude" | "codex")]];
   const child = spawn(command, args, {
     cwd: opts.cwd,
     stdio: ["pipe", "pipe", "pipe"],

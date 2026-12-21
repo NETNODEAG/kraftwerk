@@ -7,6 +7,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { stableNodePath } from "../../src/core/node-path.js";
 import { cli } from "../helpers/cli.js";
 
 /**
@@ -46,7 +47,7 @@ describe("kraftwerk daemon install", { skip: process.platform !== "darwin" && "a
       StandardOutPath: string;
     };
     assert.equal(json.Label, "ch.netnode.kraftwerk.daemon");
-    assert.equal(json.ProgramArguments[0], process.execPath, "the node that installed it");
+    assert.equal(json.ProgramArguments[0], stableNodePath(), "the node that installed it");
     assert.match(json.ProgramArguments[1], /bin[/\\]kraftwerk\.js$/);
     assert.deepEqual(json.ProgramArguments.slice(2), ["daemon"]);
     assert.match(json.EnvironmentVariables.PATH, /^\/opt\/agents\/bin:/, "launchd's own PATH would not find the agents");
