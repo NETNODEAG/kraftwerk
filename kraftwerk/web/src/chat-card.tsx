@@ -235,7 +235,9 @@ export function ChatCard({
         ) : (
         <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-2.5 pb-2.5">
           {controls}
-          <span className="flex-1" />
+          {expert}
+          {/* The buttons stay together at the row's end, also where the settings before them wrap. */}
+          <span className="ml-auto flex flex-none items-center gap-1">
           {noInput === undefined && dictation.button}
           {attach && (
             <>
@@ -263,9 +265,9 @@ export function ChatCard({
           <button type="button" aria-label={sendLabel} title={hint ? t("{label} — {hint} (Enter)", { label: sendLabel, hint }) : t("{label} (Enter)", { label: sendLabel })} className={CARD_SEND} disabled={busy || disabled} onClick={() => void send()}>
             <Icon name={busy ? "progress_activity" : sendIcon} className="ms-sm" />
           </button>
+          </span>
         </div>
         )}
-        {expert && !dictation.recorder && <div className="-mt-1.5 px-2.5 pb-2">{expert}</div>}
         {matches.length > 0 && (
           <div className="card-menu absolute inset-x-0 top-full z-20 mt-1.5 flex max-h-[40vh] flex-col overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-pop" role="listbox">
             {matches.map((m, i) => (

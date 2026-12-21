@@ -18,9 +18,9 @@ import { kept } from "./storage";
 import { t } from "./i18n";
 
 /** A quiet select in the card's row, as wide as what it shows. */
-export const QUIET_SELECT = "h-8 w-auto max-w-[240px] [field-sizing:content] rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2";
+export const QUIET_SELECT = "h-8 w-auto max-w-[240px] [field-sizing:content] rounded-full border-0 bg-transparent px-2.5 pr-1 text-sm font-medium hover:bg-surface-2";
 /** The same, smaller, for the expert line. */
-const LINE_SELECT = "h-7 w-auto max-w-[260px] [field-sizing:content] rounded-full border-0 bg-transparent px-2 pr-7 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg";
+const LINE_SELECT = "h-7 w-auto max-w-[260px] [field-sizing:content] rounded-full border-0 bg-transparent px-2 pr-0.5 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg";
 
 /* ---------- who ---------- */
 
@@ -229,7 +229,7 @@ export function useStartSettings(owner?: Owner): { harness: ChatAgentId; config?
   const own = (o: ConfigOption): string | undefined => (kindOf(o) === "model" ? owner?.model : owner?.effort);
   const line = expert ? (
     <div className="start-settings flex min-w-0 flex-wrap items-center gap-x-0.5" role="group" aria-label={t("runs on")}>
-      <Icon name="tune" className="ms-sm mr-0.5 text-fg-2" />
+      <span aria-hidden className="mx-1 h-4 w-px bg-line phone:hidden" />
       {owner ? (
         <span className="px-2 text-xs text-fg-2" title={t("{name} runs on {harness}", { name: owner.name, harness: owner.harness })}>
           {owner.harness}
