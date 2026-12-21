@@ -21,5 +21,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${port}/api/meta`,
     reuseExistingServer: false,
     timeout: 180_000,
+    // Not killed outright: the server stops its agents and removes its fixture (e2e/serve.ts).
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
 });
