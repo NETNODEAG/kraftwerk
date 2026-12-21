@@ -115,7 +115,8 @@ describe("decision loop through a real run", () => {
     // The note became the brief; the gated steps ran; round 2 asks again.
     d = await waitFor("the second question", async () => {
       const x = await detail(id);
-      return x.awaitingDecision && x.decision?.file === "decision-2.json" ? x : undefined;
+      // The script can ask before the list of phases says that its step runs.
+      return x.awaitingDecision && x.decision?.file === "decision-2.json" && x.currentPhase ? x : undefined;
     });
     assert.equal(d.currentPhase, "check");
     assert.equal(await readFile(path.join(runDir, "feedback.md"), "utf8"), "shorter, please");
