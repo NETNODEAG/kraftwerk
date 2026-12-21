@@ -2,10 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../shared";
 import { cn } from "./cn";
 
+/** What opens from the top bar on a phone: across the screen under the bar, for beside a button in the middle of the bar it does not fit. */
+export const UNDER_BAR = "phone:fixed phone:inset-x-3 phone:top-[calc(var(--topbar-h)+4px)] phone:w-auto phone:max-w-none";
+
 /**
  * A popover anchored to its trigger: opens on click, closes on a click
  * outside, on Escape, or when `close()` is called from inside — and, with
  * `closeOnMove`, when the address changes: a menu of places to go to.
+ * `inBar`: its trigger is in the top bar (`UNDER_BAR`).
  */
 export function Popover({
   trigger,
@@ -13,12 +17,14 @@ export function Popover({
   align = "start",
   className,
   closeOnMove,
+  inBar,
 }: {
   trigger: (p: { open: boolean; toggle: () => void }) => ReactNode;
   children: (close: () => void) => ReactNode;
   align?: "start" | "end";
   className?: string;
   closeOnMove?: boolean;
+  inBar?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -50,7 +56,8 @@ export function Popover({
           className={cn(
             "absolute top-[calc(100%+6px)] z-popover min-w-[260px] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-pop",
             align === "end" ? "right-0" : "left-0",
-            className
+            className,
+            inBar && UNDER_BAR
           )}
         >
           {children(() => setOpen(false))}

@@ -440,14 +440,14 @@ function Places({ place }: { place: Place }) {
   );
 }
 
-/** Where it runs, beside the mode: on a machine (quiet) or in the cloud (loud, filled). */
+/** Where it runs, beside the mode: on a machine (quiet, and not on a phone: the mode's panel says it) or in the cloud (loud, filled). */
 function RunsChip({ hosted }: { hosted: boolean }) {
   return (
     <span
       // runs-chip: the tests find it by this name.
       className={cn(
         "runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
-        hosted ? "border-accent bg-accent text-on-accent" : "border-line bg-transparent text-fg-2",
+        hosted ? "border-accent bg-accent text-on-accent" : "border-line bg-transparent text-fg-2 phone:hidden",
       )}
       data-runs={hosted ? "cloud" : "machine"}
       title={hosted ? PLACES.hosted.text : t("Runs on a machine: its files and agents are there, not in kraftwerk cloud")}
@@ -479,6 +479,7 @@ export function ModeChip() {
     <span className="inline-flex flex-none items-center gap-1">
       {!hosted && <RunsChip hosted={false} />}
       <Popover
+        inBar
         align="end"
         className="w-[min(380px,calc(100vw-24px))] p-0"
         trigger={({ toggle, open }) => (

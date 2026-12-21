@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useApi } from "./api";
-import { Icon, Link, useFeatures } from "./shared";
-import { cn, IconButton } from "./ui";
+import { Icon, Link, setExpertMode, useExpertMode, useFeatures } from "./shared";
+import { cn, IconButton, ListRow, SwitchTrack } from "./ui";
 import { t } from "./i18n";
 
 /** One entry of the settings navigation. */
@@ -143,19 +143,45 @@ export function TopbarTools({ path }: { path: string }) {
   );
 }
 
-/** Ahead/behind counts on the git button, so the state is visible without opening the screen. */
-function GitBadge() {
+/**
+ * What the top bar has no room for on a phone, as lines in the K's panel (pulse.tsx): the expert switch, git, the
+ * trash and the settings.
+ */
+export function PhoneTools({ path, close }: { path: string; close: () => void }) {
+  const features = useFeatures();
+  const expert = useExpertMode();
+  const first = path.split("?")[0].split("/").filter(Boolean)[0] ?? "";
+  return (
+    // phone-tools: the tests find the lines by it.
+    <div className="phone-tools flex flex-col gap-0.5 border-t border-line pt-1.5">
+      <ListRow size="sm" leading={<Icon name="tune" />} title={t("Expert mode")} meta={<SwitchTrack checked={expert} />} onClick={() => setExpertMode(!expert)} innerProps={{ "aria-pressed": String(expert) }} />
+      {features.git && <ListRow size="sm" leading={<Icon name="cloud_sync" />} title={t("git")} meta={<GitBadge inline />} href="/git" active={first === "git"} onClick={close} />}
+      <ListRow size="sm" leading={<Icon name="delete" />} title={t("trash")} href="/trash" active={first === "trash"} onClick={close} />
+      <ListRow size="sm" leading={<Icon name="settings" />} title={t("settings")} href="/settings" active={first === "settings"} onClick={close} />
+    </div>
+  );
+}
+
+/** A sync that fails is said on the K's button too where git is under it: the counts can wait, that cannot. */
+export function GitAlert() {
+  const features = useFeatures();
+  return features.git ? <GitBadge failingOnly /> : null;
+}
+
+/** Ahead/behind counts on the git button, so the state is visible without opening the screen. `inline`: in a row instead of on a button's corner. */
+function GitBadge({ inline, failingOnly }: { inline?: boolean; failingOnly?: boolean }) {
   const st = useApi("git.status", {}, { interval: 15_000 });
   const dirty = st?.files?.filter((f) => f.syncable).length ?? 0;
   // A failing sync outranks the counts: 96↑ in green read as "fine" for ten days (2026-12-18).
   const failing = !!st?.problem;
   const text = failing ? "!" : st?.behind ? `${st.behind}↓` : st?.ahead ? `${st.ahead}↑` : dirty ? String(dirty) : "";
-  if (!text) return null;
+  if (!text || (failingOnly && !failing)) return null;
   return (
     <span
       title={failing ? st?.problem?.title : undefined}
       className={cn(
-        "git-badge pointer-events-none absolute -top-1 -right-1.5 rounded-full px-1 text-3xs leading-[14px] font-semibold tabular-nums",
+        "git-badge rounded-full px-1 text-3xs leading-[14px] font-semibold tabular-nums",
+        !inline && "pointer-events-none absolute -top-1 -right-1.5",
         failing ? "bg-bad text-white" : "bg-surface-2",
         failing ? "" : st?.behind ? "text-accent" : st?.ahead ? "text-ok" : "text-fg-2"
       )}

@@ -20,7 +20,7 @@ import { useTab } from "./tab";
 import { SideNav } from "./rail";
 import { BoardPlace } from "./boards";
 import { SearchPalette } from "./search";
-import { SettingsNav, TopbarTools } from "./workspace-tabs";
+import { GitAlert, PhoneTools, SettingsNav, TopbarTools } from "./workspace-tabs";
 import { ContextPanel } from "./context-panel";
 import { NotificationBell, PersonMenu, RelaunchNote, Topbar } from "./topbar";
 import { SpaceMenu, type SwitcherEntry } from "./space-menu";
@@ -307,11 +307,13 @@ export function App() {
         color={workspaceColor(configuredColor, seed)}
         logo={
           <Pulse
-            menu={
-              workspaceName
-                ? (close) => <SpaceMenu name={workspaceName} icon={workspaceIcon} color={configuredColor} named={meta?.workspaceNamed !== false} root={meta?.workspaceRootLabel ?? ""} seed={seed} entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []} close={close} />
-                : undefined
-            }
+            alert={phone && <GitAlert />}
+            menu={(close) => (
+              <>
+                {phone && <PhoneTools path={path} close={close} />}
+                {workspaceName && <SpaceMenu name={workspaceName} icon={workspaceIcon} color={configuredColor} named={meta?.workspaceNamed !== false} root={meta?.workspaceRootLabel ?? ""} seed={seed} entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []} close={close} />}
+              </>
+            )}
           />
         }
         // The space says which one it is under the K, not in the bar: at the head of the title row (place-title.tsx),
@@ -320,10 +322,11 @@ export function App() {
         tools={
           <>
         <SearchPalette />
-        <ExpertToggle />
-        <TopbarTools path={path} />
+        {/* A phone has no room for these in the bar: they are under the K (PhoneTools). */}
+        {!phone && <ExpertToggle />}
+        {!phone && <TopbarTools path={path} />}
         <ModeChip />
-        <IconButton icon="settings" label={t("settings")} href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />
+        {!phone && <IconButton icon="settings" label={t("settings")} href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />}
         <NextButton />
         <NotificationBell />
         <PersonMenu />
