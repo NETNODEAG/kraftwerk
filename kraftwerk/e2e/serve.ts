@@ -4,7 +4,7 @@
  * e2e/.fixture.json so specs can touch files in it.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeProject } from "../test/helpers/project.js";
@@ -19,6 +19,8 @@ if (!existsSync(path.join(dist, "index.html"))) {
 }
 
 const fx = await makeProject();
+// The fixture goes with the server (Playwright ends it with SIGTERM, see playwright.config.ts).
+process.on("exit", () => rmSync(path.dirname(fx.root), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 await fx.write("knowledge/.env", "SECRET=1\n");
 writeFileSync(path.join(here, ".fixture.json"), JSON.stringify({ root: fx.root }));
 
