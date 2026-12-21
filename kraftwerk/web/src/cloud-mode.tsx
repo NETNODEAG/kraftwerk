@@ -440,21 +440,12 @@ function Places({ place }: { place: Place }) {
   );
 }
 
-/** Where it runs, beside the mode: on a machine (quiet, and not on a phone: the mode's panel says it) or in the cloud (loud, filled). */
-function RunsChip({ hosted }: { hosted: boolean }) {
+/** For a member, who has no mode to switch: that the workspace runs in the cloud. On a machine there is nothing to say; the mode's panel has it. */
+function RunsChip() {
   return (
-    <span
-      // runs-chip: the tests find it by this name.
-      className={cn(
-        "runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
-        hosted ? "border-accent bg-accent text-on-accent" : "border-line bg-transparent text-fg-2 phone:hidden",
-      )}
-      data-runs={hosted ? "cloud" : "machine"}
-      title={hosted ? PLACES.hosted.text : t("Runs on a machine: its files and agents are there, not in kraftwerk cloud")}
-    >
-      <Icon name={hosted ? "cloud_done" : "laptop_mac"} className="ms-sm" />
-      {/* The quiet default (on this machine, local only) is its icon alone until the bar is very wide: the tooltip says it, and the workspace's name has the middle of the bar. Anything else — the cloud, a cloud that does not answer — keeps its words. */}
-      <span className={cn("max-[640px]:hidden", !hosted && "max-[1900px]:hidden")}>{hosted ? t("runs in the cloud") : t("runs on this machine")}</span>
+    <span className="runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent" title={PLACES.hosted.text}>
+      <Icon name="cloud_done" className="ms-sm" />
+      <span className="max-[640px]:hidden">{t("runs in the cloud")}</span>
     </span>
   );
 }
@@ -469,7 +460,7 @@ export function ModeChip() {
   const sw = useWorkspaceCloud();
   const { cloud } = sw;
   const hosted = me?.runsIn === "cloud";
-  if (!cloud || me?.via === "member") return hosted ? <RunsChip hosted /> : null;
+  if (!cloud || me?.via === "member") return hosted ? <RunsChip /> : null;
   const isCloud = cloud.mode === "cloud";
   const place: Place = hosted ? "hosted" : isCloud ? "connected" : "local";
   const offline = isCloud && cloud.state !== "connected";
@@ -477,7 +468,6 @@ export function ModeChip() {
   const cloudLink = isCloud && cloud.workspaceUrl && !cloud.deleted ? cloud.workspaceUrl : null;
   return (
     <span className="inline-flex flex-none items-center gap-1">
-      {!hosted && <RunsChip hosted={false} />}
       <Popover
         inBar
         align="end"
@@ -494,7 +484,7 @@ export function ModeChip() {
                   ? "border-accent bg-accent text-on-accent hover:bg-accent-hover"
                   : isCloud
                     ? "border-accent/40 bg-accent/10 text-accent hover:bg-accent/18"
-                    : "border-line bg-transparent text-fg-2 hover:text-fg",
+                    : "border-transparent bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
               open && "ring-2 ring-accent/30",
             )}
             aria-label={cloud.mode === "cloud" ? t("workspace mode: cloud") : t("workspace mode: local")}

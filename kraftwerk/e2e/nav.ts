@@ -81,3 +81,17 @@ export async function showOnly(page: Page, label: string): Promise<void> {
 export async function placeStart(page: Page): Promise<void> {
   await page.locator(".place-name").click();
 }
+
+/** The tools under the top bar's last button (`BarMenu` in web/src/workspace-tabs.tsx): the settings, git, the trash, the expert switch. Opens the menu if it is not. */
+export async function barMenu(page: Page): Promise<Locator> {
+  const menu = page.locator(".topbar .bar-menu");
+  if (!(await menu.isVisible())) await page.locator(".topbar .bar-more").click();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Flips expert mode, and puts the menu away. */
+export async function flipExpert(page: Page): Promise<void> {
+  await (await barMenu(page)).locator(".expert-toggle button").click();
+  await page.keyboard.press("Escape");
+}

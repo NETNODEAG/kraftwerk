@@ -37,7 +37,6 @@ const d: Record<string, string> = {
   "Runs on this machine: files and agents are here. The cloud signs people in and shares boards — it works while this machine is on.": "Tourne sur cette machine : fichiers et agents sont ici. Le cloud connecte les personnes et partage les tableaux — cela fonctionne tant que cette machine est allumée.",
   "Runs in the cloud": "Tourne dans le cloud",
   "Runs on kraftwerk cloud's hardware: files and agents are there, and it keeps running with every machine off.": "Tourne sur le matériel de kraftwerk cloud : fichiers et agents y sont, et il continue de tourner avec toutes les machines éteintes.",
-  "Runs on a machine: its files and agents are there, not in kraftwerk cloud": "Tourne sur une machine : ses fichiers et agents y sont, pas dans kraftwerk cloud",
   "runs in the cloud": "tourne dans le cloud",
   "runs on this machine": "tourne sur cette machine",
   "workspace mode: cloud": "mode de l'espace de travail : cloud",

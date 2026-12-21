@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useApi } from "./api";
 import { Icon, Link, setExpertMode, useExpertMode, useFeatures } from "./shared";
-import { cn, IconButton, ListRow, SwitchTrack } from "./ui";
+import { cn, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
 import { t } from "./i18n";
 
 /** One entry of the settings navigation. */
@@ -126,38 +126,57 @@ export function SettingsNav({ path }: { path: string }) {
   );
 }
 
-/** Git and the trash, beside the search in the top bar — for everyone, whatever the mode. */
-export function TopbarTools({ path }: { path: string }) {
-  const features = useFeatures();
-  const first = path.split("?")[0].split("/").filter(Boolean)[0] ?? "";
-  return (
-    <>
-      {features.git && (
-        <span className="relative inline-flex flex-none">
-          <IconButton icon="cloud_sync" label={t("git")} href="/git" className={first === "git" ? "text-accent" : undefined} />
-          <GitBadge />
-        </span>
-      )}
-      <IconButton icon="delete" label={t("trash")} href="/trash" className={first === "trash" ? "text-accent" : undefined} />
-    </>
-  );
-}
-
-/**
- * What the top bar has no room for on a phone, as lines in the K's panel (pulse.tsx): the expert switch, git, the
- * trash and the settings.
- */
-export function PhoneTools({ path, close }: { path: string; close: () => void }) {
+/** What is reached for now and then, as lines of a menu: the expert switch with what it does, git, the trash, the settings. */
+function ToolLines({ path, close }: { path: string; close: () => void }) {
   const features = useFeatures();
   const expert = useExpertMode();
   const first = path.split("?")[0].split("/").filter(Boolean)[0] ?? "";
   return (
-    // phone-tools: the tests find the lines by it.
-    <div className="phone-tools flex flex-col gap-0.5 border-t border-line pt-1.5">
-      <ListRow size="sm" leading={<Icon name="tune" />} title={t("Expert mode")} meta={<SwitchTrack checked={expert} />} onClick={() => setExpertMode(!expert)} innerProps={{ "aria-pressed": String(expert) }} />
+    <>
+      <ListRow size="sm" leading={<Icon name="settings" />} title={t("settings")} href="/settings" active={first === "settings"} onClick={close} />
       {features.git && <ListRow size="sm" leading={<Icon name="cloud_sync" />} title={t("git")} meta={<GitBadge inline />} href="/git" active={first === "git"} onClick={close} />}
       <ListRow size="sm" leading={<Icon name="delete" />} title={t("trash")} href="/trash" active={first === "trash"} onClick={close} />
-      <ListRow size="sm" leading={<Icon name="settings" />} title={t("settings")} href="/settings" active={first === "settings"} onClick={close} />
+      {/* expert-toggle: the tests flip the mode by it. The menu stays open: the switch is seen to move. */}
+      <ListRow
+        size="sm"
+        className="expert-toggle"
+        leading={<Icon name="tune" />}
+        title={t("Expert mode")}
+        meta={<SwitchTrack checked={expert} />}
+        onClick={() => setExpertMode(!expert)}
+        innerProps={{
+          "aria-pressed": String(expert),
+          title: expert ? t("You see everything: every tool call, file path and setting.") : t("The simplified view: what an agent is doing in plain words, each stretch of work folded into one line, without the machinery."),
+        }}
+      />
+    </>
+  );
+}
+
+/** The last button of the top bar: the tools that are not needed at every moment. A sync that fails is said on it. */
+export function BarMenu({ path }: { path: string }) {
+  return (
+    <span className="relative inline-flex flex-none">
+      <Popover
+        inBar
+        align="end"
+        // bar-menu: the tests find the lines by it, bar-more the button.
+        className="bar-menu flex flex-col gap-0.5"
+        trigger={({ open, toggle }) => <IconButton icon="more_horiz" label={t("settings and tools")} aria-haspopup="menu" aria-expanded={open} className="bar-more" onClick={toggle} />}
+      >
+        {(close) => <ToolLines path={path} close={close} />}
+      </Popover>
+      <GitAlert />
+    </span>
+  );
+}
+
+/** The same lines on a phone, whose bar has no room for a menu of its own: in the K's panel (pulse.tsx). */
+export function PhoneTools({ path, close }: { path: string; close: () => void }) {
+  return (
+    // phone-tools: the tests find the lines by it.
+    <div className="phone-tools flex flex-col gap-0.5 border-t border-line pt-1.5">
+      <ToolLines path={path} close={close} />
     </div>
   );
 }

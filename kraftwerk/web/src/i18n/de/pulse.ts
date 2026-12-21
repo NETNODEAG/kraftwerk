@@ -18,12 +18,8 @@ const d: Record<string, string> = {
   "a run": "ein Lauf",
   "running": "läuft",
   "Expert mode": "Expertenmodus",
-  "Expert mode · on": "Expertenmodus · an",
-  "Expert mode · off": "Expertenmodus · aus",
   "You see everything: every tool call, file path and setting.": "Du siehst alles: jeden Tool-Aufruf, jeden Dateipfad und jede Einstellung.",
   "The simplified view: what an agent is doing in plain words, each stretch of work folded into one line, without the machinery.": "Die vereinfachte Ansicht: was ein Agent tut, in einfachen Worten, jeder Arbeitsabschnitt auf eine Zeile zusammengefaltet, ohne die Technik dahinter.",
-  "Click to turn it off.": "Klicke, um ihn auszuschalten.",
-  "Click to turn it on.": "Klicke, um ihn einzuschalten.",
 };
 
 export default d;

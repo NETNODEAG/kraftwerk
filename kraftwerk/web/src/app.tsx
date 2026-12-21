@@ -2,7 +2,6 @@ import { ChatAsideHost } from "./chat-aside";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useApi } from "./api";
 import { NextButton, useFocusRequest } from "./attention";
-import { IconButton } from "./ui";
 import { EditModal, editScreenOf } from "./edit-modal";
 import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures } from "./shared";
 
@@ -15,12 +14,12 @@ import { NavButtons, PlaceTitle, SpaceHead, TitleRow } from "./place-title";
 import { chatScreenOf, routeOf } from "./routes";
 import { FocusBar } from "./focus-bar";
 import { ModeChip } from "./cloud-mode";
-import { ExpertToggle, Pulse } from "./pulse";
+import { Pulse } from "./pulse";
 import { useTab } from "./tab";
 import { SideNav } from "./rail";
 import { BoardPlace } from "./boards";
 import { SearchPalette } from "./search";
-import { GitAlert, PhoneTools, SettingsNav, TopbarTools } from "./workspace-tabs";
+import { BarMenu, GitAlert, PhoneTools, SettingsNav } from "./workspace-tabs";
 import { ContextPanel } from "./context-panel";
 import { NotificationBell, PersonMenu, RelaunchNote, Topbar } from "./topbar";
 import { SpaceMenu, type SwitcherEntry } from "./space-menu";
@@ -322,13 +321,11 @@ export function App() {
         tools={
           <>
         <SearchPalette />
-        {/* A phone has no room for these in the bar: they are under the K (PhoneTools). */}
-        {!phone && <ExpertToggle />}
-        {!phone && <TopbarTools path={path} />}
         <ModeChip />
-        {!phone && <IconButton icon="settings" label={t("settings")} href="/settings" aria-current={seg[0] === "settings" ? "page" : undefined} />}
         <NextButton />
         <NotificationBell />
+        {/* Expert mode, git, the trash and the settings: one menu. A phone has them under the K (PhoneTools). */}
+        {!phone && <BarMenu path={path} />}
         <PersonMenu />
         <RelaunchNote />
           </>

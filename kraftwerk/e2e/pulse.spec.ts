@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { barMenu } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -77,22 +78,19 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(nav.locator("a[aria-current=page] span:not(.ms)")).toBeVisible();
     await expect(nav.locator("a[title=workspaces] span:not(.ms)")).toBeHidden();
     await page.setViewportSize({ width: 1728, height: 900 });
-    const runsOn = page.locator(".runs-chip span", { hasText: "runs on this machine" });
-    await expect(runsOn).toBeHidden();
-    await page.setViewportSize({ width: 2000, height: 900 });
-    await expect(runsOn).toBeVisible();
     await page.setViewportSize({ width: 1728, height: 900 });
     await page.goto("/#/");
 
-    // The expert switch sits in the bar beside the search, just the track; hovering it says what it does.
-    const expert = page.locator(".topbar .expert-toggle");
+    // The expert switch is in the bar's last menu, by its name; pressed, the menu stays and the switch moves.
+    const menu = await barMenu(page);
+    const expert = menu.getByRole("button", { name: "Expert mode" });
     const was = await expert.getAttribute("aria-pressed");
-    await expert.hover();
-    await expect(page.getByRole("tooltip")).toContainText("Expert mode");
     await expert.click();
     await expect(expert).toHaveAttribute("aria-pressed", was === "true" ? "false" : "true");
     await expert.click();
     await expect(expert).toHaveAttribute("aria-pressed", was!);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
 
     // Nothing at work: the panel says so; the expert switch is no longer in it.
     await more.click();

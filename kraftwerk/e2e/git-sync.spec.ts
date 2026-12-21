@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { barMenu } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -12,8 +13,9 @@ const git = (root: string, ...args: string[]): string =>
 test.describe("git sync screen", () => {
   test("lists workspace changes and keeps secrets out of reach", async ({ page }) => {
     await page.goto("/#/git");
-    // The top bar's link, by its exact name: the page's own hint ("set up kraftwerk sync in settings → git sync") is a link with "git" in it too, there until the hosting is known.
-    await expect(page.getByRole("link", { name: "git", exact: true })).toBeVisible();
+    // The top bar's menu leads here.
+    await expect((await barMenu(page)).getByRole("link", { name: "git" })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Git sync" })).toBeVisible();
 
     const notes = page.locator(".git-row", { hasText: "knowledge/notes.md" });

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { navButton, showOnly, workflows } from "./nav.js";
+import { barMenu, flipExpert, navButton, showOnly, workflows } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -170,25 +170,26 @@ test.describe("workflows screen", () => {
     await expect(main).toContainText("phase timeline", { ignoreCase: true });
   });
 
-  test("the top bar has no navigation in either mode; git and trash sit beside the search, the overviews under settings", async ({ page }) => {
+  test("the top bar has no navigation in either mode; git, trash and settings are in its last menu, the overviews under settings", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
     // The ways around are part of the conversation view, at the top of the sidebar; the pages sit under the top bar on their own.
     await page.goto("/#/agents/chats");
     await expect(navButton(page, "agents")).toBeVisible();
     const topbar = page.locator(".topbar");
     await expect(topbar.locator("a", { hasText: "workflows" })).toHaveCount(0);
-    await expect(topbar.getByRole("link", { name: "trash" })).toBeVisible();
+    await expect((await barMenu(page)).getByRole("link", { name: "trash" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.locator(".settings-nav")).toHaveCount(0);
 
     // Expert mode only changes what a chat shows: still no navigation in the top bar.
-    // The switch is in the bar beside the search (web/src/pulse.tsx).
-    await topbar.locator(".expert-toggle").click();
+    await flipExpert(page);
     await expect(topbar.locator("a", { hasText: "workflows" })).toHaveCount(0);
-    await expect(topbar.getByRole("link", { name: "trash" })).toBeVisible();
-    await topbar.locator(".expert-toggle").click();
+    await expect((await barMenu(page)).getByRole("link", { name: "trash" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await flipExpert(page);
 
     // Settings carries the second navigation: the base settings, then every overview.
-    await topbar.getByRole("link", { name: "settings" }).click();
+    await (await barMenu(page)).getByRole("link", { name: "settings" }).click();
     const nav = page.locator(".settings-nav");
     await expect(nav.locator("a", { hasText: "base settings" })).toHaveAttribute("aria-current", "page");
     await expect(nav.locator("a", { hasText: "knowledge" })).toBeVisible();
@@ -199,7 +200,7 @@ test.describe("workflows screen", () => {
     await expect(nav.locator("a", { hasText: "workflows" })).toHaveAttribute("aria-current", "page");
     await expect(nav.locator("a", { hasText: "base settings" })).not.toHaveAttribute("aria-current", "page");
 
-    await topbar.getByRole("link", { name: "trash" }).click();
+    await (await barMenu(page)).getByRole("link", { name: "trash" }).click();
     await expect(page).toHaveURL(/#\/trash$/);
     await expect(page.locator(".settings-nav")).toHaveCount(0);
   });

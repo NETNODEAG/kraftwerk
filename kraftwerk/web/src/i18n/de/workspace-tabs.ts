@@ -21,6 +21,7 @@ const d: Record<string, string> = {
   "Settings": "Einstellungen",
   "git": "Git",
   "trash": "Papierkorb",
+  "settings and tools": "Einstellungen und Werkzeuge",
 };
 
 export default d;

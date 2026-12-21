@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { flipExpert } from "./nav.js";
 
 /**
  * What the thread's plain view (expert mode off) says an agent does: the working line names the step
@@ -53,11 +54,11 @@ test.describe("chat steps in the plain view", () => {
     await expect(steps.locator(".chat-steps-list li")).toHaveText(["Read notes.md", "Run the tests"]);
 
     // Expert mode: every raw line and the thinking, no folded line.
-    await page.locator(".topbar .expert-toggle").click();
+    await flipExpert(page);
     await expect(steps).toHaveCount(0);
     await expect(chat).toContainText("npm test 2>&1 | tail -5");
     await expect(chat.getByText("thinking", { exact: true })).toBeVisible();
-    await page.locator(".topbar .expert-toggle").click();
+    await flipExpert(page);
     await expect(steps).toHaveCount(1);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, useApi } from "./api";
 import { Icon, fmtAgo, navigate, useHashPath } from "./shared";
 import type { AttentionItem, AttentionOwner } from "./types";
-import { Button, Kbd, ListRow, Popover, Section } from "./ui";
+import { Button, ListRow, Popover, Section } from "./ui";
 import { t } from "./i18n";
 
 /**
@@ -194,7 +194,7 @@ export function NextButton() {
   if (!target) return null;
   return (
     // next-btn: the tests find the queue by it.
-    <span className="next-btn inline-flex h-8 items-center gap-1 rounded-control bg-bad/12 px-1 text-sm text-fg">
+    <span className="next-btn inline-flex h-8 items-center gap-0.5 rounded-control border border-line px-1 text-sm text-fg">
       <Popover
         inBar
         align="end"
@@ -202,7 +202,7 @@ export function NextButton() {
         trigger={({ open, toggle }) => (
           <button
             type="button"
-            className="next-queue inline-flex h-6 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent pr-1.5 pl-0.5 font-[inherit] text-fg hover:bg-bad/12 aria-expanded:bg-bad/12"
+            className="next-queue inline-flex h-6 cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent pr-1.5 pl-0.5 font-[inherit] text-fg hover:bg-surface-2 aria-expanded:bg-surface-2"
             aria-haspopup="menu"
             aria-expanded={open}
             aria-label={t("{n} waiting for you: show them", { n: list.length })}
@@ -219,13 +219,12 @@ export function NextButton() {
       </Popover>
       <button
         type="button"
-        className="next-go inline-flex h-6 cursor-pointer items-center gap-0.5 rounded-md border-0 bg-bad pl-2.5 pr-2 font-[inherit] font-semibold text-on-bad hover:brightness-110"
+        className="next-go inline-flex h-6 cursor-pointer items-center gap-0.5 rounded-md border-0 bg-transparent pl-2 pr-1.5 font-[inherit] font-medium text-fg hover:bg-surface-2"
         onClick={() => openAttention(target)}
         title={t("next: {owner} — {title} (⌥N)", { owner: ownerText(target.owner), title: target.title })}
       >
         {t("next")} <Icon name="arrow_forward" className="ms-sm" />
       </button>
-      <Kbd className="mr-1 phone:hidden" aria-hidden>⌥N</Kbd>
     </span>
   );
 }

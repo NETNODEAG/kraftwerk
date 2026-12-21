@@ -15,7 +15,7 @@
   --radius: 14px;
   --radius-s: 9px;
   /* The top bar's height: the columns and sticky sidebars subtract it from the viewport. */
-  --topbar-h: 64px;
+  --topbar-h: 52px;
   /* The row under the top bar (TitleRow in place-title.tsx): the columns' title row, and the bar of a page that has
      no sidebar beside it. Its height, the room above it and the room below — together the bar's height. */
   --title-h: 32px;
