@@ -55,7 +55,7 @@
     "validate": "tsx src/validate.ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "prepublishOnly": "npm run build && npm run build:web",
-    "test": "node --import tsx --test test/*/*.test.ts",
+    "test": "npm run build && KRAFTWERK_DIST=1 node --import tsx --test --test-concurrency=8 test/*/*.test.ts",
     "test:e2e": "playwright test",
     "gen:client": "tsx scripts/gen-client-routes.ts",
     "build:web": "npm --prefix web install --no-fund --no-audit && npm --prefix web run build"

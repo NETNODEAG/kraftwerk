@@ -131,7 +131,8 @@ describe("whiteboards api", () => {
     const before = await get<WhiteboardDetail>(at);
     // An agent writes the file meanwhile (a second later, by the clock of the file).
     await writeFile(file, JSON.stringify({ title: "Retro", elements: [{ id: "a", type: "note", x: 0, y: 0, text: "went well" }, { id: "agent", type: "note", x: 220, y: 0, text: "from the agent" }] }));
-    const later = new Date(Date.parse(before.updatedAt!) + 2000);
+    // Whole seconds: a file's time in ms is a float, and some ms values read back one lower.
+    const later = new Date((Math.floor(Date.parse(before.updatedAt!) / 1000) + 2) * 1000);
     await utimes(file, later, later);
 
     let r = await put(at, { base: before.updatedAt, elements: [{ id: "a", type: "note", x: 0, y: 0, text: "mine" }] });
