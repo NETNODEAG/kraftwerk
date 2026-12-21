@@ -46,7 +46,7 @@ function useRose(n: number | undefined): boolean {
  * workspace's, the sidebar's head is this one's) and holds the product's
  * own switches, the theme and expert mode.
  */
-export function Pulse({ menu }: { /** In the panel, under what is at work: the workspaces — this one and the others to switch to — and the product's own lines (app.tsx). */ menu?: (close: () => void) => ReactNode }) {
+export function Pulse({ menu, alert }: { /** On the small button: a mark for something in the panel that needs a look. */ alert?: ReactNode; /** In the panel, under what is at work: the workspaces — this one and the others to switch to — and the product's own lines (app.tsx). */ menu?: (close: () => void) => ReactNode }) {
   const chats = useApi("chats.list", {});
   const runs = useApi("runs.list", {}, { fast: true });
   const waiting = useAttention();
@@ -106,7 +106,9 @@ export function Pulse({ menu }: { /** In the panel, under what is at work: the w
   return (
     <span className="flex flex-none items-center gap-0.5">
       {hub ? <a href={hub} {...logo}>{mark}</a> : <Link href="/workspaces" {...logo}>{mark}</Link>}
+    <span className="relative inline-flex">
     <Popover
+      inBar
       className="max-h-[calc(100dvh-80px)] w-[380px] max-w-[94vw] overflow-y-auto"
       trigger={({ open, toggle }) => (
         // pulse-more: the tests open the panel by it.
@@ -143,12 +145,14 @@ export function Pulse({ menu }: { /** In the panel, under what is at work: the w
         </div>
       )}
     </Popover>
+    {alert}
+    </span>
     </span>
   );
 }
 
 /**
- * Expert mode switch, in the top bar beside the search: just the track, so it
+ * Expert mode switch, in the top bar beside the search (a phone has it under the K, `PhoneTools`): just the track, so it
  * does not push the workspace's name out of the middle; what it does is
  * explained on hover (and on keyboard focus). On = the full view, off = the
  * radically simplified UI (tool activity collapses to "working…", harness and

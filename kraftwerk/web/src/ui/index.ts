@@ -12,7 +12,7 @@ export { ListRow, type RowTone } from "./row";
 export { Tabs, FileTabs, Segmented } from "./tabs";
 export { TextField, TextArea, Select, Field, FormStack, FieldRow, Checkbox, Switch, SwitchRow, SwitchTrack } from "./field";
 export { SideHead, SideSearch, SideList, SideNote } from "./side";
-export { Popover, MenuItem, MenuSep } from "./menu";
+export { Popover, MenuItem, MenuSep, UNDER_BAR } from "./menu";
 export { Table, Tr, TitleCell, AgentLinks } from "./table";
 export { Modal } from "./modal";
 export { AdminList } from "./admin-list";

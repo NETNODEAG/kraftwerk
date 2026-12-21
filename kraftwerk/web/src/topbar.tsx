@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import type { Notification, NotificationKind, NotificationsView } from "./types";
 import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
 import { DiagnoseButton, useAttention } from "./attention";
-import { Button, cn, Eyebrow, ListRow, Popover, Section } from "./ui";
+import { Button, cn, Eyebrow, ListRow, Popover, Section, UNDER_BAR } from "./ui";
 import { Icon, fmtAgo, navigate, setAttentionCount } from "./shared";
 import { kept } from "./storage";
 import { t, tn } from "./i18n";
@@ -27,7 +27,7 @@ export function Topbar({ color, logo, place, tools }: { color?: string; logo: Re
           there, and stands as near the middle as the tools allow where they do not. A phone keeps one row from the left. */}
       <span className="flex flex-none items-center">{logo}</span>
       {/* topbar-place: the tests read what the middle of the bar says by it. */}
-      <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 phone:flex-[0_1_auto] phone:gap-1">{place}</span>
+      <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 phone:flex-[0_1_auto] phone:gap-1 phone:empty:hidden">{place}</span>
       <span className="hidden flex-[1_1_8px] phone:block" />
       <span className="flex items-center justify-end gap-3.5 max-[1520px]:gap-2.5 phone:contents">{tools}</span>
     </header>
@@ -55,7 +55,7 @@ export async function relaunchTo(target: string): Promise<void> {
 }
 
 const NOTE_PILL =
-  "mr-2.5 inline-flex flex-none cursor-pointer items-center gap-1 rounded-full border border-accent bg-accent/10 px-3 py-1 font-[inherit] text-xs text-accent hover:bg-accent/18 disabled:cursor-default disabled:opacity-70";
+  "relative mr-2.5 inline-flex flex-none cursor-pointer items-center gap-1 rounded-full border border-accent bg-accent/10 px-3 py-1 font-[inherit] text-xs text-accent hover:bg-accent/18 disabled:cursor-default disabled:opacity-70 phone:mr-0 phone:px-2";
 
 export function RelaunchNote() {
   // A finished self-update changes diskVersion; the server pushes it at once.
@@ -84,7 +84,7 @@ export function RelaunchNote() {
         title={outdated ? t("kraftwerk was updated to v{version} while this page was open. Click to reload it.", { version: outdated }) : t("kraftwerk was updated while this page was open. Click to reload it.")}
         onClick={() => location.reload()}
       >
-        <Icon name="refresh" className="ms-sm" /> {t("updated — reload")}
+        <Icon name="refresh" className="ms-sm" /> <span className="phone:sr-only">{t("updated — reload")}</span>
       </button>
     );
   }
@@ -97,7 +97,7 @@ export function RelaunchNote() {
       title={t("v{target} is installed on disk, the server still runs v{version}. Click to relaunch with the new version.", { target: target ?? "", version: meta?.version ?? "" })}
       onClick={() => void relaunch()}
     >
-      {restarting ? t("relaunching…") : <><Icon name="restart_alt" className="ms-sm" /> {t("v{target} ready — relaunch", { target: target ?? "" })}</>}
+      {restarting ? t("relaunching…") : <><Icon name="restart_alt" className="ms-sm" /> <span className="phone:sr-only">{t("v{target} ready — relaunch", { target: target ?? "" })}</span></>}
     </button>
   );
 }
@@ -119,6 +119,7 @@ export function PersonMenu() {
   };
   return (
     <Popover
+      inBar
       align="end"
       trigger={({ toggle }) => (
         <button
@@ -284,7 +285,7 @@ export function NotificationBell() {
         {unreadUpdates > 0 && <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-accent" />}
       </button>
       {open && (
-        <div className="notif-pop absolute right-0 top-[calc(100%+8px)] z-popover flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-pop" role="menu">
+        <div className={cn("notif-pop absolute right-0 top-[calc(100%+8px)] z-popover flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-pop", UNDER_BAR)} role="menu">
           <div className="flex items-center gap-1 border-b border-line px-4 py-2">
             <Eyebrow className="text-fg">{t("notifications")}</Eyebrow>
             <span className="flex-1" />

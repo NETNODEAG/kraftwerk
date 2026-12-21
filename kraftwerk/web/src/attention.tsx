@@ -196,6 +196,7 @@ export function NextButton() {
     // next-btn: the tests find the queue by it.
     <span className="next-btn inline-flex h-8 items-center gap-1 rounded-control bg-bad/12 px-1 text-sm text-fg">
       <Popover
+        inBar
         align="end"
         className="queue-pop flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col p-0"
         trigger={({ open, toggle }) => (

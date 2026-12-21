@@ -474,7 +474,7 @@ export function DeckEditor({ project, name }: DeckAt) {
   const sourceView = view?.slots.find((s) => s.name === sourceSlot) ?? null;
   // A link among the bar's buttons looks like one.
   const tool = toolButtonClass("md");
-  const group = "relative flex items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-1";
+  const group = "relative flex items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-1 phone:flex-wrap phone:rounded-card";
   const side = sourceView || panel !== "none";
 
   return (
