@@ -1,7 +1,7 @@
 /** Deutsch: src/harnesses-admin.tsx. The key is the English text as the code has it. */
 const d: Record<string, string> = {
   "{name}, kept in Kraftwerk Cloud": "{name}, in Kraftwerk Cloud gespeichert",
-  "This workspace's keys are kept encrypted in Kraftwerk Cloud: an owner sets them on the team's page there.": "Die Schlüssel dieses Workspace liegen verschlüsselt in Kraftwerk Cloud: Ein Owner setzt sie dort auf der Seite des Teams.",
+  "This workspace's keys are kept encrypted in Kraftwerk Cloud: an owner sets them in the team's API keys tab there.": "Die Schlüssel dieses Workspace liegen verschlüsselt in Kraftwerk Cloud: Ein Owner setzt sie dort im Tab API-Schlüssel des Teams.",
   "A key from before is still stored unencrypted on this machine.": "Ein früherer Schlüssel liegt noch unverschlüsselt auf dieser Maschine.",
   "API key": "API-Schlüssel",
   "subscription token": "Abo-Token",

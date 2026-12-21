@@ -117,7 +117,7 @@ function CloudKeysHint({ h, onChanged }: { h: Harness; onChanged: () => void }) 
   };
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
-      <Hint>{t("This workspace's keys are kept encrypted in Kraftwerk Cloud: an owner sets them on the team's page there.")}</Hint>
+      <Hint>{t("This workspace's keys are kept encrypted in Kraftwerk Cloud: an owner sets them in the team's API keys tab there.")}</Hint>
       {h.credential && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>{t("A key from before is still stored unencrypted on this machine.")}</span>
