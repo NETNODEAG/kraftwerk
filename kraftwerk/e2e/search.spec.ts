@@ -30,6 +30,8 @@ test.describe("palette", () => {
 
   test("⌘K opens it grouped by workspace, typing filters, enter jumps to the agent", async ({ page }) => {
     await page.goto("/#/workflows");
+    // The app starts after its language loaded: the keys work once the top bar is there.
+    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
     const dialog = page.getByRole("dialog", { name: "jump to anything" });
     await expect(dialog).toBeVisible();
@@ -51,6 +53,8 @@ test.describe("palette", () => {
 
   test("finds a project by its goal and opens it", async ({ page }) => {
     await page.goto("/#/");
+    // The app starts after its language loaded: the keys work once the top bar is there.
+    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
     const dialog = page.getByRole("dialog", { name: "jump to anything" });
     await page.getByRole("textbox", { name: "search" }).fill("new site");
@@ -75,6 +79,8 @@ test.describe("palette", () => {
     mkdirSync(path.join(fixture(), "skills", "palette-probe"), { recursive: true });
     writeFileSync(path.join(fixture(), "skills", "palette-probe", "SKILL.md"), "---\nname: palette-probe\ndescription: probes the palette\n---\n# Palette probe\n");
     await page.goto("/#/");
+    // The app starts after its language loaded: the keys work once the top bar is there.
+    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
     const dialog = page.getByRole("dialog", { name: "jump to anything" });
     const search = page.getByRole("textbox", { name: "search" });

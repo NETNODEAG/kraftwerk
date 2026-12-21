@@ -497,6 +497,8 @@ test.describe("presentations", () => {
 
   test("the palette finds the deck and opens it", async ({ page }) => {
     await page.goto("/#/");
+    // The app starts after its language loaded: the keys work once the top bar is there.
+    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
     const dialog = page.getByRole("dialog", { name: /jump to/ });
     await page.getByRole("textbox", { name: "search" }).fill("town hall");

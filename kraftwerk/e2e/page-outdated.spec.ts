@@ -11,6 +11,8 @@ import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 interface Wire {
   /** Socket connections the page opened so far. */
   count: number;
+  /** Hellos passed on to the page so far: a connection counts for the page once it heard its hello. */
+  hellos: number;
   /** Drop the page's current connection, as a restart would. */
   drop(): Promise<void>;
 }
@@ -20,6 +22,7 @@ async function wire(page: Page, hello: (n: number, real: { protocol: number; ver
   let current: WebSocketRoute | undefined;
   const w: Wire = {
     count: 0,
+    hellos: 0,
     drop: async () => {
       await current?.close();
     },
@@ -32,6 +35,7 @@ async function wire(page: Page, hello: (n: number, real: { protocol: number; ver
       const text = String(message);
       if (!text.startsWith('{"hello"')) return ws.send(text);
       ws.send(JSON.stringify({ hello: hello(n, (JSON.parse(text) as { hello: { protocol: number; version: string } }).hello) }));
+      w.hellos++;
     });
   });
   return w;
@@ -46,6 +50,8 @@ test.describe("a page older than its server", () => {
     await page.goto("/#/agents/chats");
     await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
     await expect.poll(() => w.count).toBe(1);
+    // The page has met its server before the restart: a drop before the first hello leaves it nothing to compare with.
+    await expect.poll(() => w.hellos).toBe(1);
     await expect(note(page)).toHaveCount(0);
 
     await w.drop();
@@ -65,6 +71,7 @@ test.describe("a page older than its server", () => {
     await page.goto("/#/agents/chats");
     await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
     await expect.poll(() => w.count).toBe(1);
+    await expect.poll(() => w.hellos).toBe(1);
     await w.drop();
     await expect.poll(() => w.count).toBe(2);
     await page.waitForTimeout(300);
