@@ -1,3 +1,4 @@
+import { cloudKeysReady } from "../cloud-keys.js";
 import { randomUUID } from "node:crypto";
 import { workspaceRoot } from "../context.js";
 import { getAgent } from "../agents.js";
@@ -183,6 +184,8 @@ async function startBackend(state: ChatState): Promise<ChatBackend> {
   const agent = state.meta.agent;
   const cwd = await effectiveCwd(state.meta);
   const tuning = await backendTuning(state.meta);
+  // A sandbox that just woke has its API keys a moment later.
+  await cloudKeysReady();
   const backend =
     agent === "pi"
       ? startPiBackend(cwd, hooks, tuning)

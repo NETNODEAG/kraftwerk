@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { cloudKeysOn } from "../../core/cloud-keys.js";
 import { workspaceRoot } from "../../core/context.js";
 import { CREDENTIAL_KINDS, removeCredential, setCredential } from "../../core/harness-credentials.js";
 import { forgetHarnessAuth, harnessStatuses } from "../../core/harness-status.js";
@@ -21,7 +22,7 @@ function ownerOnly(c: Pick<Ctx, "trust">): void {
 
 /** The harnesses agents run on here, and what each signs in with (core/harness-status.ts, core/harness-credentials.ts). */
 export const harnessRoutes = [
-  route({ name: "harnesses.list", method: "GET", path: "/api/harnesses", summary: "every harness: usable here, what it signs in with (never a key's value)" }, async () => ({ harnesses: harnessStatuses() })),
+  route({ name: "harnesses.list", method: "GET", path: "/api/harnesses", summary: "every harness: usable here, what it signs in with (never a key's value)" }, async () => ({ harnesses: harnessStatuses(), keysInCloud: cloudKeysOn() })),
   route(
     {
       name: "harnesses.setCredential",
@@ -34,6 +35,8 @@ export const harnessRoutes = [
     },
     async (c) => {
       ownerOnly(c);
+      // Its volume keeps no key in plain text when the cloud keeps them encrypted.
+      if (cloudKeysOn()) fail(409, "this workspace's keys are kept in Kraftwerk Cloud — set them on the team's page there");
       const id = harnessId(c.params.id);
       const { kind, value, scope } = await c.body();
       try {

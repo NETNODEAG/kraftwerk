@@ -464,6 +464,12 @@ export async function inServedWorkspace<T>(id: string, fn: () => Promise<T>): Pr
   return null;
 }
 
+/** The ws_ ids of the served workspaces (vetoed ones not). */
+export async function servedWorkspaceIds(): Promise<string[]> {
+  const all = await Promise.all(m.source().map((o) => resolveWorkspace(o.root).catch(() => null)));
+  return all.flatMap((ws) => (ws?.config.id && cloudIncluded(ws.config) ? [ws.config.id] : []));
+}
+
 /** The served workspace whose kraftwerk.yml `id` is `id` (vetoed ones not), or null. */
 export async function servedWorkspace(id: string): Promise<{ slug: string; name: string; root: string } | null> {
   for (const o of m.source()) {

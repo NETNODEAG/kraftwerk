@@ -24,6 +24,7 @@ function forgetTitle(kind: Kind, scope: Scope): string {
 
 /** What a harness will sign in with, in one line — and whether that is a problem. */
 function signIn(h: Harness): { tone: "ok" | "neutral" | "bad"; text: string } {
+  if (h.cloudKey) return { tone: "ok", text: t("{name}, kept in Kraftwerk Cloud", { name: h.cloudKey }) };
   if (h.credential) return { tone: "ok", text: storedLine(h.credential.kind, h.credential.scope, h.credential.ending) };
   if (h.env.length) return { tone: "ok", text: t("{vars} from the shell or the workspace's .env", { vars: h.env.join(", ") }) };
   if (h.login === "present") return { tone: "ok", text: t("its own login on this machine") };
@@ -58,7 +59,7 @@ export function HarnessesAdmin() {
       ) : (
         <div className="flex flex-col gap-4">
           {all.map((h) => (
-            <HarnessCard key={h.id} h={h} onChanged={() => setRefresh((n) => n + 1)} />
+            <HarnessCard key={h.id} h={h} inCloud={data.keysInCloud} onChanged={() => setRefresh((n) => n + 1)} />
           ))}
         </div>
       )}
@@ -66,7 +67,7 @@ export function HarnessesAdmin() {
   );
 }
 
-function HarnessCard({ h, onChanged }: { h: Harness; onChanged: () => void }) {
+function HarnessCard({ h, inCloud, onChanged }: { h: Harness; inCloud: boolean; onChanged: () => void }) {
   const s = signIn(h);
   return (
     <Panel
@@ -88,9 +89,9 @@ function HarnessCard({ h, onChanged }: { h: Harness; onChanged: () => void }) {
         <div className="flex flex-col gap-1">
           <span className="text-2xs tracking-[0.5px] text-fg-2 uppercase">{t("signs in with")}</span>
           <span className="flex flex-wrap items-center gap-2 text-sm">
-            <Tag tone={s.tone}>{h.credential ? KIND[h.credential.kind] : h.env.length ? t("environment") : h.login === "absent" ? t("not signed in") : t("CLI login")}</Tag>
+            <Tag tone={s.tone}>{h.cloudKey ? "Kraftwerk Cloud" : h.credential ? KIND[h.credential.kind] : h.env.length ? t("environment") : h.login === "absent" ? t("not signed in") : t("CLI login")}</Tag>
             <span>{s.text}</span>
-            {h.credential && <span className="text-fg-2">· {t("set {ago}", { ago: fmtAgo(new Date(h.credential.setAt).toISOString()) })}</span>}
+            {h.credential && !h.cloudKey && <span className="text-fg-2">· {t("set {ago}", { ago: fmtAgo(new Date(h.credential.setAt).toISOString()) })}</span>}
           </span>
           {h.seen && (
             <span className="text-xs text-fg-2">
@@ -101,9 +102,30 @@ function HarnessCard({ h, onChanged }: { h: Harness; onChanged: () => void }) {
             </span>
           )}
         </div>
-        {h.accepts.length > 0 ? <CredentialForm h={h} onChanged={onChanged} /> : <Hint>{t("It signs in with its own CLI only; there is nothing to store for it here.")}</Hint>}
+        {h.accepts.length > 0 && inCloud ? <CloudKeysHint h={h} onChanged={onChanged} /> : h.accepts.length > 0 ? <CredentialForm h={h} onChanged={onChanged} /> : <Hint>{t("It signs in with its own CLI only; there is nothing to store for it here.")}</Hint>}
       </div>
     </Panel>
+  );
+}
+
+/** In a sandbox whose keys the cloud keeps: none is entered here, one stored here before can still go. */
+function CloudKeysHint({ h, onChanged }: { h: Harness; onChanged: () => void }) {
+  const [error, setError] = useState("");
+  const forget = (scope: Scope): void => {
+    setError("");
+    api.call("harnesses.removeCredential", { id: h.id, query: { scope } }).then(onChanged, () => setError(t("could not save")));
+  };
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3">
+      <Hint>{t("This workspace's keys are kept encrypted in Kraftwerk Cloud: an owner sets them on the team's page there.")}</Hint>
+      {h.credential && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t("A key from before is still stored unencrypted on this machine.")}</span>
+          <Button type="button" onClick={() => forget(h.credential!.scope)} title={forgetTitle(h.credential.kind, h.credential.scope)}>{t("remove")}</Button>
+        </div>
+      )}
+      {error && <Notice tone="bad">{error}</Notice>}
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { DOTENV_FILE, DOTENV_MARKER, parseDotenv } from "../dotenv.js";
+import { applyCloudKeys } from "./cloud-keys.js";
 import { applyCredentials } from "./harness-credentials.js";
 import { currentWorkspace } from "./workspace.js";
 
@@ -60,5 +61,7 @@ export function workspaceEnv(): NodeJS.ProcessEnv {
   for (const [key, value] of Object.entries(dotenv)) if (!process.env[key] || injected.has(key)) env[key] = value;
   // What a harness was given in the settings (harness-credentials.ts) is the most deliberate choice: it wins.
   applyCredentials(root, env);
+  // In a sandbox the keys the team keeps in kraftwerk cloud, over all of these (cloud-keys.ts).
+  applyCloudKeys(env);
   return env;
 }

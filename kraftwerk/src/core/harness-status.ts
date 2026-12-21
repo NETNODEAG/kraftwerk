@@ -4,8 +4,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HarnessId } from "../harness.js";
 import type { AuthStatus } from "./chat/types.js";
+import { cloudKeyNames } from "./cloud-keys.js";
 import { workspaceEnv } from "./env.js";
-import { CREDENTIAL_KINDS, credentialOf, type CredentialInfo, type CredentialKind } from "./harness-credentials.js";
+import { CREDENTIAL_KINDS, CREDENTIAL_VARS, credentialOf, type CredentialInfo, type CredentialKind } from "./harness-credentials.js";
 import { currentWorkspace } from "./workspace.js";
 
 /**
@@ -48,6 +49,8 @@ export interface HarnessStatus {
   /** The kinds the settings can store for it. */
   accepts: Array<{ kind: CredentialKind; label: string; hint: string }>;
   credential?: CredentialInfo;
+  /** The key kept in kraftwerk cloud it signs in with, by name: it wins over everything below (core/cloud-keys.ts). */
+  cloudKey?: string;
   /** Names of variables set outside the settings (shell, .env) that it would read. */
   env: string[];
   login: "present" | "absent" | "unknown";
@@ -99,6 +102,7 @@ export function harnessStatuses(): HarnessStatus[] {
   const ws = currentWorkspace();
   const env = workspaceEnv();
   const home = os.homedir();
+  const inCloud = new Set(cloudKeyNames());
   return (Object.keys(CLI) as HarnessId[]).map((id) => {
     const version = ADAPTERS[id] ? adapterVersion(ADAPTERS[id]!) : undefined;
     const cliPath = onPath(CLI[id], env);
@@ -106,6 +110,7 @@ export function harnessStatuses(): HarnessStatus[] {
     const credential = credentialOf(ws.root, id);
     // What the shell or the .env brings by itself — not what the settings put there.
     const outside = (name: string): boolean => !!(process.env[name] || ws.env[name]);
+    const cloudKey = CREDENTIAL_VARS[id]?.find((name) => inCloud.has(name));
     const loginFile = LOGIN_FILE[id];
     const login: HarnessStatus["login"] = !loginFile
       ? "unknown"
@@ -124,6 +129,7 @@ export function harnessStatuses(): HarnessStatus[] {
       ...(!version && !cliPath ? { needs: CLI[id] } : {}),
       accepts: (Object.entries(kinds) as Array<[CredentialKind, { label: string; hint: string }]>).map(([kind, k]) => ({ kind, label: k.label, hint: k.hint })),
       ...(credential ? { credential } : {}),
+      ...(cloudKey ? { cloudKey } : {}),
       env: [...new Set(Object.values(kinds).flatMap((k) => k.env))].filter(outside),
       login,
       ...(last ? { seen: last } : {}),

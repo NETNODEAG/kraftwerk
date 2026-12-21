@@ -4,6 +4,7 @@ import { cloudPost } from "../core/cloud.js";
 import { log } from "../core/log.js";
 import { pushNotification } from "../core/notifications.js";
 import { getCloudBoard, getCloudTask } from "./cloud-boards.js";
+import { fetchCloudKeys } from "./cloud-keys.js";
 import { cloudStatus, inServedWorkspace, machineLink, onCloudChanged, onEventsWaiting } from "./cloud.js";
 
 /**
@@ -69,6 +70,8 @@ export function fetchCloudEvents(): Promise<void> {
 }
 
 async function round(): Promise<void> {
+  // The poke may be about a key; and an agent woken below starts with the ones of now.
+  await fetchCloudKeys().catch(() => {});
   const link = machineLink();
   if (!link) return;
   const auth = { id: link.creds.id, secret: link.creds.secret };
@@ -227,5 +230,8 @@ export function keepEventStream(): void {
 export function installCloudEvents(): void {
   setCloudTaskContext(cloudContext);
   onEventsWaiting(fetchCloudEvents);
-  onCloudChanged(keepEventStream);
+  onCloudChanged(() => {
+    keepEventStream();
+    void fetchCloudKeys().catch(() => {});
+  });
 }

@@ -116,6 +116,8 @@ export interface StubCloud {
   /** Events waiting for machines (/api/machines/events); acknowledged ones are dropped, claims recorded. */
   events: Array<Record<string, unknown> & { id: number }>;
   acks: Array<{ ack: number[]; claim: number[] }>;
+  /** The key vault (/api/machines/secrets): a workspace's keys, a status to refuse with, or null (404: it keeps none). */
+  secrets: { name: string; value: string }[] | number | null;
   close(): Promise<void>;
 }
 
@@ -239,6 +241,10 @@ export async function startStubCloud(opts: { interval?: number; onHeartbeat?: (i
         m.online = true;
         return send(res, 200, { ok: true, interval, account: m.account, ...claimFields(m.account), claimCode: m.claimCode, ...deletedFields(), ...(events.length ? { events: events.length } : {}) });
       }
+      if (p === "/api/machines/secrets") {
+        if (typeof stub.secrets === "number") return send(res, stub.secrets, { error: "refused" });
+        return stub.secrets ? send(res, 200, { secrets: stub.secrets, unreadable: [] }) : send(res, 404, { error: "this cloud keeps no keys" });
+      }
       if (p === "/api/machines/events") return send(res, 200, { events });
       if (p === "/api/machines/events/ack") {
         const ack = (body.ack as number[]) ?? [];
@@ -299,6 +305,7 @@ export async function startStubCloud(opts: { interval?: number; onHeartbeat?: (i
     hits,
     boardCalls,
     machines,
+    secrets: null,
     accounts,
     people,
     authorize(email, q) {

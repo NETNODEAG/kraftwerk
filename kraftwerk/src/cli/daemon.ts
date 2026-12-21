@@ -3,7 +3,9 @@ import type { Command } from "commander";
 import { DAEMON_PORT, daemonState, lastOpenRoots, setDaemonVersion, writeDaemonFile } from "../core/daemon.js";
 import { tildify } from "../core/instances.js";
 import { log } from "../core/log.js";
+import { expectCloudKeys } from "../core/cloud-keys.js";
 import { cloudStatus, startMachineCloud, syncMachineCloud } from "../server/cloud.js";
+import { sandboxOrigin } from "../server/sandbox.js";
 import { startPushWatcher } from "../server/push.js";
 import { applyRelay, relayPush } from "../server/relay.js";
 import { startHub } from "../server/server.js";
@@ -32,6 +34,8 @@ export async function runDaemon(opts: { port?: string }): Promise<void> {
   }
   const port = Number(opts.port ?? process.env.KRAFTWERK_DAEMON_PORT ?? DAEMON_PORT);
   setDaemonVersion(await getPkgVersion());
+  // Run by the cloud: what opens below waits for the keys kept there before it starts an agent (core/cloud-keys.ts).
+  expectCloudKeys(!!sandboxOrigin());
   const reopen = await lastOpenRoots();
   const hub = await startHub({
     port,

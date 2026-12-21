@@ -6,6 +6,7 @@ import { perWorkspace, workspaceOpen } from "./workspace.js";
 import { RUN_ID_RE, getRun, safeRunDir } from "./runs.js";
 import { pushNotification } from "./notifications.js";
 import { newRunId } from "../workflow.js";
+import { cloudKeysReady } from "./cloud-keys.js";
 import { workspaceEnv } from "./env.js";
 
 /**
@@ -60,6 +61,7 @@ export async function triggerRun(opts: {
     if (!docker.image) throw new Error('Image "kraftwerk-runner" missing — run `kraftwerk runner build`.');
   }
 
+  await cloudKeysReady();
   const runId = newRunId(opts.workflowName);
   // Matches the CLI's --run-id resolution: <output dir>/runs/<id>.
   const runDir = safeRunDir(runId);

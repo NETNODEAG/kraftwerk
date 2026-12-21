@@ -47,8 +47,8 @@ export const CREDENTIAL_KINDS: Record<HarnessId, Partial<Record<CredentialKind, 
   antigravity: {},
 };
 
-/** Variables that would override a chosen kind, per harness: out of the environment once a credential is set. */
-const OTHER_VARS: Partial<Record<HarnessId, string[]>> = {
+/** Every variable a harness would sign in with: the others leave the environment once one was chosen. */
+export const CREDENTIAL_VARS: Partial<Record<HarnessId, string[]>> = {
   claude: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"],
   codex: ["OPENAI_API_KEY", "CODEX_API_KEY"],
 };
@@ -143,11 +143,14 @@ export function credentialOf(root: string, harness: HarnessId): CredentialInfo |
 
 /** Put the workspace's credentials into `env` (in place): each chosen kind's variables set, the harness's other ones gone. */
 export function applyCredentials(root: string, env: NodeJS.ProcessEnv): void {
+  const fromCloud = new Set((env.KRAFTWERK_CLOUD_KEYS ?? "").split(","));
   for (const harness of Object.keys(CREDENTIAL_KINDS) as HarnessId[]) {
     const e = effective(root, harness);
     const spec = e && CREDENTIAL_KINDS[harness][e.stored.kind];
     if (!e || !spec) continue;
-    for (const name of OTHER_VARS[harness] ?? []) delete env[name];
+    // Started by a kraftwerk that had its keys from the cloud (cloud-keys.ts): those stay.
+    if (CREDENTIAL_VARS[harness]?.some((name) => fromCloud.has(name))) continue;
+    for (const name of CREDENTIAL_VARS[harness] ?? []) delete env[name];
     for (const name of spec.env) env[name] = e.stored.value;
   }
 }
