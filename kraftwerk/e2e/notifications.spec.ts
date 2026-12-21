@@ -60,4 +60,24 @@ test.describe("notifications bell", () => {
     await expect(page.locator(".notif-row")).toHaveCount(0);
     await expect(page.getByText("no updates")).toBeVisible();
   });
+
+  test("a failure that repeats is one row on Home that says how often", async ({ page, request }) => {
+    const root = fixture();
+    mkdirSync(path.join(root, "agents", "repeater"), { recursive: true });
+    writeFileSync(path.join(root, "agents", "repeater", "agent.yml"), "name: Repeater\nharness: claude\n");
+    const saved = await request.post("/api/agents/repeater/routines", { data: { name: "nightly sweep", schedule: "0 9 * * 1-5", prompt: "say hello", enabled: false } });
+    const { id } = (await saved.json()) as { id: string };
+    rmSync(path.join(root, "agents", "repeater", "agent.yml"));
+    for (let i = 0; i < 2; i++) expect((await request.post(`/api/agents/repeater/routines/${id}/run`)).status()).toBe(400);
+    try {
+      await page.goto("/#/");
+      const row = page.locator(".today-row.waiting", { hasText: "nightly sweep" });
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText("×2");
+      // The queue still counts each of them.
+      await expect(page.locator(".next-btn .next-n")).toHaveText("2");
+    } finally {
+      await request.delete("/api/notifications");
+    }
+  });
 });

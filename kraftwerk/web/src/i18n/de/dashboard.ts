@@ -35,6 +35,8 @@ const d: Record<string, string> = {
   "needs you": "braucht dich",
   "start": "starten",
   "in progress": "in Arbeit",
+  "the same, {n} times": "dasselbe, {n} Mal",
+  "show {n} more": "{n} weitere zeigen",
 };
 
 export default d;

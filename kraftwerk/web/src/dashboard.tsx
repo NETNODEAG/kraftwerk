@@ -8,7 +8,7 @@ import type {
 } from "./types";
 import { useApi } from "./api";
 import { Icon, Link, fmtAgo, useHashPath } from "./shared";
-import { attentionLabel, nextItem, openAttention, ownerText, useAttention } from "./attention";
+import { attentionIcon, attentionLabel, nextItem, openAttention, ownerText, useAttention } from "./attention";
 import { Button, cn, Dot, Eyebrow, ListRow, Panel, Tag } from "./ui";
 import { locale, t, tn } from "./i18n";
 
@@ -340,6 +340,9 @@ function since(iso?: string): string {
   return t("{h} h {m} min", { h: Math.floor(m / 60), m: m % 60 });
 }
 
+/** So many rows of what needs you before the rest folds away. */
+const NEEDS_SHOWN = 5;
+
 interface TodayRow {
   key: string;
   owner: string;
@@ -401,6 +404,18 @@ function Today({
   ];
 
   const next = nextItem(waiting, hash);
+  // The same thing from the same one is one row that says how often: a routine that fails every night is one problem.
+  const [all, setAll] = useState(false);
+  const same = new Map<string, { item: (typeof waiting)[number]; times: number }>();
+  for (const i of waiting) {
+    // An answer is owed to each request; only failures repeat.
+    const key = i.kind === "failed" ? `${ownerText(i.owner)}\n${i.title}` : i.id;
+    const g = same.get(key);
+    if (g) g.times++;
+    else same.set(key, { item: i, times: 1 });
+  }
+  const groups = [...same.values()];
+  const shown = all ? groups : groups.slice(0, NEEDS_SHOWN);
   if (waiting.length === 0 && progress.length === 0) return null;
 
   return (
@@ -412,23 +427,30 @@ function Today({
           count={waiting.length}
           actions={
             next && (
-              <Button variant="primary" size="sm" onClick={() => openAttention(next)} className="bg-bad text-on-bad hover:bg-bad">
+              <Button size="sm" onClick={() => openAttention(next)}>
                 {t("start")} <Icon name="arrow_forward" className="ms-sm" />
               </Button>
             )
           }
         >
           <div className="p-1.5">
-            {waiting.map((i) => (
+            {shown.map(({ item: i, times }) => (
               <ListRow
                 key={i.id}
                 className="today-row waiting"
                 onClick={() => openAttention(i)}
+                leading={<Icon name={attentionIcon(i.kind)} className={cn("ms-sm", i.kind === "failed" && "text-bad")} />}
                 over={ownerText(i.owner)}
                 title={i.title}
-                meta={<span className="font-semibold text-bad">{attentionLabel(i.kind)} · {fmtAgo(i.since)}</span>}
+                titleExtra={times > 1 && <span className="flex-none text-xs tabular-nums text-fg-2" title={t("the same, {n} times", { n: times })}>×{times}</span>}
+                meta={`${attentionLabel(i.kind)} · ${fmtAgo(i.since)}`}
               />
             ))}
+            {groups.length > shown.length && (
+              <Button variant="quiet" size="sm" className="mt-1 ml-1" onClick={() => setAll(true)}>
+                {t("show {n} more", { n: groups.length - shown.length })}
+              </Button>
+            )}
           </div>
         </Panel>
       )}

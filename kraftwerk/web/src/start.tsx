@@ -1,7 +1,7 @@
 import { Link } from "./shared";
 import { usePlace } from "./place";
 import { useArtifacts, type Item, type Kind } from "./artifacts";
-import { Button, Panel } from "./ui";
+import { Button } from "./ui";
 import { LiveSignal } from "./signal";
 import { t } from "./i18n";
 
@@ -32,8 +32,7 @@ export function StartPanel() {
   const to = (i: Item): string => (i.kind === "boards" && i.href ? i.href : state.href({ open: i.key }));
   return (
     // start-section: the tests find it by it.
-    <Panel className="start-section" title={t("start")}>
-      <div className="flex flex-col gap-2.5 px-[18px] py-3.5">
+    <section className="start-section flex flex-col gap-1.5 px-[18px]" aria-label={t("start")}>
         {rows.map((r) => (
           <div key={r.kind} data-start={r.kind} className="flex items-start gap-3 phone:flex-col phone:gap-1.5">
             <Link
@@ -64,7 +63,6 @@ export function StartPanel() {
             </div>
           </div>
         ))}
-      </div>
-    </Panel>
+    </section>
   );
 }
