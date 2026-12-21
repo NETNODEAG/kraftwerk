@@ -581,7 +581,7 @@ export function ArtifactsList() {
               aria-expanded={up}
               title={filter === "all" ? t("Showing everything — pick a kind to show only it") : KIND_TEXT[filter].showing}
               className={cn(
-                "kind-filter flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border border-line py-1 pr-1.5 pl-2.5 font-[inherit] text-sm hover:bg-surface-2 aria-expanded:bg-surface-2",
+                "kind-filter flex min-w-0 cursor-pointer items-center gap-1.5 rounded-full border-0 py-1 pr-1.5 pl-1.5 font-[inherit] text-sm hover:bg-surface-2 aria-expanded:bg-surface-2",
                 filter === "all" ? "bg-transparent text-fg-2" : "bg-accent-soft text-on-accent-soft hover:bg-accent-soft",
               )}
               onClick={toggle}
@@ -752,10 +752,10 @@ export function ArtifactsList() {
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
-            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", set && "mt-2 border-t border-line pt-3")}>{DAY[head]}</Eyebrow>}
+            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
-              <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 && "mt-2 border-t border-line pt-3")}>
+              <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
                 <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns (📁 {project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
                   {board.title} <Icon name="arrow_forward" className="text-[13px]" />
                 </Link>

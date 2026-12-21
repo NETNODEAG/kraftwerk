@@ -63,7 +63,7 @@ export function ListRow({
       {leading !== undefined && <span className="grid w-6 shrink-0 place-items-center text-[15px] text-fg-2">{leading}</span>}
       <span className="grid min-w-0 flex-1">
         {over && <span className="truncate text-xs font-semibold text-fg-2">{over}</span>}
-        <span className={cn("flex min-w-0 items-center gap-1.5 text-fg", over ? "font-normal" : "font-semibold", size === "sm" ? "text-sm" : "text-base")}>
+        <span className={cn("flex min-w-0 items-center gap-1.5 text-fg", over ? "font-normal" : size === "sm" ? "font-medium" : "font-semibold", size === "sm" ? "text-sm" : "text-base")}>
           <span className="min-w-0 truncate">{title}</span>
           {titleExtra}
         </span>

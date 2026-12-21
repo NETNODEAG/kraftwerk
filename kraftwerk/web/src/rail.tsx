@@ -106,7 +106,7 @@ export function SideNav() {
   const row = "[&>a]:gap-2 [&>a]:pl-1.5";
   return (
     // side-nav: the tests go to a place by it.
-    <nav className="side-nav flex flex-none flex-col gap-0.5 border-b border-line px-2.5 pt-1 pb-2" aria-label={t("Places")}>
+    <nav className="side-nav flex flex-none flex-col gap-px px-2.5 pt-1 pb-3" aria-label={t("Places")}>
       <ListRow
         size="sm"
         className={row}
@@ -114,7 +114,7 @@ export function SideNav() {
         active={!inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
         leading={icon("home")}
         title={t("Home")}
-        titleExtra={<Badge n={attentionFor.general(waiting).length} title={t("waiting for you in the workspace's chats")} />}
+        titleExtra={<Badge tone="neutral" n={attentionFor.general(waiting).length} title={t("waiting for you in the workspace's chats")} />}
         innerProps={{ "data-nav": "home", title: t("The workspace: what needs you, what happened, and everything in it") }}
       />
       {features.projects && (
@@ -125,7 +125,7 @@ export function SideNav() {
           active={inProjects}
           leading={icon("folder")}
           title={t("Projects")}
-          titleExtra={<Badge n={waiting.filter((i) => i.owner.project).length} title={t("waiting for you in the projects")} />}
+          titleExtra={<Badge tone="neutral" n={waiting.filter((i) => i.owner.project).length} title={t("waiting for you in the projects")} />}
           innerProps={{ "data-nav": "projects", title: t("Every project: what it is about, what waits there, who works on it") }}
         />
       )}
@@ -136,7 +136,7 @@ export function SideNav() {
         active={inAgents}
         leading={icon("smart_toy")}
         title={t("Agents")}
-        titleExtra={<Badge n={waiting.filter((i) => i.owner.agent).length} title={t("waiting for you with an agent")} />}
+        titleExtra={<Badge tone="neutral" n={waiting.filter((i) => i.owner.agent).length} title={t("waiting for you with an agent")} />}
         innerProps={{ "data-nav": "agents", title: t("Every agent: what it does, and what it is doing now") }}
       />
       <ListRow
@@ -348,7 +348,7 @@ export function AgentsView() {
 function WorkflowsBadge() {
   const runs = useApi("runs.list", {}, { fast: true });
   const n = (runs?.runs ?? []).filter((r) => r.status === "running" && r.awaitingDecision).length;
-  return <Badge n={n} title={t("runs waiting for a decision")} />;
+  return <Badge tone="neutral" n={n} title={t("runs waiting for a decision")} />;
 }
 
 /**
@@ -420,7 +420,7 @@ export function WorkflowsView() {
 function RoutinesBadge() {
   const list = useApi("routines.list", {}, { interval: 30_000 });
   const n = (list?.routines ?? []).filter((r) => r.awaitingApproval).length;
-  return <Badge n={n} title={t("routines waiting for your approval")} />;
+  return <Badge tone="neutral" n={n} title={t("routines waiting for your approval")} />;
 }
 
 /**
