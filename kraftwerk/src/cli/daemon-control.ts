@@ -7,7 +7,7 @@ import { tildify } from "../core/instances.js";
 import { selfCommand } from "../core/self-command.js";
 import { localIdentity } from "../core/identity.js";
 import { getPkgVersion } from "../server/version.js";
-import { daemonLoginItem, startLoginItem } from "./daemon-login.js";
+import { daemonLoginItem, loginItemProgramGone, startLoginItem } from "./daemon-login.js";
 
 /**
  * `kraftwerk daemon status | start | stop | restart | logs`: the daemon from
@@ -150,7 +150,9 @@ async function until(ok: () => Promise<boolean>, ms: number): Promise<boolean> {
 
 /** Start it in the background: the login item when installed (launchd owns it then), else a detached process writing to the log. */
 async function launch(port: string | undefined): Promise<"login item" | "background"> {
-  if (daemonLoginItem() && !port && startLoginItem()) return "login item";
+  const gone = loginItemProgramGone();
+  if (gone) console.log(`${chalk.yellow("⚠")} the login item starts ${tildify(gone)}, which is gone (upgraded?) — \`kraftwerk daemon install\` writes it again`);
+  else if (daemonLoginItem() && !port && startLoginItem()) return "login item";
   const log = daemonLogPath();
   mkdirSync(path.dirname(log), { recursive: true });
   const out = openSync(log, "a");
@@ -213,6 +215,7 @@ export async function restartDaemon(opts: { port?: string }): Promise<void> {
     return startDaemon(opts);
   }
   const running = found;
+  const rec = await readDaemonFile();
   // The restart route lives in every workspace (the daemon's root answers machine routes only); any open one will do.
   const hub = await getJson<{ workspaces?: Array<{ slug: string }> }>(running.port, "/api/hub");
   const slug = hub?.workspaces?.[0]?.slug;
@@ -228,11 +231,17 @@ export async function restartDaemon(opts: { port?: string }): Promise<void> {
     return startDaemon(opts);
   }
   process.stdout.write(chalk.dim("restarting the daemon …"));
-  const back = await until(async () => {
+  const cameBack = async () => {
     const d = await findDaemon();
     return d !== null && d.pid !== running.pid;
-  }, 45_000);
+  };
+  // A supervisor that cannot start the daemon again dies with it: one from before a Homebrew upgrade, running
+  // code that still names the deleted node. Nothing is left to wait for then.
+  const lost = () => !!rec?.supervisor && !alive(rec.supervisor) && !alive(running.pid);
+  await until(async () => lost() || (await cameBack()), 45_000);
+  const back = await cameBack();
   process.stdout.write("\n");
+  if (!back && lost()) return startDaemon(opts);
   if (!back) {
     console.error(chalk.red("✖ the daemon did not come back — its log says:"));
     for (const l of await tail(15)) console.error(chalk.dim(`  ${l}`));

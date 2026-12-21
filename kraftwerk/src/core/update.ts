@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync } from "node:fs";
 import path from "node:path";
 import { changed } from "./changes.js";
+import { stableNodePath } from "./node-path.js";
 
 /**
  * Self-update from the inspector: one `npm i -g <name>@<version>` at a time,
@@ -33,7 +34,7 @@ let status: UpdateStatus = { state: "idle", log: [] };
 /** The npm next to the running node (nvm layouts), else npm on the PATH. */
 export function npmCommand(): string {
   if (process.env.KRAFTWERK_NPM) return process.env.KRAFTWERK_NPM;
-  const sibling = path.join(path.dirname(process.execPath), "npm");
+  const sibling = path.join(path.dirname(stableNodePath()), "npm");
   return existsSync(sibling) ? sibling : "npm";
 }
 
