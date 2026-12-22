@@ -1,12 +1,10 @@
 import { useContext, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
-import { useApi } from "./api";
 import { Icon, Link } from "./shared";
-import { placeHome, placeNewChat, usePlace } from "./place";
+import { placeNewChat, usePlace } from "./place";
 import { PLACE_HEAD, PlaceName } from "./rail";
 import { BarRow } from "./topbar";
 import { cn, IconButton } from "./ui";
-import { shortName } from "./board-shared";
 import { t } from "./i18n";
 
 /** A small round target in the place's head. */
@@ -68,25 +66,18 @@ export function SpaceHead({ name }: { name: string }) {
   return (
     // space-head: the tests measure where the space's name stands on a page by it.
     <span className={cn("space-head max-w-[230px] flex-none", PLACE_HEAD)}>
-      <PlaceName title={name} href="/" page />
+      <PlaceName title={name} page />
     </span>
   );
 }
 
 /**
- * The head of the sidebar, over its buttons: the place you are in —
- * the space's name on Home, a project's or an agent's in theirs (`PlaceName`
- * in rail.tsx; the ways to another place are the sidebar's buttons, another
- * space is under the K, pulse.tsx) —, its pencil
- * and a new chat. It was in the top bar over the sidebar, and is again where the sidebar is not a
- * column. What is open names itself: the chat, a
- * thing beside it and the place's views each carry their title at the head
- * of their own pane (`PaneHead`, ui/layout.tsx), so this row is the place
- * and nothing else. The place's info is its name here; its files are a
- * button of the sidebar (rail.tsx). The button at its start folds the sidebar away (`fold`), which leaves
- * what is open the whole window; a sidebar that is not a column — folded, or
- * the window has no room for it — is in the drawer the menu button opens
- * (`drawer`).
+ * The head of the sidebar, over its buttons: the workspace's name, wherever you are in it (`PlaceName` in
+ * rail.tsx), and a new chat where you are. It is in the top bar while the sidebar is not a column. The project or
+ * the agent you are in is named in the workpane, where what is open carries its title (`PaneHead`, ui/layout.tsx;
+ * `PlaceCrumb`). The button at its start folds the sidebar away (`fold`), which leaves what is open the whole
+ * window; a sidebar that is not a column — folded, or the window has no room for it — is in the drawer the menu
+ * button opens (`drawer`).
  */
 export function PlaceTitle({
   workspace,
@@ -95,7 +86,6 @@ export function PlaceTitle({
   inline,
   side,
 }: {
-  /** The space: its name is the title of its own place (Home). */
   workspace: { name: string };
   /** Not in the top bar: the columns are under a page, or only their sidebar shows. */
   inline?: boolean;
@@ -106,46 +96,21 @@ export function PlaceTitle({
   /** Present while a list is out of the columns. */
   drawer?: { open: boolean; toggle: () => void };
 }) {
-  const state = usePlace();
-  const { place } = state;
-  const agents = useApi("agents.list", place.kind === "agent" ? {} : null, { interval: 30_000 });
-  const projects = useApi("projects.list", place.kind === "project" ? {} : null, { interval: 30_000 });
-  const agent = place.kind === "agent" ? agents?.agents.find((a) => a.slug === place.slug) : undefined;
-  const project = place.kind === "project" ? projects?.projects.find((p) => p.slug === place.slug) : undefined;
-  const title =
-    place.kind === "workspace"
-      ? // The workspace's own place carries its name: the sidebar's head is where the space says which one it is ("Home" is its button in the sidebar).
-        workspace.name || t("Home")
-      : place.kind === "project"
-        ? (project?.title ?? place.slug)
-        : `${agent?.emoji ? `${agent.emoji} ` : ""}${agent ? shortName(agent.name) : place.slug}`;
-  const home = placeHome(place);
-  // The pencil: you are working in this project or with this agent — its page is where it is edited.
-  const [editHref, editTitle] =
-    place.kind === "project"
-      ? [`${home}/info`, t("Edit the project: brief, state, records, links")]
-      : place.kind === "agent"
-        ? [`${home}/info`, t("Edit the agent: profile and settings")]
-        : ["/settings", t("Workspace settings")];
+  const { place } = usePlace();
   return (
-    <TitleRow inline={inline || side} className={cn("space-title gap-2", // One height for one line and for two (the space's name over a project's): the buttons under it stay where they are.
-      side && "h-11 flex-none pr-2.5 pb-1.5 pl-4")}>
+    <TitleRow inline={inline || side} className={cn("space-title gap-2", side && "flex-none pr-2.5 pb-1.5 pl-4")}>
       {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the name starts where the buttons' icons do. */}
       <NavButtons fold={fold?.open ? undefined : fold} drawer={drawer} />
       <div className="place-head group/title relative flex min-w-0 items-center gap-1">
-        {/* Keyed by the name: a new place fades its title in. */}
-        <h1 key={title} className={cn("m-0 flex-1 animate-fade [&>span]:min-w-0", PLACE_HEAD)}>
-          <PlaceName title={title} href={home} over={place.kind === "workspace" ? undefined : workspace.name || undefined} homeLink={!side && place.kind !== "workspace"} />
+        <h1 className={cn("m-0 flex-1", PLACE_HEAD)}>
+          <PlaceName title={workspace.name || t("Home")} />
         </h1>
-        {/* ctx-edit: the tests open the editor by it. The pencil and what hides the sidebar are rare: they lie over the name's end, there when the row is pointed at or focused, so the name has the room. The space's own settings are in the bar's menu. */}
-        <span className={cn("absolute right-8 flex items-center rounded-full bg-bg pointer-coarse:static", QUIET, "focus-within:opacity-100")}>
-          {place.kind !== "workspace" && (
-            <Link href={editHref} className={cn(HEAD_BUTTON, "ctx-edit text-fg-2", QUIET)} title={editTitle} aria-label={editTitle}>
-              <Icon name="edit" className="ms-sm" />
-            </Link>
-          )}
-          {fold?.open && <NavButtons fold={fold} />}
-        </span>
+        {/* What hides the sidebar is rare: it lies over the name's end, there when the row is pointed at or focused, so the name has the room. */}
+        {fold?.open && (
+          <span className={cn("absolute right-8 flex items-center rounded-full bg-bg pointer-coarse:static", QUIET, "focus-within:opacity-100")}>
+            <NavButtons fold={fold} />
+          </span>
+        )}
         <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title={t("Start a new chat here")} aria-label={t("Start a new chat")}>
           <Icon name="add_comment" className="ms-sm" />
         </Link>

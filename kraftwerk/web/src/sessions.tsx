@@ -69,7 +69,7 @@ export const sessionTitle = (c: Session, fallback: string): string => c.title ||
  * own actions (file under a project: `StripEnd`). It was a crumb after the place's name in the top bar
  * ("Project / Session ▾") until the title became part of the pane it names (Lukas, 2026-12-22).
  */
-export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fallbackTitle: string; backHref: string }) {
+export function SessionCrumb({ id, fallbackTitle, backHref, before }: { id: string; fallbackTitle: string; backHref: string; /** Before the name: the project or the agent the chat is in. */ before?: ReactNode }) {
   const data = useApi("chats.list", {}, { refresh: id });
   const c = data?.chats.find((x) => x.id === id);
   const [renaming, setRenaming] = useState(false);
@@ -77,64 +77,68 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
   const title = c ? sessionTitle(c, fallbackTitle) : "";
   return (
     <>
-      {renaming && c ? (
-        <ChatNameInput
-          name={title}
-          className="w-[280px] text-sm font-semibold"
-          onDone={(name) => {
-            setRenaming(false);
-            if (name) void api.request("chats.rename", { id, body: { title: name } }).catch(() => null);
-          }}
-        />
-      ) : (
-        <Popover
-          trigger={({ open, toggle }) => (
-            <button
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={open}
-              aria-label={t("Session menu")}
-              // session-crumb: the tests read the open chat's name by it.
-              className="session-crumb -ml-1 inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-1 py-0.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-2"
-              title={title}
-              onClick={() => {
-                setConfirming(false);
-                toggle();
-              }}
-            >
-              {/* The chat's window: what its agent is doing, a check when it is through, the bubble dimmed at rest. */}
-              {c && <LiveSignal glyph="chats" state={chatSignal(c)} rest="idle" size={22} title={chatSignalTitle(c)} label={chatSignalTitle(c)} />}
-              <span className="truncate">{title || "…"}</span>
-              <Icon name="expand_more" className="ms-sm flex-none text-fg-2" />
-            </button>
-          )}
-        >
-          {(close) => (
-            <>
-              <MenuItem
-                icon="edit"
-                title={t("Rename")}
+      {/* On a phone the name has a line of its own, and what is set for the chat goes under it. */}
+      <span className="contents phone:flex phone:min-w-0 phone:basis-full phone:items-center phone:gap-2">
+        {before}
+        {renaming && c ? (
+          <ChatNameInput
+            name={title}
+            className="w-[280px] text-sm font-semibold"
+            onDone={(name) => {
+              setRenaming(false);
+              if (name) void api.request("chats.rename", { id, body: { title: name } }).catch(() => null);
+            }}
+          />
+        ) : (
+          <Popover
+            trigger={({ open, toggle }) => (
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label={t("Session menu")}
+                // session-crumb: the tests read the open chat's name by it.
+                className="session-crumb -ml-1 inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-1 py-0.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-2"
+                title={title}
                 onClick={() => {
-                  close();
-                  setRenaming(true);
+                  setConfirming(false);
+                  toggle();
                 }}
-              />
-              <MenuItem
-                icon="delete"
-                title={confirming ? t("Confirm delete") : t("Delete")}
-                danger
-                onClick={async () => {
-                  if (!confirming) return setConfirming(true);
-                  close();
-                  await api.request("chats.delete", { id }).catch(() => null);
-                  navigate(backHref);
-                }}
-              />
-            </>
-          )}
-        </Popover>
-      )}
-      <span id={STRIP_END_ID} className="flex flex-none items-center gap-0.5" />
+              >
+                {/* The chat's window: what its agent is doing, a check when it is through, the bubble dimmed at rest. */}
+                {c && <LiveSignal glyph="chats" state={chatSignal(c)} rest="idle" size={22} title={chatSignalTitle(c)} label={chatSignalTitle(c)} />}
+                <span className="truncate">{title || "…"}</span>
+                <Icon name="expand_more" className="ms-sm flex-none text-fg-2" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuItem
+                  icon="edit"
+                  title={t("Rename")}
+                  onClick={() => {
+                    close();
+                    setRenaming(true);
+                  }}
+                />
+                <MenuItem
+                  icon="delete"
+                  title={confirming ? t("Confirm delete") : t("Delete")}
+                  danger
+                  onClick={async () => {
+                    if (!confirming) return setConfirming(true);
+                    close();
+                    await api.request("chats.delete", { id }).catch(() => null);
+                    navigate(backHref);
+                  }}
+                />
+              </>
+            )}
+          </Popover>
+        )}
+      </span>
+      <span id={STRIP_END_ID} className="flex flex-none items-center gap-0.5 phone:[&_select]:max-w-36" />
     </>
   );
 }

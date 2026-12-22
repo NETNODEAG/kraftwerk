@@ -7,7 +7,6 @@ const d: Record<string, string> = {
   "Home": "Home",
   "Home: the workspace's start": "Home: der Start des Workspace",
   "{title}: Home": "{title}: Home",
-  "{title}: its start, with nothing open": "{title}: sein Start, nichts geöffnet",
   "Places": "Orte",
   "Waiting for you in the workspace's chats": "Wartet auf dich in den Chats des Workspace",
   "The workspace: what needs you, what happened, and everything in it": "Der Workspace: was dich braucht, was passiert ist, und alles darin",

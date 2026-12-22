@@ -170,7 +170,7 @@ function dayBucket(f: FeedItem): string {
 }
 
 /** A day bucket, in words. */
-const BUCKET: Record<string, string> = { now: t("now"), today: t("Today"), yesterday: t("Yesterday"), earlier: t("Earlier") };
+const BUCKET: Record<string, string> = { now: t("Now"), today: t("Today"), yesterday: t("Yesterday"), earlier: t("Earlier") };
 
 const FILTERS: Array<[FeedFilter, string]> = [
   ["all", t("All")],
@@ -308,7 +308,7 @@ function ActivityFeed({
             lastBucket = bucket;
             return (
               <div key={`${f.kind}:${f.href}:${f.at}`}>
-                {sep && <Eyebrow className="block px-2.5 pt-3 pb-1">{BUCKET[sep] ?? sep}</Eyebrow>}
+                {sep && <Eyebrow plain className="block px-2.5 pt-3 pb-1">{BUCKET[sep] ?? sep}</Eyebrow>}
                 <ListRow
                   href={f.href}
                   leading={

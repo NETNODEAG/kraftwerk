@@ -77,9 +77,10 @@ export async function showOnly(page: Page, label: string): Promise<void> {
   await expect(menu).toBeHidden();
 }
 
-/** Back to the start of the place you are in — its overview, nothing open — by its name at the head of the sidebar. */
+/** Back to the start of the place you are in — its overview, nothing open: a project's or an agent's by its name before the open pane's title, the workspace's by its name at the head of the sidebar. */
 export async function placeStart(page: Page): Promise<void> {
-  await page.locator(".place-name").click();
+  const inPlace = /#\/(projects|agents)\/(?!chats\b|new\b)[^/?]+/.test(page.url());
+  await page.locator(inPlace ? ".place-crumb" : ".place-name").filter({ visible: true }).first().click();
 }
 
 /**

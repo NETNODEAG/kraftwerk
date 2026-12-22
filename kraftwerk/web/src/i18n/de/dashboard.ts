@@ -15,7 +15,7 @@ const d: Record<string, string> = {
   "Chats": "Chats",
   "{n} run failed in the last 24 h — review": "{n} Lauf ist in den letzten 24 h fehlgeschlagen – ansehen",
   "{n} runs failed in the last 24 h — review": "{n} Läufe sind in den letzten 24 h fehlgeschlagen – ansehen",
-  "now": "jetzt",
+  "Now": "Jetzt",
   "Today": "Heute",
   "Yesterday": "Gestern",
   "Earlier": "Früher",

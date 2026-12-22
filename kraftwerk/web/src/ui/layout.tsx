@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { Icon } from "../shared";
 import { cn } from "./cn";
 
-/** The small uppercase heading above a group ("needs you", "team", "files"). */
-export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2", className)}>{children}</span>;
+/** The small uppercase heading above a group ("needs you", "team", "files"). `plain`: as it is written, for the dividers of a list (Now, Yesterday). */
+export function Eyebrow({ children, className, plain }: { children: ReactNode; className?: string; plain?: boolean }) {
+  return <span className={cn("font-semibold text-fg-2", plain ? "text-xs" : "text-2xs uppercase tracking-[0.08em]", className)}>{children}</span>;
 }
 
 /**
@@ -97,12 +97,13 @@ export function Title({ children, size = "md", className }: { children: ReactNod
  *
  * `icon` is a glyph's name: on a tile in `hue` where the pane is a thing of a kind, plain otherwise; `lead` is a
  * mark of the pane's own instead (a chat's signal). `title` as text is the pane's heading; as a node it is put
- * as it is (the chat's name is a menu). `after` follows the title (a count); the children are the row's end.
+ * as it is (the chat's name is a menu). `before` is whose it is (`PlaceCrumb`), `after` follows the title (a count); the children are the row's end.
  */
 export function PaneHead({
   icon,
   hue,
   lead,
+  before,
   title,
   after,
   level = 2,
@@ -113,6 +114,7 @@ export function PaneHead({
   icon?: string;
   hue?: string;
   lead?: ReactNode;
+  before?: ReactNode;
   title: ReactNode;
   after?: ReactNode;
   level?: 1 | 2;
@@ -136,6 +138,7 @@ export function PaneHead({
               <Icon name={icon} className="ms-sm" />
             </span>
           )))}
+      {before}
       {typeof title === "string" ? (
         <H className="m-0 min-w-0 truncate text-sm font-semibold text-fg" title={title}>
           {title}

@@ -78,7 +78,7 @@ test.describe("projects", () => {
   test("a chat opened in the project lists under it and not under the general chats", async ({ page, request }) => {
     // The project is a place: its name heads the list of everything in it — nothing yet; the + on chats opens a chat window.
     await page.goto("/#/projects/relaunch-the-website");
-    await expect(page.getByRole("heading", { level: 1, name: "Relaunch the website" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { level: 2, name: "Relaunch the website" })).toBeVisible();
     await (await kinds(page)).getByRole("button", { name: "New chat" }).click();
     // A chat window over the columns: the project's assistant by default.
     const making = page.getByRole("dialog", { name: "New chat" });
@@ -135,7 +135,7 @@ test.describe("projects", () => {
     await expect(recent).toContainText("Chat · Assistant");
 
     // The pencil on the sign edits the project in a modal over the conversation; escape closes it.
-    await page.getByRole("link", { name: /Edit the project/ }).click();
+    await page.locator(".ctx .pane-head").getByRole("link", { name: "Edit" }).click();
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/info$/);
     await expect(page.getByRole("dialog", { name: "Edit" }).getByRole("textbox", { name: "Goal" })).toHaveValue("Ship the new site by November");
     await page.keyboard.press("Escape");

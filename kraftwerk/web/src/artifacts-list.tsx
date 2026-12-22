@@ -752,10 +752,10 @@ export function ArtifactsList() {
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
-            {head && <Eyebrow className={cn("list-day block px-1.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
+            {head && <Eyebrow plain className={cn("list-day block px-1.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
-              <Eyebrow className={cn("list-day block px-1.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
+              <Eyebrow plain className={cn("list-day block px-1.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
                 <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns (📁 {project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
                   {board.title} <Icon name="arrow_forward" className="text-[13px]" />
                 </Link>

@@ -31,7 +31,8 @@ test.describe("project apps", () => {
     // Pinned among the project's links, in the window over the columns.
     const links = page.locator(".edit-modal [data-link-kind=vibeables]");
     const setPinned = async (on: boolean) => {
-      await page.locator(".space-title .ctx-edit").click();
+      // The editor is a window over what is open: the composer stays under it.
+      await page.evaluate((slug) => (window.location.hash = `/projects/${slug}/info`), PROJECT);
       if (on) {
         await links.getByRole("button", { name: "Link" }).click();
         await links.getByRole("combobox", { name: "Link apps" }).selectOption("kanban");
@@ -59,7 +60,7 @@ test.describe("project apps", () => {
     await expect(page.locator(".ctx-embed-vibe:not([hidden])")).toBeVisible();
     await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "thing");
     await expect(page.locator(".col-chat")).toHaveCount(0);
-    await expect(page.locator(".space-title")).toContainText("Apps probe");
+    await expect(ctx.locator(".pane-head .place-crumb")).toContainText("Apps probe");
     // "full width" is the one way to more room: the app with the window and its chat, the sidebar a click away from its bar; the same button in the bar leads back to where it was opened.
     await expect(ctx.getByRole("button", { name: /full size|beside the chat/ })).toHaveCount(0);
     await ctx.getByRole("link", { name: "Full width", exact: true }).click();

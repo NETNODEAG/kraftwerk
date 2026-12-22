@@ -6,6 +6,7 @@ import { api, failure, useApi } from "./api";
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusPage } from "./focus-page";
+import { PlaceCrumb } from "./place-crumb";
 import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 import { RecordsPanel } from "./project-records";
@@ -210,6 +211,7 @@ export function ContactsDirectory({ selected, hrefOf, only, className }: { selec
       {/* The pane's head, as every view has it: the name, how many, and here the search beside them. */}
       <PaneHead
         icon="person"
+        before={<PlaceCrumb />}
         title={t("Contacts")}
         after={
           <>

@@ -78,6 +78,14 @@ test.describe("on a phone", () => {
     }
   });
 
+  test("a project's start names it over the composer, with what edits it", async ({ page }) => {
+    await page.goto(`/#/projects/${PROJECT}`);
+    await page.locator("nav.places").getByRole("button", { name: "Chat" }).click();
+    await expect(page.locator(".chat-head").getByRole("heading", { level: 2 })).toBeVisible();
+    await expect(page.locator(".chat-head .ctx-edit")).toBeVisible();
+    await expect(page.locator(".place-name")).toHaveText("fixture");
+  });
+
   test("what the bar leaves out is under the K: expert mode, git, the trash, the settings", async ({ page }) => {
     await page.goto("/#/");
     const bar = page.locator(".topbar");

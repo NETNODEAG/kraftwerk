@@ -222,7 +222,7 @@ test.describe("artifacts", () => {
 
   test("a project lists only what is in it; picked things show beside its chat", async ({ page }) => {
     await page.goto(`/#/projects/${PROJECT}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Artifacts probe" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { level: 2, name: "Artifacts probe" })).toBeVisible();
     // The list is the workspace's until it is narrowed to the project, by the line above it.
     await page.locator(".list-context").click();
     const tiles = await kinds(page);

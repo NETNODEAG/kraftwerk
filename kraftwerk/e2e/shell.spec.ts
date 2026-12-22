@@ -50,7 +50,7 @@ test.describe("the shell", () => {
     const pin = preview.locator(".thing-link");
 
     // Nothing open: the place's head and its info, which takes the workpane.
-    await expect(page.getByRole("heading", { level: 1, name: "Shell probe" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { level: 2, name: "Shell probe" })).toBeVisible();
     await expect(context.getByRole("region", { name: "Overview" })).toBeVisible();
     await expect(shell).toHaveAttribute("data-pane", "thing");
     await expect(chat).toHaveCount(0);
@@ -475,9 +475,9 @@ test.describe("the shell", () => {
     await page.reload();
     await expect(page.getByRole("button", { name: "Show the sidebar" })).toHaveAttribute("aria-expanded", "false");
     await expect(list).toBeHidden();
-    // The ways around went with the sidebar; the way Home is before the place's name in the bar.
+    // The ways around went with the sidebar; the workspace's name in the bar leads Home.
     await expect(page.locator(".side-nav")).toBeHidden();
-    await expect(page.locator(".place-home")).toBeVisible();
+    await expect(page.locator(".topbar .place-name")).toHaveAttribute("href", "#/");
     // What is folded away is one click off, in a drawer over the workpane; picking closes it.
     const drawer = page.getByRole("button", { name: "Open the list" });
     await drawer.click();

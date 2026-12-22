@@ -20,52 +20,30 @@ const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t(
 export const PLACE_HEAD = "flex min-w-0 items-center gap-1 text-title leading-[1.15] font-[750] tracking-[-0.015em] not-phone:text-md";
 
 /**
- * The name of the place you are in, at the head of the sidebar over its buttons: the space's own on Home, a
- * project's or an agent's in theirs with the space's small above it. It says where you are and leads to that
- * place's start; it is not a menu: the ways to another place are the sidebar's buttons (`SideNav`), another
- * workspace is the K's to lead to (pulse.tsx). The space had a tile of its initials before the name; the name says
- * it (Lukas, 2026-12-22), and the tile is left to the lists that tell several workspaces apart.
- * A page that has no such sidebar shows the space's own name (`SpaceHead` in place-title.tsx): `page`.
+ * The workspace's name, at the head of the sidebar over its buttons: the same wherever you are, and a way Home. A
+ * project or an agent is named in the workpane, by what is open (`PlaceCrumb`, and its overview's title). It is
+ * not a menu: the ways to another place are the sidebar's buttons (`SideNav`), another workspace is the K's to
+ * lead to (pulse.tsx). It had a tile of its initials before it; the tile is left to the lists that tell several
+ * workspaces apart (Lukas, 2026-12-22). `page`: at the head of a page that has no such sidebar (`SpaceHead` in
+ * place-title.tsx) — the columns wait under it with their own name, so the tests find this one by other names, and
+ * a phone has the way Home alone.
  */
-export function PlaceName({
-  title,
-  href,
-  over,
-  homeLink,
-  page,
-}: {
-  title: string;
-  /** The start of the place the name names: its overview, nothing open. */
-  href: string;
-  /** Above the name, small: the space's name, in a place that is not the space itself (a project, an agent). */
-  over?: string;
-  /** Before the name: a way Home, where the sidebar with its Home button is not beside it. */
-  homeLink?: boolean;
-  /** At the head of a page, not of the sidebar: the columns wait under the page with their own name, so the tests find this one by other names. A phone has the way Home alone. */
-  page?: boolean;
-}) {
+export function PlaceName({ title, page }: { title: string; page?: boolean }) {
   return (
     <>
-      {(homeLink || page) && (
-        // place-home: the tests go Home by it.
+      {page && (
         <Link
           href="/"
           aria-label={t("Home")}
           title={t("Home: the workspace's start")}
-          className={cn(page ? "not-phone:hidden" : "place-home", "inline-grid size-8 flex-none place-items-center rounded-full text-fg-2 no-underline transition-colors hover:bg-surface-2 hover:text-accent active:scale-96")}
+          className="inline-grid size-8 flex-none place-items-center rounded-full text-fg-2 no-underline transition-colors not-phone:hidden hover:bg-surface-2 hover:text-accent active:scale-96"
         >
           <Icon name="home" />
         </Link>
       )}
-      {/* place-name: the tests read where they are by it; space-home: they go Home from a page by it. */}
-      <Link
-        href={href}
-        className={cn(page ? "space-home phone:hidden" : "place-name", "flex min-w-0 flex-col rounded-control px-1 py-0.5 text-fg no-underline hover:bg-surface-2")}
-        title={page ? t("{title}: Home", { title }) : t("{title}: its start, with nothing open", { title })}
-      >
-        {/* place-space: the tests read which space a project's or an agent's place is in by it. */}
-        {over && <span className="place-space truncate pb-px text-2xs leading-none font-medium tracking-normal text-fg-2">{over}</span>}
-        <span className="min-w-0 truncate">{title}</span>
+      {/* place-name: the tests read the workspace by it; space-home: they go Home from a page by it. */}
+      <Link href="/" className={cn(page ? "space-home phone:hidden" : "place-name", "min-w-0 truncate rounded-control px-1 py-0.5 text-fg no-underline hover:bg-surface-2")} title={t("{title}: Home", { title })}>
+        {title}
       </Link>
     </>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi } from "./api";
 import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, chatShows, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
 import { ActivityView, DashboardScreen } from "./dashboard";
 import { StartPanel } from "./start";
@@ -11,6 +11,7 @@ import { FileBrowser } from "./files";
 import { Overview } from "./overview";
 import { ProjectHome } from "./projects";
 import { AgentHome, RalvHome } from "./agents/landing";
+import { EditPlace, PlaceCrumb, PlaceMark, usePlaceName } from "./place-crumb";
 import { Button, PaneEndSlot, PaneHead, Tabs, cn } from "./ui";
 import { VIBE_ATTACH_EVENT, VIBE_SLOT_ID, VibePane, type VibeAttachment } from "./vibeables";
 import { BROWSE_EVENT, ContextBrowser } from "./context-browser";
@@ -96,6 +97,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
   const at = usePlace();
   const view = isContextView(at.open) ? at.open : undefined;
   const placeView = placeViewOf(at);
+  const named = usePlaceName(at.place);
   const pickTab = (id: string) => navigate(at.href({ kind: at.kind, open: id }));
   // Brought to the front by something that happened in the chat (an app attached, a link opened): it shows beside
   // the chat. Reads the location as it is now: the listeners are bound once.
@@ -207,7 +209,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
       <aside className="ctx" aria-label={t("Context")} hidden={hidden}>
         {tabs.length > 0 && <Tabs className="flex-none gap-y-0.5 pt-2" label={t("Beside the chat")} items={tabs} value={current} onChange={pickTab} />}
         {appOpen && appPath && (
-          <PaneHead icon="web" kind={t("App")} title={decodeURIComponent(appPath.split("/").filter(Boolean)[1] ?? "")}>
+          <PaneHead icon="web" before={!chatShows(at) && <PlaceCrumb />} kind={t("App")} title={decodeURIComponent(appPath.split("/").filter(Boolean)[1] ?? "")}>
             {/* More room and everything that runs the app is one step: the app at full width. */}
             <AsIs>
               <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title={t("Full width: the app takes the room, with its chat and what runs it")}>
@@ -217,16 +219,19 @@ export function ContextPanel({ chatPath, hidden, compose }: {
             <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label={t("Close the app")} title={attached ? t("Close the pane; the app stays with the chat") : t("Close the app")} />
           </PaneHead>
         )}
-        {/* The place's own view names itself at the head of the pane: the same small row a chat and a thing have. Home is the workspace's overview, as its button in the sidebar says. */}
+        {/* The place's own view names itself at the head of the pane: the same small row a chat and a thing have. A project's or an agent's overview carries its name; Home is the workspace's, as its button in the sidebar says. */}
         {current !== "browser" && !appOpen && (
           <PaneHead
-            icon={current === OVERVIEW_KEY && ctx.kind === "general" ? "home" : (VIEW_ICON[current] ?? "info")}
-            title={current === OVERVIEW_KEY && ctx.kind === "general" ? t("Home") : (VIEW_LABEL[current] ?? current)}
+            icon={VIEW_ICON[current] ?? "info"}
+            lead={current === OVERVIEW_KEY ? <PlaceMark /> : undefined}
+            before={current !== OVERVIEW_KEY && <PlaceCrumb />}
+            title={current !== OVERVIEW_KEY ? (VIEW_LABEL[current] ?? current) : (named?.name ?? t("Home"))}
             after={<span ref={setHeadAfter} className="contents" />}
             // A view's actions go under its name where the pane is narrow (a phone).
             className="flex-wrap gap-y-1"
           >
             <span ref={setHeadEnd} className="flex min-w-0 items-center gap-2" />
+            {current === OVERVIEW_KEY && <EditPlace />}
           </PaneHead>
         )}
         {appOpen && appPath && !attachedShown && (

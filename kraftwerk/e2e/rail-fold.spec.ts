@@ -22,26 +22,32 @@ test.describe("rail folding", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false } } });
   });
 
-  test("the head of the sidebar says where you are, over the buttons; Home is one click from a project", async ({ page }) => {
+  test("the head of the sidebar names the workspace wherever you are, over the buttons; Home is one click from a project", async ({ page }) => {
     await page.goto("/#/projects/fold-alpha");
     const name = page.locator(".col-list .space-title .place-name");
-    await expect(name).toContainText("fold-alpha");
-    await expect(name.locator(".place-space")).toHaveText("fixture");
+    await expect(name).toHaveText("fixture");
+    await expect(name).toHaveAttribute("href", "#/");
+    // The project is named in the workpane: its overview carries its name, what else is open has it before its own.
+    const head = page.locator(".pane-head").filter({ visible: true });
+    await expect(head.getByRole("heading", { level: 2 })).toHaveText("fold-alpha");
+    await expect(head.locator(".place-crumb")).toHaveCount(0);
+    await page.goto("/#/projects/fold-alpha?view=files");
+    await expect(head.getByRole("heading", { level: 2 })).toHaveText("Files");
+    await expect(name).toHaveText("fixture");
+    await head.locator(".place-crumb").click();
+    await expect(page).toHaveURL(/#\/projects\/fold-alpha$/);
     // In the sidebar, above its first button; no tile, and nothing of it in the top bar.
     expect((await name.boundingBox())!.y).toBeLessThan((await navButton(page, "home").boundingBox())!.y);
     await expect(page.locator(".topbar .space-title")).toHaveCount(0);
-    await expect(page.locator(".place-home")).toHaveCount(0);
     await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
     const y = (await navButton(page, "home").boundingBox())!.y;
     await navButton(page, "home").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(navButton(page, "home")).toHaveAttribute("aria-current", "page");
-    // The buttons stay where they are, though the head has one line now instead of two.
+    // The buttons stay where they are, and so does the name over them.
     expect((await navButton(page, "home").boundingBox())!.y).toBe(y);
-    // The head names the space. It is not a menu: it leads to the start of the place it names.
-    await expect(name).toContainText("fixture");
-    await expect(name.locator(".place-space")).toHaveCount(0);
-    await expect(name).toHaveAttribute("href", "#/");
+    // It is not a menu.
+    await expect(name).toHaveText("fixture");
     await expect(name).not.toHaveAttribute("aria-haspopup", "menu");
   });
 
@@ -70,19 +76,14 @@ test.describe("rail folding", () => {
     // A row enters the project.
     await row.click();
     await expect(page).toHaveURL(/#\/projects\/fold-alpha$/);
-    // The title above the list is the name too, without the folder; its pencil shows when the name is pointed at.
-    const title = page.locator(".space-title");
-    await expect(title.locator(".place-name")).toContainText("fold-alpha");
-    // Over it, small: the space the project is in.
-    await expect(title.locator(".place-name .place-space")).toHaveText("fixture");
-    // The name leads to the project's own start.
-    await expect(title.locator(".place-name")).toHaveAttribute("href", "#/projects/fold-alpha");
-    await expect(title.locator(".place-name")).not.toContainText("📁");
-    const pencil = title.locator(".ctx-edit");
-    await page.mouse.move(0, 0);
-    await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(0);
-    await title.locator(".place-head").hover();
-    await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
+    // The project's name heads the workpane, without the folder; at the row's end is what edits it.
+    const title = page.locator(".ctx .pane-head");
+    await expect(title.getByRole("heading", { level: 2 })).toHaveText("fold-alpha");
+    const edit = title.locator(".ctx-edit");
+    const [row1, button] = [(await title.boundingBox())!, (await edit.boundingBox())!];
+    expect(row1.x + row1.width - (button.x + button.width)).toBeLessThan(24);
+    await edit.click();
+    await expect(page.getByRole("dialog", { name: "Edit" })).toBeVisible();
     await page.goto("/#/projects/fold-alpha/chat/new");
     await page.getByRole("button", { name: "Session with" }).click();
     await expect(page.getByRole("menuitemradio", { name: /Fold Helper/ })).toBeVisible();

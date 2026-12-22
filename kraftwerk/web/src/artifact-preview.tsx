@@ -17,6 +17,7 @@ import { OpenHere, chatIdOf } from "./chat-card";
 import { widenFrom } from "./focus-page";
 import { NEW_ROUTINE, RoutinePreview, WORKSPACE_ROUTINES } from "./routines";
 import { Button, cn, EmptyState, PaneHead } from "./ui";
+import { PlaceCrumb } from "./place-crumb";
 import { BoardGlance } from "./board-glance";
 import { TaskPage } from "./board-task";
 import { boardHref } from "./board-shared";
@@ -110,8 +111,10 @@ export function ArtifactPreview() {
   const focusHref = item?.href && isFocusPath(item.href) ? item.href : undefined;
   // A board is a place and a task is on it: their way to more room is the board (with the task open on it).
   const boardTo = item?.href && (item.kind === "boards" || item.kind === "tasks") ? item.href : undefined;
+  // Beside a chat, or beside the contacts' list, the head there says whose place this is.
+  const crumb = !chatShows(state) && !contactsUp && <PlaceCrumb />;
   const head = item && k && (
-    <PaneHead icon={k.icon} hue={k.hue} kind={k.one} title={item.title}>
+    <PaneHead before={crumb} icon={k.icon} hue={k.hue} kind={k.one} title={item.title}>
       {item.href &&
         (boardTo ? (
           <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? t("The board, with this task open on it") : t("The board: its columns")}>
@@ -173,7 +176,7 @@ export function ArtifactPreview() {
   );
   // The list filtered to a kind that shows as one view (the places' map, the events' calendar) with none picked: the view names itself.
   const viewKind = !item && (mapped || dated) ? specOf(mapped ? "places" : "events") : undefined;
-  const viewHead = viewKind && <PaneHead icon={viewKind.icon} hue={viewKind.hue} title={viewKind.label} />;
+  const viewHead = viewKind && <PaneHead before={crumb} icon={viewKind.icon} hue={viewKind.hue} title={viewKind.label} />;
   return (
     <>
       <aside className="ctx artifact-preview" aria-label={t("Preview")} data-open={item?.key}>

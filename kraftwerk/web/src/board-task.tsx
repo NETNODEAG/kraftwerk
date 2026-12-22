@@ -600,7 +600,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                   <Fragment key={i}>
                     {(i === 0 || shown[i - 1].day !== e.day) && (
                       <li className="pt-3 pb-1">
-                        <Eyebrow>{e.day}</Eyebrow>
+                        <Eyebrow plain>{e.day}</Eyebrow>
                       </li>
                     )}
                     <li className="task-entry flex gap-3 py-2" data-kind={e.kind}>
