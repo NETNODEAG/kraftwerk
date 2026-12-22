@@ -4,6 +4,7 @@ import { SessionHome, createSession } from "../session-home";
 import { api, useApi } from "../api";
 import { navigate } from "../shared";
 import { Button, EmptyState } from "../ui";
+import { Greeting } from "../greeting";
 import { t } from "../i18n";
 
 /**
@@ -50,6 +51,7 @@ export function AgentHome({ slug }: { slug: string }) {
 export function RalvHome() {
   return (
     <SessionHome
+      head={<Greeting />}
       placeholder={t("New chat with Ralv")}
       byDefault={{ emoji: "🎩", name: "Ralv", sub: t("Chief of staff: knows the workspace, advises, launches things"), hint: t("Knows the workspace") }}
       agentHint={t("Opens in the agent's sessions")}

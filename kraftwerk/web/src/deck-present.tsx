@@ -86,7 +86,7 @@ export function PresentMode({ project, name, presenter, start }: DeckAt & { pres
         </div>
         <div className="flex min-h-0 flex-1 gap-6">
           <div className="flex flex-col gap-2">
-            <span className="text-xs uppercase tracking-wider text-white/50">{t("now")}</span>
+            <span className="text-xs first-letter:uppercase text-white/50">{t("now")}</span>
             {view && theme && (
               <div role="img" aria-label={t("Slide {n} of {count}", { n, count })}>
                 <SlideCanvas view={view} theme={theme} width={mainW} number={numberAt(n)} />
@@ -94,9 +94,9 @@ export function PresentMode({ project, name, presenter, start }: DeckAt & { pres
             )}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <span className="text-xs uppercase tracking-wider text-white/50">{t("Next@@the one after this")}</span>
+            <span className="text-xs first-letter:uppercase text-white/50">{t("Next@@the one after this")}</span>
             {nextView && theme ? <SlideCanvas view={nextView} theme={theme} width={Math.min(360, size.w * 0.3)} thumb number={numberAt(n + 1)} /> : <span className="text-sm text-white/40">{t("The end")}</span>}
-            <span className="mt-2 text-xs uppercase tracking-wider text-white/50">{t("Notes")}</span>
+            <span className="mt-2 text-xs first-letter:uppercase text-white/50">{t("Notes")}</span>
             <div className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap text-xl leading-8 text-white/90" aria-label={t("Speaker notes")}>
               {slide?.notes || <span className="text-white/40">{t("No notes on this slide")}</span>}
             </div>

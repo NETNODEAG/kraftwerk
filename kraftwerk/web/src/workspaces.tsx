@@ -180,10 +180,10 @@ export function WorkspacesScreen() {
                   ) : (
                     <span className={nameCls}>{w.name}</span>
                   )}
-                  {w.current && <span className="text-2xs font-semibold tracking-[0.4px] text-fg-2 uppercase">{t("current")}</span>}
-                  <span className={cn("inline-flex items-center gap-1.5 text-2xs font-semibold tracking-[0.4px] uppercase", STATE_TONE[w.state])}>
+                  {w.current && <span className="text-2xs font-semibold text-fg-2 first-letter:uppercase">{t("current")}</span>}
+                  <span className={cn("inline-flex items-center gap-1.5 text-2xs font-semibold", STATE_TONE[w.state])}>
                     {w.live && <span className="inline-block size-2 rounded-full bg-ok" />}
-                    {STATE_LABEL[w.state].label}
+                    <span className="first-letter:uppercase">{STATE_LABEL[w.state].label}</span>
                   </span>
                   {STATE_LABEL[w.state].note && <span className="text-xs text-fg-2">{STATE_LABEL[w.state].note}</span>}
                 </div>

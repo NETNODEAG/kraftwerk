@@ -42,6 +42,7 @@ export function SessionHome({
   exclude,
   create,
   pickProject,
+  head,
   children,
 }: {
   placeholder: string;
@@ -61,6 +62,8 @@ export function SessionHome({
    * that project's assistant (Ralv's overview); "filed": the default stays, the session is filed under the project.
    */
   pickProject?: "assistant" | "filed";
+  /** Over the composer: Home's greeting. */
+  head?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const agents = useApi("agents.list", {}, { interval: 30_000 });
@@ -106,6 +109,7 @@ export function SessionHome({
   return (
     // session-home: where it sits — the middle of the chat column, the head of a place's info — is the shell's (shell.css).
     <div className="session-home flex animate-rise flex-col gap-7">
+      {head}
       <ChatCard
         label={t("Start a session")}
         value={text}

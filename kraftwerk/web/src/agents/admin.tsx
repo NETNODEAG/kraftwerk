@@ -47,7 +47,7 @@ export function AgentsAdmin() {
           <div className="overflow-x-auto">
             <table className="agents-admin w-full border-collapse text-sm">
               <thead>
-                <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
+                <tr className="text-left text-2xs text-fg-2 [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
                   <th>{t("Agent")}</th>
                   <th>{t("Group")}</th>
                   <th>{t("Runs on")}</th>

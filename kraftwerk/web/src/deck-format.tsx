@@ -66,7 +66,7 @@ function Swatches({ of, theme, value, allowNone, onChange }: { of: keyof typeof 
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <div className="flex flex-col gap-1.5 border-t border-line pt-2.5 first:border-t-0 first:pt-0">
-    <div className="text-2xs font-semibold uppercase tracking-wider text-fg-2">{title}</div>
+    <div className="text-2xs font-semibold text-fg-2">{title}</div>
     {children}
   </div>
 );

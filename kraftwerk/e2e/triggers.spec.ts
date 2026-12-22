@@ -60,6 +60,14 @@ test.describe("triggers in the list's filter", () => {
     await expect(cards.nth(1)).toHaveAttribute("data-recent", `workflows:${FLOW}`);
     await expect(cards.nth(1)).toContainText("Workflow");
     expect(await cards.count()).toBeLessThanOrEqual(6);
+    // Home opens with a greeting, over the composer.
+    await expect(page.locator(".greeting")).toContainText(/^Good (morning|afternoon|evening)/);
+    // When a row of the list last changed is there when it is pointed at.
+    const when = page.locator(`.artifact-row[data-key='runs:${runs[1]}']`).locator(".row-when");
+    await page.mouse.move(0, 0);
+    await expect(when).toBeHidden();
+    await page.locator(`.artifact-row[data-key='runs:${runs[1]}']`).hover();
+    await expect(when).toBeVisible();
     // No chat among them: they are the list's.
     await expect(recent.locator("[data-recent^='chats:']")).toHaveCount(0);
     // What happened is a link away, under it.

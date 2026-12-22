@@ -64,7 +64,7 @@ export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[
           <Icon name="chevron_right" className="ms-sm" />
         </button>
       </div>
-      <div className="grid flex-none grid-cols-7 text-center text-2xs tracking-wide text-fg-2 uppercase">
+      <div className="grid flex-none grid-cols-7 text-center text-2xs text-fg-2">
         {WEEKDAYS.map((w) => (
           <span key={w}>{w}</span>
         ))}

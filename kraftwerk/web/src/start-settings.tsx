@@ -96,7 +96,7 @@ export function WhoPicker({
 }
 
 function MenuHead({ children }: { children: ReactNode }) {
-  return <div className="mt-1.5 border-t border-line px-2 pt-2 pb-1 text-2xs font-semibold tracking-[0.06em] text-fg-2 uppercase">{children}</div>;
+  return <div className="mt-1.5 border-t border-line px-2 pt-2 pb-1 text-2xs font-semibold text-fg-2">{children}</div>;
 }
 
 function WhoItem({ emoji, name, sub, on, onClick }: Someone & { on: boolean; onClick: () => void }) {

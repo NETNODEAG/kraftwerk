@@ -41,7 +41,7 @@ function StateWord({ label, state }: { label: string; state: RepoState }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center text-2xs font-semibold tracking-[0.4px] uppercase",
+        "inline-block text-2xs font-semibold first-letter:uppercase",
         state === "clean" ? "text-ok" : state === "changed" ? "text-ask" : state === "unreadable" ? "text-bad" : "text-fg-2"
       )}
     >

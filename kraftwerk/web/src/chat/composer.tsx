@@ -249,7 +249,7 @@ export function Composer({
             >
               <b className="max-w-[42%] flex-none truncate font-mono text-sm font-medium">{s.label}</b>
               {s.hint && <span className="min-w-0 flex-1 truncate text-xs text-fg-2">— {s.hint}</span>}
-              {s.src && <span className="ml-auto flex-none text-2xs tracking-[0.04em] text-fg-2 uppercase">{SOURCE[s.src] ?? s.src}</span>}
+              {s.src && <span className="ml-auto flex-none text-2xs text-fg-2 first-letter:uppercase">{SOURCE[s.src] ?? s.src}</span>}
             </button>
           ))}
         </div>

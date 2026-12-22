@@ -169,7 +169,7 @@ const emojiOf = (hit: Hit): React.ReactNode =>
   );
 
 /** "project", "task", "stopped": what a hit or a workspace is, beside its name. */
-const PALETTE_TAG = "flex-none rounded-full border border-line px-1.5 py-px text-3xs font-semibold tracking-[0.4px] uppercase";
+const PALETTE_TAG = "flex-none rounded-full border border-line px-1.5 py-px text-2xs font-semibold first-letter:uppercase";
 
 /**
  * Every whitespace-separated token has to occur somewhere in the hit's
@@ -436,7 +436,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
           <Fragment key={g.ws.url || g.ws.name}>
             {/* palette-group: the tests count the workspace groups by it. */}
             <li
-              className="palette-group flex items-center gap-1.5 px-2.5 pt-3 pb-1 text-2xs font-semibold tracking-[0.4px] text-fg-2 uppercase first:pt-1.5"
+              className="palette-group flex items-center gap-1.5 px-2.5 pt-3 pb-1 text-2xs font-semibold text-fg-2 first:pt-1.5"
               role="presentation"
               title={g.ws.current ? t("This workspace") : g.ws.url}
             >

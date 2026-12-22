@@ -557,7 +557,7 @@ export function DeckEditor({ project, name }: DeckAt) {
             <Menu label={t("Insert")} onClose={() => setMenu("none")} className="absolute left-0 top-[calc(100%+6px)] w-[340px]">
               <MenuItem icon="code" title="HTML" sub={t("Any markup; the theme's classes apply")} onClick={() => insert("html", "html", SAMPLE_HTML, 6, 1.2, "source")} />
               <MenuItem icon="public" title={t("Embed")} sub={t("A web page by URL, or a page of your own with scripts")} onClick={() => insert("embed", "embed", SAMPLE_EMBED, 4, 2.4, "source")} />
-              {theme.snippets.length > 0 && <div className="mt-1 border-t border-line px-2 pb-1 pt-2 text-2xs uppercase tracking-wider text-fg-2">{t("From the theme")}</div>}
+              {theme.snippets.length > 0 && <div className="mt-1 border-t border-line px-2 pb-1 pt-2 text-2xs text-fg-2">{t("From the theme")}</div>}
               {theme.snippets.map((sn) => (
                 <MenuItem key={sn.name} icon="dashboard_customize" title={sn.name} sub={sn.description} onClick={() => insert(sn.kind === "markdown" ? "markdown" : "html", sn.name.toLowerCase().replace(/[^a-z0-9]+/g, "") || "piece", sn.content, Math.min(sn.w, STAGE_W / PPI), sn.h, "none")} />
               ))}
@@ -656,7 +656,7 @@ export function DeckEditor({ project, name }: DeckAt) {
               <MenuItem icon="html" title={t("Download as one HTML file")} sub={t("Opens anywhere, no kraftwerk needed")} onClick={() => (setMenu("none"), (window.location.href = exportHref(at, "html")))} />
               <MenuItem icon="alternate_email" title={t("Copy reference")} sub={t("{ref} — paste into a chat, a task or a note", { ref: `presentation:${name}` })} onClick={() => void copyRef()} />
               <MenuSep />
-              <div className="px-2 pb-1 pt-0.5 text-2xs font-semibold uppercase tracking-wide text-fg-2">{t("Linked from tasks")}</div>
+              <div className="px-2 pb-1 pt-0.5 text-2xs font-semibold text-fg-2">{t("Linked from tasks")}</div>
               {links?.tasks.length ? (
                 links.tasks.map((tk) => <MenuItem key={tk.ref} icon="task_alt" title={`${tk.number} ${tk.title}`} sub={`${tk.project ? `${tk.project} · ` : ""}${tk.board} · ${tk.status}${tk.assignee ? ` · ${tk.assignee}` : ""}`} onClick={() => (setMenu("none"), navigate(tk.href))} />)
               ) : (

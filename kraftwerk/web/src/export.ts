@@ -121,7 +121,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
   /* Running header */
   .runhead {
     display: flex; justify-content: space-between; gap: 16px;
-    font-size: 7.5pt; line-height: 1; color: #6b6660; letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 7.5pt; line-height: 1; color: #6b6660;
     padding-bottom: 6px; border-bottom: 0.5pt solid #1c1b19; margin-bottom: 30px;
   }
 

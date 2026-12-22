@@ -69,7 +69,7 @@ export function ActivityView() {
             return (
               <div key={i.key} role="listitem">
                 {/* activity-day: the tests read the dividers by it. */}
-                {(n === 0 || divider(shown[n - 1]) !== head) && <Eyebrow plain className="activity-day block px-2.5 pt-5 pb-1">{head}</Eyebrow>}
+                {(n === 0 || divider(shown[n - 1]) !== head) && <Eyebrow className="activity-day block px-2.5 pt-5 pb-1">{head}</Eyebrow>}
                 <ListRow
                   href={i.href}
                   innerProps={{ "data-activity": i.key }}

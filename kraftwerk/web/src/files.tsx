@@ -575,7 +575,7 @@ export function FileBrowser({
                   return k === firstRoot ? (
                     <div key="project-files" className="contents">
                       {/* files-divider: where the workspace's own files end. */}
-                      <div className="files-divider mx-3 mt-2 mb-1 flex-none border-t border-line pt-2 text-2xs font-semibold tracking-[0.06em] text-fg-2 uppercase" role="presentation">
+                      <div className="files-divider mx-3 mt-2 mb-1 flex-none border-t border-line pt-2 text-2xs font-semibold text-fg-2" role="presentation">
                         {t("Project files")}
                       </div>
                       {row}

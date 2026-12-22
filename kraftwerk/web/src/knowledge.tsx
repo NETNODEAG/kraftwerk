@@ -446,7 +446,7 @@ function TreeLevel({
               type="button"
               className={cn(
                 "wiki-folder mt-2.5 mb-0.5 flex w-full cursor-pointer items-center gap-1 rounded-control border-0 bg-transparent py-1 pr-2 pl-0.5 text-left",
-                "font-[inherit] text-2xs leading-[1.3] font-semibold tracking-[0.06em] uppercase transition-colors",
+                "font-[inherit] text-2xs leading-[1.3] font-semibold transition-colors",
                 open && "open",
                 holds ? "holds text-accent" : "text-fg-2 hover:text-fg"
               )}

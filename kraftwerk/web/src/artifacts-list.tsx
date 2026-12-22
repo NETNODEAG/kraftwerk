@@ -515,7 +515,8 @@ export function ArtifactsList() {
           {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
           <span className="sr-only"> {about} </span>
           {when && (
-            <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
+            // When it last changed is under the pointer: the dividers say it well enough (Lukas, 2026-12-22). What goes on, went wrong or comes next stays.
+            <span className={cn("row-when flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent", !(i.live || i.signal || i.broken || (i.kind === "routines" && i.when)) && "hidden group-hover/row:inline group-focus-within/row:inline")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
               {when}
               {i.since && <> <Elapsed since={i.since} /></>}
             </span>
@@ -755,10 +756,10 @@ export function ArtifactsList() {
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
-            {head && <Eyebrow plain className={cn("list-day block px-2.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
+            {head && <Eyebrow className={cn("list-day block px-2.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
-              <Eyebrow plain className={cn("list-day block px-2.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
+              <Eyebrow className={cn("list-day block px-2.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
                 <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns (📁 {project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
                   {board.title} <Icon name="arrow_forward" className="text-[13px]" />
                 </Link>

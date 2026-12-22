@@ -314,7 +314,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
     if (name) return t("Last, {name}:", { name });
     return t("Last:");
   };
-  const LABEL = "m-0 pt-0.5 text-2xs font-semibold uppercase tracking-[0.08em] text-fg-2";
+  const LABEL = "m-0 pt-0.5 text-2xs font-semibold text-fg-2";
 
   return (
     // One column at every width: the order is the hierarchy — what it is, where it stands and what to do, then what it says, what happened, and its facts.
@@ -414,7 +414,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
               </p>
               {handover && (
                 <div className="flex min-w-0 flex-col gap-0.5 rounded-control border border-line bg-surface px-2.5 py-2" aria-label={t("Handed over with")}>
-                  <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">
+                  <span className="text-2xs font-semibold text-fg-2">
                     {actorOf(handover.actor).name || t("Handed over")}{Number.isNaN(handover.at) ? "" : ` · ${whenOf(handover.at, now)}`}
                   </span>
                   <LogText text={handover.note} lines={5} />
@@ -424,7 +424,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-line bg-surface px-2.5 py-2">
                   <input type="checkbox" className="mt-[3px] flex-none" checked={false} aria-label={t("Tick off the next step")} onChange={() => void tick(nextStep)} />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-2xs font-semibold tracking-[0.08em] text-fg-2 uppercase">{t("Next open step")}</span>
+                    <span className="text-2xs font-semibold text-fg-2">{t("Next open step")}</span>
                     <span className="task-step line-clamp-3 [overflow-wrap:anywhere]" dangerouslySetInnerHTML={{ __html: renderInline(steps[nextStep].text) }} />
                   </span>
                 </label>
@@ -600,7 +600,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                   <Fragment key={i}>
                     {(i === 0 || shown[i - 1].day !== e.day) && (
                       <li className="pt-3 pb-1">
-                        <Eyebrow plain>{e.day}</Eyebrow>
+                        <Eyebrow>{e.day}</Eyebrow>
                       </li>
                     )}
                     <li className="task-entry flex gap-3 py-2" data-kind={e.kind}>

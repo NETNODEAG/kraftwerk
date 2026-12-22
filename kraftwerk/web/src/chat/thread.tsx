@@ -269,7 +269,7 @@ function Activity({ tone, kind, kindTone, children, extra }: { tone: DotTone; ki
       <span className="mt-[3px] grid">
         <Dot tone={tone} />
       </span>
-      <span className={cn("min-w-16 shrink-0 text-3xs tracking-[0.5px] uppercase", kindTone === "ask" && "text-ask")}>{kind}</span>
+      <span className={cn("min-w-16 shrink-0 first-letter:uppercase", kindTone === "ask" && "text-ask")}>{kind}</span>
       <span className="min-w-0 leading-[1.5] [overflow-wrap:anywhere] whitespace-pre-wrap phone:basis-full phone:ps-4">{children}</span>
       {extra}
     </div>
@@ -358,7 +358,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
             (b.state === "running" || b.state === "paused") && (
               <button
                 type="button"
-                className="ml-2 cursor-pointer rounded-lg border border-line bg-transparent px-1.5 py-px font-[inherit] text-3xs tracking-[0.5px] text-inherit uppercase hover:border-bad hover:text-bad"
+                className="ml-2 cursor-pointer rounded-lg border border-line bg-transparent px-1.5 py-px font-[inherit] text-3xs text-inherit first-letter:uppercase hover:border-bad hover:text-bad"
                 title={t("Stop this background task (the turn goes on)")}
                 onClick={() =>
                   api.request("chats.stopTask", { id: chatId, body: { taskId: b.taskId } }).catch(() => {})

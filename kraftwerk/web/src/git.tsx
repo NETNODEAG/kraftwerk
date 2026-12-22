@@ -137,7 +137,7 @@ export function FileStatus({ status, muted }: { status: string; muted?: boolean 
   return (
     <span
       className={cn(
-        "flex-none rounded-full border border-line px-2 py-0.5 text-2xs font-semibold tracking-[0.4px] uppercase",
+        "flex-none rounded-full border border-line px-2 py-0.5 text-2xs font-semibold first-letter:uppercase",
         muted ? "text-fg-2" : (STATUS_TONE[status] ?? "text-fg-2")
       )}
     >
@@ -752,7 +752,7 @@ function History({ refresh }: { refresh: string }) {
             <Icon name={open === c.hash ? "expand_more" : "chevron_right"} className="ms-sm" />
             <code className="text-xs">{c.short}</code>
             <span className="min-w-0 truncate text-sm group-hover/item:underline">{c.subject}</span>
-            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-2xs font-semibold tracking-wide text-accent uppercase">{t("Not pushed")}</span>}
+            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-2xs font-semibold text-accent first-letter:uppercase">{t("Not pushed")}</span>}
             <span className={cn(NOTE, "ml-auto flex-none")}>
               {c.author} · {fmtAgo(c.committedAt)}
             </span>

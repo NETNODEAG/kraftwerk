@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { Icon } from "../shared";
 import { cn } from "./cn";
 
-/** The small uppercase heading above a group ("needs you", "team", "files"). `plain`: as it is written, for the dividers of a list (Now, Yesterday). */
-export function Eyebrow({ children, className, plain }: { children: ReactNode; className?: string; plain?: boolean }) {
-  return <span className={cn("font-semibold text-fg-2", plain ? "text-xs" : "text-2xs uppercase tracking-[0.08em]", className)}>{children}</span>;
+/** The small heading above a group ("Needs you", "Team", "Files"), and the divider of a list (Now, Yesterday). As it is written: no label is in capitals (Lukas, 2026-12-22). */
+export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cn("text-xs font-semibold text-fg-2", className)}>{children}</span>;
 }
 
 /**

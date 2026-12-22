@@ -87,7 +87,7 @@ function HarnessCard({ h, inCloud, onChanged }: { h: Harness; inCloud: boolean; 
           </Notice>
         )}
         <div className="flex flex-col gap-1">
-          <span className="text-2xs tracking-[0.5px] text-fg-2 uppercase">{t("Signs in with")}</span>
+          <span className="text-2xs text-fg-2">{t("Signs in with")}</span>
           <span className="flex flex-wrap items-center gap-2 text-sm">
             <Tag tone={s.tone}>{h.cloudKey ? "Kraftwerk Cloud" : h.credential ? KIND[h.credential.kind] : h.env.length ? t("environment") : h.login === "absent" ? t("not signed in") : t("CLI login")}</Tag>
             <span>{s.text}</span>

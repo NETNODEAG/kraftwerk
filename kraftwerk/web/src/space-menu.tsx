@@ -279,7 +279,7 @@ export function SpaceMenu({
       </span>
       {groups.map((g) => (
         <div key={g.key} className="mt-2 border-t border-line pt-1" role="group" aria-label={g.label}>
-          <Eyebrow className="block px-4 pt-2 pb-1">{g.label}</Eyebrow>
+          <Eyebrow className="block px-4 pt-2 pb-1 first-letter:uppercase">{g.label}</Eyebrow>
           {g.items.map((e) =>
             e.live === false && e.root ? (
               <StoppedWorkspace key={e.root} entry={e} />
