@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Signal, SIGNAL_GLYPHS, type SignalGlyph, type SignalGrid, type SignalState } from "./signal";
-import { Button, Checkbox, cn, PageHeader, Panel } from "./ui";
+import { Button, Checkbox, cn, Hint, PageHeader, Panel } from "./ui";
 import { t } from "./i18n";
 
 /**
@@ -88,13 +88,13 @@ export function SignalLab() {
     <div className="signal-lab mx-auto flex max-w-[1180px] flex-col gap-4 p-6">
       <PageHeader
         title={t("Signal study")}
-        sub={t("One dot matrix as a window into a thing: its glyph at rest, and what goes on in it. The K is the logo's.")}
         actions={
-          <Button icon="replay" onClick={() => setRound((r) => r + 1)}>
+          <Button size="sm" icon="replay" onClick={() => setRound((r) => r + 1)}>
             {t("Replay")}
           </Button>
         }
       />
+      <Hint>{t("One dot matrix as a window into a thing: its glyph at rest, and what goes on in it. The K is the logo's.")}</Hint>
 
       <Panel title={t("Glyphs · one per kind of thing, and the logo")}>
         {/* signal-glyph: one glyph of the study; the tests count them and pick one. */}

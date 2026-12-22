@@ -31,7 +31,7 @@ export function KnowledgeAdmin() {
       filterLabel={t("Filter knowledge")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/knowledge/new">{t("New bundle")}</Button>}
+      action={<Button variant="primary" size="sm" icon="add" href="/knowledge/new">{t("New bundle")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}

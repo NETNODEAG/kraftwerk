@@ -13,15 +13,18 @@
 .shell { max-width: 1240px; margin: 0 auto; padding: 32px 24px 96px; }
 .shell:has(.runs-screen) { max-width: none; padding: 0; }
 /* A page is under the top bar and its own bar (the title row as a bar, place-title.tsx): what sticks in it, and what takes the window's height, counts both. */
-.shell-global { --topbar-h: var(--page-top); }
+.page-pane { min-width: 0; --pane-top: var(--page-top); }
+.page-head-slot { position: sticky; top: var(--pane-top); z-index: var(--z-head); background: var(--bg); }
+.page-head-slot:not(:empty) + .shell { padding-top: 20px; }
+.page-head-slot:not(:empty) + .shell-global { --head-h: 44px; }
+.shell-global { --topbar-h: calc(var(--pane-top) + var(--head-h, 0px)); }
 .shell-global > * { animation: var(--animate-rise); }
 /* The settings: their navigation is a list at the left, as wide as the room allows; the page beside it is a page like any. */
 .settings-frame { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; }
-.settings-frame > .shell { width: 100%; }
 .settings-side { position: sticky; top: var(--page-top); height: calc(100vh - var(--page-top)); border-right: 1px solid var(--line); }
 /* No room for a list: a row under the bar. The page counts it as what is above it. */
 .settings-strip { position: sticky; top: var(--topbar-h); z-index: var(--z-bar); display: flex; align-items: center; height: 44px; padding: 0 20px; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }
-.settings-strip ~ .contents > .shell-global { --topbar-h: calc(var(--page-top) + 44px); }
+.settings-strip ~ .contents > .page-pane { --pane-top: calc(var(--page-top) + 44px); }
 
 /* ---------- the sidebar | chat | beside the chat; the place's title above them, its name heading the sidebar ---------- */
 /* The sidebar's width, known to the page beside it too. */

@@ -1,4 +1,5 @@
 import { ChatAsideHost } from "./chat-aside";
+import { PageHeadSlot } from "./ui";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useApi } from "./api";
 import { NextButton, useFocusRequest } from "./attention";
@@ -203,6 +204,7 @@ export function App() {
   // which the title row opens over the columns (`side` below; shell.css lays the grid out by it).
   const canFold = !useMedia(NO_LIST);
   const listIn = canFold && navOpen;
+  const [pageHead, setPageHead] = useState<HTMLElement | null>(null);
   // Out of the columns it waits in a drawer. So it does under a thing at full width (its own address), which has the
   // window: that is what the width is — its bar opens the sidebar over it, with its row marked. Under any other page
   // it is away.
@@ -353,9 +355,15 @@ export function App() {
       {page && (
         <div className={settingsNav && canFold ? "settings-frame" : "contents"}>
           {settingsNav && canFold && <SettingsNav side path={path} head={spaceHead} />}
-          <main className="shell shell-global">
-            <ChatAsideHost>{screen}</ChatAsideHost>
-          </main>
+          <div className="page-pane">
+            {/* The page's own head (`PageHeader`) comes here: over the page, at the top while it scrolls. */}
+            {layout === "page" && <div ref={setPageHead} className="page-head-slot" />}
+            <main className="shell shell-global">
+              <PageHeadSlot.Provider value={layout === "page" ? pageHead : null}>
+                <ChatAsideHost>{screen}</ChatAsideHost>
+              </PageHeadSlot.Provider>
+            </main>
+          </div>
         </div>
       )}
       {/* The sidebar as a drawer, over the columns or over a thing at full width: a click beside it closes it. */}

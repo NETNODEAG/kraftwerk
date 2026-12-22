@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, failure, useApi } from "./api";
 import { Icon, Link, navigate, useFeatures } from "./shared";
-import { Button, Checkbox, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, Notice, Page, Panel, Select, TextArea, TextField, Title, Loading } from "./ui";
+import { Button, Checkbox, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, Notice, Page, Panel, Select, TextArea, TextField, PageHeader, Loading } from "./ui";
 import type { BoardSummary } from "./types";
 import { t, tr } from "./i18n";
 
@@ -102,18 +102,23 @@ export function BoardSettings({ project, board }: BoardAt) {
   return (
     <div className="chat-main flex min-h-0 flex-col gap-3 overflow-y-auto">
       <Page className="animate-none">
-        <div className="flex flex-wrap items-center gap-3">
+        <PageHeader
+          before={
           <Link href={boardHref(at)} className="inline-flex items-center gap-1 text-sm text-fg-2 no-underline hover:text-fg">
             <Icon name="arrow_back" className="ms-sm" /> {loaded.title}
           </Link>
-          <Title>{t("Board settings")}</Title>
-          <span className="flex-1" />
+          }
+          title={t("Board settings")}
+          actions={
+            <>
           {error && <span className="text-sm text-bad">{error}</span>}
           {saved && !dirty && <span className="text-sm text-fg-2">{t("Saved")}</span>}
-          <Button variant="primary" icon="save" busy={saving} disabled={!dirty || saving || !title.trim() || columns.length === 0} onClick={() => void save()}>
+          <Button variant="primary" size="sm" icon="save" busy={saving} disabled={!dirty || saving || !title.trim() || columns.length === 0} onClick={() => void save()}>
             {t("Save")}
           </Button>
-        </div>
+            </>
+          }
+        />
         {loaded.configError && <Notice tone="bad">{t("board.md: {error} — the values below are defaults; saving overwrites the file.", { error: loaded.configError })}</Notice>}
 
         <Panel title={t("Board")}>
@@ -308,10 +313,7 @@ function NewBoard({ root, project, cloudState }: { root?: string; project?: stri
   };
   return (
     <Page>
-      <div className="flex items-center gap-3">
-        <Icon name="view_kanban" className="text-[26px] text-fg-2" />
-        <Title>{t("New board")}</Title>
-      </div>
+      <PageHeader icon="view_kanban" title={t("New board")} />
       <Panel>
         <form
           onSubmit={(e) => {

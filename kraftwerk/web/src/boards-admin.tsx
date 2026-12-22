@@ -41,7 +41,7 @@ export function BoardsAdmin() {
       filterLabel={t("Filter boards")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/boards/new">{t("New board")}</Button>}
+      action={<Button variant="primary" size="sm" icon="add" href="/boards/new">{t("New board")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}

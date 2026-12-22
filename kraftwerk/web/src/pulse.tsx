@@ -127,7 +127,8 @@ export function Pulse({ menu, alert }: { /** On the small button: a mark for som
               onClick={close}
               leading={<Signal glyph="chats" state={c.activity ?? "thinking"} size={24} />}
               title={(c.title || t("New chat")).replace(/^(?:⏰|📋)\s*/u, "")}
-              meta={c.activity ? (ACTIVITY[c.activity] ?? c.activity) : ACTIVITY.thinking}
+              // The glyph moves as the agent does: the word is for who cannot see it.
+              meta={<span className="sr-only">{c.activity ? (ACTIVITY[c.activity] ?? c.activity) : ACTIVITY.thinking}</span>}
             />
           ))}
           {running.map((r) => (
@@ -138,7 +139,7 @@ export function Pulse({ menu, alert }: { /** On the small button: a mark for som
               onClick={close}
               leading={<Signal glyph="runs" state={r.phasesTotal ? "progress" : "working"} progress={r.phasesTotal ? r.phasesDone / r.phasesTotal : undefined} size={24} />}
               title={r.workflow ?? t("A run")}
-              meta={r.currentPhase ?? t("running")}
+              meta={r.currentPhase ?? <span className="sr-only">{t("running")}</span>}
             />
           ))}
           {menu?.(close)}

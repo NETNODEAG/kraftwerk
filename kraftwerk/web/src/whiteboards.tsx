@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { api, failure, useApi, withBase } from "./api";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusFrame, useFocusChat } from "./focus-page";
-import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Loading, MenuItem, MenuSep, Notice, Page, Panel, Popover, SideHead, SideList, SideNote, TextArea, TextField, Title } from "./ui";
+import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Loading, MenuItem, MenuSep, Notice, Page, Panel, Popover, SideHead, SideList, SideNote, TextArea, TextField, PageHeader } from "./ui";
 import type { WhiteboardDetail } from "./types";
 import { t, tr } from "./i18n";
 import {
@@ -165,10 +165,7 @@ function NewWhiteboard({ root, project }: { root?: string; project?: string }) {
   };
   return (
     <Page>
-      <div className="flex items-center gap-3">
-        <Icon name="draw" className="text-[26px] text-fg-2" />
-        <Title>{t("New whiteboard")}</Title>
-      </div>
+      <PageHeader icon="draw" title={t("New whiteboard")} />
       <Panel>
         <form
           onSubmit={(e) => {
@@ -1148,14 +1145,11 @@ function BrokenBoard({ at, detail, source, onSource }: { at: WhiteboardAt; detai
   };
   return (
     <Page>
-      <div className="flex items-center gap-3">
-        <Icon name="draw" className="text-[26px] text-fg-2" />
-        <Title>{detail.title}</Title>
-      </div>
+      <PageHeader icon="draw" title={detail.title} />
       <Panel>
         <FormStack>
           <Notice tone="bad">{t("whiteboard.json cannot be read: {error}", { error: detail.error ?? "" })}</Notice>
-          <TextArea value={source} aria-label="whiteboard.json" spellCheck={false} className="min-h-[360px] font-mono text-[13px] leading-5" onChange={(e) => onSource(e.target.value)} />
+          <TextArea value={source} aria-label="whiteboard.json" spellCheck={false} className="min-h-[360px] font-mono text-sm" onChange={(e) => onSource(e.target.value)} />
           <FieldRow>
             <Button variant="primary" icon="save" busy={busy} onClick={() => void save()}>
               {t("Save the file")}

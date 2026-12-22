@@ -89,6 +89,8 @@ const d: Record<string, string> = {
   "tags: {tags}": "tags : {tags}",
   "last: {log}": "dernier : {log}",
   "changed {ago}": "modifié {ago}",
+  "thinking": "réfléchit",
+  "writing": "écrit",
 };
 
 export default d;

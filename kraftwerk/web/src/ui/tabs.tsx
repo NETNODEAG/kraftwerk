@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { Link } from "../shared";
+import { Icon, Link } from "../shared";
 import { IconButton } from "./button";
 import { cn } from "./cn";
 
@@ -109,11 +109,12 @@ export function FileTabs<T extends string | number>({
  * A switch between a few views of one thing, set in a bar: the one that shows is lit. Smaller than tabs, and not
  * a route: it changes what the panel under it shows.
  */
-export function Segmented<T extends string>({ items, value, onChange, label, className }: { items: Array<{ id: T; label: ReactNode }>; value: T; onChange: (id: T) => void; label: string; className?: string }) {
+export function Segmented<T extends string>({ items, value, onChange, label, className }: { items: Array<{ id: T; label: ReactNode; icon?: string; title?: string }>; value: T; onChange: (id: T) => void; label: string; className?: string }) {
   return (
     <div role="tablist" aria-label={label} className={cn("flex flex-none rounded-control border border-line p-0.5 text-xs", className)}>
       {items.map((t) => (
-        <button key={t.id} type="button" role="tab" aria-selected={t.id === value} className={cn("cursor-pointer rounded-[6px] border-0 px-2 py-0.5 font-[inherit]", t.id === value ? "bg-surface-2 text-fg" : "bg-transparent text-fg-2 hover:text-fg")} onClick={() => onChange(t.id)}>
+        <button key={t.id} type="button" role="tab" aria-selected={t.id === value} title={t.title} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border-0 px-2 py-0.5 font-[inherit]", t.id === value ? "bg-surface-2 text-fg" : "bg-transparent text-fg-2 hover:text-fg")} onClick={() => onChange(t.id)}>
+          {t.icon && <Icon name={t.icon} className="ms-sm" />}
           {t.label}
         </button>
       ))}

@@ -15,7 +15,7 @@ export function UiGallery() {
   const [modal, setModal] = useState(false);
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4 p-6">
-      <PageHeader title="Components" sub="src/ui — what every screen is built from" actions={<Button variant="primary" icon="add">primary</Button>} />
+      <PageHeader title="Components" sub="src/ui — what every screen is built from" actions={<Button variant="primary" size="sm" icon="add">primary</Button>} />
       <div className="grid grid-cols-2 gap-4">
         <Panel title="Buttons">
           <div className="flex flex-wrap items-center gap-2 p-4">

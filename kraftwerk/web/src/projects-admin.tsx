@@ -62,7 +62,7 @@ export function ProjectsAdmin() {
       q={q}
       onQ={setQ}
       tools={archived > 0 && <Checkbox checked={showArchived} onChange={setShowArchived}>{t("Show archived")}</Checkbox>}
-      action={<Button variant="primary" icon="add" href="/projects/new">{t("New project")}</Button>}
+      action={<Button variant="primary" size="sm" icon="add" href="/projects/new">{t("New project")}</Button>}
       notice={error && <Notice tone="bad">{error}</Notice>}
       loading={!data}
       total={all.length}

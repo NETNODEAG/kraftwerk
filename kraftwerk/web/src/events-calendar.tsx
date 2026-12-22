@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Icon } from "./shared";
-import { cn } from "./ui";
+import { cn, Button, IconButton } from "./ui";
 import { locale, t, tn } from "./i18n";
 
 /**
@@ -54,15 +53,11 @@ export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[
             {tn(inMonth, "{n} event", "{n} events")}
           </span>
         </h3>
-        <button type="button" className="cursor-pointer rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setMonth(monthOf(today))}>
+        <Button variant="quiet" size="sm" onClick={() => setMonth(monthOf(today))}>
           {t("Today")}
-        </button>
-        <button type="button" aria-label={t("Previous month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(-1)}>
-          <Icon name="chevron_left" className="ms-sm" />
-        </button>
-        <button type="button" aria-label={t("Next month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(1)}>
-          <Icon name="chevron_right" className="ms-sm" />
-        </button>
+        </Button>
+        <IconButton size="sm" icon="chevron_left" label={t("Previous month")} onClick={() => shift(-1)} />
+        <IconButton size="sm" icon="chevron_right" label={t("Next month")} onClick={() => shift(1)} />
       </div>
       <div className="grid flex-none grid-cols-7 text-center text-2xs text-fg-2">
         {WEEKDAYS.map((w) => (

@@ -1,6 +1,5 @@
 import { t } from "../i18n";
 import type { ReactNode } from "react";
-import { Icon } from "../shared";
 import { EmptyState, Loading } from "./feedback";
 import { SearchField } from "./field";
 import { Page, PageHeader, Panel } from "./layout";
@@ -58,15 +57,15 @@ export function AdminList({
   children: ReactNode;
 }) {
   return (
-    <Page className="max-w-[1160px] px-6 py-6">
+    <Page className="max-w-[1160px]">
       <PageHeader
-        icon={<Icon name={icon} className="text-[28px] text-fg-2" />}
+        icon={icon}
         title={title}
         sub={sub}
         actions={
           <>
             {tools}
-            {total > 0 && <SearchField size="md" aria-label={filterLabel} placeholder={t("Filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
+            {total > 0 && <SearchField aria-label={filterLabel} placeholder={t("Filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
             {action}
           </>
         }

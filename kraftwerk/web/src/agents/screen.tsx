@@ -366,14 +366,12 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
         <KnowledgeSide bundles={kBundles} onHide={() => toggleKnowledge(false)} onResize={resizeKnowledge} />
       )}
       {kBundles.length > 0 && !kOpen && (
-        <button
-          type="button"
-          className="kside-reopen fixed top-[60px] right-3.5 z-head inline-flex cursor-pointer items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1 text-2xs text-fg-2 hover:text-fg"
+        <Button size="sm" icon="menu_book" className="kside-reopen fixed top-[60px] right-3.5 z-head bg-surface-2"
           onClick={() => toggleKnowledge(true)}
           title={t("Show knowledge sidebar")}
         >
-          <Icon name="menu_book" className="ms-sm" /> {t("Knowledge")}
-        </button>
+          {t("Knowledge")}
+        </Button>
       )}
     </div>
   );

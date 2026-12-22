@@ -36,7 +36,7 @@ export function WorkflowsAdmin() {
       filterLabel={t("Filter workflows")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("Ask Ralv to make a workflow")}>{t("New workflow")}</Button>}
+      action={<Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Ask Ralv to make a workflow")}>{t("New workflow")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}

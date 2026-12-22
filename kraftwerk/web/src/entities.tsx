@@ -7,7 +7,7 @@ import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusPage } from "./focus-page";
 import { PlaceCrumb } from "./place-crumb";
-import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SearchField, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
+import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, Hint, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SearchField, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 import { RecordsPanel } from "./project-records";
 import { t, tr } from "./i18n";
@@ -446,7 +446,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
     <Page className={`${spec.singular}-page`}>
       <PageHeader
         icon={spec.icon}
-        title={<TextField value={title} aria-label={spec.text.titleLabel} className="h-auto border-0 bg-transparent px-0 text-xl font-semibold shadow-none" onChange={(e) => { setTitle(e.target.value); touch(); }} />}
+        title={<TextField value={title} aria-label={spec.text.titleLabel} className="h-auto border-0 bg-transparent px-0 text-sm font-semibold shadow-none" onChange={(e) => { setTitle(e.target.value); touch(); }} />}
         sub={
           <span className="flex flex-wrap items-center gap-2">
             <code className="font-mono text-xs">{spec.singular}:{entity.slug}</code>
@@ -462,16 +462,16 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
           <>
             {error && <span className="text-sm text-bad">{error}</span>}
             {saved && !dirty && <span className="text-sm text-fg-2">{t("Saved")}</span>}
-            <Button variant="primary" icon="save" busy={saving} disabled={!dirty || saving || !title.trim()} onClick={() => void saveAll()}>
+            <Button size="sm" variant="primary" icon="save" busy={saving} disabled={!dirty || saving || !title.trim()} onClick={() => void saveAll()}>
               {t("Save")}
             </Button>
             {confirmRemove ? (
               <>
-                <Button variant="danger" onClick={() => void remove()}>{t("Move to trash")}</Button>
-                <Button variant="quiet" onClick={() => setConfirmRemove(false)}>{t("Cancel")}</Button>
+                <Button size="sm" variant="danger" onClick={() => void remove()}>{t("Move to trash")}</Button>
+                <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("Cancel")}</Button>
               </>
             ) : (
-              <Button variant="quiet" icon="delete" title={t("Move to the trash")} onClick={() => setConfirmRemove(true)}>
+              <Button size="sm" variant="quiet" icon="delete" title={t("Move to the trash")} onClick={() => setConfirmRemove(true)}>
                 {t("Remove")}
               </Button>
             )}
@@ -537,7 +537,8 @@ function NewEntity({ kind }: { kind: EntityKind }) {
   const spec = KINDS[kind];
   return (
     <Page>
-      <PageHeader icon={spec.icon} title={spec.text.newOne} sub={spec.text.newSub} />
+      <PageHeader icon={spec.icon} title={spec.text.newOne} />
+      <Hint>{spec.text.newSub}</Hint>
       <Panel>
         <NewEntityForm kind={kind} />
       </Panel>

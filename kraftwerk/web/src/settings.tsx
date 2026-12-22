@@ -529,7 +529,7 @@ export function SettingsScreen() {
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-3">
       <PageHeader
-        icon={<Icon name="settings" className="text-[24px] text-fg-2" />}
+        icon="settings"
         title={t("Settings")}
         sub={
           running && (

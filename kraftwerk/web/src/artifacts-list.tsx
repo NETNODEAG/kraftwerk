@@ -6,7 +6,7 @@ import { VIBE_VIEW, link, openOf, ownApp, thingsOf } from "./about";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
-import { cn, Eyebrow, IconButton, SearchField, ListRow, Popover } from "./ui";
+import { cn, Eyebrow, IconButton, SearchField, ListRow, Popover, Button } from "./ui";
 import { LiveSignal, Signal } from "./signal";
 import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, ofTrigger, TRIGGER_KINDS, startedBy, NEW_TITLES, dayOf, RECENT_MIN, justMade, specOf, GROUPS, short, TASK_ACTIVE_MS } from "./artifacts";
 import { kept } from "./storage";
@@ -264,7 +264,7 @@ const KIND_TEXT: Record<Kind, KindText> = {
 };
 
 /** What is under the list where it ends. */
-const OLDER = "list-older mt-2 self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg";
+const OLDER = "list-older mt-2 self-start";
 
 /** The list's dividers, by `dayOf`. */
 export const DAY: Record<ReturnType<typeof dayOf>, string> = { Now: t("Now"), Recent: t("Recent"), Today: t("Today"), Yesterday: t("Yesterday"), "This week": t("This week"), Older: t("Older") };
@@ -514,10 +514,10 @@ export function ArtifactsList() {
           <span className={cn("min-w-0 truncate text-sm", !g && "flex-1", i.broken && "text-on-bad-soft")}>{i.title}</span>
           {/* Every project's first board is named "Tasks": the board that heads its tasks says whose it is. */}
           {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
-          <span className="sr-only"> {about} </span>
+          <span className="sr-only"> {about}{i.plain && ` · ${i.when}`} </span>
           {when && (
-            // When it last changed is under the pointer: the dividers say it well enough (Lukas, 2026-12-22). What goes on, went wrong or comes next stays.
-            <span className={cn("row-when flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent", !(i.live || i.signal || i.broken || (i.kind === "routines" && i.when)) && "hidden group-hover/row:inline group-focus-within/row:inline")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
+            // When it last changed is under the pointer: the dividers say it well enough (Lukas, 2026-12-22). What waits, went wrong or comes next stays, and a run's step; that something is at work the glyph shows by moving.
+            <span className={cn("row-when flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent", (i.plain || !(i.live || i.signal || i.broken || (i.kind === "routines" && i.when))) && "hidden group-hover/row:inline group-focus-within/row:inline")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
               {when}
               {i.since && <> <Elapsed since={i.since} /></>}
             </span>
@@ -771,13 +771,13 @@ export function ArtifactsList() {
         {hidden > 0 &&
           // list-older: the tests go to what is older by it.
           (narrowed ? (
-            <button type="button" className={cn(OLDER, "cursor-pointer")} onClick={() => setOlder(true)}>
+            <Button variant="quiet" size="sm" className={OLDER} onClick={() => setOlder(true)}>
               {t("Show {n} older", { n: hidden })}
-            </button>
+            </Button>
           ) : (
-            <Link href={state.href({ view: ACTIVITY_KEY, path: "/" })} className={cn(OLDER, "no-underline")} title={t("Everything that happened, to the beginning")}>
+            <Button variant="quiet" size="sm" href={state.href({ view: ACTIVITY_KEY, path: "/" })} className={OLDER} title={t("Everything that happened, to the beginning")}>
               {t("Show older")}
-            </Link>
+            </Button>
           ))}
       </section>
     </div>

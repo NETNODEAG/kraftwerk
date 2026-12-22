@@ -170,16 +170,12 @@ export function ContextBrowser({ storeKey, onTabs, onClose }: {
           go();
         }}
       >
-        <button
-          type="button"
-          className={cn(bar, "cursor-pointer border-0 bg-transparent disabled:pointer-events-none disabled:opacity-40")}
-          title={t("Reload")}
-          aria-label={t("Reload")}
+        <IconButton
+          icon="refresh"
+          label={t("Reload")}
           disabled={!current}
           onClick={() => current && setReloadKey((k) => ({ ...k, [current.id]: (k[current.id] ?? 0) + 1 }))}
-        >
-          <Icon name="refresh" />
-        </button>
+        />
         <input
           className="h-[30px] min-w-0 flex-1 rounded-full border border-line bg-surface px-3 font-sans text-sm text-fg focus:border-fg focus:outline-none"
           value={address}
@@ -188,9 +184,7 @@ export function ContextBrowser({ storeKey, onTabs, onClose }: {
           spellCheck={false}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <button type="submit" className={cn(bar, "cursor-pointer border-0 bg-transparent")} title={t("Go")} aria-label={t("Go")}>
-          <Icon name="arrow_forward" />
-        </button>
+        <IconButton type="submit" icon="arrow_forward" label={t("Go")} />
         <a
           className={cn(bar, !current && "pointer-events-none opacity-40")}
           href={current?.url}

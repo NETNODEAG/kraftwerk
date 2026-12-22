@@ -114,6 +114,9 @@ export const KINDS: { id: Kind; group: Group; label: string; /** Under its tile,
   { id: "events", group: "context", label: t("Events"), one: t("Event"), add: t("New event"), made: t("New event"), icon: "event", hue: "#a16207", newHref: "/events/new" },
 ];
 
+/** What an agent does in a chat, in words. */
+const CHAT_DOES: Record<string, string> = { thinking: t("thinking"), working: t("working"), writing: t("writing") };
+
 export interface Item {
   key: string;
   kind: Kind;
@@ -126,6 +129,8 @@ export interface Item {
   updatedAt?: string;
   /** What the row says on the right instead of "Edited …" (a routine: when it fires next). */
   when?: string;
+  /** `when` only says in words what the moving glyph shows ("working"): the row keeps it under the pointer (Lukas, 2026-12-22). */
+  plain?: boolean;
   broken?: boolean;
   /** Going on right now, pinned on top: a run under way, a chat whose agent is working; "waiting" when it needs you. */
   live?: "working" | "waiting";
@@ -311,7 +316,8 @@ export function useArtifacts(place: Place) {
       updatedAt: c.updatedAt,
       live: c.awaitingApproval ? ("waiting" as const) : c.busy ? ("working" as const) : undefined,
       signal: chatSignal(c),
-      when: c.awaitingApproval ? t("needs approval") : c.busy ? (c.activity ?? t("working")) : undefined,
+      when: c.awaitingApproval ? t("needs approval") : c.busy ? (c.activity ? (CHAT_DOES[c.activity] ?? c.activity) : t("working")) : undefined,
+      plain: !!c.busy && !c.awaitingApproval,
       // The project is on the row already: here only who is talked to.
       sub: c.scope.kind === "project" ? t("Assistant") : chatOwner(c, agents),
     })),
@@ -321,7 +327,7 @@ export function useArtifacts(place: Place) {
       const last = lastRun.get(w.slug);
       const failed = !w.error && last?.status === "failed";
       const n = runCount.get(w.slug) ?? 0;
-      // While a run is under way the row says so in words, not when the workflow last changed: the lit glyph alone left "3m" to be read as an age (Lukas, 2026-12-13).
+      // While a run is under way its words are that, never when the workflow last changed: "3m" beside a lit glyph is read as an age (Lukas, 2026-12-13).
       const under = runningCount.get(w.slug) ?? 0;
       const goes = runningOf.get(w.slug) === "waiting" ? t("decision needed") : under > 1 ? t("{n} running", { n: under }) : under ? t("running") : undefined;
       return {
@@ -333,6 +339,7 @@ export function useArtifacts(place: Place) {
         broken: !!w.error || failed,
         brokenWhy: failed ? t("last run failed") : undefined,
         when: goes ?? (failed ? t("failed {ago}", { ago: short(last?.updatedAt) }) : undefined),
+        plain: under === 1 && runningOf.get(w.slug) !== "waiting",
         sub: n ? tn(n, "{n} run", "{n} runs") : undefined,
         signal: runningOf.get(w.slug),
       };
@@ -356,6 +363,7 @@ export function useArtifacts(place: Place) {
         since: running && !waiting ? r.startedAt : undefined,
         // One that went through says only when; one that did not says how it ended.
         when: waiting ? t("decision needed") : running ? (r.currentPhase ?? t("running")) : r.status === "ok" ? short(r.updatedAt) : r.status === "aborted" ? t("stopped {ago}", { ago: short(r.updatedAt) }) : t("failed {ago}", { ago: short(r.updatedAt) }),
+        plain: running && !waiting && !r.currentPhase,
         broken: r.status === "failed",
         sub: r.request || undefined,
       };
@@ -372,6 +380,7 @@ export function useArtifacts(place: Place) {
       updatedAt: r.lastRunAt,
       sortAt: !r.lastRunAt && r.enabled && r.nextRunAt ? TODAY_0 : undefined,
       // How long until it fires; why it does not, where it does not. While its run is under way, that.
+      plain: r.goes === "working",
       when: r.goes === "waiting" ? t("needs approval") : r.goes === "working" ? t("running") : r.enabled && r.nextRunAt ? fmtIn(r.nextRunAt) : routineWhen(r),
       signal: r.goes,
       broken: !!r.lastError,
@@ -500,6 +509,7 @@ export function useArtifacts(place: Place) {
       const skill = key.startsWith("skills:") ? byKey.get(key) : undefined;
       if (!skill || skill.signal === "waiting") continue;
       skill.signal = chat.live;
+      skill.plain = chat.live !== "waiting";
       skill.when = chat.live === "waiting" ? t("needs approval") : t("running");
     }
   }

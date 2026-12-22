@@ -78,7 +78,7 @@ export function ActivityView() {
               sub={about(i).some(Boolean) ? <SubLine parts={about(i)} /> : undefined}
               meta={
                 <span className={i.live === "waiting" ? "text-accent" : i.broken ? "text-bad" : undefined} title={new Date(i.updatedAt!).toLocaleString(locale)}>
-                  {(i.live || i.broken) && i.when ? i.when : fmtAgo(i.updatedAt!)}
+                  {i.plain ? <span className="sr-only">{i.when}</span> : (i.live || i.broken) && i.when ? i.when : fmtAgo(i.updatedAt!)}
                 </span>
               }
             />

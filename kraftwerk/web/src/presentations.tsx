@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, failure, useApi } from "./api";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
-import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, ListRow, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, Title, Loading } from "./ui";
+import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, ListRow, Page, Panel, Select, SideHead, SideList, SideNote, TextArea, TextField, PageHeader, Loading } from "./ui";
 import { Thumb, useDeckCss } from "./deck-stage";
 import { keptInTab } from "./storage";
 import { PresentMode } from "./deck-present";
@@ -153,10 +153,7 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
   };
   return (
     <Page>
-      <div className="flex items-center gap-3">
-        <Icon name="slideshow" className="text-[26px] text-fg-2" />
-        <Title>{t("New presentation")}</Title>
-      </div>
+      <PageHeader icon="slideshow" title={t("New presentation")} />
       <Panel>
         <form
           onSubmit={(e) => {

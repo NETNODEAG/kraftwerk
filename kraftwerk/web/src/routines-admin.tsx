@@ -40,7 +40,7 @@ export function RoutinesAdmin() {
         filterLabel={t("Filter routines")}
         q={q}
         onQ={setQ}
-        action={<Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>{t("New routine")}</Button>}
+        action={<Button variant="primary" size="sm" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>{t("New routine")}</Button>}
         loading={!data}
         total={all.length}
         shown={shown.length}

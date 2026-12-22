@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
 import { fmtAgo, Icon, WorkspaceTile, workspaceHref } from "./shared";
-import { Button, buttonClass, cn, EmptyState, Notice, Page, PageHeader, Panel } from "./ui";
+import { Button, buttonClass, cn, EmptyState, Notice, Page, PageHeader, Panel, Tag } from "./ui";
 import { t, tn, tr } from "./i18n";
 
 /**
@@ -44,14 +44,8 @@ const STATE_LABEL: Record<State, { label: string; note?: string }> = {
   orphaned: { label: t("orphaned"), note: t("no kraftwerk.yml any more") },
 };
 
-/** The state word's colour, and how much a workspace that is not up fades. */
-const STATE_TONE: Record<State, string> = {
-  running: "text-ok",
-  stopped: "text-fg-2",
-  died: "text-ask",
-  missing: "text-bad",
-  orphaned: "text-bad",
-};
+/** The colour of the state's tag, and how much a workspace that is not up fades. */
+const STATE_TONE: Record<State, "ok" | "neutral" | "ask" | "bad"> = { running: "ok", stopped: "neutral", died: "ask", missing: "bad", orphaned: "bad" };
 const TILE_FADE: Record<State, string> = {
   running: "",
   stopped: "opacity-65 grayscale-50",
@@ -130,18 +124,10 @@ export function WorkspacesScreen() {
   return (
     <Page>
       <PageHeader
-        icon={<Icon name="hub" className="text-[28px] text-fg-2" />}
+        icon="hub"
         title={t("Workspaces")}
-        actions={
-          <>
-            {rows && (
-              <span className="text-xs text-fg-2">
-                {t("{known} known · {running} running", { known: rows.length, running })}
-              </span>
-            )}
-            {rows && loadError && <Notice tone="bad">{loadError}</Notice>}
-          </>
-        }
+        sub={rows && t("{known} known · {running} running", { known: rows.length, running })}
+        actions={rows && loadError && <Notice tone="bad">{loadError}</Notice>}
       />
 
       <Panel
@@ -180,11 +166,8 @@ export function WorkspacesScreen() {
                   ) : (
                     <span className={nameCls}>{w.name}</span>
                   )}
-                  {w.current && <span className="text-2xs font-semibold text-fg-2 first-letter:uppercase">{t("current")}</span>}
-                  <span className={cn("inline-flex items-center gap-1.5 text-2xs font-semibold", STATE_TONE[w.state])}>
-                    {w.live && <span className="inline-block size-2 rounded-full bg-ok" />}
-                    <span className="first-letter:uppercase">{STATE_LABEL[w.state].label}</span>
-                  </span>
+                  {w.current && <Tag tone="accent">{t("current")}</Tag>}
+                  <Tag tone={STATE_TONE[w.state]}>{STATE_LABEL[w.state].label}</Tag>
                   {STATE_LABEL[w.state].note && <span className="text-xs text-fg-2">{STATE_LABEL[w.state].note}</span>}
                 </div>
                 <div className="font-mono text-xs [overflow-wrap:anywhere] text-fg-2" title={w.root}>

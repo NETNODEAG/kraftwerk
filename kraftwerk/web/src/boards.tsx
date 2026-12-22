@@ -5,7 +5,7 @@ import { ChatThread } from "./chat";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { AgentChat, useFocusChat } from "./focus-page";
 import { Icon, Link, LocalNav, navigate, setOwnTitle, type BoardUp } from "./shared";
-import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint, IconButton, Modal, Notice, PaneHead, Panel, Select, SideNote, Tag, TextArea, TextField, Loading } from "./ui";
+import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint, IconButton, Modal, Notice, PaneHead, Panel, Select, SideNote, Tag, TextArea, TextField, Loading, Segmented } from "./ui";
 import type { Column, TaskSummary } from "./types";
 import { TaskPage } from "./board-task";
 import { t, tn } from "./i18n";
@@ -398,19 +398,15 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
         {where && <span className="task-where min-w-0 truncate px-1 text-xs tabular-nums text-fg-2">{where}</span>}
         <span className="flex-1" />
         {chat.id && (
-          <span className="flex flex-none items-center gap-0.5 rounded-control bg-surface-2 p-0.5" role="group" aria-label={t("Task or its chat")}>
-            {(["task", "chat"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={(v === "chat") === talking}
-                className={cn("flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-2 py-1 text-xs", (v === "chat") === talking ? "bg-surface font-medium text-fg shadow-sm" : "bg-transparent text-fg-2 hover:text-fg")}
-                onClick={() => setView(v)}
-              >
-                <Icon name={v === "task" ? "task_alt" : "forum"} className="ms-sm" /> {v === "task" ? t("Task") : t("Chat")}
-              </button>
-            ))}
-          </span>
+          <Segmented
+            label={t("Task or its chat")}
+            value={talking ? "chat" : "task"}
+            onChange={setView}
+            items={[
+              { id: "task", label: t("Task"), icon: "task_alt" },
+              { id: "chat", label: t("Chat"), icon: "forum" },
+            ]}
+          />
         )}
         <IconButton size="sm" icon="close" label={t("Close the task")} title={t("Close the task: the board alone (Esc)")} href={boardHref(at)} />
       </div>

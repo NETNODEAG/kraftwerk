@@ -75,23 +75,23 @@ export function TrashScreen() {
   );
 
   return (
-    <Page className="px-6 py-6">
+    <Page>
       <PageHeader
-        icon={<Icon name="delete" className="text-[28px] text-fg-2" />}
+        icon="delete"
         title={t("Trash")}
         sub={data ? tn(entries.length, "{n} item", "{n} items") : undefined}
         actions={
           entries.length > 0 &&
           (confirm !== "*" ? (
-            <Button variant="danger" icon="delete_forever" disabled={!!busy} onClick={() => setConfirm("*")}>
+            <Button size="sm" variant="danger" icon="delete_forever" disabled={!!busy} onClick={() => setConfirm("*")}>
               {t("Empty trash")}
             </Button>
           ) : (
             <>
-              <Button variant="danger" icon="delete_forever" onClick={() => void act("empty", "*")}>
+              <Button size="sm" variant="danger" icon="delete_forever" onClick={() => void act("empty", "*")}>
                 {t("Delete all {n} for good", { n: entries.length })}
               </Button>
-              <Button variant="quiet" onClick={() => setConfirm(null)}>{t("Cancel")}</Button>
+              <Button size="sm" variant="quiet" onClick={() => setConfirm(null)}>{t("Cancel")}</Button>
             </>
           ))
         }

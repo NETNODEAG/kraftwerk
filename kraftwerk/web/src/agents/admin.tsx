@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Agent } from "../types";
 import { useApi } from "../api";
-import { fmtAgo, Icon, Link } from "../shared";
+import { fmtAgo, Link } from "../shared";
 import { Button, Dot, EmptyState, IconButton, Page, PageHeader, Panel, Tag, TextField } from "../ui";
 import { t, tn } from "../i18n";
 
@@ -24,15 +24,15 @@ export function AgentsAdmin() {
   const active = all.filter((a) => !a.archived).length;
 
   return (
-    <Page className="max-w-[1160px] px-6 py-6">
+    <Page className="max-w-[1160px]">
       <PageHeader
-        icon={<Icon name="smart_toy" className="text-[28px] text-fg-2" />}
+        icon="smart_toy"
         title={t("Agents")}
         sub={data ? (all.length > active ? t("{active} active · {archived} archived", { active, archived: all.length - active }) : t("{active} active", { active })) : undefined}
         actions={
           <>
             {all.length > 0 && <TextField aria-label={t("Filter agents")} placeholder={t("Filter")} value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
-            <Button variant="primary" icon="add" href="/agents/new">{t("New agent")}</Button>
+            <Button variant="primary" size="sm" icon="add" href="/agents/new">{t("New agent")}</Button>
           </>
         }
       />

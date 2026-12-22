@@ -1,7 +1,7 @@
 import { useCallback, useRef, useEffect, useState } from "react";
 import { api, failure, type CallInput } from "./api";
 import { fmtAgo, Icon } from "./shared";
-import { Button, cn, Notice, Page, PageHeader, Panel, TextField, Loading } from "./ui";
+import { Button, cn, Notice, Page, PageHeader, Panel, TextField, Loading, Tag } from "./ui";
 import type { GitCommit, GitStatus } from "./types";
 import { useWorkspaceCloud } from "./cloud-mode";
 import { t, tn, tr } from "./i18n";
@@ -111,12 +111,12 @@ export function DiffView({ source, refresh }: { source: DiffSource; refresh?: un
 const DIFF =
   "git-diff mt-1.5 mb-0.5 max-h-[420px] basis-full overflow-auto rounded-xl bg-surface-2 px-3 py-2.5 font-mono text-xs leading-[1.5] whitespace-pre";
 
-const STATUS_TONE: Record<string, string> = {
-  modified: "text-accent",
-  added: "text-ok",
-  untracked: "text-ok",
-  deleted: "text-bad",
-  conflicted: "text-bad",
+const STATUS_TONE: Record<string, "ok" | "bad" | "accent"> = {
+  modified: "accent",
+  added: "ok",
+  untracked: "ok",
+  deleted: "bad",
+  conflicted: "bad",
 };
 
 /** The git statuses (core/git.ts label()), as people read them. */
@@ -132,18 +132,9 @@ export const STATUS_LABEL: Record<string, string> = {
   changed: t("changed"),
 };
 
-/** A changed file's git status as a small outlined label ("modified", "untracked"). */
+/** A changed file's git status as a tag ("modified", "untracked"). */
 export function FileStatus({ status, muted }: { status: string; muted?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "flex-none rounded-full border border-line px-2 py-0.5 text-2xs font-semibold first-letter:uppercase",
-        muted ? "text-fg-2" : (STATUS_TONE[status] ?? "text-fg-2")
-      )}
-    >
-      {STATUS_LABEL[status] ?? status}
-    </span>
-  );
+  return <Tag tone={muted ? "neutral" : STATUS_TONE[status]}>{STATUS_LABEL[status] ?? status}</Tag>;
 }
 
 /** A short line that explains, beside a control or under a panel. */
@@ -752,7 +743,7 @@ function History({ refresh }: { refresh: string }) {
             <Icon name={open === c.hash ? "expand_more" : "chevron_right"} className="ms-sm" />
             <code className="text-xs">{c.short}</code>
             <span className="min-w-0 truncate text-sm group-hover/item:underline">{c.subject}</span>
-            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-2xs font-semibold text-accent first-letter:uppercase">{t("Not pushed")}</span>}
+            {c.local && <Tag tone="accent">{t("Not pushed")}</Tag>}
             <span className={cn(NOTE, "ml-auto flex-none")}>
               {c.author} · {fmtAgo(c.committedAt)}
             </span>

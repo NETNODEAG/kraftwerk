@@ -5,7 +5,7 @@ const d: Record<string, string> = {
   "Start small. The rest follows.": "Fang klein an, der Rest ergibt sich.",
   "Your agents are ready when you are.": "Deine Agenten sind bereit, sobald du es bist.",
   "What would make today a good day?": "Was würde heute zu einem guten Tag machen?",
-  "Hand over the tedious part and keep the interesting one.": "Gib das Mühsame ab und behalte das Spannende.",
+  "More time for people. Your agents take care of the rest.": "Mehr Zeit für Menschen. Den Rest machen deine Agenten.",
   "Pick one thing and bring it to the end.": "Nimm dir eine Sache vor und bring sie zu Ende.",
   "Good morning": "Guten Morgen",
   "Good afternoon": "Guten Tag",

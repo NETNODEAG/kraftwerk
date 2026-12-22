@@ -31,7 +31,7 @@ export function AppsAdmin() {
       filterLabel={t("Filter apps")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/vibeables/new">{t("New app")}</Button>}
+      action={<Button variant="primary" size="sm" icon="add" href="/vibeables/new">{t("New app")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}

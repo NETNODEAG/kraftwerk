@@ -6,7 +6,7 @@ import { DiffView, NOTE, PANEL_EMPTY, STATUS_LABEL } from "./git";
 import { t, tn, tr } from "./i18n";
 import { fmtAgo, fmtSize, Icon, Link } from "./shared";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
-import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Title, Loading, FileTabs } from "./ui";
+import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Title, Loading, FileTabs, Segmented } from "./ui";
 import type { CodeHandle } from "./repo-editor";
 import type { RepoCommit, RepoDetail, RepoFileText, RepoInfo, ReposView, RepoTree } from "./types";
 
@@ -38,16 +38,7 @@ const stateOf = (r: RepoInfo): { label: string; state: RepoState } => {
 
 /** The state word after the name: green when clean, amber with local changes, red when git cannot read it. */
 function StateWord({ label, state }: { label: string; state: RepoState }) {
-  return (
-    <span
-      className={cn(
-        "inline-block text-2xs font-semibold first-letter:uppercase",
-        state === "clean" ? "text-ok" : state === "changed" ? "text-ask" : state === "unreadable" ? "text-bad" : "text-fg-2"
-      )}
-    >
-      {label}
-    </span>
-  );
+  return <Tag tone={state === "clean" ? "ok" : state === "changed" ? "ask" : state === "unreadable" ? "bad" : "neutral"}>{label}</Tag>;
 }
 
 const BRANCH = "rounded-full border border-line px-[7px] py-px font-mono text-xs text-fg-2";
@@ -690,20 +681,16 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
                 <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-2" title={active}>{active}</span>
                 <StatusLetter status={status.get(active)} />
                 {/* repo-mode: the file alone, or against the last commit. */}
-                <div className="repo-mode flex flex-none overflow-hidden rounded-control border border-line text-xs" role="group" aria-label={t("View")}>
-                  {(["edit", "diff"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={showDiff === (m === "diff")}
-                      className={cn("cursor-pointer border-0 px-2.5 py-1 font-[inherit]", showDiff === (m === "diff") ? "bg-accent-soft text-on-accent-soft" : "bg-transparent text-fg-2 hover:bg-surface-2")}
-                      title={m === "diff" ? t("Against the last commit (HEAD); the right side can be edited") : t("The file alone")}
-                      onClick={() => setDiffs((d) => ({ ...d, [active]: m === "diff" }))}
-                    >
-                      {m === "diff" ? t("Diff") : t("Edit")}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  className="repo-mode"
+                  label={t("View")}
+                  value={showDiff ? "diff" : "edit"}
+                  onChange={(m) => setDiffs((d) => ({ ...d, [active]: m === "diff" }))}
+                  items={[
+                    { id: "edit", label: t("Edit"), title: t("The file alone") },
+                    { id: "diff", label: t("Diff"), title: t("Against the last commit (HEAD); the right side can be edited") },
+                  ]}
+                />
                 {changed && (
                   <Button size="sm" variant="quiet" icon="undo" disabled={busy} onClick={() => setDiscarding(active)} title={t("Take the change back: the file as the last commit has it")}>
                     {t("Discard")}
@@ -874,12 +861,8 @@ function ReposList() {
       <PageHeader
         icon="source"
         title={t("Repositories")}
-        actions={
-          <>
-            {view?.enabled && <span className={NOTE}>{t("{n} cloned", { n: repos.length })}</span>}
-            {loadError && <Notice tone="bad">{loadError}</Notice>}
-          </>
-        }
+        sub={view?.enabled && t("{n} cloned", { n: repos.length })}
+        actions={loadError && <Notice tone="bad">{loadError}</Notice>}
       />
 
       {view && !view.enabled && (

@@ -8,7 +8,7 @@ import { RunForm } from "./run-launcher";
 import { WORKSPACE_ROUTINES } from "./routines";
 import { Icon, navigate, startWorkspace, useFeatures, workspaceHref } from "./shared";
 import { SkillRun } from "./skills";
-import { cn, Kbd } from "./ui";
+import { cn, Kbd, Tag, Button } from "./ui";
 import { t, tn, tr } from "./i18n";
 
 /**
@@ -165,9 +165,6 @@ const emojiOf = (hit: Hit): React.ReactNode =>
   ) : (
     <Icon name="slideshow" className="text-[18px] text-fg-2" />
   );
-
-/** "project", "task", "stopped": what a hit or a workspace is, beside its name. */
-const PALETTE_TAG = "flex-none rounded-full border border-line px-1.5 py-px text-2xs font-semibold first-letter:uppercase";
 
 /**
  * Every whitespace-separated token has to occur somewhere in the hit's
@@ -442,7 +439,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
               {g.ws.current ? (
                 <span className="font-normal tracking-normal normal-case">{t("This workspace")}</span>
               ) : !g.ws.live ? (
-                <span className={PALETTE_TAG}>{t("stopped")}</span>
+                <Tag>{t("stopped")}</Tag>
               ) : (
                 <Icon name="open_in_new" className="ms-sm" />
               )}
@@ -483,9 +480,9 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
                   ) : hit.kind === "thing" && hit.thing.keys ? (
                     <Kbd>{hit.thing.keys}</Kbd>
                   ) : hit.kind === "thing" ? (
-                    <span className={cn(PALETTE_TAG, "text-fg-2")}>{KIND_TAG[hit.thing.type] ?? hit.thing.type}</span>
+                    <Tag>{KIND_TAG[hit.thing.type] ?? hit.thing.type}</Tag>
                   ) : (
-                    hit.kind !== "agent" && <span className={cn(PALETTE_TAG, "text-fg-2")}>{hit.kind === "entity" ? ENTITY_TAG[hit.entity.kind] : hit.kind === "deck" ? KIND_TAG.presentation : (KIND_TAG[hit.kind] ?? hit.kind)}</span>
+                    hit.kind !== "agent" && <Tag>{hit.kind === "entity" ? ENTITY_TAG[hit.entity.kind] : hit.kind === "deck" ? KIND_TAG.presentation : (KIND_TAG[hit.kind] ?? hit.kind)}</Tag>
                   )}
                 </li>
               );
@@ -543,9 +540,9 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
             }}
           >
             <div className="palette-action flex flex-col gap-2 overflow-y-auto p-3">
-              <button type="button" className="inline-flex cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs text-fg-2 hover:text-fg" onClick={() => setActing(null)}>
-                <Icon name="arrow_back" className="ms-sm" /> {t("Back to the list")}
-              </button>
+              <Button variant="quiet" size="sm" icon="arrow_back" className="-ml-2.5 self-start" onClick={() => setActing(null)}>
+          {t("Back to the list")}
+        </Button>
               {acting.act?.kind === "skill" && <SkillRun name={acting.id} />}
               {acting.act?.kind === "workflow" && <RunForm slug={acting.id} usesRequest={acting.act.usesRequest !== false} />}
               {acting.act?.kind === "chat" && <QuickChat />}

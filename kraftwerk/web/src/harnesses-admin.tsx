@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, ApiRequestError, useApi, type ApiResult } from "./api";
-import { fmtAgo, Icon } from "./shared";
+import { fmtAgo } from "./shared";
 import { Button, Hint, Notice, Page, PageHeader, Panel, Select, Tag, TextField, Loading } from "./ui";
 import { t, tr } from "./i18n";
 
@@ -46,9 +46,9 @@ export function HarnessesAdmin() {
   const usable = all.filter((h) => h.available).length;
 
   return (
-    <Page className="max-w-[860px] px-6 py-6">
+    <Page className="max-w-[860px]">
       <PageHeader
-        icon={<Icon name="key" className="text-[28px] text-fg-2" />}
+        icon="key"
         title={t("Harnesses")}
         sub={data ? t("{usable} of {total} usable here · keys stay on this machine", { usable, total: all.length }) : undefined}
       />

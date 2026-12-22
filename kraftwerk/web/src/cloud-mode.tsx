@@ -541,8 +541,8 @@ export function CloudScreen() {
       <PageHeader
         icon={mode === "cloud" ? "cloud" : "laptop_mac"}
         title={t("Local or cloud")}
-        sub={t("kraftwerk runs fully on your machine. Cloud mode adds people — and a way in from anywhere.")}
       />
+      <Hint className="text-sm">{t("kraftwerk runs fully on your machine. Cloud mode adds people — and a way in from anywhere.")}</Hint>
       <ModeCompare mode={mode} />
       {cloud && (
         <Panel title={mode === "cloud" ? (troubleOf(cloud) ?? t("Connected to the cloud")) : t("Connect to the cloud")}>

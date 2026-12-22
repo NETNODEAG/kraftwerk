@@ -7,7 +7,7 @@ const LINES = [
   t("Start small. The rest follows."),
   t("Your agents are ready when you are."),
   t("What would make today a good day?"),
-  t("Hand over the tedious part and keep the interesting one."),
+  t("More time for people. Your agents take care of the rest."),
   t("Pick one thing and bring it to the end."),
 ];
 

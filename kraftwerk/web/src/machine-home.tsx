@@ -608,7 +608,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                             ws &&
                             (scope === x.ws ? (
                               <span className="inline-flex items-center gap-1.5 px-1 text-xs text-fg-2">
-                                <WorkspaceTile size="sm" className="size-5 text-[11px]" name={ws.name} seed={ws.root ?? ws.url} />
+                                <WorkspaceTile size="sm" className="size-5 text-2xs" name={ws.name} seed={ws.root ?? ws.url} />
                                 {ws.name}
                               </span>
                             ) : (
@@ -618,7 +618,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                                 title={t("Show only {name}", { name: ws.name })}
                                 onClick={() => narrow(x.ws)}
                               >
-                                <WorkspaceTile size="sm" className="size-5 text-[11px]" name={ws.name} seed={ws.root ?? ws.url} />
+                                <WorkspaceTile size="sm" className="size-5 text-2xs" name={ws.name} seed={ws.root ?? ws.url} />
                                 {ws.name}
                               </button>
                             ))

@@ -7,7 +7,7 @@
 export { cn } from "./cn";
 export { Button, IconButton, ToolButton, buttonClass, toolButtonClass, type ButtonVariant } from "./button";
 export { Badge, Dot, Tag, Kbd, Hint, EmptyState, Loading, Notice, type DotTone } from "./feedback";
-export { Eyebrow, Section, Panel, PageHeader, PaneHead, PaneEnd, PaneEndSlot, Title, Page, Avatar, PanelRow, PanelRows, RowIcon, Facts, Fact, Stat, Pre } from "./layout";
+export { Eyebrow, Section, Panel, PageHeader, PageHeadSlot, PaneHead, PaneEnd, PaneEndSlot, Title, Page, Avatar, PanelRow, PanelRows, RowIcon, Facts, Fact, Stat, Pre } from "./layout";
 export { ListRow, SubLine, ProjectName, type RowTone } from "./row";
 export { Tabs, FileTabs, Segmented } from "./tabs";
 export { TextField, SearchField, TextArea, Select, Field, FormStack, FieldRow, Checkbox, Switch, SwitchRow, SwitchTrack } from "./field";

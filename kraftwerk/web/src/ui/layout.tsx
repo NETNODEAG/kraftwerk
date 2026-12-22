@@ -170,19 +170,23 @@ export function PaneEnd({ after, children }: { after?: ReactNode; children?: Rea
   );
 }
 
-/** A page's head: an icon, the title, an optional line under it, actions on the right. */
-export function PageHeader({ title, sub, actions, icon }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
-  return (
-    <header className="flex flex-wrap items-center gap-3">
-      {typeof icon === "string" ? <Icon name={icon} className="text-[26px] text-fg-2" /> : icon}
-      <div className="min-w-0">
-        <Title>{title}</Title>
-        {sub && <div className="text-sm text-fg-2">{sub}</div>}
-      </div>
-      <span className="flex-1" />
+/** Where the shell puts the head of the page it shows: over the page, as wide as the window leaves it. */
+export const PageHeadSlot = createContext<HTMLElement | null>(null);
+
+/**
+ * A page's head: the same small row the panes of the workpane have (`PaneHead`) — its mark, its name, a grey word
+ * or two after it, its actions at the end. The shell keeps it at the top while the page scrolls; where there is no
+ * such place for it (an entry beside its list, the machine's own pages) it stands where it is written. What needs
+ * a sentence is said on the page, not in its head.
+ */
+export function PageHeader({ title, sub, actions, icon, before }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; icon?: string; before?: ReactNode }) {
+  const slot = useContext(PageHeadSlot);
+  const head = (
+    <PaneHead level={1} icon={icon} before={before} title={title} after={sub && <span className="flex min-w-0 items-center gap-2 text-xs text-fg-2">{sub}</span>} className={cn("page-head flex-wrap gap-y-1", slot ? "px-5!" : "px-0!")}>
       {actions}
-    </header>
+    </PaneHead>
   );
+  return slot ? createPortal(head, slot) : head;
 }
 
 /**

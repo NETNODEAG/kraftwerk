@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { api, failure, useApi } from "./api";
 import { Icon, navigate, useFeatures } from "./shared";
-import { cn, Notice } from "./ui";
+import { cn, Notice, IconButton } from "./ui";
 import type { Agent, Attachment, ChatAgentId, SkillInfo } from "./types";
 import { useFieldDictation } from "./chat/dictation-ui";
 import { t } from "./i18n";
@@ -241,15 +241,7 @@ export function ChatCard({
           {noInput === undefined && dictation.button}
           {attach && (
             <>
-              <button
-                type="button"
-                aria-label={t("Attach files")}
-                title={t("Attach files (or drop / paste them)")}
-                className="inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg"
-                onClick={() => fileRef.current?.click()}
-              >
-                <Icon name="attach_file" className="ms-sm" />
-              </button>
+              <IconButton icon="attach_file" label={t("Attach files")} title={t("Attach files (or drop / paste them)")} onClick={() => fileRef.current?.click()} />
               <input
                 ref={fileRef}
                 type="file"

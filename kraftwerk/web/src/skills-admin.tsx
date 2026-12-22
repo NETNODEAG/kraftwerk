@@ -45,7 +45,7 @@ export function SkillsAdmin() {
       filterLabel={t("Filter skills")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("Ask Ralv to make a skill")}>{t("New skill")}</Button>}
+      action={<Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Ask Ralv to make a skill")}>{t("New skill")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}

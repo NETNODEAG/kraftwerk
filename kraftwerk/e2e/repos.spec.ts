@@ -138,11 +138,11 @@ test.describe("repositories", () => {
       await expect(lists.getByRole("tab", { name: "Changes" })).toContainText("1");
 
       // Against the last commit: both sides.
-      await repo.locator(".repo-mode").getByRole("button", { name: "Diff" }).click();
+      await repo.locator(".repo-mode").getByRole("tab", { name: "Diff" }).click();
       await expect(code).toHaveAttribute("data-mode", "diff");
       await expect(code).toContainText("export const answer = 41;");
       await expect(code).toContainText("export const answer = 42;");
-      await repo.locator(".repo-mode").getByRole("button", { name: "Edit" }).click();
+      await repo.locator(".repo-mode").getByRole("tab", { name: "Edit" }).click();
 
       // Somebody else (an agent) writes the file while it is being edited here: the save is not let through silently.
       await type("export const answer = 0;");
