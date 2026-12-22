@@ -282,10 +282,11 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
   switch (b.kind) {
     case "user":
       return (
+        // What a person said is a bubble on the right, as wide as its text; the agent's reply keeps the full width.
         <div
           className={cn(
-            "msg user -mx-[22px] my-1.5 self-stretch bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-1))] px-[22px] py-4 text-md leading-[1.55] break-words whitespace-pre-wrap text-fg",
-            b.steered && "border-l-[3px] border-ask"
+            "msg user my-1.5 max-w-[min(72ch,85%)] self-end rounded-2xl rounded-br-md bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-1))] px-4 py-2.5 text-md leading-[1.55] break-words whitespace-pre-wrap text-fg",
+            b.steered && "border border-ask"
           )}
         >
           {b.steered && <Eyebrow className="mb-0.5 block text-3xs opacity-70">{t("Steered in")}</Eyebrow>}
