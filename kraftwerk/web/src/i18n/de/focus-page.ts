@@ -13,6 +13,7 @@ const d: Record<string, string> = {
   "Hide the chat: the thing takes the width": "Chat ausblenden: Das Ding nimmt die ganze Breite",
   "Show the chat beside it": "Den Chat daneben zeigen",
   "Chat": "Chat",
+  "{title}: open the chat alone": "{title}: den Chat allein öffnen",
 };
 
 export default d;

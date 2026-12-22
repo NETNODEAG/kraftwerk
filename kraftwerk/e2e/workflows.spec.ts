@@ -93,7 +93,7 @@ test.describe("workflows screen", () => {
 
   test("a launch that never wrote a trace shows as failed and can be removed", async ({ page }) => {
     await page.goto("/#/runs/2026-01-01-0900-00-boom");
-    const head = page.locator(".shell-global .runs-main header");
+    const head = page.locator(".col-page .runs-main header");
     await expect(head.locator("[data-ui=status]")).toHaveText("failed");
     await expect(head.getByRole("button", { name: /Stop/ })).toBeHidden();
     page.once("dialog", (d) => void d.accept());
@@ -108,7 +108,7 @@ test.describe("workflows screen", () => {
     await expect(list).not.toContainText("boom");
   });
 
-  test("Workflows is a button of the sidebar like Projects and Agents: every workflow in the main content, one opens beside the list, its runs marked", async ({ page }) => {
+  test("Workflows is a button of the sidebar like Projects and Agents: every workflow in the main content, one opens on its page, its runs marked", async ({ page }) => {
     await page.goto("/#/");
     const view = await workflows(page);
     await expect(page).toHaveURL(/#\/\?view=workflows$/);
@@ -118,9 +118,9 @@ test.describe("workflows screen", () => {
     await expect(triage).toContainText("checks, drafts, publishes");
     await expect(triage).toContainText("3 runs");
 
-    // A click opens it beside the list, still under Workflows; its runs are marked, and the line above the list narrows to them.
+    // A click opens its page, the list beside it, still under Workflows; its runs are marked, and the line above the list narrows to them.
     await triage.click();
-    await expect(page).toHaveURL(/#\/\?open=workflows%3Atriage$/);
+    await expect(page).toHaveURL(/#\/workflows\/triage$/);
     await expect(navButton(page, "workflows")).toHaveAttribute("aria-current", "page");
     // Entering it is to run it: the request has the cursor.
     await expect(page.getByRole("textbox", { name: "Request" })).toBeFocused();
@@ -140,7 +140,7 @@ test.describe("workflows screen", () => {
   test("a run has a timeline and a flow view; a click on a flow node shows that phase", async ({ page }) => {
     // The failed triage run: check passed, draft failed, publish never started.
     await page.goto("/#/runs/2025-12-30-1100-00-triage");
-    const main = page.locator(".shell-global .runs-main");
+    const main = page.locator(".col-page .runs-main");
     await main.getByRole("tab", { name: "Run", exact: true }).click();
     const views = main.getByRole("tablist", { name: "Run view" });
     await expect(views.getByRole("tab", { name: "Timeline" })).toHaveAttribute("aria-selected", "true");
@@ -209,12 +209,12 @@ test.describe("workflows screen", () => {
     await expect(page).toHaveURL(/#\/\?view=workflows$/);
     await expect(page.locator(".places-view [data-workflow=ask]")).toBeVisible();
 
-    // The workflow's page is it at full width: its own view with the request box, no list of workflows beside it.
+    // The workflow's page is it with the chat about it: its own view with the request box, no list of workflows beside it.
     await page.goto("/#/workflows/ask");
     await expect(page).toHaveURL(/#\/workflows\/ask$/);
-    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Workflow");
-    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
-    const main = page.locator(".shell-global .runs-main");
+    await expect(page.locator(".thing-bar")).toContainText("Workflow");
+    await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
+    const main = page.locator(".col-page .runs-main");
     await expect(main.locator("h1")).toHaveText("ask");
     await expect(page.locator(".run-panel").getByLabel("request")).toHaveValue("why is the sky blue");
 
@@ -223,7 +223,7 @@ test.describe("workflows screen", () => {
     await expect(page).toHaveURL(/#\/workflows\/ask\/runs$/);
     await main.locator("a[href='#/runs/2026-01-01-1000-00-ask']").first().click();
     await expect(page).toHaveURL(/#\/runs\/2026-01-01-1000-00-ask$/);
-    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Workflow run");
+    await expect(page.locator(".thing-bar")).toContainText("Workflow run");
   });
 
   test("the workflow page shows a board: one column per step plus done, each run at the phase it is at", async ({ page }) => {
@@ -268,7 +268,7 @@ test.describe("workflows screen", () => {
 
   test("the workflow page has overview, details and runs tabs on their own routes", async ({ page }) => {
     await page.goto("/#/workflows/triage");
-    const tabs = page.locator(".shell-global").getByRole("tablist", { name: "Workflow sections" }).getByRole("tab");
+    const tabs = page.locator(".col-page").getByRole("tablist", { name: "Workflow sections" }).getByRole("tab");
     await expect(tabs).toHaveText(["Overview", "Details", "Runs (3)"]);
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
     // Overview: what to act on — the trigger and the board, nothing about how it is built.
@@ -298,7 +298,7 @@ test.describe("workflows screen", () => {
 
     // A direct link lands on the tab.
     await page.goto("/#/workflows/tick/runs");
-    await expect(page.locator(".shell-global .runs-main")).toContainText("No runs of this workflow yet");
+    await expect(page.locator(".col-page .runs-main")).toContainText("No runs of this workflow yet");
   });
 
   test("running from the overview stays on the overview and the new run appears on the board", async ({ page }) => {
@@ -328,7 +328,7 @@ test.describe("workflows screen", () => {
     await expect(col.locator(".board-card")).toContainText("thursday batch");
     await expect(col.locator(".board-card [data-ui=dot]")).toHaveAttribute("data-tone", "working");
     await expect(page.locator(".run-panel").getByRole("button", { name: /Run/ })).toBeEnabled();
-    await expect(page.locator(".shell-global").getByRole("tablist", { name: "Workflow sections" }).getByRole("tab").nth(2)).toHaveText("Runs (4)");
+    await expect(page.locator(".col-page").getByRole("tablist", { name: "Workflow sections" }).getByRole("tab").nth(2)).toHaveText("Runs (4)");
   });
 
   test("a run that asks for a decision gets a form on its page and a chip on the board; the answer lands as a file", async ({ page }) => {
@@ -377,7 +377,7 @@ test.describe("workflows screen", () => {
     await expect(page.getByText("scrap").first()).toBeVisible();
   });
 
-  test("a workflow in the list: its row shows the launcher beside the composer, a routine that runs it is a row of its own", async ({ page, request }) => {
+  test("a workflow in the list: its row leads to the launcher, a routine that runs it is a row of its own", async ({ page, request }) => {
     expect((await request.put("/api/agents/ticker", { data: { name: "Ticker", harness: "claude" } })).ok()).toBeTruthy();
     expect((await request.post("/api/agents/ticker/routines", { data: { name: "Morning tick", schedule: "0 9 * * *", prompt: "Run the tick workflow.", enabled: true } })).ok()).toBeTruthy();
     await page.goto("/#/agents/chats");
@@ -385,7 +385,7 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".artifact-row[data-artifact='routines']", { hasText: "Morning tick" })).toBeVisible();
     await showOnly(page, "workflows");
     await page.locator(".artifact-row[data-key='workflows:tick']").click();
-    const preview = page.getByRole("complementary", { name: "Preview" });
+    const preview = page.locator(".col-page");
     await expect(preview.getByText("This workflow takes no request.")).toBeVisible();
     await expect(preview.getByRole("button", { name: "Run", exact: true })).toBeVisible();
     await request.delete("/api/agents/ticker");

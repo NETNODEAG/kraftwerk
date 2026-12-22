@@ -73,7 +73,7 @@ test.describe("whiteboards", () => {
     await request.delete(`/api/projects/${project}`);
     await request.put("/api/settings", { data: { projects: { enabled: false }, whiteboards: { enabled: false } } });
   });
-  // The canvas has the page's width here: the chat panel at full width starts hidden, as after "chat" in the bar.
+  // The canvas has the page's width here: the chat panel starts hidden, as after "chat" in the bar.
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       if (!localStorage.getItem("kw-focus-chat")) localStorage.setItem("kw-focus-chat", JSON.stringify({ whiteboards: false }));
@@ -253,10 +253,6 @@ test.describe("whiteboards", () => {
     await expect(row).toContainText("Launch plan");
     await expect(row).toContainText(/Whiteboard · .*Board room · 2 notes, 2 shapes, 1 text, 1 connector/);
     await row.click();
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.locator(".wb-glance svg")).toBeVisible();
-    await expect(preview.locator(".wb-glance svg text")).toHaveCount(5);
-    await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/whiteboards/launch-plan$`));
     await ready(page);
     await expect(canvas(page).locator("[data-el]")).toHaveCount(6);

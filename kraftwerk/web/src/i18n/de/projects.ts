@@ -23,8 +23,8 @@ const d: Record<string, string> = {
   "Works with the project's context": "Arbeitet mit dem Kontext des Projekts",
   "Pinned apps": "Angeheftete Apps",
   "Apps": "Apps",
-  "Open {app} beside the project's chat": "{app} neben dem Chat des Projekts öffnen",
   "Chat not found": "Chat nicht gefunden",
+  "Open {app}": "{app} öffnen",
 };
 
 export default d;

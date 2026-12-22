@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { useHashPath } from "./shared";
+import { thingHref, useHashPath } from "./shared";
 import { keptInTab } from "./storage";
 
 /**
@@ -7,11 +7,12 @@ import { keptInTab } from "./storage";
  * The columns read everything about it from one location (the hash,
  * or the remembered one while a modal or a page is over the columns): the
  * place, the chat open in it (the path), the kind its list is filtered to
- * (`?kind=`) and what else is open (`?open=`): a thing of the list by its key
- * (`presentations:<project>:<name>`), or a view of the place's own context
- * column by its name (`files`, `overview`, a tab — no colon). The workpane
- * shows what is open and nothing else: the chat, and a thing in a panel
- * beside it once one is opened (`paneOf`, `about.ts`, in-context.tsx).
+ * (`?kind=`), and what the workpane shows of the place itself (`?view=`: its
+ * info, its files, one of the lists). A chat is alone in the workpane; a thing
+ * is a page with its chat beside it, at its own address (`focusOf` in
+ * shared.tsx). `?open=` is left for the entry picked in the contacts' list,
+ * on the places' map or in the events' calendar, and for older links
+ * (`movedTo`).
  */
 export type Place = { kind: "workspace" } | { kind: "project" | "agent"; slug: string };
 
@@ -57,11 +58,11 @@ export interface PlaceState {
   composing: boolean;
   /** The list's filter, as the hash has it (the list decides which kinds it knows). */
   kind?: string;
-  /** What is open besides the chat: a thing's key, or what the chat brought into the context column (its app, its browser). */
+  /** The entry picked in the contacts, the places or the events; in an older link any thing, which has moved (`movedTo`). */
   open?: string;
   /** The place's info or its files (the sidebar's Files button asks for them): shown in place of the workpane. */
   view?: string;
-  /** A project's app opened by itself (`?app=<vibeable>`). */
+  /** An older link's app in a project (`?app=<vibeable>`): moved too. */
   app?: string;
   /** The location as it is. */
   location: string;
@@ -145,9 +146,6 @@ export const isEntityKind = (kind?: string): kind is (typeof ENTITY_KINDS)[numbe
 /** The workspace's pages the sidebar's buttons open: not views of one place's work. */
 export const isPageView = (view?: string): boolean => view === PROJECTS_KEY || view === AGENTS_KEY || view === WORKFLOWS_KEY || view === ROUTINES_KEY || view === SKILLS_KEY || view === ARTIFACTS_KEY || view === ACTIVITY_KEY;
 
-/** An `open` without a colon names what a chat brought into the context column (its app, its browser); with one, a thing of the list. */
-export const isContextView = (open?: string): boolean => !!open && !open.includes(":");
-
 /**
  * The place's own view that is up — its info or its files — or none: the workpane shows. They take the whole
  * workpane, no chat beside them (Lukas, 2026-12-06). Asked for with `view=`; a place with nothing open is on its info.
@@ -156,36 +154,28 @@ export function placeViewOf(s: PlaceState): typeof OVERVIEW_KEY | typeof FILES_K
   // The projects, the agents, the workflows, the routines, the skills and the artifacts are views of the workspace's own place: the sidebar's buttons ask for them.
   if (s.place.kind === "workspace" && (s.view === PROJECTS_KEY || s.view === AGENTS_KEY || s.view === WORKFLOWS_KEY || s.view === ROUTINES_KEY || s.view === SKILLS_KEY || s.view === ARTIFACTS_KEY || s.view === ACTIVITY_KEY)) return s.view;
   if (s.view) return s.view === FILES_KEY ? FILES_KEY : OVERVIEW_KEY;
-  if (s.open || s.app || s.talking || s.composing || isEntityKind(s.kind)) return undefined;
+  if (s.talking || s.composing || isEntityKind(s.kind)) return undefined;
   return OVERVIEW_KEY;
 }
 
-/**
- * What shows besides the chat column: a thing of the list, the context column (the place's view, or what the chat
- * brought), or nothing. A chat or a composer is alone until something is opened with it; the contacts, the places'
- * map and the events' calendar are the thing while the list is filtered to them.
- */
-export function besideOf(s: PlaceState): "thing" | "context" | "none" {
-  if (placeViewOf(s) || (s.app && !s.open)) return "context";
-  if (s.open) return isContextView(s.open) ? "context" : "thing";
-  if (s.talking || s.composing) return "none";
-  return "thing";
-}
-
 /** Whether the chat column shows: a conversation, or a composer that was asked for — never beside the place's info or files. */
-export const chatShows = (s: PlaceState): boolean => (s.talking || s.composing) && !placeViewOf(s) && !(s.app && !s.open);
+export const chatShows = (s: PlaceState): boolean => (s.talking || s.composing) && !placeViewOf(s);
+
+/** What has the workpane: the chat, or the place — a view of it, or the contacts, the places' map, the events' calendar while the list is filtered to them (`directoryOf`). */
+export const paneOf = (s: PlaceState): "chat" | "place" => (chatShows(s) ? "chat" : "place");
+
+/** The kind whose entries have the workpane as one view (artifact-preview.tsx), if they do. */
+export const directoryOf = (s: PlaceState): (typeof ENTITY_KINDS)[number] | undefined => (!chatShows(s) && !placeViewOf(s) && isEntityKind(s.kind) ? s.kind : undefined);
 
 /**
- * What the workpane shows of the chat and what is open with it: the chat alone, or the chat with the thing in a
- * panel beside it. A view of the place, or a thing with no chat, is the thing alone. (An older link's `front=chat`
- * said which of the two tabs was in front: it means nothing now.)
+ * Where an address of the columns that names a thing leads now. Until 2026-12-22 a thing showed beside the chat or
+ * in place of it (`…/chat/<id>?open=<thing>`, `/?open=<thing>`): it is at its own address, with that chat along.
  */
-export function paneOf(s: PlaceState): "chat" | "thing" | "both" {
-  if (!chatShows(s)) return "thing";
-  return besideOf(s) === "none" ? "chat" : "both";
-}
-
-/** Where the composer of a place is while a thing stays open beside it. */
-export function placeCompose(place: Place): string {
-  return place.kind === "workspace" ? "/agents/chats/new" : placeNewChat(place);
+export function movedTo(s: PlaceState): string | undefined {
+  if (s.app) return thingHref(`vibeables:${s.app}`, s.chatId);
+  if (!s.open || (directoryOf(s) && s.open.startsWith(`${s.kind}:`))) return undefined;
+  // Without a colon it named what the chat had beside it (its app, its browser): the chat.
+  if (!s.open.includes(":")) return s.href({ kind: s.kind, view: s.view });
+  if (s.open.startsWith("chats:")) return `/agents/chats/${enc(s.open.slice("chats:".length))}`;
+  return thingHref(s.open, s.chatId);
 }

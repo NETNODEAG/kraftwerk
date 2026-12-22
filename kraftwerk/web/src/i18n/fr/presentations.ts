@@ -31,7 +31,6 @@ const d: Record<string, string> = {
   "One folder under <1/> with deck.md and an assets/ folder for pictures; it starts with a title slide and one content slide.": "Un dossier sous <1/> avec deck.md et un dossier assets/ pour les images ; elle commence par une diapositive de titre et une diapositive de contenu.",
   "the presentations root": "le dossier racine des présentations",
   "Slides": "Diapositives",
-  "No slides yet.": "Pas encore de diapositives.",
   "Slide {n}": "Diapositive {n}",
 };
 

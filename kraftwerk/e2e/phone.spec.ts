@@ -31,17 +31,25 @@ test.describe("on a phone", () => {
   async function outdated(page: Page): Promise<void> {
     let n = 0;
     let drop = async () => {};
+    // The first hello says which version the page was loaded with: dropped before it, the newer one would count as that.
+    let greeted = () => {};
+    const hello = new Promise<void>((done) => (greeted = done));
     await page.routeWebSocket("**/api/ws", (ws) => {
       const later = ++n > 1;
       drop = () => ws.close();
       ws.connectToServer().onMessage((message) => {
         const text = String(message);
-        if (!later || !text.startsWith('{"hello"')) return ws.send(text);
+        if (!later || !text.startsWith('{"hello"')) {
+          ws.send(text);
+          if (text.startsWith('{"hello"')) greeted();
+          return;
+        }
         ws.send(JSON.stringify({ hello: { ...(JSON.parse(text) as { hello: object }).hello, version: "999.0.0" } }));
       });
     });
     await page.goto("/#/");
     await expect(page.locator(".topbar .next-btn")).toBeVisible();
+    await hello;
     await drop();
     await expect(page.locator(".topbar [data-page-outdated]")).toBeVisible();
   }

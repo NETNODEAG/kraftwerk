@@ -15,8 +15,6 @@ const d: Record<string, string> = {
   "Open in new tab": "In neuem Tab öffnen",
   "Open in a new tab": "In neuem Tab öffnen",
   "Close preview": "Vorschau schliessen",
-  "The agent is working — close the preview when the turn is done": "Der Agent arbeitet – schliess die Vorschau, wenn der Durchgang fertig ist",
-  "Close the preview (the agent returns to the project root)": "Vorschau schliessen (der Agent kehrt zum Projektstamm zurück)",
   "Dismiss": "Ausblenden",
   "This app has a dev command (<1/>). Showing the static folder until you start it.": "Diese App hat einen Dev-Befehl (<1/>). Bis du ihn startest, wird der statische Ordner gezeigt.",
   "Vibeable {slug}": "Vibeable {slug}",

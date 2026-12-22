@@ -43,18 +43,18 @@ function StateWord({ label, state }: { label: string; state: RepoState }) {
 
 const BRANCH = "rounded-full border border-line px-[7px] py-px font-mono text-xs text-fg-2";
 
-function BackHead({ title, embedded, children }: { title: string; embedded?: boolean; children?: React.ReactNode }) {
+function BackHead({ title, children }: { title: string; children?: React.ReactNode }) {
   // In focus mode the bar above is the way back.
   const focused = useFocused();
   return (
     <header className="flex flex-wrap items-center gap-3">
-      {!embedded && !focused && (
+      {!focused && (
         <Button size="sm" variant="quiet" icon="arrow_back" href="/repos" title={t("All repositories")}>
           {t("Repositories")}
         </Button>
       )}
-      {!embedded && <Icon name="folder_data" className="text-[26px] text-fg-2" />}
-      {!embedded && <Title>{title}</Title>}
+      <Icon name="folder_data" className="text-[26px] text-fg-2" />
+      <Title>{title}</Title>
       {children}
     </header>
   );
@@ -239,11 +239,8 @@ interface OpenFile {
  * terminal. Polled, so an agent working in the clone is watched live: an
  * open file follows the disk until it is edited here, and then a save that
  * would undo the agent's change is refused and asked about.
- *
- * `embedded` (the workpane, which names the clone already) drops the title;
- * `ask` is the clone's own chat window (not beside a chat that is open).
  */
-export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedded?: boolean; ask?: boolean }) {
+export function RepoPage({ slug }: { slug: string }) {
   const [detail, setDetail] = useState<RepoDetail | null>(null);
   // A 404 (removed), 409 (feature off) or any other answer is shown, not swallowed.
   const [loadError, setLoadError] = useState("");
@@ -469,7 +466,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
   if (loadError && !detail) {
     return (
       <div className="repo-page flex flex-col gap-3">
-        <BackHead title={slug} embedded={embedded} />
+        <BackHead title={slug} />
         <Notice tone="bad">{loadError}</Notice>
       </div>
     );
@@ -486,7 +483,7 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
   return (
     // repo-page: shell.css gives it the window's height in focus mode; @container: the lists fold away where it is narrow.
     <div className="repo-page @container flex min-h-0 flex-1 flex-col gap-2.5">
-      <BackHead title={detail.slug} embedded={embedded}>
+      <BackHead title={detail.slug}>
         {detail.branch && <span className={BRANCH}>{detail.branch}</span>}
         {detail.upstream && <span className={NOTE} title={t("Upstream")}>→ {detail.upstream}</span>}
         <StateWord {...st} />
@@ -501,11 +498,9 @@ export function RepoPage({ slug, embedded, ask = true }: { slug: string; embedde
         </Button>
       </BackHead>
       {(detail.error || actionError || loadError) && <Notice tone="bad">{detail.error || actionError || loadError}</Notice>}
-      {ask && (
-        <FocusComposer>
-          <RepoAsk slug={slug} where={detail.path} />
-        </FocusComposer>
-      )}
+      <FocusComposer>
+        <RepoAsk slug={slug} where={detail.path} />
+      </FocusComposer>
 
       <div className="repo-work flex min-h-[420px] flex-1 overflow-hidden rounded-card border border-line bg-surface">
         {sideOpen && (

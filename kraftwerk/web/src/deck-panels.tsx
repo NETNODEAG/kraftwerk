@@ -14,7 +14,7 @@ import { DeckAt, queryOf } from "./deck-shared";
 export function DesignPanel({ themes, current, css, slide, asset, onTemplate, onCss }: { themes: StageTemplate[]; current: string; css: string; slide?: SlideDef; asset: (s: string) => string; onTemplate: (t: string) => void; onCss: (css: string) => void }) {
   const [text, setText] = useState(css);
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("Design")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("Design")}>
       <div className="text-sm font-semibold">{t("Theme")}</div>
       <div className="grid grid-cols-2 gap-2">
         {themes.map((th) => (
@@ -105,7 +105,7 @@ export function HistoryPanel({ at, theme, asset, onRestore, onClose }: { at: Dec
   const version = useApi("presentations.version", open ? { name: at.name, id: open, query } : null, { interval: 600_000 });
   const shown = version && version.id === open ? version : null;
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Version history")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Version history")}>
       <div className="flex items-center gap-2">
         <Icon name="history" className="ms-sm text-fg-2" />
         <span className="font-semibold">{t("Version history")}</span>
@@ -177,7 +177,7 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
   };
   const shown = comments.filter((c) => showResolved || !c.resolved).sort((a, b) => (a.n === slide ? -1 : 0) - (b.n === slide ? -1 : 0) || (a.n ?? 999) - (b.n ?? 999) || a.at.localeCompare(b.at));
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Comments")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Comments")}>
       <div className="flex items-center gap-2">
         <Icon name="comment" className="ms-sm text-fg-2" />
         <span className="font-semibold">{t("Comments")}</span>

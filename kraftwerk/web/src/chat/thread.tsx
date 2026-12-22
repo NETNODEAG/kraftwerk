@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import { safeHtml } from "../safe-html";
-import { onBrowseClick, withBrowseIcons } from "../context-browser";
+import { outLinks } from "../refs";
 import { linkRefs } from "../refs";
 import type {
   Compaction,
@@ -101,7 +101,6 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
     <div
       className="-mx-5 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-[22px] pt-3.5 pb-5 [&>:nth-last-child(-n+3)]:animate-rise"
       ref={scrollRef}
-      onClick={onBrowseClick}
       onScroll={(e) => {
         const el = e.currentTarget;
         stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
@@ -246,9 +245,9 @@ function onBase(html: string): string {
 
 /** Agent replies are markdown — render them (sanitized; images/links included). */
 function AgentMessage({ text, small }: { text: string; small?: boolean }) {
-  // Every external link gets a small icon that opens it in the context column's browser.
+  // Links to the web open in a new tab.
   // References (contact:anna-meier, place:…, project:…) link to their pages.
-  const html = useMemo(() => withBrowseIcons(linkRefs(onBase(safeHtml(marked.parse(text, { async: false }))))), [text]);
+  const html = useMemo(() => outLinks(linkRefs(onBase(safeHtml(marked.parse(text, { async: false }))))), [text]);
   return (
     <div
       className={cn(

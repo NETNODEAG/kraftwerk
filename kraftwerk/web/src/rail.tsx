@@ -2,7 +2,7 @@ import { Fragment, useState } from "react";
 import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, failure, useApi } from "./api";
-import { Icon, Link, fmtAgo, focusOf, navigate, useFeatures, useHashPath } from "./shared";
+import { Icon, Link, fmtAgo, focusOf, navigate, thingHref, useFeatures, useHashPath } from "./shared";
 import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, placeHome, placeViewOf, usePlace } from "./place";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
@@ -63,23 +63,24 @@ const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" 
 export function SideNav() {
   const features = useFeatures();
   const now = usePlace();
+  const kind = keptKind(now.kind);
   const waiting = useAttention() ?? [];
   const view = now.place.kind === "workspace" ? placeViewOf(now) : undefined;
   // The files of where you are — the workspace's, or a project's own: the last button, and the one that is current while they are up.
   const inFiles = placeViewOf(now) === FILES_KEY;
-  const kind = keptKind(now.kind);
   const to = (v?: string) => now.href({ kind, view: v, path: "/" });
   // A workflow is open — beside the list, or its page or one of its runs' is up: Workflows is where you are, before the place it is open in.
   const hash = useHashPath().split("?")[0];
-  const openKey = focusOf(hash)?.key ?? now.open;
+  const openKey = focusOf(hash)?.key;
   const inWorkflows = !inFiles && (view === WORKFLOWS_KEY || !!openKey?.startsWith("workflows:") || !!openKey?.startsWith("runs:"));
   // Likewise a routine that is open: Routines is where you are.
   const inRoutines = !inFiles && (view === ROUTINES_KEY || !!openKey?.startsWith("routines:"));
   // And a skill.
   const inSkills = !inFiles && (view === SKILLS_KEY || !!openKey?.startsWith("skills:"));
-  const inProjects = !inFiles && !inWorkflows && !inRoutines && !inSkills && (now.place.kind === "project" || view === PROJECTS_KEY);
-  const inAgents = !inFiles && !inWorkflows && !inRoutines && !inSkills && (now.place.kind === "agent" || view === AGENTS_KEY);
-  const inArtifacts = view === ARTIFACTS_KEY;
+  // And what was made: slides, a whiteboard, an app, a knowledge bundle.
+  const inArtifacts = !inFiles && (view === ARTIFACTS_KEY || /^(presentations|whiteboards|vibeables|knowledge):/.test(openKey ?? ""));
+  const inProjects = !inFiles && !inWorkflows && !inRoutines && !inSkills && !inArtifacts && (now.place.kind === "project" || view === PROJECTS_KEY);
+  const inAgents = !inFiles && !inWorkflows && !inRoutines && !inSkills && !inArtifacts && (now.place.kind === "agent" || view === AGENTS_KEY);
   const icon = (name: string) => <Icon name={name} className="ms-sm text-fg-2" />;
   // A button's icon and name sit where a row of the list below has its glyph and its name.
   const row = "min-w-0 [&>a]:gap-2 [&>a]:pr-1.5 [&>a]:pl-1.5";
@@ -394,8 +395,6 @@ function WorkflowsBadge() {
 export function WorkflowsView() {
   const wfs = useApi("workflows.list", {}, { interval: 15_000 });
   const runs = useApi("runs.list", {}, { fast: true });
-  const now = usePlace();
-  const kind = keptKind(now.kind);
   const [q, setQ] = useState("");
   const list = (wfs?.workflows ?? []).filter((w) => matches(q, w.name, w.slug, w.description)).sort((a, b) => (a.name || a.slug).localeCompare(b.name || b.slug));
   // A run names its workflow by slug (older ones by name); newest first.
@@ -426,7 +425,7 @@ export function WorkflowsView() {
         return (
           <ListRow
             key={w.slug}
-            href={now.href({ kind, open: `workflows:${w.slug}`, path: "/" })}
+            href={thingHref(`workflows:${w.slug}`)}
             innerProps={{ "data-workflow": w.slug, title: w.description ? `${w.name || w.slug}: ${w.description}` : w.name || w.slug }}
             title={w.name || w.slug}
             titleExtra={
@@ -463,8 +462,6 @@ type SkillsOf = "workspace" | "agent" | "user";
  */
 export function SkillsView() {
   const data = useApi("skills.list", {}, { interval: 30_000 });
-  const now = usePlace();
-  const kind = keptKind(now.kind);
   const all = data?.skills ?? [];
   const agents = useApi("agents.list", {}, { interval: 30_000 })?.agents ?? [];
   const [q, setQ] = useState("");
@@ -504,7 +501,7 @@ export function SkillsView() {
       {list.map((s) => (
         <ListRow
           key={`${s.source}:${s.agent ?? ""}:${s.name}`}
-          href={at === "workspace" ? now.href({ kind, open: `skills:${s.name}`, path: "/" }) : `/skills/${encodeURIComponent(s.name)}`}
+          href={thingHref(`skills:${s.name}`)}
           innerProps={{ "data-skill": s.name, title: s.description ? `/${s.name}: ${s.description}` : `/${s.name}` }}
           title={`/${s.name}`}
           sub={s.description || undefined}
@@ -538,8 +535,6 @@ function RoutinesBadge() {
 export function RoutinesView() {
   const list = useApi("routines.list", {}, { interval: 15_000 });
   const chats = useApi("chats.list", {}, { fast: true });
-  const now = usePlace();
-  const kind = keptKind(now.kind);
   const busy = new Set((chats?.chats ?? []).filter((c) => c.busy && c.startedBy?.routine).map((c) => c.id));
   const projects = useApi("projects.list", {}, { interval: 60_000 })?.projects ?? [];
   const [q, setQ] = useState("");
@@ -553,7 +548,7 @@ export function RoutinesView() {
       count={list ? list.routines.length : undefined}
       search={{ value: q, onChange: setQ, label: t("Search the routines"), placeholder: t("Search") }}
       actions={
-        <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("A prompt that runs by itself, on a schedule")}>
+        <Button variant="primary" size="sm" icon="add" href={thingHref(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)} title={t("A prompt that runs by itself, on a schedule")}>
           {t("New routine")}
         </Button>
       }
@@ -570,7 +565,7 @@ export function RoutinesView() {
         return (
           <ListRow
             key={key}
-            href={now.href({ kind, open: key, path: "/" })}
+            href={thingHref(key)}
             innerProps={{ "data-routine": key, title: `${r.name}: ${r.schedule}` }}
             title={r.name}
             titleExtra={

@@ -77,8 +77,6 @@ const d: Record<string, string> = {
   "Save the file": "Datei speichern",
   "<1/> — an object with <2/> and <3/>.": "<1/> – ein Objekt mit <2/> und <3/>.",
   "Whiteboard": "Whiteboard",
-  "Open the whiteboard": "Whiteboard öffnen",
-  "An empty board: open it to put the first note on it.": "Ein leeres Whiteboard: öffne es, um die erste Notiz darauf zu setzen.",
 };
 
 export default d;

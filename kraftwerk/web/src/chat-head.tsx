@@ -8,7 +8,7 @@ import { t } from "./i18n";
 /**
  * The head of the chat's pane: the open chat's name with its menu, and at the row's end what the chat has in
  * context (in-context.tsx). A composer that starts a chat says so the same way. The title is part of the pane
- * it names — a small row at its top, like a thing's beside it (`PaneHead`) — with the project or the agent it is in before it (`PlaceCrumb`).
+ * it names — a small row at its top, like every pane's (`PaneHead`) — with the project or the agent it is in before it (`PlaceCrumb`).
  */
 export function ChatHead() {
   const state = usePlace();
@@ -26,7 +26,7 @@ export function ChatHead() {
     <PaneHead title={<SessionCrumb before={<PlaceCrumb />} key={chatId} id={chatId} fallbackTitle={fallback} backHref={placeHome(place)} />} className="chat-head phone:flex-wrap phone:gap-y-1">
       {/* Kept whole: the chat's name gives way, not the button. */}
       <span className="flex flex-none">
-        <InContext />
+        <InContext chatId={chatId} />
       </span>
     </PaneHead>
   ) : (

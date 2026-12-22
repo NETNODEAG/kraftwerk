@@ -1,11 +1,10 @@
 /** The chat view: loads a chat, follows its live events, and wires the thread and composer. */
-import { useContext, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import type { ChatAgentId, ChatMeta, StoredChatEvent } from "../types";
 import { api, live as socket, useApi } from "../api";
 import { Icon, Link, navigate, setPageTitle, useExpertMode, useFeatures } from "../shared";
 import { announceTouched } from "../about";
-import { VIBE_SLOT_ID, VibeHosted, VibeOffNote, VibePane, announceVibeable } from "../vibeables";
+import { VibeOffNote } from "../vibeables";
 import { StripEnd } from "../sessions";
 import { Button, EmptyState, Select, Tag } from "../ui";
 import { liveState, mainSpeaker, SpeakerContext } from "./helpers";
@@ -36,18 +35,12 @@ export function ChatThread({
   const features = useFeatures();
   const expert = useExpertMode();
   const allAgents = useApi("agents.list", {}, { interval: 30_000 })?.agents ?? [];
-  // An attached app shows in the context column: announce it, and render the
-  // pane into the column's slot once it is in the DOM.
-  const attachedSlug = meta?.vibeable && features.vibeables ? meta.vibeable : null;
-  // On the app's own focus page the app is up already (VibeHosted): nothing to announce or render.
-  const hosted = useContext(VibeHosted);
-  const [vibeSlot, setVibeSlot] = useState<HTMLElement | null>(null);
+  // Its app is attached and taken off elsewhere too (in-context.tsx), and the agent's folder goes with it.
+  const listed = useApi("chats.list", {})?.chats.find((c) => c.id === id);
   useEffect(() => {
-    if (!attachedSlug || hosted) return setVibeSlot(null);
-    announceVibeable({ chatId: id, slug: attachedSlug });
-    setVibeSlot(document.getElementById(VIBE_SLOT_ID));
-    return () => announceVibeable(null);
-  }, [id, attachedSlug, hosted]);
+    if (listed) setMeta((m) => (m && (m.vibeable !== listed.vibeable || m.cwd !== listed.cwd) ? { ...m, vibeable: listed.vibeable, cwd: listed.cwd } : m));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listed?.vibeable, listed?.cwd]);
   const live = useMemo(() => liveState(events), [events]);
 
   useEffect(() => {
@@ -63,7 +56,7 @@ export function ChatThread({
         let newest = last;
         stop = socket.subscribe(`chat.${id}`, { after: last }, (data) => {
           const ev = data as StoredChatEvent;
-          // What the agent made or changed just now is marked on the chat's things, or shows in the panel that is open (in-context.tsx); a replayed event is history.
+          // What the agent made or changed just now is marked on the chat's things (in-context.tsx); a replayed event is history.
           if (ev.seq > newest) {
             newest = ev.seq;
             if (ev.type === "touched") announceTouched({ chatId: id, things: ev.things });
@@ -180,7 +173,6 @@ export function ChatThread({
         <Composer id={id} busy={busy} scope={meta.scope} footer={details} commands={live.commands} canSteer={meta.agent !== "pi"} account={live.auth && live.auth.kind !== "none" ? live.auth.email ?? live.auth.label : undefined} />
       </SpeakerContext.Provider>
     </div>
-    {attachedSlug && vibeSlot && createPortal(<VibePane key={attachedSlug} chatId={id} slug={attachedSlug} agentBusy={busy} onClosed={setMeta} />, vibeSlot)}
     </>
   );
 }

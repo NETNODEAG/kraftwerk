@@ -12,10 +12,9 @@ import { locale, t, tn, tr } from "./i18n";
 import { BoardAt, queryOf, boardHref, workText, editorHelpers, render, doneColumn, assigneeLabel, today, taskHref, dayOf, whenOf, renderInline, DocEditor } from "./board-shared";
 
 /**
- * The task's page; `embedded` is the same task beside a chat that works on
- * it (the context column): no "work on this" window there — the chat is it.
+ * The task's page: in the panel beside its board (`onBoard`), or by itself.
  */
-export function TaskPage({ project, board, task, embedded = false, onBoard = false }: BoardAt & { task: string; embedded?: boolean; /** In the panel beside its board (`TaskDrawer`): the board is there, no way back to it is needed. */ onBoard?: boolean }) {
+export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { task: string; /** In the panel beside its board (`TaskDrawer`): the board is there, no way back to it is needed. */ onBoard?: boolean }) {
   const at: BoardAt = { project, board };
   const query = queryOf(project);
   const detail = useApi("tasks.get", { board, task, query }, { interval: 5000 });
@@ -318,7 +317,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
 
   return (
     // One column at every width: the order is the hierarchy — what it is, where it stands and what to do, then what it says, what happened, and its facts.
-    <div ref={rootRef} className={cn("task-page min-h-0", !onBoard && "overflow-y-auto", !embedded && !onBoard && "chat-main")} data-embedded={embedded || undefined}>
+    <div ref={rootRef} className={cn("task-page min-h-0", !onBoard && "overflow-y-auto", !onBoard && "chat-main")}>
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
         <header className="flex flex-col gap-1.5">
           <div className="flex min-h-7 items-center gap-2 text-sm text-fg-2">
@@ -436,10 +435,10 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                 {standing.act === "review" && done && (
                   <Button size="sm" variant="primary" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={t("Move to {column}", { column: done.label })}>{t("Approve · mark {column}", { column: done.label.toLowerCase() })}</Button>
                 )}
-                {standing.act === "review" && !embedded && <Button size="sm" icon="edit_note" onClick={toAsk}>{t("Ask for changes")}</Button>}
-                {standing.act === "start" && !embedded && <Button size="sm" variant="primary" icon="play_arrow" onClick={toAsk}>{holder?.me ? t("Get an agent's help") : t("Hand it to an agent")}</Button>}
+                {standing.act === "review" && <Button size="sm" icon="edit_note" onClick={toAsk}>{t("Ask for changes")}</Button>}
+                {standing.act === "start" && <Button size="sm" variant="primary" icon="play_arrow" onClick={toAsk}>{holder?.me ? t("Get an agent's help") : t("Hand it to an agent")}</Button>}
                 {standing.act === "continue" && sessions[0] && <Button size="sm" variant="primary" icon="forum" onClick={() => open(sessions[0].href)}>{t("Open its chat")}</Button>}
-                {standing.act === "continue" && !embedded && <Button size="sm" icon="play_arrow" onClick={toAsk}>{t("Say what to do next")}</Button>}
+                {standing.act === "continue" && <Button size="sm" icon="play_arrow" onClick={toAsk}>{t("Say what to do next")}</Button>}
                 {following && standing.act !== "watch" && (
                   <Button size="sm" variant="quiet" icon="arrow_forward" disabled={busy} onClick={() => void move(following.slug)} title={t("Move to {column}", { column: following.label })}>{following.label}</Button>
                 )}
@@ -481,7 +480,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
         </section>
 
         {/* Work on it: the chat window — the task where the message starts, what to add, who, send. */}
-        {!embedded && <FocusComposer><ChatCard
+        <FocusComposer><ChatCard
           label={t("Work on this task")}
           chip={
             <>
@@ -504,7 +503,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
           controls={<WhoPicker label={t("Work with")} value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />}
           expert={on.line}
           hint={focused || onBoard ? undefined : t("Starts a chat about this task")}
-        /></FocusComposer>}
+        /></FocusComposer>
 
         <section className="flex flex-col gap-2" aria-label={t("Description")}>
           <div className="flex min-h-7 items-center gap-2">

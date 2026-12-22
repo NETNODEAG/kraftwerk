@@ -1,35 +1,23 @@
-import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import type { ChatMeta } from "./types";
 import { kept } from "./storage";
 
 /**
- * What a chat works on: the things linked to it, each of which can show
- * beside it. The workpane shows what was opened — a chat, a thing, or both —
- * and this file answers which things are a chat's:
+ * What a chat works on: the things linked to it. The chat is alone in the
+ * workpane; its things are behind the button in its head (in-context.tsx),
+ * and each opens on its own page with the chat beside it. This file answers
+ * which things are a chat's:
  *
- * - the app open in the chat (`meta.vibeable`): the chat's own app pane, the
- *   context column's apps view (`VIBE_VIEW`);
+ * - the app attached to the chat (`meta.vibeable`);
  * - the board task the chat works on (`meta.task`, or an agent's task
  *   session), the run a chat was opened on, the knowledge bundle it curates;
  * - the things linked on the chat itself (`meta.things`, kept by the
  *   server): what the agent made or changed in a turn, what a chat was
- *   started from, and what the user pinned beside it. The one worked on
+ *   started from, and what the user linked to it. The one worked on
  *   last is last.
  *
- * A chat opens alone: its things are behind the button in the title row
- * (in-context.tsx). Once one of them is opened beside it, the chat comes
- * back with the last of them beside it (`aboutOf`) until that panel is
- * closed: remembered in this browser (`kw-beside-open`). The link itself
- * stays — closing is not unlinking (`unlink`).
- *
- * A thing is named by its list key (`tasks:<project>:<board>:<slug>`); the
- * value of `?open=` (`place.tsx`) is that key, or a view of the context
- * column for the chat's own app.
+ * A thing is named by its list key (`tasks:<project>:<board>:<slug>`).
  */
-
-/** `open=vibeables`: the context column on its apps, where the chat's attached app runs. */
-export const VIBE_VIEW = "vibeables";
 
 export type ChatLike = Pick<ChatMeta, "id" | "scope" | "vibeable" | "task" | "things">;
 
@@ -59,19 +47,8 @@ export function thingsOf(c: ChatLike): string[] {
 /** Whether a link is the chat's own (its app, task, run or bundle) and so cannot be taken off. */
 export const isGiven = (c: ChatLike, key: string): boolean => key === ownApp(c) || given(c).includes(key);
 
-/** The `?open=` value that shows a thing beside this chat: its own app is the context column's apps view. */
-export const openOf = (c: Pick<ChatMeta, "vibeable">, key: string): string => (key === ownApp(c) ? VIBE_VIEW : key);
-
-/** What shows beside a chat when it is opened by itself: the thing worked on last (as `?open=`) where its panel was left open, or nothing. */
-export function aboutOf(c: ChatLike): string | undefined {
-  if (!opened().has(c.id)) return undefined;
-  const last = thingsOf(c).at(-1);
-  return last ? openOf(c, last) : undefined;
-}
-
 /** Link a thing to a chat for good (`chats.link`): it is one of the chat's things on every device. */
 export async function link(chatId: string, key: string): Promise<void> {
-  reopen(chatId);
   await api.request("chats.link", { id: chatId, body: { thing: key } }).catch(() => null);
 }
 
@@ -80,64 +57,13 @@ export async function unlink(chatId: string, key: string): Promise<void> {
   await api.request("chats.unlink", { id: chatId, thing: key }).catch(() => null);
 }
 
-/** The agent made or changed things in a chat that is on screen (`touched` in the chat's events): the workpane shows the last of them. */
+/** The agent made or changed things in a chat that is on screen (`touched` in the chat's events): it is marked on the chat's things (in-context.tsx). */
 export const TOUCHED_EVENT = "kw-chat-touched";
 export interface Touched {
   chatId: string;
   things: string[];
 }
 export const announceTouched = (detail: Touched): void => void window.dispatchEvent(new CustomEvent<Touched>(TOUCHED_EVENT, { detail }));
-
-/* ---------- the panel beside a chat, open or closed: per browser ---------- */
-
-const OPENED = "kw-beside-open";
-const CHANGED = "kw-about-changed";
-let cached: ReadonlySet<string> | null = null;
-
-function opened(): ReadonlySet<string> {
-  if (cached) return cached;
-  try {
-    cached = new Set(kept.json(OPENED, []) as string[]);
-  } catch {
-    cached = new Set();
-  }
-  return cached;
-}
-
-function writeOpened(ids: string[]): void {
-  // The chats opened longest ago are forgotten first.
-  kept.setJson(OPENED, ids.slice(-200));
-  cached = null;
-  window.dispatchEvent(new Event(CHANGED));
-}
-
-/** The user closed what was beside a chat: the chat opens alone from now on. */
-export function closeBeside(chatId: string): void {
-  if (opened().has(chatId)) writeOpened([...opened()].filter((id) => id !== chatId));
-}
-
-/** Something was opened beside a chat: it brings its thing along from now on. */
-export function reopen(chatId: string): void {
-  if (!opened().has(chatId)) writeOpened([...opened(), chatId]);
-}
-
-const subscribe = (fn: () => void): (() => void) => {
-  const on = () => {
-    cached = null;
-    fn();
-  };
-  window.addEventListener(CHANGED, on);
-  window.addEventListener("storage", on);
-  return () => {
-    window.removeEventListener(CHANGED, on);
-    window.removeEventListener("storage", on);
-  };
-};
-
-/** The chats with a panel left open beside them in this browser; re-renders when that changes. */
-export function useOpened(): ReadonlySet<string> {
-  return useSyncExternalStore(subscribe, opened);
-}
 
 /* ---------- pairs remembered per browser before the server kept the links ---------- */
 

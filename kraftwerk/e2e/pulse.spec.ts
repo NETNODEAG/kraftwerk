@@ -103,10 +103,10 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(panel).toContainText("At work · 1");
     const row = panel.getByRole("link", { name: /pulse-probe/ });
     await expect(row.locator(".kw-signal")).toHaveAttribute("data-glyph", "runs");
-    // The run opens where every thing opens: in the workpane, as its row of the list would.
+    // The run opens where every thing opens: on its own page.
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`#/\\?open=runs%3A${ids[0]}$`));
-    await expect(page.getByRole("complementary", { name: "Preview" })).toHaveAttribute("data-open", `runs:${ids[0]}`);
+    await expect(page).toHaveURL(new RegExp(`#/runs/${ids[0]}$`));
+    await expect(page.locator(".thing-bar")).toContainText("Workflow run");
     await expect(panel).toHaveCount(0);
 
     // It ends: a check for a moment, then the K at rest.

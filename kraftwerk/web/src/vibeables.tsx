@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, failure, live, useApi, withBase } from "./api";
 import { sendFirst } from "./chat-card";
 import { Icon, navigate } from "./shared";
@@ -15,22 +15,6 @@ import { t, tr } from "./i18n";
  * the agent edits.
  */
 
-/**
- * A chat with an app attached shows it in the context column: the chat owns
- * the pane (it knows the chat, whether a turn runs, and takes the detach)
- * and renders it through a portal into the column's slot; this event tells
- * the column to open the vibeables category on that app.
- */
-export const VIBE_ATTACH_EVENT = "kw-vibeable";
-export const VIBE_SLOT_ID = "kw-vibe-slot";
-export interface VibeAttachment {
-  chatId: string;
-  slug: string;
-}
-export function announceVibeable(detail: VibeAttachment | null): void {
-  window.dispatchEvent(new CustomEvent(VIBE_ATTACH_EVENT, { detail }));
-}
-
 async function setVibeable(chatId: string, slug: string | null): Promise<ChatMeta> {
   const r = await api.request("chats.setVibeable", { id: chatId, body: { slug } });
   if (!r.ok) throw new Error(failure(r));
@@ -39,19 +23,7 @@ async function setVibeable(chatId: string, slug: string | null): Promise<ChatMet
 
 /* ---------- pane ---------- */
 
-export function VibePane({
-  chatId,
-  slug,
-  agentBusy,
-  onClosed,
-}: {
-  /** The chat the app is attached to; absent on the vibeables screen, where the pane is a plain preview. */
-  chatId?: string;
-  slug: string;
-  /** A turn is running: closing would move the agent mid-work, so the server refuses it. */
-  agentBusy?: boolean;
-  onClosed?: (meta: ChatMeta) => void;
-}) {
+export function VibePane({ slug }: { slug: string }) {
   const [status, setStatus] = useState<VibeableStatus | null>(null);
   const [tick, setTick] = useState(0);
   const [flash, setFlash] = useState("");
@@ -127,18 +99,6 @@ export function VibePane({
     }
   };
 
-  const close = async () => {
-    if (!chatId || !onClosed) return;
-    setBusy("close");
-    setError("");
-    try {
-      onClosed(await setVibeable(chatId, null));
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy("");
-    }
-  };
-
   const d = status?.dev;
   const modeChip: { tone: DotTone; text: string } = d?.running
     ? d.ready
@@ -185,15 +145,6 @@ export function VibePane({
         )}
         <IconButton icon="refresh" label={t("Reload preview")} title={t("Reload the preview")} onClick={reload} />
         <IconButton icon="open_in_new" label={t("Open in new tab")} title={t("Open in a new tab")} onClick={() => window.open(status ? withBase(status.url) : "", "_blank", "noopener")} disabled={!status} />
-        {chatId && onClosed && (
-          <IconButton
-            icon={busy === "close" ? "progress_activity" : "close"}
-            label={t("Close preview")}
-            title={agentBusy ? t("The agent is working — close the preview when the turn is done") : t("Close the preview (the agent returns to the project root)")}
-            onClick={() => void close()}
-            disabled={!!busy || agentBusy}
-          />
-        )}
       </div>
       {(error || status?.configError) && (
         <div className={ERR}>
@@ -230,8 +181,7 @@ export function VibePane({
 }
 
 /**
- * `vibeable-pane` and `data-vibe` are what the context column (`.ctx-embed-vibe`)
- * and the tests find; the pane fills whatever column holds it.
+ * `vibeable-pane` and `data-vibe` are what the tests find; the pane fills whatever column holds it.
  */
 const PANE_BASE = "vibeable-pane flex flex-col overflow-hidden rounded-2xl bg-surface-2";
 const PANE = `${PANE_BASE} min-h-0 min-w-0 flex-1`;
@@ -282,13 +232,6 @@ export function VibeOffNote({ chatId, slug, onClosed }: { chatId: string; slug: 
 /* ---------- screen ---------- */
 
 const AGENT_KEY = "kw-vibeable-agent";
-
-/**
- * Whether the screen a chat is shown on has the chat's app up itself (the
- * app's focus page, `app-focus.tsx`): the chat then neither announces its
- * app to the context column nor renders a second pane of it.
- */
-export const VibeHosted = createContext(false);
 
 /** The harness a chat about an app starts on, remembered per browser. */
 export function useAppAgent(): [ChatAgentId, (a: ChatAgentId) => void] {

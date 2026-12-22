@@ -2,111 +2,11 @@ import { useEffect, useState, type DragEvent } from "react";
 import { api, failure, useApi } from "./api";
 import { startChat, useOpen } from "./chat-card";
 import { Icon, Link, useFeatures } from "./shared";
-import { Badge, Button, cn, Eyebrow, IconButton, ListRow, Notice } from "./ui";
-import type { Column, TaskSummary } from "./types";
+import { Badge, Button, cn, Eyebrow, IconButton, Notice } from "./ui";
+import type { TaskSummary } from "./types";
 import { t, tn } from "./i18n";
 import { NewTaskModal, TaskCard, AddTask } from "./boards";
-import { BoardAt, queryOf, byOrder, boardHref, taskHref, assigneeLabel, doneColumn, enc, workText } from "./board-shared";
-
-/**
- * The context column's glance at a board. The board row first (title, the
- * review badge, how many tasks); then the pipeline — every column as a pill
- * with its count, so the shape of the board is one line, the busy columns in
- * ink and the empty ones faint; then only the columns that hold something,
- * each task a card with its number, title, agent and due date. Empty columns
- * take no vertical space: with one task on the board, that task is what
- * you see. Everything links into the board.
- */
-export function BoardGlance({ project, board }: BoardAt) {
-  const at: BoardAt = { project, board };
-  const data = useApi("boards.get", { board, query: queryOf(project) }, { interval: 10_000 });
-  const agents = useApi("agents.list", {}, { interval: 60_000 });
-  const [adding, setAdding] = useState(false);
-  if (!data) return null;
-  const known = new Set(data.columns.map((c) => c.slug));
-  const lanes = [...data.columns, ...(data.items.some((t) => !known.has(t.status)) ? [{ slug: "", label: t("No column") } as Column] : [])];
-  const groups = lanes.map((c) => ({ col: c, tasks: data.items.filter((t) => (c.slug ? t.status === c.slug : !known.has(t.status))).sort(byOrder) }));
-  const who = (slug: string) => (agents?.agents ?? []).find((a) => a.slug === slug);
-  const n = data.tasks;
-  return (
-    <section className="flex flex-col gap-2.5 pb-3" aria-label={t("Board {title}", { title: data.title })}>
-      {adding && <NewTaskModal at={at} columns={data.columns} agents={agents?.agents ?? []} onClose={() => setAdding(false)} />}
-      <ListRow
-        href={boardHref(at)}
-        size="sm"
-        leading={<Icon name="view_kanban" className="ms-sm" />}
-        title={data.title}
-        titleExtra={<Badge n={data.review} title={t("Waiting for review")} />}
-        meta={n === 0 ? t("empty") : tn(n, "{n} task", "{n} tasks")}
-      />
-      <div className="flex items-center gap-2 px-2.5">
-        <Button size="sm" icon="add" onClick={() => setAdding(true)}>
-          {t("New task")}
-        </Button>
-        {n === 0 && <span className="text-xs text-fg-2">{t("Nothing on the board yet.")}</span>}
-      </div>
-      {/* The board itself, small: its columns side by side, left to right, scrolling sideways. */}
-      <div className="board-glance flex gap-2 overflow-x-auto px-2.5 pb-1" aria-label={t("Columns")}>
-        {groups.map(({ col: c, tasks }) => {
-          const over = c.limit !== undefined && tasks.length > c.limit;
-          const max = c.done ? 3 : 8;
-          return (
-            <div
-              key={c.slug || "~"}
-              role="group"
-              aria-label={c.label}
-              className={cn(
-                "flex w-[168px] flex-none flex-col gap-1 rounded-card bg-surface-2 p-1.5",
-                c.review && tasks.length > 0 && "bg-ask-soft",
-                over && "bg-bad-soft",
-              )}
-            >
-              <Link
-                href={boardHref(at)}
-                title={c.limit !== undefined ? t("{column}: {n} of {limit}", { column: c.label, n: tasks.length, limit: c.limit }) : `${c.label}: ${tasks.length}`}
-                className="flex items-baseline gap-1.5 px-1 pt-0.5 pb-1 no-underline"
-              >
-                <Eyebrow className={cn("truncate", c.review && "text-on-ask-soft", over && "text-on-bad-soft")}>{c.label}</Eyebrow>
-                <span className="text-2xs tabular-nums text-fg-2">
-                  {tasks.length}
-                  {c.limit !== undefined ? `/${c.limit}` : ""}
-                </span>
-              </Link>
-              {tasks.slice(0, max).map((t) => {
-                const a = t.assignee ? who(t.assignee) : undefined;
-                return (
-                  <Link
-                    key={t.slug}
-                    href={taskHref(at, t.slug)}
-                    title={t.title}
-                    className={cn("flex min-w-0 flex-col gap-1 rounded-control border border-line bg-surface px-2 py-1.5 text-xs text-fg no-underline transition-colors hover:border-accent", c.done && "opacity-70")}
-                  >
-                    <span className="line-clamp-2 font-medium">{t.title}</span>
-                    <span className="flex items-center gap-1.5 text-2xs text-fg-2">
-                      <span className="font-mono">#{t.number}</span>
-                      {t.due && <span className="tabular-nums">{t.due.slice(5)}</span>}
-                      {t.stale && <Icon name="hourglass_bottom" className="ms-sm text-[13px] text-on-ask-soft" />}
-                      {t.assignee && (
-                        <span className="ml-auto" title={a ? `${a.name} (${t.assignee})` : t.assignee}>
-                          {a?.emoji ? a.emoji : assigneeLabel(t.assignee)}
-                        </span>
-                      )}
-                    </span>
-                  </Link>
-                );
-              })}
-              {tasks.length > max && (
-                <Link href={boardHref(at)} className="px-1 text-2xs text-fg-2 no-underline hover:text-fg">
-                  {t("{n} more", { n: tasks.length - max })}
-                </Link>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
+import { BoardAt, queryOf, byOrder, boardHref, taskHref, doneColumn, enc, workText } from "./board-shared";
 
 /* ---------- a project's boards on its home ---------- */
 

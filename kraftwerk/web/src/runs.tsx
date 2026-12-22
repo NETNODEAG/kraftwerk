@@ -362,7 +362,7 @@ function ArtifactsTab({ id, files, live }: { id: string; files: FileView[]; live
   }, [visible, selected]);
 
   return (
-    <div className="grid h-[calc(100vh-172px)] min-h-[420px] grid-cols-[280px_minmax(0,1fr)] gap-3.5 max-[940px]:h-auto max-[940px]:grid-cols-1">
+    <div className="grid h-[calc(100vh-232px)] min-h-[420px] grid-cols-[minmax(180px,30%)_minmax(0,1fr)] gap-3.5 max-[940px]:h-auto max-[940px]:grid-cols-1">
       <Panel title={tr("Files <1>({n})</1>", { n: visible.length }, <span className="tabular-nums" />)} className="flex min-h-0 flex-col">
         <div className="min-h-0 flex-1 overflow-auto max-[940px]:max-h-60">
           {visible.map((f) => (

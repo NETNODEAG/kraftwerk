@@ -4,11 +4,9 @@ import { agents, closeMenu, goHome, inContext, kinds, navButton, placeStart, sho
 /**
  * The shell: one sidebar — the place you are in at its head (which opens
  * the places), and under it what the place holds (the list) — and the
- * workpane: the chat and the thing. The
- * workpane shows what was opened: a chat alone, a thing alone, and a thing
- * beside the chat — one the chat works on (linked to it: behind the button
- * at the end of the title row), or one opened for a look while the chat is
- * open. Neither replaces the list. The place's info is its name in the
+ * workpane, which shows what was opened: a chat alone, or a thing on its
+ * page with its chat beside it — the one it was opened from, else the one
+ * that works on it. Neither replaces the list. The place's info is its name in the
  * title row, its files the last button of the sidebar.
  */
 test.describe("the shell", () => {
@@ -34,152 +32,107 @@ test.describe("the shell", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false }, presentations: { enabled: false } } });
   });
 
-  test("the workpane is the chat, and a thing opens beside it: a look until it is linked, then one of the chat's things behind the button in the title row", async ({ page, request }) => {
+  test("a chat is alone, a thing has its own chat beside it: linked, it brings it; taken off, it does not", async ({ page, request }) => {
     await page.goto(`/#/projects/${PROJECT}`);
     const list = page.getByRole("region", { name: "Contents" });
     const chat = page.getByRole("region", { name: "Conversation" });
+    const panel = page.getByRole("region", { name: "Agent chat" });
     const rows = list.locator(".artifact-row");
-    const preview = page.getByRole("complementary", { name: "Preview" });
     const context = page.getByRole("complementary", { name: "Context" });
     const crumb = page.locator(".chat-head .session-crumb");
-    const deck = rows.filter({ hasText: "Shell deck" });
+    const bar = page.locator(".thing-bar");
+    const back = page.locator(".thing-back");
+    const deck = list.locator(`.artifact-row[data-key='presentations:${PROJECT}:shell-deck']`);
     const shell = page.locator("main.shell");
-    // What the chat has in context: one button at the end of the title row, and under it a row per thing.
+    const PANEL = ".chat-panel-head";
+    const KEY = `presentations:${PROJECT}:shell-deck`;
+    const DECK = `#/projects/${PROJECT}/presentations/shell-deck`;
+    // What the chat has in context: one button at the end of its head, and under it a row per thing.
     const button = page.locator(".chat-head .in-context");
-    const thing = async () => (await inContext(page)).locator("[data-thing^='presentations:']");
-    const pin = preview.locator(".thing-link");
+    const linked = async (): Promise<string[]> => ((await (await request.get(`/api/chats/${first}`)).json()) as { meta: { things?: string[] } }).meta.things ?? [];
 
     // Nothing open: the place's head and its info, which takes the workpane.
     await expect(page.locator(".ctx .pane-head").getByRole("heading", { level: 2, name: "Shell probe" })).toBeVisible();
     await expect(context.getByRole("region", { name: "Overview" })).toBeVisible();
-    await expect(shell).toHaveAttribute("data-pane", "thing");
+    await expect(shell).toHaveAttribute("data-pane", "place");
     await expect(chat).toHaveCount(0);
     // The list is the workspace's; narrowed to the project by the line above it, it holds the project's three.
     await list.locator(".list-context").click();
     await expect(rows).toHaveCount(3);
-
-    // A thing is opened: the thing alone.
-    await deck.click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations[^/]*$`));
-    await expect(shell).toHaveAttribute("data-pane", "thing");
-    await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-    await expect(chat).toHaveCount(0);
-    await expect(context).toBeHidden();
-    await expect(button).toHaveCount(0);
 
     // A chat is opened: the chat alone, nothing linked to it — no button. The list is still the list.
     await rows.filter({ hasText: "First talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect(crumb).toContainText("First talk");
-    await expect(preview).toHaveCount(0);
     await expect(context).toBeHidden();
     await expect(button).toHaveCount(0);
     await expect(rows).toHaveCount(3);
-    await expect(rows.filter({ hasText: "First talk" })).toHaveAttribute("aria-current", "true");
 
-    // A row clicked while the chat is open opens its thing beside the chat: a look. Both show, and the button lists what is open.
+    // The deck's row leads to its page: no chat works on it yet, so the panel is a composer — not the chat that happened to be open.
     await deck.click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations[^&]*$`));
-    await expect(shell).toHaveAttribute("data-pane", "both");
-    await expect(chat).toBeVisible();
-    await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-    await expect(crumb).toContainText("First talk");
+    await expect(page).toHaveURL(new RegExp(`${DECK}$`));
+    await expect(shell).toHaveAttribute("data-pane", "page");
+    await expect(bar.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
     await expect(deck).toHaveAttribute("aria-current", "true");
-    await expect(button).toHaveAttribute("data-count", "0");
-    await expect(await thing()).toContainText("Shell deck");
-    await expect(await thing()).toHaveAttribute("data-looking", "");
-    await expect((await thing()).getByRole("menuitem")).toHaveAttribute("aria-current", "true");
-    await page.keyboard.press("Escape");
-    await expect(pin).toHaveAttribute("aria-pressed", "false");
-    // Not linked: the chat comes back alone.
-    await rows.filter({ hasText: "Second talk" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
-    await rows.filter({ hasText: "First talk" }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveAttribute("data-chat");
+    await back.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
-    await expect(crumb).toContainText("First talk");
-    await expect(button).toHaveCount(0);
 
-    // The pin in the thing's head links it: one of the chat's things, kept by the server, and counted on the button.
-    await deck.click();
-    await pin.click();
-    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    // Opened from the chat it brings the chat along: a look, until the pin in the list links it — kept by the server.
+    await page.goto(`/${DECK}?chat=${first}`);
+    await expect(panel).toHaveAttribute("data-chat", first);
+    await expect(page.locator(`${PANEL} .in-context`)).toHaveAttribute("data-count", "0");
+    const looking = (await inContext(page, PANEL)).locator(`[data-thing='${KEY}']`);
+    await expect(looking).toHaveAttribute("data-looking", "");
+    await looking.locator(".thing-link").click();
+    await expect(page.locator(`${PANEL} .in-context`)).toHaveAttribute("data-count", "1");
+    await expect.poll(linked).toEqual([KEY]);
+    await page.keyboard.press("Escape");
+    // Back leads to that chat, which counts it.
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(button).toHaveAttribute("data-count", "1");
-    await expect(await thing()).not.toHaveAttribute("data-looking", "");
-    await expect((await thing()).getByRole("menuitem")).toHaveAttribute("aria-current", "true");
-    await page.keyboard.press("Escape");
-    const linked = async (): Promise<string[]> => ((await (await request.get(`/api/chats/${first}`)).json()) as { meta: { things?: string[] } }).meta.things ?? [];
-    expect(await linked()).toEqual([`presentations:${PROJECT}:shell-deck`]);
 
-    // Another chat has nothing to do with the deck: it opens alone.
+    // From now on it is the deck's chat, wherever the deck is opened — also while another one is open.
     await rows.filter({ hasText: "Second talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
-    await expect(preview).toHaveCount(0);
     await expect(button).toHaveCount(0);
-    // The first was left with its deck beside it and comes back that way; with no chat open the deck brings its chat.
-    await rows.filter({ hasText: "First talk" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
-    await expect(shell).toHaveAttribute("data-pane", "both");
-    await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-    await placeStart(page);
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}$`));
     await deck.click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
-    await expect(crumb).toContainText("First talk");
-
-    // Closed beside the chat, the deck stays linked: the chat is alone, also on the next visit, and the deck's row brings it back.
-    await preview.getByRole("link", { name: "Close the preview" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
-    await expect(shell).toHaveAttribute("data-pane", "chat");
-    await expect(button).toHaveAttribute("data-count", "1");
-    await expect((await thing()).getByRole("menuitem")).not.toHaveAttribute("aria-current", "true");
-    await page.keyboard.press("Escape");
-    await rows.filter({ hasText: "Second talk" }).click();
+    await expect(page).toHaveURL(new RegExp(`${DECK}$`));
+    await expect(panel).toHaveAttribute("data-chat", first);
+    // Not brought along, it is not where back leads: that is where the deck was opened.
+    await back.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
-    await rows.filter({ hasText: "First talk" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
-    await expect(crumb).toContainText("First talk");
-    await (await thing()).getByRole("menuitem").click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
-    await expect(shell).toHaveAttribute("data-pane", "both");
-    // The list is put away once a row is picked; the row of what is open closes it again.
-    await expect(page.locator(".chat-head").getByRole("menu")).toHaveCount(0);
-    await (await thing()).getByRole("menuitem").click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
-    await expect(shell).toHaveAttribute("data-pane", "chat");
-    await (await thing()).getByRole("menuitem").click();
-    await expect(shell).toHaveAttribute("data-pane", "both");
-    await rows.filter({ hasText: "Second talk" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
-    await rows.filter({ hasText: "First talk" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
 
-    // The row's × takes the deck off the chat: nothing is in its context, and the chat is alone.
+    // The row's × takes the deck off the chat: nothing is in its context, and the deck is without a chat.
+    await rows.filter({ hasText: "First talk" }).click();
+    await expect(crumb).toContainText("First talk");
     await (await inContext(page)).getByRole("button", { name: "Take Shell deck off this chat" }).click();
     await expect(button).toHaveCount(0);
-    await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect.poll(linked).toEqual([]);
-    await placeStart(page);
     await deck.click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations[^/]*$`));
-    await expect(chat).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveAttribute("data-chat");
 
-    // A chat started from the thing works on it: the composer comes beside it, and the new chat is linked to it.
-    await preview.getByRole("link", { name: "Chat", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/new\\?open=presentations`));
-    await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-    await chat.getByRole("button", { name: "Start session" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/chat-[\\w-]+\\?open=presentations`));
-    const made = /chat\/(chat-[\w-]+)/.exec(page.url())![1];
+    // A chat started there works on it: the page stays, and the new chat is linked to it.
+    await panel.getByRole("textbox").fill("tighten the titles");
+    await panel.getByRole("textbox").press("Enter");
+    await expect(panel).toHaveAttribute("data-chat", /^chat-/);
+    await expect(page).toHaveURL(new RegExp(`${DECK}$`));
+    const made = (await panel.getAttribute("data-chat"))!;
     try {
-      await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-      await expect(button).toHaveAttribute("data-count", "1");
-      await expect(await thing()).not.toHaveAttribute("data-looking", "");
-      await page.keyboard.press("Escape");
-      await placeStart(page);
+      await expect(page.locator(`${PANEL} .in-context`)).toHaveAttribute("data-count", "1");
+      await page.goto(`/#/projects/${PROJECT}`);
       await deck.click();
-      await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${made}\\?open=presentations`));
+      await expect(panel).toHaveAttribute("data-chat", made);
     } finally {
+      // Its agent asks before it goes on: stopped first, or the turn it ends writes the deleted chat once more.
+      await expect.poll(async () => JSON.stringify(await (await request.get("/api/attention")).json())).toContain(made);
+      await request.post(`/api/chats/${made}/cancel`);
+      await expect.poll(async () => ((await (await request.get("/api/chats")).json()) as { chats: { id: string; busy?: boolean }[] }).chats.find((c) => c.id === made)?.busy ?? false).toBe(false);
       await request.delete(`/api/chats/${made}`);
     }
   });
@@ -203,7 +156,7 @@ test.describe("the shell", () => {
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?view=files$`));
     await expect(files).toHaveAttribute("aria-current", "page");
     await expect(navButton(page, "projects")).not.toHaveAttribute("aria-current", "page");
-    await expect(shell).toHaveAttribute("data-pane", "thing");
+    await expect(shell).toHaveAttribute("data-pane", "place");
     await expect(context.getByRole("region", { name: "Files" })).toBeVisible();
     await expect(context.getByRole("tab")).toHaveCount(0);
     await expect(chat).toHaveCount(0);
@@ -218,7 +171,7 @@ test.describe("the shell", () => {
     // The place's name is its info: nothing open, no chat and nothing in context. "New chat" in its head is a composer, alone.
     await placeStart(page);
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}$`));
-    await expect(shell).toHaveAttribute("data-pane", "thing");
+    await expect(shell).toHaveAttribute("data-pane", "place");
     await expect(context.getByRole("region", { name: "Overview" })).toBeVisible();
     await expect(chat).toHaveCount(0);
     await expect(page.locator(".chat-head .in-context")).toHaveCount(0);
@@ -349,10 +302,10 @@ test.describe("the shell", () => {
     await expect(made.locator("[data-artifact]:not([data-kind='presentations'])")).toHaveCount(0);
     // What adds one is at the end of the pane's head.
     await expect(page.locator(".ctx .pane-head").getByRole("link", { name: "New slides" })).toHaveAttribute("href", "#/presentations/new");
-    // A row opens the thing in the workpane, as a row of the list does.
+    // A row leads to the thing's page, as a row of the list does.
     await deckRow.click();
-    await expect(page).toHaveURL(/#\/\?open=presentations%3A[^&]*shell-deck$/);
-    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/shell-deck$`));
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
     await goHome(page);
     await expect(page).toHaveURL(/#\/$/);
   });
@@ -381,83 +334,53 @@ test.describe("the shell", () => {
     }
   });
 
-  test("full width: a deck with the window, the sidebar a click away over it, and one step back to the workpane", async ({ page }) => {
-    // From the deck beside its chat: "full width" gives it the window, at its own address.
+  test("a deck's page: in the workpane with the sidebar beside it, the chat before it, and one step back", async ({ page }) => {
+    // An older link to the deck beside a chat leads to its page, with that chat.
     await page.goto(`/#/projects/${PROJECT}/chat/${first}?open=${encodeURIComponent(`presentations:${PROJECT}:shell-deck`)}`);
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await preview.getByRole("link", { name: "Full width", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/shell-deck$`));
-    const bar = page.getByRole("navigation", { name: "Full width" });
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/shell-deck\\?chat=${first}$`));
+    const bar = page.locator(".thing-bar");
     await expect(bar).toContainText("Shell probe");
-    await expect(bar).toContainText("Slides");
-    const side = page.getByRole("region", { name: "Contents" });
-    await expect(side).toBeHidden();
-    // Its bar is the one at the top, after the logo.
-    await expect(page.locator(".topbar .thing-bar")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Presentation title" })).toHaveValue("Shell deck");
-    // Widened beside its chat, the chat is beside it still — on the side it has in the workpane, before the deck.
+    const side = page.getByRole("region", { name: "Contents" });
     const panel = page.getByRole("region", { name: "Agent chat" });
-    await expect(panel).toHaveAttribute("data-chat", first);
-    await expect(panel.locator(".chat-thread")).toBeVisible();
-    expect((await panel.boundingBox())!.x).toBeLessThan((await page.getByRole("region", { name: "Slides" }).first().boundingBox())!.x);
-
-    // The page is in the same shell: its bar opens the sidebar over it, with the deck's row the current one.
-    await bar.getByRole("button", { name: "Open the list" }).click();
     await expect(side).toBeVisible();
     await expect(page.locator(".place-name")).toBeVisible();
     await expect(side.locator(`.artifact-row[data-key='presentations:${PROJECT}:shell-deck']`)).toHaveAttribute("aria-current", "true");
-    // Escape closes the drawer first and the deck keeps its width; the scrim closes it too.
-    await page.locator("body").press("Escape");
-    await expect(side).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/shell-deck$`));
-    await bar.getByRole("button", { name: "Open the list" }).click();
-    await page.getByRole("button", { name: "Close the list" }).click({ position: { x: 900, y: 300 } });
-    await expect(side).toBeHidden();
-    // However wide the window: full width is the window.
-    await page.setViewportSize({ width: 1800, height: 900 });
-    await expect(side).toBeHidden();
-    await expect(page.locator(".topbar .thing-bar")).toBeVisible();
-    await page.setViewportSize({ width: 1440, height: 900 });
+    // Left to right: the sidebar, the chat, the deck.
+    await expect(panel).toHaveAttribute("data-chat", first);
+    await expect(panel.locator(".chat-thread")).toBeVisible();
+    const x = async (el: typeof panel) => (await el.boundingBox())!.x;
+    expect(await x(side)).toBeLessThan(await x(panel));
+    expect(await x(panel)).toBeLessThan(await x(page.locator(".focus-main")));
 
-    // Narrowed again by the same button: the columns as they were — the chat, and the deck beside it.
-    await bar.getByRole("link", { name: "Full width" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
-    await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
+    // Back: the chat it came with, alone.
+    await bar.locator(".thing-back").click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(page.locator(".chat-head .session-crumb")).toContainText("First talk");
     await expect(bar).toHaveCount(0);
 
-    // Reached by its address from another place, narrowing leads to its project with the deck open; Escape is the same step.
-    await page.goto("/#/");
-    await expect(page.locator(".place-name")).toContainText("fixture");
+    // Escape is the same step, but an open menu takes the key first.
+    await page.goto(`/#/projects/${PROJECT}`);
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { level: 2, name: "Shell probe" })).toBeVisible();
     await page.goto(`/#/projects/${PROJECT}/presentations/shell-deck`);
-    await expect(bar).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Presentation title" })).toHaveValue("Shell deck");
-    // An open menu takes the key first: Escape closes it and the deck keeps its width; with nothing open it narrows.
     const slideMenu = page.getByRole("button", { name: "Slide", exact: true });
     await slideMenu.click();
     await expect(slideMenu).toHaveAttribute("aria-expanded", "true");
     await page.locator("body").press("Escape");
     await expect(slideMenu).toHaveAttribute("aria-expanded", "false");
-    await expect(bar).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/shell-deck$`));
     await page.locator("body").press("Escape");
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations[^/]*$`));
-    await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
-
-    // The close in the bar leaves the columns as they were, without the deck.
-    await page.goto(`/#/projects/${PROJECT}/presentations/shell-deck`);
-    await bar.getByRole("link", { name: "Close" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}$`));
     await expect(bar).toHaveCount(0);
-    // A pick from the sidebar over the page goes there: a chat to the conversation, with no step back first.
+
+    // A pick from the sidebar goes there, with no step back first.
     await page.goto(`/#/projects/${PROJECT}/presentations/shell-deck`);
-    await bar.getByRole("button", { name: "Open the list" }).click();
+    await expect(bar).toBeVisible();
     await side.locator(".artifact-row", { hasText: "Second talk" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
     await expect(bar).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Conversation" })).toBeVisible();
-    await expect(side).toBeVisible();
   });
 
   test("the sidebar folds away for the chat and the thing; a narrow window keeps it in a drawer", async ({ page }) => {

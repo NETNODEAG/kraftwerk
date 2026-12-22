@@ -1,10 +1,10 @@
-import { Fragment, Suspense, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BundleDetail, ConceptDetail } from "./types";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { useStartSettings } from "./start-settings";
 import { FocusComposer, FocusPage } from "./focus-page";
 import { api, failure, useApi } from "./api";
-import { navigate, Icon, Link, LocalNav } from "./shared";
+import { navigate, Icon, Link } from "./shared";
 import { Button, cn, EmptyState, Fact, Facts, Hint, Notice, Panel, Pre, Tabs, Tag, TextField, Title, Loading } from "./ui";
 import { exportBundlePdf } from "./export";
 import { t, tn, tr } from "./i18n";
@@ -98,13 +98,6 @@ function TrustBadge({ tier }: { tier: string }) {
 /** A concept's lifecycle status as a tag: deprecated and stale read as trouble, a draft as work in progress. */
 const statusTone = (status: string) => (status === "deprecated" || status === "stale" ? "bad" : status === "draft" ? "accent" : "neutral");
 
-/**
- * Embedded in the context column (its links stay in the column): the page
- * goes compact — smaller heads, one column, the page-level actions left to
- * the full screen.
- */
-const useEmbedded = (): boolean => useContext(LocalNav) !== null;
-
 /** Route segment that selects the activity tab (#/knowledge/<bundle>/@activity). */
 const ACTIVITY_ID = "@activity";
 
@@ -162,7 +155,6 @@ function BundleAsk({ name }: { name: string }) {
  */
 export function BundleView({ name, conceptId, onRemoved }: { name: string; conceptId?: string; onRemoved?: () => void }) {
   const data = useApi("knowledge.get", { bundle: name });
-  const embedded = useEmbedded();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeError, setRemoveError] = useState("");
   async function remove() {
@@ -187,10 +179,10 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
   const base = `/knowledge/${encodeURIComponent(name)}`;
 
   return (
-    <div className={cn("agent-view @container flex flex-col", embedded ? "gap-2.5" : "gap-4")}>
-      <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", embedded ? "mb-0.5" : "mx-0.5 mt-1 mb-2")}>
-        <Title size={embedded ? "md" : "lg"}>{name}</Title>
-        <span className={cn("text-fg-2", embedded ? "text-sm" : "text-base")}>{tn(concepts.length, "{n} page", "{n} pages")}</span>
+    <div className="agent-view @container flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mx-0.5 mt-1 mb-2">
+        <Title size="lg">{name}</Title>
+        <span className="text-fg-2 text-base">{tn(concepts.length, "{n} page", "{n} pages")}</span>
         <Tabs
           bare
           className="self-end"
@@ -202,23 +194,19 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
           ]}
         />
         <span className="flex-1" />
-        {!embedded && (
+        <Button size="sm" variant="quiet" icon="picture_as_pdf" onClick={() => void exportBundlePdf(name)}>
+          {t("Export PDF")}
+        </Button>
+        {!confirmRemove ? (
+          <Button size="sm" variant="quiet" icon="delete" onClick={() => setConfirmRemove(true)} title={t("Move the bundle to the trash")}>
+            {t("Delete")}
+          </Button>
+        ) : (
           <>
-            <Button size="sm" variant="quiet" icon="picture_as_pdf" onClick={() => void exportBundlePdf(name)}>
-              {t("Export PDF")}
+            <Button size="sm" variant="danger" icon="delete" onClick={() => void remove()}>
+              {t("Move to trash")}
             </Button>
-            {!confirmRemove ? (
-              <Button size="sm" variant="quiet" icon="delete" onClick={() => setConfirmRemove(true)} title={t("Move the bundle to the trash")}>
-                {t("Delete")}
-              </Button>
-            ) : (
-              <>
-                <Button size="sm" variant="danger" icon="delete" onClick={() => void remove()}>
-                  {t("Move to trash")}
-                </Button>
-                <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("Cancel")}</Button>
-              </>
-            )}
+            <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("Cancel")}</Button>
           </>
         )}
       </div>
@@ -245,15 +233,13 @@ export function BundleView({ name, conceptId, onRemoved }: { name: string; conce
         <div
           className={cn(
             "grid items-start",
-            embedded ? "grid-cols-[170px_minmax(0,1fr)] gap-3.5 @max-[560px]:grid-cols-1" : "grid-cols-[260px_minmax(0,1fr)] gap-6 @max-[760px]:grid-cols-1"
+            "grid-cols-[minmax(170px,26%)_minmax(0,1fr)] gap-5 @max-[540px]:grid-cols-1"
           )}
         >
           <aside
             className={cn(
               "flex flex-col gap-0.5 overflow-y-auto border-r border-line",
-              embedded
-                ? "sticky top-0 max-h-[calc(100vh-var(--topbar-h)-160px)] pr-2 pb-1.5 @max-[560px]:static @max-[560px]:max-h-[200px] @max-[560px]:border-r-0 @max-[560px]:pr-0"
-                : "sticky top-[calc(var(--topbar-h)+18px)] max-h-[calc(100vh-var(--topbar-h)-36px)] py-1.5 pr-3 @max-[760px]:static @max-[760px]:max-h-none @max-[760px]:border-r-0 @max-[760px]:pr-0"
+              "sticky top-0 max-h-[calc(100vh-170px)] py-1.5 pr-3 @max-[540px]:static @max-[540px]:max-h-[200px] @max-[540px]:border-r-0 @max-[540px]:pr-0"
             )}
           >
             <PageTree concepts={concepts} base={base} selected={selected} />
@@ -404,15 +390,14 @@ function PageTree({ concepts, base, selected }: { concepts: Concept[]; base: str
       else next.add(path);
       return next;
     });
-  const embedded = useEmbedded();
-  return <TreeLevel folder={tree} base={base} selected={selected} closed={closed} toggle={toggle} embedded={embedded} />;
+  return <TreeLevel folder={tree} base={base} selected={selected} closed={closed} toggle={toggle} />;
 }
 
 function TreeLevel({
-  folder, base, selected, closed, toggle, embedded,
+  folder, base, selected, closed, toggle,
 }: {
   folder: Folder; base: string; selected?: string;
-  closed: Set<string>; toggle: (path: string) => void; embedded: boolean;
+  closed: Set<string>; toggle: (path: string) => void;
 }) {
   return (
     <>
@@ -425,8 +410,7 @@ function TreeLevel({
             href={`${base}/${c.id}`}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "wiki-page flex items-center gap-2 rounded-control px-2.5 py-1.5 leading-[1.35] no-underline transition-colors",
-              embedded ? "text-sm" : "text-sm",
+              "wiki-page flex items-center gap-2 rounded-control px-2.5 py-1.5 text-sm leading-[1.35] no-underline transition-colors",
               on ? "active bg-accent-soft font-medium text-on-accent-soft" : "text-fg hover:bg-surface-2"
             )}
             title={`${c.id}.md`}
@@ -460,7 +444,7 @@ function TreeLevel({
             </button>
             {open && (
               <div className="wiki-branch ml-[9px] flex flex-col gap-0.5 border-l border-line pl-1">
-                <TreeLevel folder={f} base={base} selected={selected} closed={closed} toggle={toggle} embedded={embedded} />
+                <TreeLevel folder={f} base={base} selected={selected} closed={closed} toggle={toggle} />
               </div>
             )}
           </Fragment>
@@ -476,7 +460,6 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
   const [concept, setConcept] = useState<ConceptDetail | null>(null);
   const [gone, setGone] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const embedded = useEmbedded();
   /** The page is its editor: "document" (rich text, autosaved) is the view; "markdown" edits the whole file as text with an explicit save. */
   const [mode, setMode] = useState<"document" | "markdown">("document");
   const [draft, setDraft] = useState("");
@@ -637,26 +620,24 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
     state === "saving" ? t("Saving…") : state === "unsaved" ? t("Unsaved changes") : state === "error" ? t("Not saved — {error}", { error }) : t("All changes saved");
 
   return (
-    <div className={cn("agent-view flex flex-col", embedded ? "gap-2.5" : "gap-4")}>
+    <div className="agent-view @container flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Title size={embedded ? "md" : "lg"}>{concept.title}</Title>
+        <Title size="lg">{concept.title}</Title>
         {concept.type && <Tag>{concept.type}</Tag>}
         <TrustBadge tier={concept.trustTier} />
         {concept.status !== "stable" && <Tag tone={statusTone(concept.status)}>{concept.status}</Tag>}
         {concept.stale && <Tag tone="bad">{t("stale since {date}", { date: concept.staleAfter?.slice(0, 10) ?? "" })}</Tag>}
         <span className="flex-1" />
-        {!embedded && (
-          <Button size="sm" variant="quiet" icon="picture_as_pdf" onClick={() => void exportBundlePdf(bundle, concept.id)}>
-            {t("Export PDF")}
-          </Button>
-        )}
-        <Button variant="primary" size={embedded ? "sm" : "md"} icon="check" busy={verifying} onClick={verify}>
+        <Button size="sm" variant="quiet" icon="picture_as_pdf" onClick={() => void exportBundlePdf(bundle, concept.id)}>
+          {t("Export PDF")}
+        </Button>
+        <Button variant="primary" size="md" icon="check" busy={verifying} onClick={verify}>
           {verifying ? t("Verifying…") : t("Verify (human)")}
         </Button>
       </div>
       {concept.error && <Notice tone="bad">{concept.error}</Notice>}
 
-      <div className={cn("grid items-start", embedded ? "grid-cols-1 gap-3" : "grid-cols-[minmax(0,1fr)_320px] gap-4 max-[1020px]:grid-cols-1")}>
+      <div className="grid items-start grid-cols-[minmax(0,1fr)_320px] gap-4 @max-[760px]:grid-cols-1">
         <Panel
           className="min-w-0"
           title={t("Content")}
@@ -711,7 +692,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
           ) : (
             <div
               // concept-doc: the hook the editor test reads; the editor's own box takes the height.
-              className={cn("concept-doc", embedded ? "[&_.editor-content]:min-h-[220px]" : "[&_.editor-content]:min-h-[280px]")}
+              className="concept-doc [&_.editor-content]:min-h-[280px]"
               onPointerDownCapture={() => (touchedRef.current = true)}
               onKeyDownCapture={() => (touchedRef.current = true)}
               onPasteCapture={() => (touchedRef.current = true)}
@@ -736,9 +717,9 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
           )}
         </Panel>
 
-        <aside className={cn("flex min-w-0 flex-col", embedded ? "gap-2.5" : "gap-4")}>
+        <aside className="flex min-w-0 flex-col gap-4">
           <Panel title={t("About")}>
-            <Facts compact={embedded}>
+            <Facts>
               <Fact label={t("Trust")}>
                 <TrustBadge tier={concept.trustTier} />
               </Fact>
@@ -772,9 +753,9 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
 
           {concept.sources.length > 0 && (
             <Panel title={t("Sources")}>
-              <Facts compact={embedded}>
+              <Facts>
                 {concept.sources.map((s, i) => (
-                  <div key={i} className={cn("flex flex-col gap-[3px] break-words", embedded ? "px-3.5 py-1.5 text-xs" : "px-[18px] py-2.5 text-sm")}>
+                  <div key={i} className="flex flex-col gap-[3px] break-words px-[18px] py-2.5 text-sm">
                     <span className="text-fg [&_a]:text-accent">
                       {s.resource?.startsWith("http") ? (
                         <a href={s.resource} target="_blank" rel="noreferrer">

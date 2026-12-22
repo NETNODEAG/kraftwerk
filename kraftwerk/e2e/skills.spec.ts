@@ -7,7 +7,7 @@ import { navButton } from "./nav.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
-/** Where #/skills leads: to the list of skills in the workpane; a skill has its own page (full width). */
+/** Where #/skills leads: to the list of skills in the workpane; a skill has its own page. */
 test.describe("skills landing", () => {
   const NAME = "landing-probe";
   test.afterAll(() => rmSync(path.join(fixture(), "skills", NAME), { recursive: true, force: true }));
@@ -22,13 +22,13 @@ test.describe("skills landing", () => {
     await page.reload();
     await expect(page.locator(`.places-view [data-skill='${NAME}']`)).toBeVisible();
     await page.goto(`/#/skills/${NAME}`);
-    // The skill's page is it at full width: no list of skills beside it.
+    // The skill's page is the skill and the chat about it: no list of skills beside it.
     await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
-    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Skill");
-    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+    await expect(page.locator(".thing-bar")).toContainText("Skill");
+    await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
   });
 
-  test("Skills is a button of the sidebar: every skill of the workspace in the main content, one opens in the workpane, its button stays lit", async ({ page }) => {
+  test("Skills is a button of the sidebar: every skill of the workspace in the main content, one opens on its page, its button stays lit", async ({ page }) => {
     await page.goto("/#/");
     await navButton(page, "skills").click();
     await expect(page).toHaveURL(/#\/\?view=skills$/);
@@ -39,24 +39,25 @@ test.describe("skills landing", () => {
     const row = page.locator(`.places-view[data-view='skills'] [data-skill='${NAME}']`);
     await expect(row).toContainText("probes the landing");
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`open=skills%3A${NAME}`));
-    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("heading", { level: 2, name: `/${NAME}` })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: `/${NAME}` })).toBeVisible();
     await expect(navButton(page, "skills")).toHaveAttribute("aria-current", "page");
   });
 
-  test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays beside it", async ({ page }) => {
-    await page.goto(`/#/?kind=skills&open=${encodeURIComponent(`skills:${NAME}`)}`);
+  test("a skill opened from the list is used from there: its command plus the user's text starts a new chat beside it", async ({ page }) => {
+    await page.goto("/#/?kind=skills");
+    await page.locator(`.artifact-row[data-key='skills:${NAME}']`).click();
+    await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
     const run = page.getByRole("region", { name: "Use this skill" });
     await expect(run.locator("code")).toHaveText(`/${NAME}`);
     // Ralv by default; an agent can be picked instead.
     await expect(run.getByRole("button", { name: "Chat with" })).toContainText("Ralv");
     await run.getByLabel("What to do with the skill").fill("tidy this up");
     await run.getByRole("button", { name: "Send to a new chat" }).click();
-    // The chat opens; the skill stays open beside it, and the list stays filtered.
-    await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+\?kind=skills&open=skills%3A[^&]+$/);
-    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
-    await expect(page.getByRole("region", { name: "Conversation" })).toContainText(`/${NAME} tidy this up`);
-    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Use this skill" })).toBeVisible();
+    // The chat opens beside the skill, which stays, and the list stays filtered.
+    await expect(page.getByRole("region", { name: "Agent chat" })).toContainText(`/${NAME} tidy this up`);
+    await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
+    await expect(page.locator(".kind-filter")).toContainText("Skills");
     await expect(page.locator(`.artifact-row[data-key='skills:${NAME}']`)).toHaveAttribute("aria-current", "true");
     // The chat runs the skill: while it is at it (the fake agent asks before it goes on), it leads the skills' list (`startedBy` in artifacts.tsx).
     await expect(page.locator(".artifact-row").first()).toHaveAttribute("data-artifact", "chats");
@@ -67,7 +68,7 @@ test.describe("skills landing", () => {
     expect((await request.put("/api/agents/card-probe", { data: { name: "Card Probe", emoji: "🃏", harness: "claude" } })).status()).toBe(200);
     try {
       await page.goto(`/#/skills/${NAME}`);
-      // The chat started from the skill in the workpane is linked to it: full width shows the same conversation. "new chat" starts over.
+      // The chat started from the skill is linked to it: its page shows the conversation again. "new chat" starts over.
       const panel = page.getByRole("region", { name: "Agent chat" });
       await expect(panel.locator(".chat-thread")).toContainText(`/${NAME} tidy this up`);
       await panel.getByRole("button", { name: "New chat" }).click();
@@ -81,7 +82,7 @@ test.describe("skills landing", () => {
       await run.getByRole("button", { name: "Chat with" }).click();
       await page.getByRole("menuitemradio", { name: /Ralv \(default\)/ }).click();
       await run.getByRole("button", { name: "Send to a new chat" }).click();
-      // The page stays; the chat is at full width's chat panel beside the skill, which "chat" in the bar hides.
+      // The page stays; the chat is in the panel beside the skill, which can be hidden.
       const aside = page.getByRole("region", { name: "Agent chat" });
       await expect(aside.locator(".chat-thread")).toContainText(`/${NAME} look at this`);
       await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));

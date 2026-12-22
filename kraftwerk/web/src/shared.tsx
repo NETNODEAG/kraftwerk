@@ -152,14 +152,13 @@ export const isAppFocusPath = (path: string): boolean => {
   return seg[0] === "vibeables" && !!seg[1] && seg[1] !== "new";
 };
 /**
- * A thing at full width — "focus" in the code, from when it was a mode of its own: one thing — a deck, an app, a
- * workflow — at its own address, with the workpane's room and everything it takes to work on it (the full editor,
- * its chat, what runs it). It is the workpane's thing one step wider, and the one way to more room: "full width"
- * on a thing in the workpane leads here, the same button in the bar above leads back (`focus-bar.tsx`).
+ * A thing's page — "focus" in the code, from when it was a mode of its own: one thing — a deck, an app, a
+ * workflow — at its own address, in the workpane beside the sidebar, with its chat beside it and everything it
+ * takes to work on it. It is the one way a thing shows (Lukas, 2026-12-22: a chat is alone, a thing has its chat).
  */
 export const isFocusPath = (path: string): boolean => focusOf(path) !== undefined;
 
-/** What a focus page shows: the thing's list key (`?open=` in place.tsx — none on a project's boards or decks page with nothing open), what to call it, its name, its project. */
+/** What a thing's page shows: the thing's list key (none on a project's boards or decks page with nothing open), what to call it, its name, its project. */
 export interface FocusThing {
   key?: string;
   /** The list's kind (`Kind` in artifacts.tsx): the chat panel's fold is remembered by it. */
@@ -169,11 +168,11 @@ export interface FocusThing {
   project?: string;
 }
 
-const FOCUS_KINDS: Record<string, string> = { workflows: t("Workflow"), runs: t("Workflow run"), knowledge: t("Knowledge bundle"), skills: t("Skill"), repos: t("Repository"), contacts: t("Contact"), places: t("Place"), events: t("Event"), vibeables: t("App") };
+const FOCUS_KINDS: Record<string, string> = { routines: t("Routine"), workflows: t("Workflow"), runs: t("Workflow run"), knowledge: t("Knowledge bundle"), skills: t("Skill"), repos: t("Repository"), contacts: t("Contact"), places: t("Place"), events: t("Event"), vibeables: t("App") };
 
 /**
  * The focus page at `path`, if it is one. Every thing's own address is its focus page: a workflow, a run, a
- * knowledge bundle, a skill, a repository, a contact, place or event, an app, a deck or a whiteboard — the
+ * knowledge bundle, a skill, a routine (#/routines/<owner>/<id>), a repository, a contact, place or event, an app, a deck or a whiteboard — the
  * workspace's (#/presentations/<name>, #/whiteboards/<name>) and a project's. A kind's bare address (#/repos, #/contacts) and its "new" form are
  * not: they are lists and forms, not a thing. Nor is a board or a task on it: a board is a place (`boardOfPath`),
  * its settings a page with its own way back.
@@ -200,26 +199,53 @@ export function focusOf(path: string): FocusThing | undefined {
     return { key: `whiteboards:${project ?? ""}:${a}`, kind, what: t("Whiteboard"), name: a, project };
   }
   if (!a || a === "new" || !FOCUS_KINDS[kind]) return undefined;
+  // A routine is named by whose it is and its id; "new" is the form for one, on the same page.
+  if (kind === "routines") return seg[2] ? { key: `routines:${a}:${seg[2]}`, kind, what: FOCUS_KINDS[kind], name: seg[2] } : undefined;
   return { key: `${kind}:${a}`, kind, what: FOCUS_KINDS[kind], name: a };
 }
-/**
- * The list key of the thing whose own address `path` is — the address itself, not a part of the thing (a workflow's
- * runs, a bundle's page, a deck being edited) —, if it is one. From the columns such an address opens the thing in
- * the workpane (`workpane` below); a part of a thing has only the thing's full width to show in.
- */
-export function thingAt(path: string): string | undefined {
-  const [p] = path.split("?");
-  const thing = focusOf(p);
-  if (!thing?.key) return undefined;
-  return p.split("/").filter(Boolean).length === (thing.project ? 4 : 2) ? thing.key : undefined;
+/** The list key of what `hash` has open at its own address: a thing, a board, or the task open on one. */
+export function thingOn(hash: string): string | undefined {
+  const [path] = hash.split("?");
+  const board = boardOfPath(path);
+  if (board) return board.task ? `tasks:${board.project ?? ""}:${board.board}:${board.task}` : `boards:${board.project ?? ""}:${board.board}`;
+  return focusOf(path)?.key;
+}
+
+/** The way back: `thingOn` for a list key. `chat`: the chat the thing is opened from, which comes along (`broughtChat`). */
+export function thingHref(key: string, chat?: string): string {
+  const [kind, a = "", b = "", c = ""] = key.split(":");
+  const enc = encodeURIComponent;
+  const at =
+    kind === "presentations" || kind === "whiteboards" || kind === "boards" || kind === "tasks"
+      ? `${a ? `/projects/${enc(a)}` : ""}/${kind === "tasks" ? "boards" : kind}/${enc(b)}${c ? `/${enc(c)}` : ""}`
+      : kind === "routines"
+        ? `/routines/${enc(a)}/${enc(b)}`
+        : `/${kind}/${enc(a)}`;
+  return chat ? `${at}?chat=${enc(chat)}` : at;
 }
 
 /**
- * Where a thing's own address leads while the columns are up: into the workpane, beside the chat that is open —
- * the shell says where (app.tsx), for a link (`Link`) and for `navigate` alike. Nothing while a page is up:
- * from a thing at full width the next thing has the full width too.
+ * The chat a thing was opened from (`?chat=` in its address): it is beside the thing instead of the thing's own
+ * chat, and the way back leads to it. It stays while the thing is up — its tabs and parts are addresses of their
+ * own — and is let go of with the next thing.
  */
-export const workpane: { take?: (to: string) => string | undefined } = {};
+let brought: { key: string; chat: string } | undefined;
+export function broughtChat(hash: string): string | undefined {
+  const key = thingOn(hash);
+  const chat = new URLSearchParams(hash.split("?")[1] ?? "").get("chat");
+  if (key && chat) brought = { key, chat };
+  else if (brought && brought.key !== key) brought = undefined;
+  return brought?.chat;
+}
+
+/** A press on a link in a conversation: a thing it leads to is opened from this chat, and brings it along. For the chat's own element, as it goes down (`onClickCapture`). */
+export function bringChat(e: React.MouseEvent, chat: string | undefined): void {
+  if (!chat || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const href = (e.target as HTMLElement).closest?.('a[href^="#/"]')?.getAttribute("href")?.slice(1);
+  if (!href || !thingOn(href) || /[?&]chat=/.test(href)) return;
+  e.preventDefault();
+  navigate(`${href}${href.includes("?") ? "&" : "?"}chat=${encodeURIComponent(chat)}`);
+}
 
 /**
  * Whether `path` shows the columns (places | contents | chat | context): the workspace itself (#/, and the
@@ -249,8 +275,6 @@ export function isEditPath(path: string): boolean {
 
 /** `leave`: a page that leads on to the columns (a bare #/workflows to the list in the workpane): the address goes with it. */
 export function navigate(to: string, opts?: { replace?: boolean; leave?: boolean }): void {
-  // A thing opens in the workpane (see `workpane`); a redirect is not somebody opening a thing.
-  if (!opts?.replace) to = workpane.take?.(to) ?? to;
   // Two columns share one hash. A screen that redirects on landing (a bare
   // #/runs to the latest run, a bare #/agents/chats to the latest chat) may
   // be the column the hash is not about — another column, or the
@@ -313,19 +337,13 @@ export async function startWorkspace(root: string): Promise<string> {
 }
 
 /**
- * A screen embedded somewhere other than its route (the context column shows
- * a bundle, a workflow, a vibeable) hands its links to the host: the handler
+ * A screen embedded somewhere other than its route (a task in the
+ * panel beside its board) hands its links to the host: the handler
  * gets the href and answers true when it took it — the hash then stays and
  * the host re-renders the screen at that path. Links it declines (a run's
  * page, the editor) still go to the hash as usual.
  */
 export const LocalNav = createContext<((href: string) => boolean) | null>(null);
-
-/** Links in it lead where they say: "full width" on a thing in the workpane is the one link that means the thing's own address. */
-const Direct = createContext(false);
-export function AsIs({ children }: { children: React.ReactNode }) {
-  return <Direct.Provider value={true}>{children}</Direct.Provider>;
-}
 
 export function Link({
   href,
@@ -333,7 +351,6 @@ export function Link({
   ...rest
 }: { href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">) {
   const local = useContext(LocalNav);
-  const direct = useContext(Direct);
   return (
     <a
       href={`#${href}`}
@@ -341,12 +358,7 @@ export function Link({
         onClick?.(e);
         if (e.defaultPrevented) return;
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // a new tab still gets the real route
-        if (local?.(href)) return e.preventDefault();
-        // A thing's own address, from the columns: the thing opens in the workpane (`workpane`).
-        const pane = direct ? undefined : workpane.take?.(href);
-        if (!pane) return;
-        e.preventDefault();
-        navigate(pane);
+        if (local?.(href)) e.preventDefault();
       }}
       {...rest}
     />

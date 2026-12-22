@@ -998,44 +998,34 @@ are in the overview's session picker, and every recent session names who it
 is with (the assistant or an agent). Its apps (the linked
 vibeables) are cards on the overview, between the composer and the recents:
 pin an app from the apps tab of the project's context column, or unpin it
-there; a card opens the app in the project's workpane
-(`#/projects/<slug>?app=<vibeable>`), and "full width" there gives it the room:
-the app at full width with its chat and what runs it (`#/vibeables/<slug>`).
+there; a card opens the app on its page, with its chat and what runs it
+(`#/vibeables/<slug>`).
 
-**The workpane has tabs.** What the workpane can show is one strip of tabs
-at the end of the title row: the place's info and its files, the chat, and
-one tab per thing the chat works on. One of them is in front and has the
-whole width; the others wait as they are (the chat keeps its draft, a deck
-its place). The address says which: `view=` a view of the place, `open=`
-the thing, and `front=chat` the chat while a thing stays open behind it.
-Where contacts, places and events are turned on, each is a tab beside
-Files: Contacts is everyone on one page, Places the map, Events the
-calendar, with the list beside it filtered to that kind; one picked shows
-under its tab (a place under the map), not as a tab of its own. Contacts
+**The workpane shows one thing.** The place's info or its files, a chat
+alone, or a thing on its page with its chat beside it — never two things
+opened side by side. The sidebar stays where it is. The address says which:
+`view=` is a view of the place, everything else has an address of its own.
+Where contacts, places and events are turned on, the list filtered to one
+of them shows all of them in the workpane too: the contacts on one page, the
+places on a map, the events in a calendar; one picked (`open=`) shows beside
+or under them, and "Open" there leads to its page. Contacts
 lists everyone with their organisation and role, found by typing a name,
 an organisation or a role; a row picked opens the contact in a pane beside
 the list, to read and to edit. A website has an arrow that opens it in a
 new tab, a phone number a button that calls it and a mail address one
-that writes to it — on the row and beside the field. Overview
-or Files leave it with the list on everything again. From a chat
-such a tab goes to the place's contacts, places or events and leaves the
-chat.
-The strip's last button puts the chat and the open thing **side by side**
-instead, as the workpane was before; the browser remembers it. Then both
-tabs are lit, the chat's tab closes the side and a thing's tab opens it.
+that writes to it — on the row and beside the field.
 
-**What a chat works on.** A chat keeps the things it works on with it:
-they are its tabs. A thing is linked when the agent makes or changes it in
-the chat (a workflow, a deck, an app, a knowledge bundle, a skill), when
-the chat is started from it, and when you pin it: with a chat open, a row
-of the list opens its thing as a tab for a look (its name in italics), and
-the pin on the row or in the thing's head links it. When the agent makes or
-changes a thing while the chat is in front, nothing moves: the thing's tab
-gets a dot until you look at it (side by side it shows beside the chat at
-once). A chat opened by itself is the chat; side by side it brings the
-thing it worked on last. Closing a thing never unlinks it: the × on its tab
-does. A reference in a message (`workflow:deploy`) opens its thing in
-front as well. The links are stored with the chat (`POST` and `DELETE
+**What a chat works on.** A chat keeps the things it works on with it,
+behind the one button at the end of its head ("2 in context"). A thing is
+linked when the agent makes or changes it in the chat (a workflow, a deck,
+an app, a knowledge bundle, a skill), when the chat is started from it, and
+when you pin it in that list. A row of the list leads to the thing's page
+and brings the chat along: it is beside the thing (`?chat=<id>` in the
+address), and "Back" leads to it again. A reference in a message
+(`workflow:deploy`) does the same. When the agent makes or changes a thing,
+nothing moves: the button and the thing's row get a dot until you look at
+it. The × on a row takes the thing off the chat; the thing itself stays.
+The links are stored with the chat (`POST` and `DELETE
 /api/chats/<id>/things`), so they are the same in every browser.
 
 **The list shows the work, not every trace of it.** A board task stands
@@ -1181,30 +1171,22 @@ is at work there.
 `working` or `writing`) while the chat is busy. The K is the logo's glyph
 (Kraftwerk AI). Every glyph and state at every size is on `#/signal`.
 
-**One way to open a thing, and full width.** A thing opens in the workpane,
-whatever led to it: its row in the sidebar, a chip under "start", a run in
-the K's list, the search, a reference in a chat. It opens as a tab with the
-chat that is open (or beside it, side by side), or alone. "full width" on it there gives it the room: the
-thing at its own address — an app, a deck, a workflow
-(`#/workflows/<slug>`), a run (`#/runs/<id>`), a knowledge bundle, a skill,
-a repository and a contact, place or event — with all its tools and the
-chat narrow beside it, on the side the chat has in the workpane, so the two
-widths differ by where the line between them is. The same button in the bar
-above (or Esc) narrows it again: back to the chat in the panel with the
-thing beside it; the × closes it and leaves the columns as they were. A
-thing widened while it was alone is alone at full width too, until "chat"
-in the bar brings its chat. Full width is the window: the button at the
-start of the bar opens the sidebar over the page, with the thing's row
-marked, and a thing picked from it has the full width too. A link that names a thing's address from outside — a new
-tab, a bookmark, a list under the gear — opens it at full width. Not a
-board, which takes the workpane with the sidebar beside it, nor a task,
-which opens on its board. The chat panel shows the
-chat that works on the thing — the one open in the columns, else the one
-used last —, or a composer that starts one; "chat" in the bar
-hides and shows it, remembered per kind. The lists are elsewhere: the
+**One way to open a thing.** Whatever leads to it — its row in the
+sidebar, a card on Home, a run in the K's list, the search, a reference in a
+chat, a bookmark — a thing opens at its own address: an app, a deck, a
+workflow (`#/workflows/<slug>`), a run (`#/runs/<id>`), a routine
+(`#/routines/<owner>/<id>`), a knowledge bundle, a skill, a repository, a
+whiteboard and a contact, place or event. The page is the thing with all its
+tools and the chat about it narrow beside it; the sidebar stays, with the
+thing's row marked. "Back" in its head (or Esc) leads to the chat it was
+opened from, else to where you were. A board takes the workpane the same
+way, and a task opens on its board. The chat beside a thing is the one it
+was opened from, else the one that works on it (used last), else a composer
+that starts one; "Chat" in the head hides and shows it, remembered per kind,
+and the chat's name leads to the chat alone. The lists are elsewhere: the
 sidebar, and the lists under the gear (`#/settings/workflows`, `…/knowledge`,
-`…/skills`, `…/apps`). Beside a chat that works on a board, the board
-shows as its columns at a glance.
+`…/skills`, `…/apps`). Older links with a thing beside a chat
+(`…/chat/<id>?open=<thing>`) lead to the thing's page with that chat.
 
 ```bash
 kraftwerk projects                                   # list: title, status, goal, links
@@ -1382,7 +1364,7 @@ itself, live, and works like ChatGPT's presentation editor:
   slide in each and takes CSS for this deck; slides carry their number
   (`data-n`, `data-nn`, `data-of`) for the theme to show.
 - **Agent.** "Ask an agent" under the slide opens the deck's chat beside the
-  editor (the chat panel beside the deck at full width) with the deck and the slide named; the agent edits `deck.md` and the
+  editor (the chat panel beside the deck) with the deck and the slide named; the agent edits `deck.md` and the
   slide changes in front of you (the server watches an open deck's folder,
   so an agent's save shows at once). "ask" on a box has one-click
   requests: shorten, rewrite clearer, bullet points, make it a chart,
@@ -1516,7 +1498,7 @@ the slide exports use; `npx playwright install chromium` or an installed
 Chrome); `--svg` needs none.
 
 **The canvas** (`#/whiteboards/<name>`, `#/projects/<slug>/whiteboards/<name>`)
-is the board at full width with its chat beside it:
+is the board with its chat beside it:
 
 - **Tools** in the bar, each with a key: select (V), move the canvas (H),
   sticky note (N), text (T), rectangle (R), ellipse (O), diamond (D),
@@ -1559,8 +1541,7 @@ is the board at full width with its chat beside it:
   its picture inline in a chat (`?project=<slug>` for a project's board).
 
 A board is among the Artifacts and in the sidebar's list (kind
-"Whiteboards"); a row opens its picture in the workpane, "full width"
-the canvas. Removing a board moves its folder to the trash.
+"Whiteboards"); a row opens the canvas. Removing a board moves its folder to the trash.
 
 ## Contacts, places and events
 
@@ -1638,7 +1619,7 @@ Over the API each kind is its own route family — `contacts.list|get|create|sav
 `places.*`, `events.*` (`GET /api/events?from=&to=`) — and `refs.resolve`
 resolves tokens or every reference found in a text. In the inspector each
 kind has a list page (`#/contacts`, `#/places`, `#/events`) and an entry's
-own page is the entry at full width (`#/contacts/<slug>`), with the chat about it
+own page (`#/contacts/<slug>`) has the chat about it
 beside it; a place's list shows its contacts, places and events.
 
 ## Files

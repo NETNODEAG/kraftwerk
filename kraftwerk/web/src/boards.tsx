@@ -4,7 +4,8 @@ import { link } from "./about";
 import { ChatThread } from "./chat";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { AgentChat, useFocusChat } from "./focus-page";
-import { Icon, Link, LocalNav, navigate, setOwnTitle, type BoardUp } from "./shared";
+import { useBack } from "./focus-bar";
+import { Icon, Link, LocalNav, bringChat, navigate, setOwnTitle, useHashPath, type BoardUp } from "./shared";
 import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint, IconButton, Modal, Notice, PaneHead, Panel, Select, SideNote, Tag, TextArea, TextField, Loading, Segmented } from "./ui";
 import type { Column, TaskSummary } from "./types";
 import { TaskPage } from "./board-task";
@@ -35,7 +36,10 @@ type Over = { status: string; before: string | null };
  * read through without going back to the board; Escape closes the task. The sidebar stays beside it, under the
  * place's name (the shell's title row).
  */
-export function BoardPlace({ project, board, task }: BoardUp) {
+export function BoardPlace({ project, board, task, from }: BoardUp & { /** Where the shell's columns wait: the chat the board was opened from may be there. */ from: string }) {
+  // Opened from a chat: that chat is in the panel, and the way back leads to it.
+  const back = useBack(useHashPath(), from);
+  const wayBack = back.chat ? <IconButton size="sm" icon="arrow_back" label={back.label} href={back.href} className="thing-back" /> : null;
   const at: BoardAt = { project, board };
   const query = queryOf(project);
   const data = useApi("boards.get", { board, query }, { interval: 5000 });
@@ -56,7 +60,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
   /** null = the default: finished cards hidden when a done column holds more than 10. */
   const [showDone, setShowDone] = useState<boolean | null>(null);
   /** The chat about the board, in the panel beside the columns: asked for, a board is looked at first. An open task has the panel. */
-  const [talking, setTalking] = useState(false);
+  const [talking, setTalking] = useState(!!back.chat);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<Over | null>(null);
 
@@ -226,6 +230,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
       {/* The board's name as every pane has it (PaneHead): small, at the top. The board is not a framed pane, so no line under it. */}
       <PaneHead
         level={1}
+        lead={!task && wayBack ? <>{wayBack}<Icon name="view_kanban" className="ms-sm flex-none text-fg-2" /></> : undefined}
         icon="view_kanban"
         title={data.title}
         className="flex-wrap border-b-0 px-0 py-0"
@@ -333,6 +338,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
       <TaskDrawer
         at={at}
         task={openTask?.slug ?? task}
+        back={wayBack}
         where={openTask && openLane ? t("{n} of {total} · {column}", { n: openIdx + 1, total: around.length, column: openLane.col.label }) : undefined}
         onPrev={prev ? () => go(prev) : undefined}
         onNext={next ? () => go(next) : undefined}
@@ -349,7 +355,6 @@ function BoardChat({ at, title, onClose }: { at: BoardAt; title: string; onClose
   return (
     <aside className="board-task" role="region" aria-label={t("Agent chat")} data-chat={chat.id}>
       <AgentChat
-        bare
         thing={thing}
         chat={chat}
         project={at.project}
@@ -366,17 +371,17 @@ function BoardChat({ at, title, onClose }: { at: BoardAt; title: string; onClose
  * it as the panel's second view — a chat started here ("work on this") or picked from the task's chats shows
  * there, the board still beside it. The head goes up and down the task's column and closes the panel.
  */
-function TaskDrawer({ at, task, where, onPrev, onNext }: { at: BoardAt; task: string; where?: string; onPrev?: () => void; onNext?: () => void }) {
+function TaskDrawer({ at, task, back, where, onPrev, onNext }: { at: BoardAt; task: string; back?: ReactNode; where?: string; onPrev?: () => void; onNext?: () => void }) {
   // Which view is up stays from task to task: going through a column's chats, or its tasks.
   const [view, setView] = useState<"task" | "chat">("task");
   return (
     <aside className="board-task" aria-label={t("Task")} data-open-task={task}>
-      <TaskPanel key={task} at={at} task={task} where={where} onPrev={onPrev} onNext={onNext} view={view} setView={setView} />
+      <TaskPanel key={task} at={at} task={task} back={back} where={where} onPrev={onPrev} onNext={onNext} view={view} setView={setView} />
     </aside>
   );
 }
 
-function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: BoardAt; task: string; where?: string; onPrev?: () => void; onNext?: () => void; view: "task" | "chat"; setView: (v: "task" | "chat") => void }) {
+function TaskPanel({ at, task, back, where, onPrev, onNext, view, setView }: { at: BoardAt; task: string; back?: ReactNode; where?: string; onPrev?: () => void; onNext?: () => void; view: "task" | "chat"; setView: (v: "task" | "chat") => void }) {
   const thing = `tasks:${at.project ?? ""}:${at.board}:${task}`;
   const chat = useFocusChat(thing);
   // A chat started on the task or picked from its chats shows here, not at its own address.
@@ -392,6 +397,7 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
   return (
     <>
       <div className="flex flex-none items-center gap-1 border-b border-line px-2 py-1.5 text-sm">
+        {back}
         <IconButton size="sm" icon="keyboard_arrow_up" label={t("Previous task in the column")} title={t("Previous task in the column (K)")} disabled={!onPrev} onClick={() => onPrev?.()} />
         <IconButton size="sm" icon="keyboard_arrow_down" label={t("Next task in the column")} title={t("Next task in the column (J)")} disabled={!onNext} onClick={() => onNext?.()} />
         {/* task-where: the tests read where the task is in its column by it. */}
@@ -411,7 +417,7 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
         <IconButton size="sm" icon="close" label={t("Close the task")} title={t("Close the task: the board alone (Esc)")} href={boardHref(at)} />
       </div>
       {talking ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3" onClickCapture={(e) => bringChat(e, chat.id)}>
           <ChatThread key={chat.id} id={chat.id!} />
         </div>
       ) : (

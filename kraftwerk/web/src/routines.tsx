@@ -8,8 +8,7 @@ import { Button, EmptyState, Notice, Select, Tag, TextArea, TextField, Loading }
 import { t } from "./i18n";
 
 /**
- * A routine on Artifacts' right column and in the routines overview,
- * edited where it shows. A workspace routine (agents/routines.yml, owner
+ * A routine, edited where it shows: on its own page (routine-page.tsx). A workspace routine (agents/routines.yml, owner
  * "_") is defined on its own: what to ask and when, the project it runs in
  * (none: the whole workspace) and who gets the prompt (none: the project's
  * assistant, or Ralv). An agent's own routine (agents/<slug>/routines.yml)
@@ -20,7 +19,7 @@ export type ListedRoutine = ApiResult<"routines.list">["routines"][number];
 
 /** The owner of the workspace's routines, as the API spells it. */
 export const WORKSPACE_ROUTINES = "_";
-/** The key of the "new routine" form in #/?open=routines:_:new. */
+/** The id of the form for a new one (#/routines/_/new). */
 export const NEW_ROUTINE = "new";
 
 /** Who gets the prompt, in a few words: the agent, else the project's assistant, else Ralv. */
@@ -99,7 +98,7 @@ function State({ r, error }: { r: ListedRoutine; error?: string }) {
   );
 }
 
-export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: string; onOpen: (key: string | undefined) => void }) {
+export function RoutineForm({ owner, id, onOpen }: { owner: string; id: string; onOpen: (key: string | undefined) => void }) {
   const features = useFeatures();
   const data = useApi("routines.list", {}, { interval: 30_000 });
   const agents = useApi("agents.list", {}, { interval: 60_000 });

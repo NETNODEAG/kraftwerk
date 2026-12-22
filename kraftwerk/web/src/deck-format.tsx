@@ -111,7 +111,7 @@ export function FormatPanel({
   const pick = useRef<HTMLInputElement>(null);
   const bgIsPicture = !!slide.background && /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(slide.background);
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Format")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Format")}>
       <div className="flex items-center gap-2">
         <Icon name="tune" className="ms-sm text-fg-2" />
         <span className="font-semibold">{one ? one.name : sel.length > 1 ? tn(sel.length, "{n} box", "{n} boxes") : t("Slide")}</span>

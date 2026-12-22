@@ -584,7 +584,7 @@ function useThings(here: boolean): Thing[] {
     return [
       CMD_CHAT,
       ...(features.boards ? [CMD_TASK] : []),
-      cmd(t("New routine"), `/?kind=routines&open=${enc(`routines:${WORKSPACE_ROUTINES}:new`)}`, "schedule", "create schedule cron"),
+      cmd(t("New routine"), `/routines/${WORKSPACE_ROUTINES}/new`, "schedule", "create schedule cron"),
       cmd(t("New agent"), "/agents/new", "smart_toy", "create coworker"),
       ...(features.projects ? [cmd(t("New project"), "/projects/new", "folder", "create")] : []),
       ...(features.boards ? [cmd(t("New board"), "/boards/new", "view_kanban", "create kanban")] : []),
@@ -596,7 +596,7 @@ function useThings(here: boolean): Thing[] {
         (w): Thing => ({ type: "workflow", id: w.slug, name: w.name || w.slug, sub: w.description || undefined, icon: "account_tree", href: `/workflows/${enc(w.slug)}`, words: w.slug, act: w.error ? undefined : { kind: "workflow", label: t("run@@verb"), usesRequest: w.usesRequest } }),
       ),
       ...(routines?.routines ?? []).map(
-        (r): Thing => ({ type: "routine", id: `${r.owner}:${r.id}`, name: r.name, sub: r.schedule, icon: "schedule", href: `/?kind=routines&open=${enc(`routines:${r.owner}:${r.id}`)}` }),
+        (r): Thing => ({ type: "routine", id: `${r.owner}:${r.id}`, name: r.name, sub: r.schedule, icon: "schedule", href: `/routines/${enc(r.owner)}/${enc(r.id)}` }),
       ),
       ...(know?.bundles ?? []).map((b): Thing => ({ type: "knowledge", id: b.name, name: b.name, sub: tn(b.concepts, "{n} page", "{n} pages"), icon: "menu_book", href: `/knowledge/${enc(b.name)}` })),
       ...(vibes?.vibeables ?? []).map((v): Thing => ({ type: "app", id: v.slug, name: v.slug, icon: "web", href: `/vibeables/${enc(v.slug)}` })),

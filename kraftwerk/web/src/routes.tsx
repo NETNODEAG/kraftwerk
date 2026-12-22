@@ -7,6 +7,7 @@ import { RunsScreen } from "./runs";
 import { WorkflowsScreen } from "./workflows";
 import { KnowledgeScreen } from "./knowledge";
 import { SkillsScreen } from "./skills";
+import { RoutineScreen } from "./routine-page";
 import { AgentsScreen } from "./agents";
 import { ProjectsScreen } from "./projects";
 import { SettingsScreen } from "./settings";
@@ -32,17 +33,17 @@ import { BoardsScreen } from "./board-settings";
 
 /**
  * The shape the shell takes for an address (app.tsx lays it out):
- * - `columns`: the sidebar and the workpane — a place, its chats and what is open beside them;
+ * - `columns`: the sidebar and the workpane — a place, or a chat;
  * - `board`: the columns' shell with a board where the workpane is, the sidebar beside it;
  * - `page`: a page under the top bar with no sidebar beside it (the settings and the overviews, the trash);
- * - `focus`: a thing at full width, at its own address, under its own bar (focus-bar.tsx);
+ * - `focus`: the columns' shell with a thing where the workpane is: the thing at its own address, its chat beside it (focus-page.tsx);
  * - `stage`: a deck being presented — it has the screen to itself.
  */
 export type Layout = "columns" | "board" | "page" | "focus" | "stage";
 
 export interface Route {
   layout: Layout;
-  /** What a page, a thing at full width or the stage shows; nothing where the columns are up. */
+  /** What a page, a thing or the stage shows; nothing where the columns are up. */
   screen: ReactNode;
   /** The settings' navigation follows the space's name above the page. */
   nav: boolean;
@@ -78,11 +79,13 @@ const PAGES: Record<string, (seg: string[], at: { path: string; hash: string }) 
   runs: (seg) => (seg[1] ? <RunsScreen id={dec(seg[1])} /> : <Loading />),
   boards: (seg) => (seg[1] ? <BoardsScreen seg={seg.slice(1)} /> : <Loading />),
   workflows: (seg) => <WorkflowsScreen slug={seg[1] ? dec(seg[1]) : undefined} tab={seg[2] === "details" || seg[2] === "runs" ? seg[2] : "overview"} />,
-  // An app's own address is the app at full width; the bare address is the list, "new" the form.
+  // An app's own address is the app; the bare address is the list, "new" the form.
   vibeables: (seg, { path }) => (isAppFocusPath(path) ? <AppFocus key={seg[1]} slug={dec(seg[1])} /> : <VibeablesScreen slug={seg[1] ? dec(seg[1]) : undefined} />),
   // Concept ids are paths — everything after the bundle segment.
   knowledge: (seg) => <KnowledgeScreen bundle={seg[1] ? dec(seg[1]) : undefined} conceptId={seg.length > 2 ? seg.slice(2).map(dec).join("/") : undefined} />,
   skills: (seg) => <SkillsScreen name={seg[1] ? dec(seg[1]) : undefined} />,
+  // A routine is named by whose it is and its id; anything shorter is the list.
+  routines: (seg) => (seg[2] ? <RoutineScreen owner={dec(seg[1])} id={dec(seg[2])} /> : <ToList view={ROUTINES_KEY} />),
   settings: (seg) => LISTS.has(seg[1] ?? "") ? <ToList view={seg[1]} /> : (Object.hasOwn(SETTINGS, seg[1] ?? "") ? SETTINGS[seg[1]]() : <SettingsScreen />),
   trash: () => <TrashScreen />,
   ui: () => <UiGallery />,

@@ -40,10 +40,10 @@ export function NavButtons({ fold, drawer, foldClassName }: { fold?: { open: boo
 /**
  * The title row, the same on every screen: it says where you are. It stands
  * in the top bar (`BarRow` in topbar.tsx), whichever screen writes it: the columns (`PlaceTitle`), a page (the
- * settings, the trash), a thing at full width (focus-bar.tsx). A
+ * settings, the trash). A
  * phone's bar has no room for it: there it is a row of its own under the bar, over the columns the first of their
  * grid, on a page a bar that stays while the page scrolls (`bar`). `inline`: where it is written on any screen, for
- * the head of the sidebar, the columns that wait under a page and the sidebar over a thing at full width.
+ * the head of the sidebar, and the columns that wait under a page.
  */
 export function TitleRow({ bar, inline, as: Tag = "div", className, ...rest }: { bar?: boolean; inline?: boolean; as?: "div" | "nav" } & ComponentProps<"div">) {
   const into = useContext(BarRow);

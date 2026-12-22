@@ -86,11 +86,12 @@ export async function placeStart(page: Page): Promise<void> {
 /**
  * What the open chat has in context, under the one button at the end of the chat's head (`InContext` in
  * web/src/in-context.tsx). Opens the list if it is not, and answers it: a row per thing (`[data-thing]`), whose
- * link opens the thing beside the chat — and puts the list away.
+ * link opens the thing's page with the chat beside it — and puts the list away. `head`: the chat's head it is in —
+ * the chat's own, or the panel's beside a thing (`.chat-panel-head`).
  */
-export async function inContext(page: Page): Promise<Locator> {
-  const menu = page.locator(".chat-head").getByRole("menu").filter({ hasText: "In this chat's context" });
-  if (!(await menu.isVisible())) await page.locator(".chat-head .in-context").click();
+export async function inContext(page: Page, head = ".chat-head"): Promise<Locator> {
+  const menu = page.locator(head).getByRole("menu").filter({ hasText: "In this chat's context" });
+  if (!(await menu.isVisible())) await page.locator(`${head} .in-context`).click();
   await expect(menu).toBeVisible();
   return menu;
 }

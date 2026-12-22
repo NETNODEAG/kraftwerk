@@ -474,7 +474,7 @@ export function DeckEditor({ project, name }: DeckAt) {
   const sourceView = view?.slots.find((s) => s.name === sourceSlot) ?? null;
   // A link among the bar's buttons looks like one.
   const tool = toolButtonClass("md");
-  const group = "relative flex items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-1 phone:flex-wrap phone:rounded-card";
+  const group = "relative flex max-w-full flex-wrap items-center gap-0.5 rounded-[22px] border border-line bg-surface px-1.5 py-1 phone:rounded-card";
   const side = sourceView || panel !== "none";
 
   return (
@@ -759,7 +759,7 @@ export function DeckEditor({ project, name }: DeckAt) {
       ) : (
         <div className={cn("grid items-start gap-4", side ? "grid-cols-[172px_minmax(0,1fr)_minmax(300px,380px)]" : "grid-cols-[172px_minmax(0,1fr)]")}>
           {/* The slides, numbered; drag to reorder, right click for more. */}
-          <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-2">
+          <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-2">
             <div className="flex items-center px-1 text-xs text-fg-2">
               <span>
                 {tn(slides.length, "{n} slide", "{n} slides")}

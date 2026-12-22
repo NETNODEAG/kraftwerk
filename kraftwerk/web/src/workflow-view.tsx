@@ -45,9 +45,9 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
 
   return (
     <>
-      <header className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 in-[.ctx-embed]:mb-3 in-[.ctx-embed]:gap-y-2">
-        <Title size="lg" className="in-[.ctx-embed]:text-xl">{wf.name ?? wf.slug}</Title>
-        <span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere] text-fg-2 in-[.ctx-embed]:hidden">{wf.dir}</span>
+      <header className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <Title size="lg" >{wf.name ?? wf.slug}</Title>
+        <span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere] text-fg-2">{wf.dir}</span>
         <span className="flex-1" />
         <Tabs
           bare
@@ -83,7 +83,7 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
             }
             actions={
               runs[0] && (
-                <Button size="sm" variant="quiet" href={`${base}/runs`} className="in-[.ctx-embed]:hidden">
+                <Button size="sm" variant="quiet" href={`${base}/runs`} >
                   {t("All runs ↗")}
                 </Button>
               )
@@ -128,7 +128,7 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
         </div>
       </Panel>
 
-      <div className="grid items-start gap-[18px] grid-cols-[minmax(430px,5fr)_minmax(360px,4fr)] max-[1100px]:grid-cols-1 in-[.ctx-embed]:grid-cols-1">
+      <div className="grid items-start gap-[18px] grid-cols-[minmax(430px,5fr)_minmax(360px,4fr)] @max-[820px]:grid-cols-1">
         <Panel title={t("Pipeline")}>
           <div className="pipeline py-2">
             {wf.steps.map((s, i) => (
@@ -151,7 +151,7 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
           </div>
         </Panel>
       </div>
-      <div className="mt-[18px] in-[.ctx-embed]:hidden">
+      <div className="mt-[18px]">
         <DeleteWorkflow slug={wf.slug} />
       </div>
     </>
@@ -203,7 +203,7 @@ function DeleteWorkflow({ slug }: { slug: string }) {
 function RunList({ runs }: { runs: RunListItem[] }) {
   if (runs.length === 0) return <EmptyState>{t("No runs of this workflow yet")}</EmptyState>;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="@container flex flex-col gap-2">
       {runs.map((r) => {
         const total = r.phasesTotal ?? 0;
         const pct = total > 0 ? Math.round((r.phasesDone / total) * 100) : r.status === "ok" ? 100 : 0;
@@ -211,14 +211,14 @@ function RunList({ runs }: { runs: RunListItem[] }) {
           <Link
             key={r.id}
             href={`/runs/${r.id}`}
-            className="run-card grid grid-cols-[12px_200px_1fr_auto] items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-5 py-3.5 text-inherit no-underline transition-colors hover:bg-surface-2 max-[900px]:grid-cols-[12px_1fr]"
+            className="run-card grid grid-cols-[12px_200px_1fr_auto] items-center gap-x-4 gap-y-2 rounded-card border border-line bg-surface px-5 py-3.5 text-inherit no-underline transition-colors hover:bg-surface-2 @max-[640px]:grid-cols-[12px_1fr]"
           >
             <Dot tone={runTone(r.status)} title={runStateWord(r.status)} />
             <span className="font-mono text-sm text-fg-2">{r.id.replace(/^run-/, "")}</span>
             <span className="min-w-0 truncate text-fg" title={r.request}>
               {r.status === "running" && r.currentPhase ? r.currentPhase : (r.request ?? "")}
             </span>
-            <span className="flex items-center gap-3.5 font-mono text-xs tabular-nums text-fg-2 max-[900px]:col-span-2">
+            <span className="flex items-center gap-3.5 font-mono text-xs tabular-nums text-fg-2 @max-[640px]:col-span-2">
               {r.awaitingDecision && <DecisionTag />}
               <RunStatus status={r.status} />
               <span className="h-1 w-[90px] overflow-hidden rounded-full bg-surface-2" title={total ? t("{done} / {total} steps", { done: r.phasesDone, total }) : t("{done} steps", { done: r.phasesDone })}>

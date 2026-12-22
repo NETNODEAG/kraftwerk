@@ -73,7 +73,7 @@ export function SkillView({ name }: { name: string }) {
   if (!skill) return <Loading />;
 
   return (
-    <div className="agent-view flex flex-col gap-4">
+    <div className="agent-view @container flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Title size="lg">/{skill.name}</Title>
         {sourceTag(skill.source)}
@@ -84,7 +84,7 @@ export function SkillView({ name }: { name: string }) {
         <SkillRun name={skill.name} />
       </FocusComposer>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 max-[1020px]:grid-cols-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 @max-[760px]:grid-cols-1">
         <Panel
           className="min-w-0"
           title="SKILL.md"

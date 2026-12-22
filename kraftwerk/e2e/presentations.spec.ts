@@ -26,7 +26,7 @@ test.describe("presentations", () => {
     await request.delete(`/api/projects/${project}`);
     await request.put("/api/settings", { data: { projects: { enabled: false }, presentations: { enabled: false } } });
   });
-  // These tests measure the slide: the editor has the page's width here (the chat panel at full width starts hidden, as after
+  // These tests measure the slide: the editor has the page's width here (the chat panel starts hidden, as after
   // "chat" in the bar; asking the agent opens it, and that is remembered).
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -337,7 +337,7 @@ test.describe("presentations", () => {
     await expect(chat).toContainText("Build this presentation from my brief");
     await expect(chat).toContainText("revenue up 12 %");
     await expect(chat).toContainText("churn 2 %");
-    // A reload does not send the brief again: the deck's chat is beside the slide again (full width is the editor with its chat), with the brief once.
+    // A reload does not send the brief again: the deck's chat is beside the slide again (the deck's page is the editor with its chat), with the brief once.
     await page.reload();
     await expect(page.getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(chat).toContainText("revenue up 12 %");
@@ -504,12 +504,10 @@ test.describe("presentations", () => {
     await page.getByRole("textbox", { name: "Search" }).fill("town hall");
     // The deck leads; a chat about it (the palette finds chats too) may follow.
     await expect(dialog.getByRole("option").first()).toContainText("presentation");
-    // It opens in the workpane, as its row of the list would; "full width" there is the editor.
+    // It opens on its own page, the editor.
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`#/\\?open=presentations%3A${project}%3Atown-hall$`));
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview).toHaveAttribute("data-open", `presentations:${project}:town-hall`);
-    await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", `#/projects/${project}/presentations/town-hall`);
+    await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/town-hall$`));
+    await expect(page.locator(".thing-bar")).toContainText("Slides");
   });
 
   test("remove moves the deck folder to the trash", async ({ page }) => {

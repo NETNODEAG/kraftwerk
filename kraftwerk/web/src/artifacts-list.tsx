@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useState } from "react";
 import { useApi } from "./api";
-import { Elapsed, Icon, Link, boardOfPath, focusOf, isFocusPath, navigate, thingAt, useFeatures, useHashPath } from "./shared";
-import { ACTIVITY_KEY, placeHome, placeNewChat, placeOf, samePlace, type Place } from "./place";
-import { VIBE_VIEW, link, openOf, ownApp, thingsOf } from "./about";
+import { Elapsed, Icon, Link, navigate, thingHref, thingOn, useFeatures, useHashPath } from "./shared";
+import { ACTIVITY_KEY, isEntityKind, placeHome, placeNewChat, placeOf, samePlace, type Place } from "./place";
+import { link, thingsOf } from "./about";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
@@ -270,10 +270,10 @@ const OLDER = "list-older mt-2 self-start";
 export const DAY: Record<ReturnType<typeof dayOf>, string> = { Now: t("Now"), Recent: t("Recent"), Today: t("Today"), Yesterday: t("Yesterday"), "This week": t("This week"), Older: t("Older") };
 
 /**
- * The second column: everything in the place you are in, in one stream. A chat row opens the conversation, with
- * the thing it worked on last beside it (`about.ts`). Any other row opens the thing (`?open=<key>`): beside the
- * chat that is open — a look that leaves the chat as it is, until the row's pin (or the one in the thing's head)
- * links it to that chat — and with no chat open, with the chat that worked on it last, or alone.
+ * The second column: everything in the place you are in, in one stream. A chat row opens the conversation; any
+ * other row opens the thing on its own page, with its chat beside it (focus-page.tsx). With a chat open, a row's
+ * pin links the thing to that chat and opens it from there. Filtered to the contacts, the places or the events, a
+ * row picks the entry in their view (artifact-preview.tsx).
  * The tiles above are the filter and each has a + to make a new one.
  * Unfiltered, the boards lead the list, above the stream: each board that has tasks somebody worked on in the last
  * hours (`TASK_ACTIVE_MS`) and are not finished, with those tasks under it, indented — the five that are most at
@@ -302,22 +302,21 @@ export function ArtifactsList() {
     if (k.id === "chats") return placeNewChat(at0);
     if (!only) return k.newHref;
     if (k.id === "boards" || k.id === "presentations" || k.id === "whiteboards") return `${at}/${k.id}/new`;
-    if (k.id === "routines") return artifactsHref({ kind: "routines", open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}` });
+    if (k.id === "routines") return k.newHref;
     if (k.id === "runs") return artifactsHref({ kind: "workflows" });
     if (k.id === "tasks") return artifactsHref({ kind: "boards" });
     return k.newHref;
   };
   // Filtering keeps the pick only when it is of the kind filtered to.
-  const setFilter = (kind: Kind | "all") => navigate(artifactsHref({ kind, open: kind === "all" || open?.startsWith(`${kind}:`) ? open : undefined }), { replace: true });
+  const setFilter = (kind: Kind | "all") => navigate(artifactsHref({ kind, open: open?.startsWith(`${kind}:`) ? open : undefined }), { replace: true });
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<NewKind | null>(null);
   const openHere = useOpenStarted();
-  const { items: placeItems, all, chatOf, loading: none, projectTitle } = useArtifacts(place);
-  // A thing's own address is up: the thing at full width (`wide`); a thing's page or a board is up over the workpane (`up`): its row is the one that is current, whatever waits under it.
+  const { items: placeItems, all, loading: none, projectTitle } = useArtifacts(place);
+  // A thing or a board is up: its row is the one that is current, wherever the columns wait.
   const hashPath = useHashPath();
-  const wide = isFocusPath(hashPath.split("?")[0]);
-  const up = upOf(hashPath);
+  const up = thingOn(hashPath);
   // The workflow that is open — itself, or one of its runs — or the routine (its runs are chats): the sidebar's Workflows or Routines button is lit for it too (rail.tsx).
   const openKey = up ?? open;
   const wf =
@@ -368,7 +367,7 @@ export function ArtifactsList() {
   // did not say which one, nor lead to it (Lukas, 2026-12-13: "I see all workflows, but not actually the runs").
   // A run that is open stays listed when it ends: a row does not vanish under the reader. (Not a chat: a routine's
   // row opens with the chat that ran it last, which is no news.)
-  const started = (i: Item): boolean => filter !== "all" && TRIGGER_KINDS.includes(filter) && startedBy(i, filter) && (!!i.live || (i.kind !== "chats" && open === i.key));
+  const started = (i: Item): boolean => filter !== "all" && TRIGGER_KINDS.includes(filter) && startedBy(i, filter) && (!!i.live || (i.kind !== "chats" && openKey === i.key));
   // Unfiltered, the boards and their tasks are not rows of the stream: they are above it (`groups`).
   const grouping = folding;
   const shown = items.filter(
@@ -396,26 +395,16 @@ export function ArtifactsList() {
     return KIND_TEXT[k.id].count[where](n, pressed);
   };
   // A chat that lives in another place opens there, and the list stays where it is, with its filter.
-  const to = (path: string, opens?: string): string => artifactsHref({ kind: filter, open: opens, path });
-  // The open chat: a thing opens beside it.
-  const chatHere = state.chatId;
+  // The chat that is on screen: a thing can be linked to it.
+  const chatHere = up ? undefined : state.chatId;
   const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
-  // A chat opens alone, or with what it worked on last where that was left open beside it (about.ts); a thing
-  // with the open chat, else with the chat that worked on it last, or alone.
-  const rowHref = (i: Item): string => {
-    if (i.kind === "chats" && i.href) return to(i.href, i.about);
-    // A board is a place: its row goes there.
-    if (i.kind === "boards" && i.href) return i.href;
-    // A thing is at full width: the next one picked has the full width too.
-    if (wide && i.href && thingAt(i.href)) return i.href;
-    if (chatHere) return artifactsHref({ kind: filter, open: here ? openOf(here, i.key) : i.key });
-    const chat = chatOf.get(i.key);
-    return chat?.href && chat.chat ? to(chat.href, openOf(chat.chat, i.key)) : artifactsHref({ kind: filter, open: i.key, path: placeHome(at0) });
-  };
-  // The chat's own app is the context column's apps view, and still this row.
-  const open1 = (i: Item): boolean =>
-    up ? i.key === up :
-    i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key || (state.open === VIBE_VIEW && !!here && ownApp(here) === i.key);
+  const rowHref = (i: Item): string =>
+    i.kind === "chats" && i.href
+      ? artifactsHref({ kind: filter, path: i.href })
+      : isEntityKind(i.kind) && filter === i.kind
+        ? artifactsHref({ kind: filter, open: i.key, path: placeHome(at0) })
+        : thingHref(i.key);
+  const open1 = (i: Item): boolean => (up ? i.key === up : i.kind === "chats" ? state.chatId === i.key.slice("chats:".length) : open === i.key);
   // What is open may be a trace folded into its thing: then the thing's row is the one that is current.
   const openItem = items.find(open1);
   const openIn = openItem && folded(openItem) ? standsFor(openItem) : undefined;
@@ -537,7 +526,7 @@ export function ArtifactsList() {
             )}
             onClick={() => {
               void link(chatHere, i.key);
-              navigate(artifactsHref({ kind: filter, open: i.key }));
+              navigate(thingHref(i.key, chatHere));
             }}
           >
             <Icon name="push_pin" className="text-[16px]" />
@@ -564,7 +553,7 @@ export function ArtifactsList() {
     <div className="artifacts-list flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 pt-2 pb-6">
       {adding && (
         <OpenHere.Provider value={openHere}>
-          <NewThingModal kind={adding} project={only} onClose={() => setAdding(null)} onMade={(key) => (justMade.add(key), navigate(artifactsHref({ kind: filter, open: key })))} />
+          <NewThingModal kind={adding} project={only} onClose={() => setAdding(null)} onMade={(key) => (justMade.add(key), navigate(thingHref(key)))} />
         </OpenHere.Provider>
       )}
 
@@ -784,26 +773,10 @@ export function ArtifactsList() {
   );
 }
 
-/** The list key of what is up over the workpane at `hash`: a thing's page (focus mode), a board, or the task open on it. */
-export function upOf(hash: string): string | undefined {
-  const [path] = hash.split("?");
-  const board = boardOfPath(path);
-  if (board) return board.task ? `tasks:${board.project ?? ""}:${board.board}:${board.task}` : `boards:${board.project ?? ""}:${board.board}`;
-  return focusOf(path)?.key;
-}
-
-/** A run started from the list or from a thing shows in the thing's place. */
-export const runOf = (href: string): string | undefined => {
-  const run = /^\/runs\/([^/?]+)$/.exec(href)?.[1];
-  return run ? `runs:${decodeURIComponent(run)}` : undefined;
-};
-
-/** Where something started from the list (a tile's +) goes: a chat opens on its own, in its place; a run is shown as the thing. */
+/** Where a chat started from the list (a tile's +) goes: in its place, with the list as it is. */
 function useOpenStarted(): (href: string) => boolean {
-  const { kind, place, state, href: artifactsHref } = useArtifactsQuery();
+  const { kind, place, href: artifactsHref } = useArtifactsQuery();
   return (href) => {
-    const run = runOf(href);
-    if (run) return navigate(artifactsHref({ kind, open: run, path: state.talking ? undefined : placeHome(place) })), true;
     if (!chatIdOf(href)) return false;
     const [to] = href.split("?");
     navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, path: to }) : to);

@@ -1,11 +1,10 @@
 import { useEffect } from "react";
 import { useApi } from "./api";
 import { kindOfKey, useArtifacts, type Kind } from "./artifacts";
-import { upOf } from "./artifacts-list";
 import { shortName } from "./board-shared";
 import { t } from "./i18n";
-import { parsePlace, placeHome, usePlace } from "./place";
-import { Icon, Link, useFeatures } from "./shared";
+import { parsePlace, placeHome } from "./place";
+import { Icon, Link, thingHref, thingOn, useFeatures } from "./shared";
 import { LiveSignal } from "./signal";
 import { kept } from "./storage";
 import { Section } from "./ui";
@@ -27,7 +26,7 @@ const opened = (): string[] => {
 /** What a location has open: the thing, else the project or the agent it is in. */
 function openedAt(hash: string): string | undefined {
   const at = parsePlace(hash);
-  const thing = upOf(hash) ?? (at.open?.includes(":") ? at.open : undefined);
+  const thing = thingOn(hash) ?? (at.open?.includes(":") ? at.open : undefined);
   if (thing) return thing.startsWith("chats:") ? undefined : thing;
   return at.place.kind === "workspace" ? undefined : `${at.place.kind}s:${at.place.slug}`;
 }
@@ -47,7 +46,6 @@ export function useRemember(hash: string): void {
  * was worked on last does.
  */
 export function RecentlyUsed() {
-  const state = usePlace();
   const features = useFeatures();
   const { all, loading } = useArtifacts({ kind: "workspace" });
   const agents = useApi("agents.list", {}, { interval: 30_000 });
@@ -79,8 +77,7 @@ export function RecentlyUsed() {
       key,
       title: i.title,
       what: [kindOfKey(key)?.one, project !== i.title && project].filter(Boolean).join(" · "),
-      // A board is a place of its own; anything else opens in the workpane.
-      href: i.kind === "boards" && i.href ? i.href : state.href({ open: key }),
+      href: thingHref(key),
       mark: <LiveSignal calm glyph={i.kind} state={i.signal} failed={i.broken} tone={i.broken ? "bad" : undefined} rest="idle" size={24} />,
     };
   };

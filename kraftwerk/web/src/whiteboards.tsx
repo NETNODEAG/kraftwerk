@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { api, failure, useApi, withBase } from "./api";
-import { fmtAgo, Icon, Link, navigate } from "./shared";
+import { fmtAgo, Icon, navigate } from "./shared";
 import { FocusFrame, useFocusChat } from "./focus-page";
 import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Loading, MenuItem, MenuSep, Notice, Page, Panel, Popover, SideHead, SideList, SideNote, TextArea, TextField, PageHeader } from "./ui";
 import type { WhiteboardDetail } from "./types";
@@ -30,7 +30,7 @@ import {
   type WbElement,
   type WhiteboardDoc,
 } from "../../src/core/whiteboards/doc";
-import { elementSvg, FONT, PAPER, penPath, whiteboardSvg } from "../../src/core/whiteboards/svg";
+import { elementSvg, FONT, PAPER, penPath } from "../../src/core/whiteboards/svg";
 import { mergeWhiteboards } from "../../src/core/whiteboards/merge";
 
 /**
@@ -1162,25 +1162,5 @@ function BrokenBoard({ at, detail, source, onSource }: { at: WhiteboardAt; detai
         </FormStack>
       </Panel>
     </Page>
-  );
-}
-
-/**
- * A board at a glance, for a side column (the workpane's preview): its
- * whole picture at the column's width, leading to the canvas.
- */
-export function WhiteboardGlance({ project, name }: WhiteboardAt) {
-  const detail = useApi("whiteboards.get", { name, query: queryOf(project) }, { interval: 5000 });
-  const html = useMemo(() => (detail && !detail.error ? whiteboardSvg(detail.doc) : ""), [detail]);
-  if (!detail) return <Loading />;
-  if (detail.error) return <EmptyState icon="draw"><span className="text-bad">{t("whiteboard.json cannot be read: {error}", { error: detail.error })}</span></EmptyState>;
-  return (
-    <div className="flex flex-col gap-2 p-3" aria-label={t("Whiteboard")}>
-      {/* wb-glance: the picture takes the column's width (shell.css). */}
-      <Link href={whiteboardHref({ project, name })} className="wb-glance block overflow-hidden rounded-lg border border-line no-underline shadow-sm transition-shadow hover:shadow-md" title={t("Open the whiteboard")}>
-        <span className="block" data-elements={detail.elements} dangerouslySetInnerHTML={{ __html: html }} />
-      </Link>
-      <span className="text-xs text-fg-2">{detail.elements === 0 ? t("An empty board: open it to put the first note on it.") : detail.holds}</span>
-    </div>
   );
 }

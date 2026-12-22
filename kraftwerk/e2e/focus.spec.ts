@@ -10,13 +10,13 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
 const chatIds = async (request: APIRequestContext): Promise<string[]> => ((await (await request.get("/api/chats")).json()) as { chats: { id: string }[] }).chats.map((c) => c.id);
 
 /**
- * Full width is one layout for every kind of thing: the thing's own page is
- * the thing with the window to itself, the chat about it beside it, and the
- * bar above that leads back to the workpane. A kind's bare address is a
- * list, never a thing. (An app's and a deck's own tests are in
- * vibeables.spec.ts and presentations.spec.ts.)
+ * One layout for every kind of thing: the thing's own page is the thing, the
+ * chat about it beside it, the sidebar where it always is, and a head that
+ * names it and leads back. A kind's bare address is a list, never a thing.
+ * (An app's and a deck's own tests are in vibeables.spec.ts and
+ * presentations.spec.ts.)
  */
-test.describe("full width", () => {
+test.describe("a thing's page", () => {
   const SKILL = "focus-probe";
   const BUNDLE = "focus-probe";
   const WF = "focus-flow";
@@ -52,31 +52,29 @@ test.describe("full width", () => {
     rmSync(path.join(fixture(), "output", "runs", RUN), { recursive: true, force: true });
   });
 
-  test("a workflow's page is it at full width: its view alone, a chat about it started beside it, the bar and Escape lead back", async ({ page }) => {
-    await page.goto(`/#/?kind=workflows&open=${encodeURIComponent(`workflows:${WF}`)}`);
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    // "full width" is the one way to more room: there is no "open".
-    await expect(preview.getByRole("link", { name: "Open", exact: true })).toHaveCount(0);
-    await preview.getByRole("link", { name: "Full width", exact: true }).click();
+  test("a workflow's page: its view, a chat about it started beside it, back and Escape lead back", async ({ page }) => {
+    await page.goto("/#/?kind=workflows");
+    const side = page.getByRole("region", { name: "Contents" });
+    const row = side.locator(`.artifact-row[data-key='workflows:${WF}']`);
+    await row.click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}$`));
 
-    const bar = page.getByRole("navigation", { name: "Full width" });
+    const bar = page.locator(".thing-bar");
     await expect(bar).toContainText(WF);
     await expect(bar).toContainText("Workflow");
+    // The sidebar stays, with the workflow's row the current one.
+    await expect(side).toBeVisible();
+    await expect(row).toHaveAttribute("aria-current", "true");
     // One thing: no list of its siblings beside it, no settings navigation above it.
-    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+    await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
     await expect(page.locator(".settings-nav")).toHaveCount(0);
     const thing = page.getByRole("region", { name: `Workflow ${WF}` });
     await expect(thing.locator("h1")).toHaveText(WF);
     await expect(thing.locator(".run-panel")).toBeVisible();
 
-    // Widened while it was alone, it is alone: the width changed and nothing else. "chat" in the bar brings the chat panel:
-    // a composer until there is a chat; the chat starts in place and is told what it is about.
+    // The chat beside it: a composer until there is a chat; the chat starts in place and is told what it is about.
     const chat = page.getByRole("region", { name: "Agent chat" });
     const toggle = bar.getByRole("button", { name: "Chat", exact: true });
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(chat).toHaveCount(0);
-    await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await chat.getByRole("textbox", { name: "What to do with it" }).fill("add a review step");
     await chat.getByRole("button", { name: "Start chat" }).click();
@@ -92,16 +90,14 @@ test.describe("full width", () => {
     await page.reload();
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
 
-    // The same conversation in both layouts: "full width" in the bar lands on that chat with the workflow beside it, linked to it, and "full width" leads back to it.
-    await bar.getByRole("link", { name: "Full width" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?open=workflows%3A${WF}$`));
-    // The workflow beside its chat: both show, and the workflow is the one thing in the chat's context.
-    const talk = page.getByRole("region", { name: "Conversation" });
-    await expect(page.locator("main.shell.cols")).toHaveAttribute("data-pane", "both");
-    await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    await expect(talk).toContainText("add a review step");
+    // Its name in the panel leads to the chat alone, with the workflow among its things; from there it is the same pair again.
+    await page.locator(".chat-panel-head a").first().click();
+    await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+$/);
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
+    await expect(page.getByRole("region", { name: "Conversation" })).toContainText("add a review step");
     await expect(page.locator(".chat-head .in-context")).toHaveAttribute("data-count", "1");
-    await preview.getByRole("link", { name: "Full width", exact: true }).click();
+    await showOnly(page, "workflows");
+    await row.click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}$`));
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
     // "new chat" starts over.
@@ -118,37 +114,27 @@ test.describe("full width", () => {
     await page.goto(`/#/skills/${SKILL}`);
     await expect(page.getByRole("region", { name: "Agent chat" })).toBeVisible();
 
-    // Exit, or Escape: back to the columns with the thing in the workpane.
-    await page.goto(`/#/workflows/${WF}`);
+    // Escape, like "Back": the columns as they were left.
+    await page.goto("/#/?kind=workflows");
+    await row.click();
     await expect(thing.locator("h1")).toHaveText(WF);
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(new RegExp(`open=workflows%3A${WF}$`));
-    await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    // The workflow's row (the filter shows the workflows in the list) opens it with the chat about it: the workflow beside the chat.
-    await showOnly(page, "workflows");
-    await page.locator(`.artifact-row[data-key='workflows:${WF}']`).click();
-    await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?.*open=workflows%3A${WF}`));
-    await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    await expect(page.locator("main.shell.cols")).toHaveAttribute("data-pane", "both");
-    await expect(page.getByRole("region", { name: "Conversation" })).toContainText("add a review step");
+    await page.locator("body").press("Escape");
+    await expect(page).toHaveURL(/#\/\?kind=workflows$/);
+    await expect(bar).toHaveCount(0);
   });
 
-  test("a page's own chat window is the panel's composer at full width: a bundle's \"ask\", a skill's \"use this skill\"", async ({ page }) => {
-    // In the workpane the bundle's "ask this bundle" is part of the bundle's view.
-    await page.goto(`/#/?kind=knowledge&open=${encodeURIComponent(`knowledge:${BUNDLE}`)}`);
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.getByRole("region", { name: "Ask this bundle" })).toBeVisible();
-    await preview.getByRole("link", { name: "Full width", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`#/knowledge/${BUNDLE}$`));
-
-    // Widened alone, it is where it was: in the bundle's view. With the chat panel up it is the panel's composer, and nowhere else on the page.
+  test("a page's own chat window is the panel's composer: a bundle's \"ask\", a skill's \"use this skill\"", async ({ page }) => {
+    await page.goto(`/#/knowledge/${BUNDLE}`);
     const bundle = page.getByRole("region", { name: `Knowledge bundle ${BUNDLE}` });
     const chat = page.getByRole("region", { name: "Agent chat" });
+    const toggle = page.locator(".thing-bar").getByRole("button", { name: "Chat", exact: true });
     await expect(bundle.getByRole("heading", { name: BUNDLE })).toBeVisible();
-    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+    await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
+    // With the chat hidden it is in the bundle's view; with the chat panel up it is the panel's composer, and nowhere else on the page.
+    await toggle.click();
     await expect(chat).toHaveCount(0);
     await expect(bundle.getByRole("region", { name: "Ask this bundle" })).toBeVisible();
-    await page.getByRole("navigation", { name: "Full width" }).getByRole("button", { name: "Chat", exact: true }).click();
+    await toggle.click();
     const ask = chat.getByRole("region", { name: "Ask this bundle" });
     await expect(ask).toBeVisible();
     await expect(bundle.getByRole("region", { name: "Ask this bundle" })).toHaveCount(0);
@@ -162,7 +148,7 @@ test.describe("full width", () => {
 
     // A skill: its "use this skill" window is the composer, and the chat it starts is the skill's from then on.
     await page.goto(`/#/skills/${SKILL}`);
-    await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Skill");
+    await expect(page.locator(".thing-bar")).toContainText("Skill");
     const run = chat.getByRole("region", { name: "Use this skill" });
     await expect(run.locator("code")).toHaveText(`/${SKILL}`);
     await run.getByLabel("What to do with the skill").fill("probe it");
@@ -173,8 +159,7 @@ test.describe("full width", () => {
     await expect(chat.locator(".chat-thread")).toContainText(`/${SKILL} probe it`);
   });
 
-  test("one way to open a thing: its address opens it in the workpane from the columns; from a thing at full width the next one has the full width too", async ({ page }) => {
-    // A link that is not the app's own (typed, pasted, a bookmark) is the address itself: the thing at full width.
+  test("one way to open a thing: a typed link, a row, the search all lead to its page, and back leads to the columns", async ({ page }) => {
     await page.goto("/#/?kind=skills");
     await page.evaluate((to) => {
       const a = document.createElement("a");
@@ -183,47 +168,39 @@ test.describe("full width", () => {
       document.body.append(a);
     }, `#/knowledge/${BUNDLE}`);
     await page.getByRole("link", { name: "a typed link" }).click();
-    const bar = page.getByRole("navigation", { name: "Full width" });
+    const bar = page.locator(".thing-bar");
     await expect(bar).toContainText("Knowledge bundle");
-    // The sidebar is over the page from its bar, as the columns left it; a thing picked there has the full width too.
-    await bar.getByRole("button", { name: "Open the list" }).click();
+    // From a thing the next one is a click in the sidebar away, which is as the columns left it.
     const side = page.getByRole("region", { name: "Contents" });
     await side.locator(`.artifact-row[data-key='skills:${SKILL}']`).click();
     await expect(page).toHaveURL(new RegExp(`#/skills/${SKILL}$`));
     await expect(bar).toContainText("Skill");
-    await expect(side).toBeHidden();
-    // Closed, the columns are as they were; a row there opens its thing in the workpane, and so does the search.
-    await bar.getByRole("link", { name: "Close" }).click();
-    await expect(bar).toHaveCount(0);
-    await side.locator(`.artifact-row[data-key='skills:${SKILL}']`).click();
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview).toHaveAttribute("data-open", `skills:${SKILL}`);
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("textbox", { name: "Search" }).fill(WF);
     await page.getByRole("dialog", { name: /Jump to/ }).getByRole("option", { name: new RegExp(WF) }).first().click();
-    await expect(preview).toHaveAttribute("data-open", `workflows:${WF}`);
+    await expect(page).toHaveURL(/#\/(workflows|runs)\//);
+    // One step back, however many things were looked at.
+    await bar.locator(".thing-back").click();
+    await expect(page).toHaveURL(/#\/\?kind=skills$/);
     await expect(bar).toHaveCount(0);
   });
 
   test("a run has a page of its own too, a board is a place with the rail beside it; a kind's bare address is a list, never a thing", async ({ page, request }) => {
     await page.goto(`/#/runs/${RUN}`);
-    const bar = page.getByRole("navigation", { name: "Full width" });
+    const bar = page.locator(".thing-bar");
     await expect(bar).toContainText("Workflow run");
     const run = page.getByRole("region", { name: `Workflow run ${RUN}` });
     await expect(run.locator("header [data-ui=status]")).toHaveText("ok");
-    await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+    await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
     // The chat about the run is the panel: the page has no "discuss" of its own.
     await expect(run.getByRole("button", { name: /Discuss/ })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Agent chat" }).getByRole("textbox", { name: "What to do with it" })).toBeVisible();
-    // Exit leads to the columns with the run in the workpane.
-    await bar.getByRole("link", { name: "Full width" }).click();
-    await expect(page).toHaveURL(new RegExp(`open=runs%3A${RUN}$`));
 
     // Boards are a feature that is off until settings turn it on.
     await request.put("/api/settings", { data: { boards: { enabled: true } } });
     try {
       expect((await request.post("/api/boards", { data: { title: "Focus desk", slug: "focus-desk" } })).status()).toBe(201);
-      // A board has no page of its own: it has the workpane, and the sidebar stays beside its columns.
+      // A board is a place: it has the workpane, and the sidebar stays beside its columns.
       await page.goto("/#/boards/focus-desk");
       await expect(bar).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Board Focus desk" }).getByRole("heading", { name: "Focus desk" })).toBeVisible();

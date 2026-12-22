@@ -1,7 +1,7 @@
 import { useApi } from "./api";
 import { fmtAgo, useFeatures, type Features } from "./shared";
-import { isContextView, usePlace, type Place, type PlaceState } from "./place";
-import { aboutOf, thingsOf, useOpened, type ChatLike } from "./about";
+import { usePlace, type Place, type PlaceState } from "./place";
+import { type ChatLike } from "./about";
 
 import { chatHref, chatOwner } from "./dashboard";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
@@ -19,8 +19,8 @@ import { t, tn } from "./i18n";
  * agent is working or asks for approval) is pinned on top under "Now". The menu on top, in three groups (what
  * you work with, what came out, what the agents know), is the filter (one kind, or everything) and each kind
  * has a + to make a new one; the filter field goes by title. A chat row opens the
- * conversation in the chat column; every other row selects the thing, which shows beside the chat
- * (`ArtifactPreview`, `?open=<key>`) with "open" leading to where it lives. Only the kinds whose feature is on show.
+ * conversation in the chat column; every other row leads to the thing's own page (`thingHref`),
+ * but for contacts, places and events while the list is filtered to them (`ArtifactPreview`, `?open=<key>`). Only the kinds whose feature is on show.
  */
 export type Kind = "chats" | "workflows" | "runs" | "tasks" | "routines" | "knowledge" | "skills" | "vibeables" | "presentations" | "whiteboards" | "boards" | "repos" | "contacts" | "places" | "events";
 
@@ -94,7 +94,7 @@ export const KINDS: { id: Kind; group: Group; label: string; /** Under its tile,
   { id: "chats", group: "create", label: t("Chats"), one: t("Chat"), add: t("New chat"), made: t("New chat"), icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: t("New chat") },
   // The order is how often they are reached for (Lukas, 2026-12-09): chats, then what runs by itself and what it runs with — routines, skills, workflows and their runs.
   // A routine made here is the workspace's own (not an agent's): its form opens in the right column.
-  { id: "routines", group: "create", label: t("Routines"), one: t("Routine"), add: t("New routine"), made: t("New routine"), icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
+  { id: "routines", group: "create", label: t("Routines"), one: t("Routine"), add: t("New routine"), made: t("New routine"), icon: "schedule", hue: "#b45309", newHref: `/routines/${WORKSPACE_ROUTINES}/${NEW_ROUTINE}` },
   // Skills, like workflows, are written by Ralv (or by hand, as <skills root>/<name>/SKILL.md); one is used from its page, which starts a chat with its command.
   { id: "skills", group: "create", label: t("Skills"), one: t("Skill"), add: t("New skill"), made: t("New skill"), icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: t("Ask Ralv to make a skill") },
   // Workflows have no form of their own: Ralv (or the CLI) writes them.
@@ -191,14 +191,14 @@ export type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) 
 
 /**
  * The list's state in the location (`place.tsx`): the place it lists, the kind filtered to (`?kind=places`) and
- * the thing open (`&open=<key>`; a view of the context column is not the list's business). `project` is set in a project's place.
+ * the entry open in the contacts, the places or the events (`&open=<key>`). `project` is set in a project's place.
  */
 export function useArtifactsQuery(): { kind: Kind | "all"; open?: string; place: Place; project?: string; state: PlaceState; href: HrefOf } {
   const state = usePlace();
   const { place, kind, open } = state;
   return {
     kind: KINDS.some((k) => k.id === kind) ? (kind as Kind) : "all",
-    open: isContextView(open) ? undefined : open,
+    open,
     place,
     project: place.kind === "project" ? place.slug : undefined,
     state,
@@ -245,8 +245,6 @@ export function useArtifacts(place: Place) {
   const events = useApi("events.list", features.events ? {} : null, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
   const projects = useApi("projects.list", features.projects ? {} : null, { interval: 60_000 });
   const projectTitle = (slug?: string) => (slug ? (projects?.projects.find((p) => p.slug === slug)?.title ?? slug) : undefined);
-  // A chat opens alone unless a panel was left open beside it in this browser (`aboutOf` reads it).
-  useOpened();
 
   // What the runs under way say about their workflows: one waits for a decision, or one is working.
   const runningOf = new Map<string, SignalState>();
@@ -309,7 +307,6 @@ export function useArtifacts(place: Place) {
       // Whose turn runs in it: its routine's, a skill's.
       started: c.startedBy ? [...(c.startedBy.routine && parent?.startsWith("routines:") ? [parent] : []), ...(c.startedBy.skill ? [`skills:${c.startedBy.skill}`] : [])] : undefined,
       href: chatHref(c),
-      about: aboutOf(c),
       chat: c,
       owner: c.scope.kind === "agent" ? `agent:${c.scope.slug}` : undefined,
       project: c.scope.kind === "project" ? c.scope.slug : c.project,
@@ -497,8 +494,6 @@ export function useArtifacts(place: Place) {
   };
   const loading = !chats && !wfs && !runs && !routines && !know && !skills && !repos && !vibes && !decks && !boards && !contacts && !places && !events;
   // The chat a thing belongs beside: the one working on it that was active last.
-  const chatOf = new Map<string, Item>();
-  for (const i of items) if (i.kind === "chats" && i.chat && i.href) for (const key of thingsOf(i.chat)) if (!chatOf.has(key)) chatOf.set(key, i);
   const own = place.kind === "workspace" ? items : items.filter(mine);
   // A skill is run by a chat's turn (`Item.started`): while it runs, the skill's row is lit and says so. By the place's own
   // chats only — the workspace's skills are listed in every project, and one lit by a chat that is not in the list
@@ -513,8 +508,8 @@ export function useArtifacts(place: Place) {
       skill.when = chat.live === "waiting" ? t("needs approval") : t("running");
     }
   }
-  if (place.kind === "workspace") return { items, all: items, chatOf, loading, projectTitle };
+  if (place.kind === "workspace") return { items, all: items, loading, projectTitle };
   // In a project its own title goes without saying; an agent's sessions say which project they are filed under.
-  return { items: own, all: items, chatOf, loading: !chats && !tasks && !decks && !boards && !links && !self, projectTitle: only ? () => undefined : projectTitle };
+  return { items: own, all: items, loading: !chats && !tasks && !decks && !boards && !links && !self, projectTitle: only ? () => undefined : projectTitle };
 }
 

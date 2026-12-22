@@ -12,7 +12,7 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
  * The list of a place (the second column): everything in the workspace —
  * here a project's deck and a contact — newest first, with a tile per
  * enabled kind that filters and makes a new one, and a filter by title; a
- * row shows the thing beside the chat. No agent is involved.
+ * row leads to the thing's own page. No agent is involved.
  */
 test.describe("artifacts", () => {
   const PROJECT = "artifacts-probe";
@@ -74,19 +74,16 @@ test.describe("artifacts", () => {
     await page.getByRole("searchbox", { name: "Filter the list" }).fill("quarterly");
     await expect(rows).toHaveCount(1);
 
-    // Nothing picked: the workspace's own context is beside the chat.
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview).toHaveCount(0);
+    // Nothing picked: the workspace's own overview.
     await expect(page.getByRole("complementary", { name: "Context" }).getByRole("region", { name: "Overview" })).toBeVisible();
-    // A row selects: the deck shows in the workpane, its slides drawn; "full width" gives it the room, on its own page.
+    // A row leads to the thing's own page: the deck in its editor, the list still beside it with its row the current one.
     await rows.first().click();
-    await expect(page).toHaveURL(/#\/\?open=presentations/);
-    await expect(rows.first()).toHaveAttribute("aria-current", "true");
-    await expect(preview.getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
-    await expect(preview.locator("[data-slide]")).toHaveCount(2);
-    await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review$`));
-    await expect(page.getByRole("navigation", { name: "Full width" })).toBeVisible();
+    await expect(rows.first()).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
+    // Back: the list as it was, nothing open.
+    await page.locator(".thing-back").click();
+    await expect(page).toHaveURL(/#\/$/);
   });
 
   test("Artifacts is for using what was made: a deck's row says Present and leads to present mode", async ({ page }) => {
@@ -101,16 +98,18 @@ test.describe("artifacts", () => {
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review/present$`));
   });
 
-  test("a contact shows on the right, to edit in place; close brings the workspace's context back", async ({ page }) => {
+  test("a contact opens on its own page, to edit in place; back leads to where it was opened", async ({ page }) => {
     await page.goto("/#/");
     await page.locator(".artifact-row", { hasText: "Erika Muster" }).click();
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.getByRole("heading", { level: 2, name: "Erika Muster" })).toBeVisible();
-    await expect(preview.locator("input").first()).toBeVisible();
-    await preview.getByRole("link", { name: "Close the preview" }).click();
+    await expect(page).toHaveURL(/#\/contacts\/erika-muster$/);
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Erika Muster" })).toBeVisible();
+    await expect(page.locator(".col-page input").first()).toBeVisible();
+    await page.locator(".thing-back").click();
     await expect(page).toHaveURL(/#\/$/);
-    await expect(preview).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: "Context" })).toBeVisible();
+    // An older link to it as a pick leads to its page.
+    await page.goto(`/#/?open=${encodeURIComponent("contacts:erika-muster")}`);
+    await expect(page).toHaveURL(/#\/contacts\/erika-muster$/);
   });
 
   test("contacts are a kind of the list's filter: everyone with their organisation, found by typing, the one picked beside the list with its ways out", async ({ page, request }) => {
@@ -220,7 +219,7 @@ test.describe("artifacts", () => {
     }
   });
 
-  test("a project lists only what is in it; picked things show beside its chat", async ({ page }) => {
+  test("a project lists only what is in it; what is picked opens on its own page", async ({ page }) => {
     await page.goto(`/#/projects/${PROJECT}`);
     await expect(page.locator(".ctx .pane-head").getByRole("heading", { level: 2, name: "Artifacts probe" })).toBeVisible();
     // The list is the workspace's until it is narrowed to the project, by the line above it.
@@ -239,14 +238,13 @@ test.describe("artifacts", () => {
     await expect(page.locator(".ctx").getByRole("region", { name: "Overview" })).toBeVisible();
 
     await rows.filter({ hasText: "Quarterly review" }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations`));
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
-    await preview.getByRole("link", { name: "Close the preview" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review$`));
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
+    await page.locator(".thing-back").click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}$`));
   });
 
-  test("workflows are artifacts too: a tile, rows, and the workflow's own view on the right", async ({ page }) => {
+  test("workflows are artifacts too: a tile, rows, and the workflow's own page", async ({ page }) => {
     const dir = path.join(fixture(), "workflows", "artifact-probe");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "workflow.yml"), "name: artifact-probe\ndescription: writes a stamp\nsteps:\n  - name: stamp\n    run: date > stamp.txt\n");
@@ -259,17 +257,17 @@ test.describe("artifacts", () => {
     const rows = page.locator(".artifact-row");
     await expect(rows.first()).toHaveAttribute("data-artifact", "workflows");
     await rows.filter({ hasText: wf!.name || wf!.slug }).first().click();
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.getByRole("heading", { level: 2, name: wf!.name || wf!.slug })).toBeVisible();
-    await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", `#/workflows/${wf!.slug}`);
-    // The workflow's own view, in the column.
+    const preview = page.locator(".col-page");
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: wf!.name || wf!.slug })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/workflows/${wf.slug}$`));
+    // The workflow's own view.
     await expect(preview).toContainText("writes a stamp");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test("runs are in the stream: the one under way is pinned under Now, a row shows the run on the right", async ({ page }) => {
+  test("runs are in the stream: the one under way is pinned under Now, a row leads to the run", async ({ page }) => {
     const root = fixture();
     const ids = ["2025-01-02-1000-00-stream-probe", "2025-01-02-1100-00-stream-probe"];
     const seed = (id: string, request: string, events: object[], ts: string) => {
@@ -316,16 +314,16 @@ test.describe("artifacts", () => {
       await expect(rows.filter({ hasText: "finished batch" })).toHaveText(/Workflow run.*(just now|\d+[mhd]|\d\d-\d\d)\s*$/);
       await expect(rows.filter({ hasText: "finished batch" }).locator(".kw-signal")).toHaveAttribute("data-state", "idle");
       await rows.filter({ hasText: "finished batch" }).click();
-      const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("heading", { level: 2, name: "stream-probe" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", `#/runs/${ids[0]}`);
+      const preview = page.locator(".col-page");
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "stream-probe" })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/runs/${ids[0]}$`));
       await expect(preview).toContainText("finished batch");
     } finally {
       for (const id of ids) rmSync(path.join(root, "output", "runs", id), { recursive: true, force: true });
     }
   });
 
-  test("knowledge bundles are artifacts too: the bundle's own view on the right", async ({ page }) => {
+  test("knowledge bundles are artifacts too: the bundle's own page", async ({ page }) => {
     const dir = path.join(fixture(), "knowledge", "artifact-notes");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "pricing.md"), "---\ntype: concept\ntitle: Pricing\n---\n\nWe bill monthly.\n");
@@ -336,16 +334,16 @@ test.describe("artifacts", () => {
       const row = page.locator(".artifact-row", { hasText: "artifact-notes" });
       await expect(row).toContainText("concept");
       await row.click();
-      const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("heading", { level: 2, name: "artifact-notes" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", "#/knowledge/artifact-notes");
+      const preview = page.locator(".col-page");
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "artifact-notes" })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/knowledge/artifact-notes$`));
       await expect(preview).toContainText("Pricing");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test("skills are artifacts too: the workspace's skill, its page on the right", async ({ page }) => {
+  test("skills are artifacts too: the workspace's skill, its own page", async ({ page }) => {
     const dir = path.join(fixture(), "skills", "artifact-skill");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "SKILL.md"), "---\nname: artifact-skill\ndescription: writes the weekly digest\n---\n# Digest\n\nCollect the week's runs.\n");
@@ -356,16 +354,16 @@ test.describe("artifacts", () => {
       const row = page.locator(".artifact-row", { hasText: "/artifact-skill" });
       await expect(row).toContainText("writes the weekly digest");
       await row.click();
-      const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("heading", { level: 2, name: "/artifact-skill" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", "#/skills/artifact-skill");
+      const preview = page.locator(".col-page");
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "/artifact-skill" })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/skills/artifact-skill$`));
       await expect(preview).toContainText("Collect the week's runs.");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test("repositories are artifacts while the feature is on: branch and state on the row, changes on the right", async ({ page, request }) => {
+  test("repositories are artifacts while the feature is on: branch and state on the row, changes on its page", async ({ page, request }) => {
     await page.goto("/#/");
     await expect((await kinds(page)).getByRole("button", { name: "Show only repos" })).toHaveCount(0);
 
@@ -392,9 +390,9 @@ test.describe("artifacts", () => {
       const row = page.locator(".artifact-row", { hasText: "probe-repo" });
       await expect(row).toContainText("main · 1 changed");
       await row.click();
-      const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("heading", { level: 2, name: "probe-repo" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", "#/repos/probe-repo");
+      const preview = page.locator(".col-page");
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "probe-repo" })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/repos/probe-repo$`));
       // The repo's editor, without its way back: the changed file against the last commit, and the commits.
       await expect(preview.locator(".repo-file[data-file='README.md']")).toBeVisible();
       await expect(preview.locator(".repo-code[data-mode=diff]")).toContainText("changed");
@@ -409,7 +407,7 @@ test.describe("artifacts", () => {
     }
   });
 
-  test("Routines is a button of the sidebar like Workflows: every routine in the main content, one opens beside the list, its button stays lit", async ({ page, request }) => {
+  test("Routines is a button of the sidebar like Workflows: every routine in the main content, one opens on its page, its button stays lit", async ({ page, request }) => {
     expect((await request.post("/api/routines", { data: { name: "Sidebar digest", schedule: "0 9 * * 1", prompt: "Summarize the week." } })).ok()).toBeTruthy();
     try {
       await page.goto("/#/");
@@ -421,19 +419,19 @@ test.describe("artifacts", () => {
       await expect(row).toContainText("Sidebar digest");
       await expect(row).toContainText("🎩 Ralv");
 
-      // A click opens it beside the list, still under Routines.
+      // A click opens its page, still under Routines.
       await row.click();
-      await expect(page).toHaveURL(/open=routines%3A_%3Asidebar-digest/);
+      await expect(page).toHaveURL(/#\/routines\/_\/sidebar-digest$/);
       await expect(navButton(page, "routines")).toHaveAttribute("aria-current", "page");
-      const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("heading", { level: 2, name: "Sidebar digest" })).toBeVisible();
+      const preview = page.locator(".col-page");
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Sidebar digest" })).toBeVisible();
       const ctx = page.getByRole("region", { name: "Contents" }).locator(".list-context");
       await expect(ctx).toContainText("Sidebar digest");
 
       // Its + opens the form for a new one.
       await routines(page);
       await page.locator(".ctx .pane-head").getByRole("link", { name: "New routine" }).click();
-      await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
     } finally {
       await request.delete("/api/routines/sidebar-digest");
     }
@@ -448,14 +446,14 @@ test.describe("artifacts", () => {
       await page.goto("/#/");
       await showOnly(page, "routines");
       await expect(page).toHaveURL(/kind=routines/);
-      const preview = page.getByRole("complementary", { name: "Preview" });
+      const preview = page.locator(".col-page");
 
       // The agent's own routine: who it asks, how long until it fires — and edited right here, without the agent's profile.
       const own = page.locator(".artifact-row", { hasText: "Night watch" });
       await expect(own).toContainText("🦉 Routine Owner");
       await expect(own).toHaveText(/(in \d+[mhd]|now)\s*$/);
       await own.click();
-      await expect(preview.getByRole("heading", { level: 2, name: "Night watch" })).toBeVisible();
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Night watch" })).toBeVisible();
       await expect(preview.getByRole("textbox", { name: /Prompt/ })).toHaveValue("Look over the logs.");
       await expect(preview.getByRole("combobox", { name: "Who" })).toHaveCount(0);
       await expect(preview.getByRole("link", { name: "🦉 Routine Owner" })).toHaveAttribute("href", "#/agents/routine-owner/info");
@@ -468,7 +466,9 @@ test.describe("artifacts", () => {
       await preview.getByRole("button", { name: "Change in a chat" }).click();
       await preview.getByRole("textbox", { name: "What should change" }).fill("run it at 4:00 instead");
       await preview.getByRole("button", { name: "Open the chat" }).click();
-      await expect(page).toHaveURL(/chat/);
+      // It opens beside the routine, which stays.
+      await expect(page.getByRole("region", { name: "Agent chat" })).toHaveAttribute("data-chat", /^chat-/);
+      await expect(page).toHaveURL(/#\/routines\/routine-owner\/night-watch$/);
       const chats = (await (await request.get("/api/chats")).json()) as { chats: Array<{ id: string; scope: { kind: string; slug?: string } }> };
       const made = chats.chats.find((c) => c.scope.kind === "agent" && c.scope.slug === "routine-owner");
       expect(made).toBeTruthy();
@@ -486,7 +486,7 @@ test.describe("artifacts", () => {
 
       // + makes one of the workspace's own: in the artifacts-probe project, for the agent.
       await (await kinds(page)).getByRole("link", { name: "New routine" }).click();
-      await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
       await preview.getByRole("textbox", { name: "Name" }).fill("Weekly digest");
       await preview.getByRole("textbox", { name: /Prompt/ }).fill("Summarize the week.");
       const where = preview.getByRole("combobox", { name: "Runs in" });
@@ -497,8 +497,8 @@ test.describe("artifacts", () => {
       await who.click();
       await page.getByRole("menuitemradio", { name: /Routine Owner/ }).click();
       await preview.getByRole("button", { name: "Add the routine" }).click();
-      await expect(page).toHaveURL(/open=routines%3A_%3Aweekly-digest/);
-      await expect(preview.getByRole("heading", { level: 2, name: "Weekly digest" })).toBeVisible();
+      await expect(page).toHaveURL(/#\/routines\/_\/weekly-digest$/);
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Weekly digest" })).toBeVisible();
       const row = page.locator(".artifact-row", { hasText: "Weekly digest" });
       await expect(row).toContainText("🦉 Routine Owner");
       await expect(row).toContainText("Artifacts probe");
@@ -514,7 +514,7 @@ test.describe("artifacts", () => {
 
       await preview.getByRole("button", { name: "Delete" }).click();
       await expect(row).toHaveCount(0);
-      // Nothing is picked any more: the workspace's context is back.
+      // Its page is gone with it.
       await expect(preview).toHaveCount(0);
     } finally {
       await request.delete("/api/routines/weekly-digest");
@@ -552,7 +552,7 @@ test.describe("artifacts", () => {
       await expect(row).toHaveAttribute("aria-current", "true");
       await expect(page.locator(".chat-head .session-crumb")).toContainText("Plan the offsite");
       await expect(page.getByRole("region", { name: "Conversation" }).locator("textarea")).toBeVisible();
-      await expect(page.getByRole("complementary", { name: "Preview" })).toHaveCount(0);
+      await expect(page.locator(".col-page")).toHaveCount(0);
       // An old link to a chat as a pick lands on the conversation.
       await page.goto(`/#/?open=${encodeURIComponent(`chats:${id}`)}`);
       await expect(page).toHaveURL(new RegExp(`#/agents/chats/${id}$`));

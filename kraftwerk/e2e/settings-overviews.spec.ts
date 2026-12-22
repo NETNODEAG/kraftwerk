@@ -72,8 +72,8 @@ test.describe("settings overviews", () => {
       await page.getByRole("searchbox", { name: "Filter knowledge" }).fill("overview");
       await bundle.getByRole("link", { name: /overview-notes/ }).click();
       await expect(page).toHaveURL(/#\/knowledge\/overview-notes$/);
-      // The bundle's own page is it at full width: its bar above it, not the settings navigation.
-      await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("overview-notes");
+      // The bundle's own page is it with its chat: its head above it, not the settings navigation.
+      await expect(page.locator(".thing-bar")).toContainText("overview-notes");
       await expect(nav).toHaveCount(0);
 
       await page.goto("/#/settings/knowledge");

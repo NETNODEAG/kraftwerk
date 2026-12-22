@@ -48,9 +48,9 @@ test.describe("triggers in the list's filter", () => {
   test("Home has what was used last under the composer: what was opened leads, a run stands for its workflow, no chats", async ({ page }) => {
     await page.goto("/#/");
     // Opened, wherever from, a thing leads what was used last; the newest is first.
-    await page.goto(`/#/?open=workflows:${FLOW}`);
-    const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.getByRole("heading", { level: 2, name: FLOW })).toBeVisible();
+    await page.goto(`/#/workflows/${FLOW}`);
+    const preview = page.locator(".col-page");
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: FLOW })).toBeVisible();
     await page.goto(`/#/agents/trigger-owner`);
     await expect(page.locator(".ctx .pane-head .ctx-edit")).toBeVisible();
     await page.goto("/#/");
@@ -73,12 +73,12 @@ test.describe("triggers in the list's filter", () => {
     // What happened is a link away, under it.
     expect((await recent.boundingBox())!.y).toBeLessThan((await page.getByRole("link", { name: "All activity" }).boundingBox())!.y);
 
-    // A workflow opens in the workpane with its form to run it (not run here: the click on Home starts nothing by itself).
+    // A workflow opens on its page with its form to run it (not run here: the click on Home starts nothing by itself).
     await cards.nth(1).click();
-    await expect(page).toHaveURL(new RegExp(`#/\\?open=workflows%3A${FLOW}$`));
+    await expect(page).toHaveURL(new RegExp(`#/workflows/${FLOW}$`));
     await expect(preview.locator(".run-form")).toBeVisible();
     // A run stands for its workflow, which leads now.
-    await page.goto(`/#/?open=runs:${runs[1]}`);
+    await page.goto(`/#/runs/${runs[1]}`);
     await page.goto("/#/");
     await expect(cards.first()).toHaveAttribute("data-recent", `workflows:${FLOW}`);
     await expect(recent.locator(`[data-recent='workflows:${FLOW}']`)).toHaveCount(1);
@@ -107,18 +107,22 @@ test.describe("triggers in the list's filter", () => {
     const row = page.locator(`.artifact-row[data-key='workflows:${FLOW}']`);
     await expect(row).toBeVisible();
     await expect(page.locator(".artifact-row:not([data-artifact='workflows'])")).toHaveCount(0);
-    // One opens beside the list: the workflow's launcher.
+    // One opens on its page: the workflow's launcher.
     await row.click();
-    await expect(page).toHaveURL(new RegExp(`open=workflows(:|%3A)${FLOW}`));
-    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("button", { name: "Run", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#/workflows/${FLOW}$`));
+    await expect(page.locator(".col-page").getByRole("button", { name: "Run", exact: true })).toBeVisible();
 
     // Routines: each says when it fires next.
+    // The workflow stays open while the list beside it is filtered.
+    const filter = page.locator(".kind-filter");
     await showOnly(page, "routines");
-    await expect(page).toHaveURL(/kind=routines/);
+    await expect(filter).toContainText("Routines");
+    await expect(page).toHaveURL(new RegExp(`#/workflows/${FLOW}$`));
     await expect(page.locator(".artifact-row[data-artifact='routines']", { hasText: "Nightly probe" })).toContainText(/in \d+[mhd]|now/);
     // Picked again, or "show everything" beside the filter: the list is back to everything.
     await showOnly(page, "routines");
-    await expect(page).not.toHaveURL(/kind=/);
+    await expect(filter).toContainText("Everything");
+    await page.goto("/#/");
     await showOnly(page, "skills");
     await expect(page).toHaveURL(/kind=skills/);
     await page.getByRole("button", { name: "show everything" }).click();
@@ -157,9 +161,9 @@ test.describe("triggers in the list's filter", () => {
 
       // One click to the run, the list still the workflows'.
       await rows.first().click();
-      await expect(page).toHaveURL(new RegExp(`open=runs(:|%3A)${live}`));
-      await expect(page).toHaveURL(/kind=workflows/);
-      await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("heading", { level: 2, name: FLOW })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`#/runs/${live}$`));
+      await expect(page.locator(".kind-filter")).toContainText("Workflows");
+      await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: FLOW })).toBeVisible();
 
       // It ends: the row says how many workflows there are again; the run, still open, keeps its row and is no longer under "Now".
       const end = new Date().toISOString();

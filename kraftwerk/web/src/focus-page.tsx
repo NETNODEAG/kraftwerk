@@ -1,39 +1,41 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, useApi } from "./api";
 import { link, thingsOf } from "./about";
 import { columnsChat } from "./place";
 import { ChatThread } from "./chat";
 import { ChatCard, OpenHere, chatIdOf, startChat } from "./chat-card";
-import { ProjectPicker, RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
-import { Icon, PROJECT_ASSISTANT } from "./shared";
+import { RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
+import { chatHref } from "./dashboard";
+import { ChatWatch, InContext } from "./in-context";
+import { Icon, Link, PHONE, PROJECT_ASSISTANT, bringChat, broughtChat, useHashPath, useMedia } from "./shared";
+import { SplitHandle, readChatW, keepChatW } from "./split-handle";
 import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 import { kept } from "./storage";
 import { t } from "./i18n";
 
 /**
- * A thing at full width ("focus" in the code): the thing with the room and
- * the chat about it narrow beside it, on the side the chat has in the
- * workpane. Every thing's own address (`focusOf` in shared.tsx) is this
- * frame around the thing's own view — an app, a deck, a workflow, a run, a
- * knowledge bundle, a skill, a repository, a contact — under `FocusBar`,
- * which leads back to the workpane and carries the frame's "chat" switch
+ * A thing's page ("focus" in the code): the thing, and the chat about it
+ * narrow beside it, in the workpane with the sidebar where it always is.
+ * Every thing's own address (`focusOf` in shared.tsx) is this frame around
+ * the thing's own view — an app, a deck, a workflow, a run, a knowledge
+ * bundle, a skill, a routine, a repository, a contact — under `FocusBar`,
+ * which names it, leads back and carries the frame's "chat" switch
  * (`FOCUS_TOOLS`).
  *
- * The chat is the one that works on the thing (`about.ts`: its app, task,
- * run or bundle, or a thing linked to it): the chat open in the columns if
- * it is one of them, else the one used last — so the workpane and the full
- * width show the same conversation, and "full width" in the bar lands on it
- * with the thing beside it (`useFocusShown`). With none yet, the panel is a
- * composer that starts one and links it to the thing; a page with a chat
- * window of its own (a task's "work on this", a bundle's "ask") shows that
- * window there instead (`FocusComposer`). A chat started anywhere on the
- * page (`useOpen`) opens in the panel too. Whether the panel shows is
- * remembered per kind of thing.
+ * The chat is the one the thing was opened from (`broughtChat`), else the
+ * one that works on the thing (`about.ts`: its app, task, run or bundle, or
+ * a thing linked to it): the chat open in the columns if it is one of them,
+ * else the one used last. With none yet, the panel is a composer that starts
+ * one and links it to the thing; a page with a chat window of its own (a
+ * task's "work on this", a bundle's "ask") shows that window there instead
+ * (`FocusComposer`). A chat started anywhere on the page (`useOpen`) opens
+ * in the panel too. Whether the panel shows is remembered per kind of thing;
+ * a chat that was brought along shows in any case.
  */
 
-/** The slot in the focus bar where the page puts its switches. */
+/** The slot in the thing's head where the page puts its switches. */
 export const FOCUS_TOOLS = "kw-focus-tools";
 
 const FOLD_KEY = "kw-focus-chat";
@@ -66,69 +68,41 @@ export async function findChatAbout(thing: string): Promise<string | undefined> 
   return chats ? chatAbout(thing, chats.chats) : undefined;
 }
 
-/** What the focus page that is up shows: the thing, and the chat in its panel while the panel is open. */
-let shown: { thing: string; chat?: string } | null = null;
-const watchers = new Set<() => void>();
-function show(next: typeof shown): void {
-  if (shown?.thing === next?.thing && shown?.chat === next?.chat) return;
-  shown = next;
-  for (const fn of watchers) fn();
-}
-
-/** The focus page's thing and the chat beside it, for the bar above the page (`FocusBar`). */
-export function useFocusShown(): { thing: string; chat?: string } | null {
-  return useSyncExternalStore(
-    (fn) => (watchers.add(fn), () => void watchers.delete(fn)),
-    () => shown,
-  );
-}
-
-/**
- * The thing that was widened from the workpane, and the chat that was beside it there: at full width it has that
- * chat beside it — or none, if it was alone, until its chat is asked for. Widening a thing changes its width and
- * nothing else.
- */
-let widened: { thing: string; chat?: string } | undefined;
-export function widenFrom(thing: string | undefined, chat?: string): void {
-  widened = thing ? { thing, chat } : undefined;
-}
-
-/** The chat that works on `thing` (its list key) and the panel's fold, remembered per kind. */
+/** The chat beside `thing` (its list key) — the one it was opened from, else the one that works on it — and the panel's fold, remembered per kind. */
 export function useFocusChat(thing: string): FocusChat {
   const kind = thing.slice(0, thing.indexOf(":"));
+  const from = broughtChat(useHashPath());
   const chats = useApi("chats.list", {}, { interval: 15_000 });
-  // undefined: the thing's own chat; null: a new one is being written; an id: the one started or picked here.
-  const [picked, setPicked] = useState<string | null | undefined>(() => (widened?.thing === thing ? widened.chat : undefined));
-  const [open, setOpenState] = useState(() => (widened?.thing === thing ? !!widened.chat : folds()[kind] !== false));
-  // Read once: the next way in (a link, a bookmark) has the thing's own chat, and the panel as it is remembered.
-  useEffect(() => {
-    if (widened?.thing === thing) widened = undefined;
-  }, [thing]);
-  const latest = chatAbout(thing, chats?.chats ?? []);
+  // What was picked and folded here holds for this thing, opened this way: the next one starts over.
+  const at = `${thing} ${from ?? ""}`;
+  // null: a new one is being written; an id: the one started or picked here.
+  const [picked, setPicked] = useState<{ at: string; id: string | null }>();
+  const [fold, setFold] = useState<{ at: string; open: boolean }>();
+  const mine = picked?.at === at ? picked.id : undefined;
   return {
-    id: picked === undefined ? latest : (picked ?? undefined),
-    loading: picked === undefined && !chats,
-    open,
-    setOpen: (o) => {
-      setOpenState(o);
-      kept.setJson(FOLD_KEY, { ...folds(), [kind]: o });
+    id: mine === undefined ? (from ?? chatAbout(thing, chats?.chats ?? [])) : (mine ?? undefined),
+    loading: mine === undefined && !from && !chats,
+    open: fold?.at === at ? fold.open : !!from || folds()[kind] !== false,
+    setOpen: (open) => {
+      setFold({ at, open });
+      kept.setJson(FOLD_KEY, { ...folds(), [kind]: open });
     },
     pick: (id) => {
-      setPicked(id);
-      if (id) setOpenState(true);
+      setPicked({ at, id });
+      if (id) setFold({ at, open: true });
     },
   };
 }
 
-/** Where the page's own chat window goes while the panel is on its composer, and whether the panel shows; absent outside a thing at full width. */
+/** Where the page's own chat window goes while the panel is on its composer, and whether the panel shows; absent outside a thing's page. */
 const Composer = createContext<{ slot: HTMLElement | null; open: boolean } | null>(null);
 
-/** Whether this renders inside a focus page. */
+/** Whether this renders inside a thing's page. */
 export const useFocused = (): boolean => useContext(Composer) !== null;
 
 /**
  * A page's own "start a chat" window (a task's "work on this", a bundle's
- * "ask this bundle"): at full width it is the chat panel's composer, shown
+ * "ask this bundle"): on a thing's page it is the chat panel's composer, shown
  * there while the panel has no chat up; with the panel hidden, and anywhere
  * else, it stays where the page put it.
  */
@@ -177,8 +151,8 @@ export function FocusPage(props: Omit<FocusFrameProps, "chat">) {
 
 /**
  * The chat about a thing, as a panel: the thread of the chat that works on it, or — with none yet — what the
- * panel says and a composer that starts one and links it to the thing. Beside a thing in focus mode
- * (`FocusFrame`), and beside a board's columns (boards.tsx), which is a place and has no focus mode.
+ * panel says and a composer that starts one and links it to the thing. Beside a thing on its page
+ * (`FocusFrame`), and beside a board's columns (boards.tsx), which is a place.
  */
 export function AgentChat({
   thing,
@@ -196,14 +170,12 @@ export function AgentChat({
   wrap,
   onSlot,
   onClose,
-  bare,
 }: Omit<FocusFrameProps, "label" | "children" | "className"> & {
   chat: FocusChat;
   /** Where a page's own composer lands (`own`). */
   onSlot?: (el: HTMLElement | null) => void;
-  onClose: () => void;
-  /** Inside a frame that is already a panel: no border of its own. */
-  bare?: boolean;
+  /** Puts the panel away; none where it cannot be (a phone, whose bar picks the column). */
+  onClose?: () => void;
 }) {
   const agents = useApi("agents.list", start || own ? null : {}, { interval: 30_000 });
   const [who, setWho] = useState("");
@@ -223,7 +195,7 @@ export function AgentChat({
         if ("error" in r) throw new Error(r.error);
         id = r.id;
       }
-      // From now on the chat works on it: the workpane brings one with the other.
+      // From now on the chat works on it, and is the thing's chat wherever it is opened.
       if (!linked) void link(id, thing);
       chat.pick(id);
       setAsk("");
@@ -236,15 +208,30 @@ export function AgentChat({
   };
   const roster = (agents?.agents ?? []).filter((a) => !a.archived);
   const thread = chat.id ? <ChatThread key={chat.id} id={chat.id} /> : null;
+  // Which conversation this is, by its name: the thing's own, or the one it was opened from. The name leads to it alone.
+  const meta = useApi("chats.list", chat.id ? {} : null)?.chats.find((c) => c.id === chat.id);
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !bare && "rounded-xl border border-line bg-surface")}>
-      <div className="flex flex-none items-center gap-2 border-b border-line px-3 py-2 text-sm">
-        <Icon name="forum" className="ms-sm text-fg-2" />
-        <span className="font-semibold">{t("Agent")}</span>
-        {hint && <span className="min-w-0 truncate text-xs text-fg-2">{hint}</span>}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden" onClickCapture={(e) => bringChat(e, chat.id)}>
+      {chat.id && <ChatWatch key={chat.id} chatId={chat.id} />}
+      {/* chat-panel-head: the tests read which chat is beside the thing by it. */}
+      <div className="chat-panel-head flex min-h-11 flex-none items-center gap-2 border-b border-line px-3 py-1.5 text-sm">
+        <Icon name="forum" className="ms-sm flex-none text-fg-2" />
+        {meta ? (
+          <Link href={chatHref(meta)} className="min-w-0 truncate font-semibold text-fg no-underline hover:text-accent" title={t("{title}: open the chat alone", { title: meta.title || t("New chat") })}>
+            {meta.title || t("New chat")}
+          </Link>
+        ) : (
+          <span className="flex-none font-semibold">{t("Agent")}</span>
+        )}
+        {hint && !meta && <span className="min-w-0 truncate text-xs text-fg-2">{hint}</span>}
         <span className="flex-1" />
+        {chat.id && (
+          <span className="flex flex-none">
+            <InContext chatId={chat.id} shown={thing} />
+          </span>
+        )}
         {chat.id && <IconButton icon="add_comment" label={t("New chat")} size="sm" onClick={() => chat.pick(null)} />}
-        <IconButton icon="close" label={t("Hide the chat")} size="sm" onClick={onClose} />
+        {onClose && <IconButton icon="close" label={t("Hide the chat")} size="sm" onClick={onClose} />}
       </div>
       {chat.loading ? (
         <Loading />
@@ -289,7 +276,11 @@ export function AgentChat({
 /** The frame itself, for a page that needs the chat in hand (a deck sends to it from under the slide). */
 export function FocusFrame({ thing, label, children, className, chat, project, about, start, controls, own, linked, hint, empty, placeholder, inputLabel, wrap }: FocusFrameProps & { chat: FocusChat }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // The focus bar is a sibling above the page: its slot is there once both are up.
+  // On a phone the bar at the bottom picks the thing or its chat (shell.css): both are there.
+  const phone = useMedia(PHONE);
+  const talking = chat.open || phone;
+  const [chatW, setChatW] = useState(readChatW);
+  // The thing's head is a sibling above the page: its slot is there once both are up.
   const [tools, setTools] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const el = document.getElementById(FOCUS_TOOLS);
@@ -304,21 +295,15 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
     chat.pick(id);
     return true;
   };
-  // The bar above leads back to this chat with the thing beside it.
-  useEffect(() => {
-    show({ thing, chat: chat.open ? chat.id : undefined });
-    return () => show(null);
-  }, [thing, chat.id, chat.open]);
-
   return (
-    <Composer.Provider value={{ slot, open: chat.open }}>
+    <Composer.Provider value={{ slot, open: talking }}>
       <OpenHere.Provider value={take}>
-        {/* runs-screen: the page under the bars at full width; focus-page: its two columns (shell.css). */}
-        <div className="runs-screen focus-page" data-thing={thing} data-chat={chat.open ? "open" : "closed"}>
+        {/* focus-page: the chat and the thing, each scrolling on its own (shell.css). */}
+        <div className="focus-page" data-thing={thing} data-chat={talking ? "open" : "closed"} style={chatW ? ({ "--chat-w": `${chatW}px` } as CSSProperties) : undefined}>
           <div className={cn("runs-main focus-main", className)} role="region" aria-label={label}>
             {children}
           </div>
-          {chat.open && (
+          {talking && (
             <aside className="focus-chat" role="region" aria-label={t("Agent chat")} data-chat={chat.id}>
               <AgentChat
                 thing={thing}
@@ -335,12 +320,19 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
                 inputLabel={inputLabel}
                 wrap={wrap}
                 onSlot={setSlot}
-                onClose={() => chat.setOpen(false)}
+                onClose={phone ? undefined : () => chat.setOpen(false)}
+              />
+              <SplitHandle
+                onResize={(px) => {
+                  setChatW(px);
+                  keepChatW(px);
+                }}
               />
             </aside>
           )}
         </div>
         {tools &&
+          !phone &&
           createPortal(
             <Button
               variant={chat.open ? "secondary" : "quiet"}

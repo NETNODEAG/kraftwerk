@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ChatMeta, ProjectsView } from "./types";
 import { api, failure, useApi } from "./api";
 import { ChatThread } from "./chat";
-import { Icon, Link, navigate, fmtAgo, PROJECT_ASSISTANT, useFeatures } from "./shared";
+import { Icon, Link, navigate, fmtAgo, PROJECT_ASSISTANT, thingHref, useFeatures } from "./shared";
 import { SessionHome, createSession } from "./session-home";
 
 import { Button, Dot, EmptyState, Field, FormStack, Hint, ListRow, Notice, Panel, SideHead, SideList, SideNote, TextField, Title, Loading } from "./ui";
@@ -246,9 +246,9 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
             {apps.map((v) => (
               <Link
                 key={v}
-                href={`/projects/${encodeURIComponent(slug)}?app=${encodeURIComponent(v)}`}
+                href={thingHref(`vibeables:${v}`)}
                 className="pinned-app flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-fg no-underline hover:bg-surface-2"
-                title={t("Open {app} beside the project's chat", { app: v })}
+                title={t("Open {app}", { app: v })}
                 data-app={v}
               >
                 <Icon name="web" className="ms-sm text-fg-2" />
