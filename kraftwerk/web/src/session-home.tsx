@@ -5,6 +5,7 @@ import { PROJECT_ASSISTANT } from "./shared";
 import { ProjectPicker, useOwner, useStartSettings, WhoPicker, type Owner } from "./start-settings";
 import type { ChatAgentId } from "./types";
 import { t } from "./i18n";
+import { useDraft } from "./drafts";
 
 /**
  * A place's composer — at the head of its info while nothing is open in it
@@ -34,6 +35,7 @@ export interface StartOn {
 }
 
 export function SessionHome({
+  draft,
   placeholder,
   byDefault,
   owner,
@@ -45,6 +47,8 @@ export function SessionHome({
   head,
   children,
 }: {
+  /** The place the session starts in, as what is written here is kept under it (drafts.ts). */
+  draft: string;
   placeholder: string;
   byDefault: HomeDefault;
   /** The default's own settings (the agent's, the project's); absent for Ralv, whose harness is picked in the expert line. */
@@ -67,13 +71,14 @@ export function SessionHome({
   children?: React.ReactNode;
 }) {
   const agents = useApi("agents.list", {}, { interval: 30_000 });
-  const [who, setWho] = useState("");
-  const [project, setProject] = useState("");
+  // What is written and who it is for stay while another page is up.
+  const [who, setWho] = useDraft(`home:${draft}:who`);
+  const [project, setProject] = useDraft(`home:${draft}:project`);
   const choices = useProjectChoices();
   const inProject = pickProject ? choices.find((p) => p.slug === project) : undefined;
   const assistant = inProject && pickProject === "assistant";
   if (assistant) byDefault = { ...PROJECT_ASSISTANT, sub: t("The assistant of {project}", { project: inProject.title }), hint: t("In {project}", { project: inProject.title }) };
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`home:${draft}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Focus the composer on arrival — unless a dialog (the edit modal over the columns) has the focus.
@@ -102,6 +107,9 @@ export function SessionHome({
       setBusy(false);
       return setError(failed), false;
     }
+    setText("");
+    setWho("");
+    setProject("");
     // Through the screen's own way of opening, so a chat started beside a thing keeps the thing (app.tsx).
     open(r.href);
   };

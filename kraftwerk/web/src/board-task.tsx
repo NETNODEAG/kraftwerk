@@ -10,6 +10,7 @@ import { readLog, span, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent
 import type { TaskSession } from "./types";
 import { locale, t, tn, tr } from "./i18n";
 import { BoardAt, queryOf, boardHref, workText, editorHelpers, render, doneColumn, assigneeLabel, today, taskHref, dayOf, whenOf, renderInline, DocEditor } from "./board-shared";
+import { useDraft } from "./drafts";
 
 /**
  * The task's page: in the panel beside its board (`onBoard`), or by itself.
@@ -25,7 +26,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   /** The "work on this" window: what to tell the agent, and which one (none: the project's assistant, or Ralv). */
-  const [ask, setAsk] = useState("");
+  const [ask, setAsk] = useDraft(`tasks:${project ?? ""}:${board}:${task}`);
   const [who, setWho] = useState("");
   const on = useStartSettings(useOwner(who || undefined, project));
   const open = useOpen();
@@ -35,7 +36,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const [title, setTitle] = useState<string | null>(null);
   const [due, setDue] = useState<string | null>(null);
   const [tags, setTags] = useState<string | null>(null);
-  const [comment, setComment] = useState("");
+  const [comment, setComment] = useDraft(`tasks:${project ?? ""}:${board}:${task}:comment`);
   const [filesAt, setFilesAt] = useState<{ dir: string; file?: string }>({ dir: "" });
 
   const save = async (body: { title?: string; status?: string; assignee?: string | null; due?: string | null; tags?: string[]; refs?: string[] }) => {

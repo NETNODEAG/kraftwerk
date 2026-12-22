@@ -26,6 +26,7 @@ export function AgentHome({ slug }: { slug: string }) {
   return (
     <SessionHome
       key={slug}
+      draft={`agents:${slug}`}
       placeholder={t("New session with {name}", { name })}
       byDefault={{ emoji: a?.emoji || "🤖", name, sub: a?.description, hint: t("{harness} · its role, knowledge and skills", { harness: a?.harness ?? "claude" }) }}
       owner={a ? { name: a.name, harness: a.harness, model: a.model, effort: a.effort } : undefined}
@@ -51,6 +52,7 @@ export function AgentHome({ slug }: { slug: string }) {
 export function RalvHome() {
   return (
     <SessionHome
+      draft="workspace"
       head={<Greeting />}
       placeholder={t("New chat with Ralv")}
       byDefault={{ emoji: "🎩", name: "Ralv", sub: t("Chief of staff: knows the workspace, advises, launches things"), hint: t("Knows the workspace") }}

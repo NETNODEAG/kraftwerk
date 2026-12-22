@@ -222,6 +222,7 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
   const href = (id: string) => `/projects/${encodeURIComponent(slug)}/chat/${id}`;
   return (
     <SessionHome
+      draft={`projects:${slug}`}
       placeholder={t("New session in {title}", { title })}
       byDefault={{
         ...PROJECT_ASSISTANT,

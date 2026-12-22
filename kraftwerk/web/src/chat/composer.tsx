@@ -12,6 +12,7 @@ import { Button, cn, IconButton, Notice } from "../ui";
 import { useFieldDictation } from "./dictation-ui";
 import { useSpeaker } from "./helpers";
 import { t } from "../i18n";
+import { useDraft, useDraftFiles } from "../drafts";
 
 /** How long after asking for the chat's agent the composer asks again (chats.warm). */
 const WARM_AGAIN_MS = 5 * 60_000;
@@ -40,7 +41,8 @@ export function Composer({
   /** Whose account the agent runs on, named in the field's tooltip. */
   account?: string;
 }) {
-  const [text, setText] = useState("");
+  // Kept while another page is up, with the files put to it.
+  const [text, setText] = useDraft(`chat:${id}`);
   const [problem, setProblem] = useState<string | null>(null);
   // The agent starts while the message is written, so the message does not wait a second or two for it. Asked
   // again after a while: an agent that sat idle is stopped, and the server does nothing while one is there.
@@ -54,7 +56,7 @@ export function Composer({
   const name = useSpeaker()().replace(/^\S+\s(?=\S)/u, (m) => (/\p{Extended_Pictographic}/u.test(m) ? "" : m)).replace(/^The /, "the ");
   // Files dropped or pasted into the composer: uploaded right away (so a
   // screenshot shows while you type), sent with the next message.
-  const [files, setFiles] = useState<Array<Attachment & { preview?: string }>>([]);
+  const [files, setFiles] = useDraftFiles<Attachment & { preview?: string }>(`chat:${id}`);
   const [uploading, setUploading] = useState(0);
   const [dragging, setDragging] = useState(false);
 

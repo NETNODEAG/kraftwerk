@@ -14,6 +14,7 @@ import type { ChatMeta } from "./types";
 import { Button, EmptyState, IconButton, Loading, cn } from "./ui";
 import { kept } from "./storage";
 import { t } from "./i18n";
+import { useDraft } from "./drafts";
 
 /**
  * A thing's page ("focus" in the code): the thing, and the chat about it
@@ -180,7 +181,7 @@ export function AgentChat({
   const agents = useApi("agents.list", start || own ? null : {}, { interval: 30_000 });
   const [who, setWho] = useState("");
   const on = useStartSettings(useOwner(who || undefined, project));
-  const [ask, setAsk] = useState("");
+  const [ask, setAsk] = useDraft(thing);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const begin = async (files: File[]) => {

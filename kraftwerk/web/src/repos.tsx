@@ -9,6 +9,7 @@ import { FocusComposer, FocusPage, useFocused } from "./focus-page";
 import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Loading, FileTabs, Segmented } from "./ui";
 import type { CodeHandle } from "./repo-editor";
 import type { RepoCommit, RepoDetail, RepoFileText, RepoInfo, ReposView, RepoTree } from "./types";
+import { useDraft } from "./drafts";
 
 // Monaco is a chunk of its own, loaded when a file of a clone is first opened.
 const editorModule = () => import("./repo-editor");
@@ -160,7 +161,7 @@ function RepoAsk({ slug, where }: { slug: string; where?: string }) {
   const open = useOpen();
   const [who, setWho] = useState("");
   const on = useStartSettings(useOwner(who || undefined));
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`repos:${slug}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const roster = (agents?.agents ?? []).filter((a) => !a.archived);

@@ -8,6 +8,7 @@ import { navigate, Icon, Link } from "./shared";
 import { Button, cn, EmptyState, Fact, Facts, Hint, Notice, Panel, Pre, Tabs, Tag, TextField, Title, Loading } from "./ui";
 import { exportBundlePdf } from "./export";
 import { t, tn, tr } from "./i18n";
+import { useDraft } from "./drafts";
 // The rich-text editor (MDXEditor + CodeMirror) is heavy: loaded the first time a page is edited as a document.
 const DocEditor = lazy(() => import("./editor").then((m) => ({ default: m.DocEditor })));
 const editorHelpers = () => import("./editor");
@@ -108,7 +109,7 @@ const ACTIVITY_ID = "@activity";
 function BundleAsk({ name }: { name: string }) {
   const open = useOpen();
   const on = useStartSettings();
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`knowledge:${name}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const send = async (files: File[]) => {

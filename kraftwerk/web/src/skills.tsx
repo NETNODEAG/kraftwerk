@@ -9,6 +9,7 @@ import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
 import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Loading } from "./ui";
 import { t, tr } from "./i18n";
+import { useDraft } from "./drafts";
 
 /**
  * Skills: browsable instruction packages. Workspace skills (the kraftwerk
@@ -158,7 +159,7 @@ export function SkillRun({ name }: { name: string }) {
   const open = useOpen();
   const [who, setWho] = useState("");
   const on = useStartSettings(useOwner(who || undefined));
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`skills:${name}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const roster = (agents?.agents ?? []).filter((a) => !a.archived && (a.skills === undefined || a.skills.includes(name)));
