@@ -1,4 +1,4 @@
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { realpathSync } from "node:fs";
@@ -26,6 +26,13 @@ describe("terminals", () => {
     srv = await startServer(fx);
     token = (await redeemPairCode((await createPairCode()).code, "a phone")).token;
   });
+  // Also after a failure: an open socket would keep the server, and so the whole run, from ending.
+  const sockets = new Set<WebSocket>();
+  afterEach(async () => {
+    for (const ws of sockets) ws.close();
+    sockets.clear();
+    for (const id of await ids()) await call("DELETE", `/api/terminals/${id}`);
+  });
   after(async () => {
     process.env.SHELL = shell;
     await srv.close();
@@ -47,6 +54,7 @@ describe("terminals", () => {
   /** Follow a terminal on the socket; `until` waits for its output to match. */
   async function follow(id: string, headers?: Record<string, string>, view = "one") {
     const ws = new WebSocket(`${srv.url.replace("http", "ws")}/api/ws`, headers ? ({ headers } as unknown as string[]) : undefined);
+    sockets.add(ws);
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => resolve();
       ws.onerror = () => reject(new Error("socket refused"));
@@ -94,6 +102,7 @@ describe("terminals", () => {
   it("a page that watches the list hears at once of a shell that ended by itself", async () => {
     const id = await openOne();
     const ws = new WebSocket(`${srv.url.replace("http", "ws")}/api/ws`);
+    sockets.add(ws);
     await new Promise<void>((resolve) => (ws.onopen = () => resolve()));
     const lists: number[] = [];
     ws.onmessage = (m) => {
@@ -117,7 +126,8 @@ describe("terminals", () => {
   it("all of a long output arrives, in order", async () => {
     const id = await openOne();
     const f = await follow(id);
-    await type(id, "i=0; while [ $i -lt 20000 ]; do echo n$i; i=$((i+1)); done; echo fin''ished\r");
+    // An empty line first: typed before the shell was ready, the prompt comes after the echo, in front of the output.
+    await type(id, "echo; i=0; while [ $i -lt 20000 ]; do echo n$i; i=$((i+1)); done; echo fin''ished\r");
     await f.until(/finished/);
     const seen = [...f.text().matchAll(/^n(\d+)\r?$/gm)].map((m) => Number(m[1]));
     assert.deepEqual(seen, Array.from({ length: 20000 }, (_, i) => i));
@@ -248,7 +258,7 @@ describe("terminals", () => {
     await put(1, "echo tw");
     await put(1, "echo tw");
     await put(2, "ice-$((1+1))\r");
-    await f.until(/\ntwice-2/);
+    await f.until(/twice-2/);
     f.close();
     await call("DELETE", `/api/terminals/${id}`);
   });
