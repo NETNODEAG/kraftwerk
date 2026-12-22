@@ -3,8 +3,9 @@ import { api, useApi } from "./api";
 import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
 import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, chatShows, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
-import { ActivityView, DashboardScreen } from "./dashboard";
-import { StartPanel } from "./start";
+import { ActivityView } from "./activity";
+import { DashboardScreen } from "./dashboard";
+import { RecentlyUsed } from "./recent";
 import { AgentsView, ProjectsView, RoutinesView, SkillsView, WorkflowsView } from "./rail";
 import { ArtifactsView } from "./artifacts-view";
 import { FileBrowser } from "./files";
@@ -265,10 +266,10 @@ export function ContextPanel({ chatPath, hidden, compose }: {
                   {ctx.kind === "agent" && links?.agent && <AgentHome slug={ctx.slug} />}
                 </div>
               )}
-              {/* What starts work that is already defined (start.tsx): right under the composer, before what happened. */}
+              {/* What was used last (recent.tsx), to go on with: right under the composer, before what needs you. */}
               {ctx.kind === "general" && (
                 <div className="px-7 pt-6 phone:px-3 phone:pt-3">
-                  <StartPanel />
+                  <RecentlyUsed />
                 </div>
               )}
               {ctx.kind === "general" && <DashboardScreen />}

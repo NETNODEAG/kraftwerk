@@ -93,15 +93,27 @@ test.describe("the signal", () => {
       await expect(newest).toBeVisible();
       await expect(page.locator(`.artifact-row[data-key='runs:${earlier}']`)).toHaveCount(0);
       await expect(page.locator(`.artifact-row[data-key='workflows:${FLOW}']`)).toHaveCount(0);
-      // The list ends after yesterday; the rest is one press away.
+      // The list ends after yesterday; what is older is on the activity page, one press away, to the beginning and with a row for every run.
       const older = page.locator(".list-older");
-      await expect(older).toHaveText(/^Show \d+ older$/);
+      await expect(older).toHaveText("Show older");
       const shown = await page.locator(".artifact-row[data-key*='stray-probe']").count();
       expect(shown).toBeLessThan(13);
       await older.click();
-      await expect(older).toHaveCount(0);
-      await expect(page.locator(".artifact-row[data-key*='stray-probe']")).toHaveCount(13);
-      await expect(page.locator(".list-day").last()).toHaveText("Older");
+      await expect(page).toHaveURL(/view=activity$/);
+      const activity = page.locator(".activity-feed");
+      await expect(page.locator(".ctx .pane-head").getByRole("heading", { name: "Activity" })).toBeVisible();
+      await page.getByRole("searchbox", { name: "Search the activity" }).fill("stray-probe");
+      await expect(activity.locator("[data-activity*='stray-probe']")).toHaveCount(13);
+      await expect(activity.locator(".activity-day")).toHaveText(["January 2025"]);
+      await page.getByRole("searchbox", { name: "Search the activity" }).fill(FLOW);
+      await expect(activity.locator(`[data-activity='runs:${mine}']`)).toBeVisible();
+      await expect(activity.locator(`[data-activity='runs:${earlier}']`)).toBeVisible();
+      await activity.getByRole("tab", { name: "Chats" }).waitFor({ state: "detached" });
+      await activity.getByRole("tab", { name: "Workflow runs" }).click();
+      await expect(activity.locator("[data-activity]")).toHaveCount(2);
+      // The sidebar's list stays as short as it was.
+      await expect(page.locator(".artifact-row[data-key*='stray-probe']")).toHaveCount(shown);
+      await page.goto("/#/");
 
       // The filter's menu names each kind beside the glyph its rows carry, and counts it; filtered to runs, every run has its row again.
       const strip = await kinds(page);

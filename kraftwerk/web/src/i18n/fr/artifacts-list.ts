@@ -313,6 +313,8 @@ const d: Record<string, string> = {
   "{title}: open the board, its columns (📁 {project})": "{title} : ouvrir le tableau, ses colonnes (📁 {project})",
   "{title}: open the board, its columns": "{title} : ouvrir le tableau, ses colonnes",
   "Show {n} older": "Afficher {n} plus anciens",
+  "Everything that happened, to the beginning": "Tout ce qui s'est passé, depuis le début",
+  "Show older": "Afficher les plus anciens",
 };
 
 export default d;

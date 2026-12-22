@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { useApi } from "./api";
 import { Elapsed, Icon, Link, boardOfPath, focusOf, isFocusPath, navigate, thingAt, useFeatures, useHashPath } from "./shared";
-import { placeHome, placeNewChat, placeOf, samePlace, type Place } from "./place";
+import { ACTIVITY_KEY, placeHome, placeNewChat, placeOf, samePlace, type Place } from "./place";
 import { VIBE_VIEW, link, openOf, ownApp, thingsOf } from "./about";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
@@ -263,8 +263,11 @@ const KIND_TEXT: Record<Kind, KindText> = {
   },
 };
 
+/** What is under the list where it ends. */
+const OLDER = "list-older mt-2 self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg";
+
 /** The list's dividers, by `dayOf`. */
-const DAY: Record<ReturnType<typeof dayOf>, string> = { Now: t("Now"), Recent: t("Recent"), Today: t("Today"), Yesterday: t("Yesterday"), "This week": t("This week"), Older: t("Older") };
+export const DAY: Record<ReturnType<typeof dayOf>, string> = { Now: t("Now"), Recent: t("Recent"), Today: t("Today"), Yesterday: t("Yesterday"), "This week": t("This week"), Older: t("Older") };
 
 /**
  * The second column: everything in the place you are in, in one stream. A chat row opens the conversation, with
@@ -447,10 +450,10 @@ export function ArtifactsList() {
       if (opened && !g.tasks.includes(opened)) g.tasks[BOARD_TASKS_MAX - 1] = opened;
     }
   }
-  // Unfiltered, the list ends after yesterday (but not before a dozen rows): most visits are about the last day or two. The rest is one press away, and shown when what is open is in it.
+  // Unfiltered, the list ends after yesterday (but not before a dozen rows): most visits are about the last day or two. The rest is on the activity page, one press away (Lukas, 2026-12-22); narrowed to a place, the list opens up instead. What is open keeps its row, however old.
   const firstOld = folding && !older ? stream.findIndex((i) => dayOf(i) === "This week" || dayOf(i) === "Older") : -1;
   const cut = firstOld < 0 ? stream.length : Math.max(firstOld, RECENT_MIN);
-  const visible = stream.slice(cut).some(current) ? stream : stream.slice(0, cut);
+  const visible = stream.filter((i, n) => n < cut || current(i));
   const hidden = stream.length - visible.length;
 
   /**
@@ -765,19 +768,24 @@ export function ArtifactsList() {
             </Fragment>
           );
         })}
-        {hidden > 0 && (
-          // list-older: the tests show the rest of the list by it.
-          <button type="button" className="list-older mt-2 cursor-pointer self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setOlder(true)}>
-            {t("Show {n} older", { n: hidden })}
-          </button>
-        )}
+        {hidden > 0 &&
+          // list-older: the tests go to what is older by it.
+          (narrowed ? (
+            <button type="button" className={cn(OLDER, "cursor-pointer")} onClick={() => setOlder(true)}>
+              {t("Show {n} older", { n: hidden })}
+            </button>
+          ) : (
+            <Link href={state.href({ view: ACTIVITY_KEY, path: "/" })} className={cn(OLDER, "no-underline")} title={t("Everything that happened, to the beginning")}>
+              {t("Show older")}
+            </Link>
+          ))}
       </section>
     </div>
   );
 }
 
 /** The list key of what is up over the workpane at `hash`: a thing's page (focus mode), a board, or the task open on it. */
-function upOf(hash: string): string | undefined {
+export function upOf(hash: string): string | undefined {
   const [path] = hash.split("?");
   const board = boardOfPath(path);
   if (board) return board.task ? `tasks:${board.project ?? ""}:${board.board}:${board.task}` : `boards:${board.project ?? ""}:${board.board}`;

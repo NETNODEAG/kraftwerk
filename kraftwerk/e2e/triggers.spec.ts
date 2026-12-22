@@ -45,36 +45,35 @@ test.describe("triggers in the list's filter", () => {
     await request.delete("/api/agents/trigger-owner");
   });
 
-  test("Home starts work: under the composer a line per kind of trigger, a button opens the thing where it is started", async ({ page }) => {
+  test("Home has what was used last under the composer: what was opened leads, a run stands for its workflow, no chats", async ({ page }) => {
     await page.goto("/#/");
-    const start = page.locator(".start-section");
-    await expect(start).toBeVisible();
-    // What happened is a link away, under it.
-    expect((await start.boundingBox())!.y).toBeLessThan((await page.getByRole("link", { name: "All activity" }).boundingBox())!.y);
-    const flow = start.locator("[data-start='workflows']").getByRole("link", { name: FLOW, exact: true });
-    const routine = start.locator("[data-start='routines']").getByRole("link", { name: "Nightly probe", exact: true });
-    await expect(flow).toBeVisible();
-    await expect(routine).toBeVisible();
-
-    // A workflow: it opens in the workpane with its form to run it (not run here: the click on Home starts nothing by itself).
-    await flow.click();
-    await expect(page).toHaveURL(new RegExp(`#/\\?open=workflows%3A${FLOW}$`));
+    // Opened, wherever from, a thing leads what was used last; the newest is first.
+    await page.goto(`/#/?open=workflows:${FLOW}`);
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByRole("heading", { level: 2, name: FLOW })).toBeVisible();
+    await page.goto(`/#/agents/trigger-owner`);
+    await expect(page.locator(".ctx .pane-head .ctx-edit")).toBeVisible();
+    await page.goto("/#/");
+    const recent = page.locator(".recently-used");
+    const cards = recent.locator("[data-recent]");
+    await expect(cards.first()).toHaveAttribute("data-recent", "agents:trigger-owner");
+    await expect(cards.nth(1)).toHaveAttribute("data-recent", `workflows:${FLOW}`);
+    await expect(cards.nth(1)).toContainText("Workflow");
+    expect(await cards.count()).toBeLessThanOrEqual(6);
+    // No chat among them: they are the list's.
+    await expect(recent.locator("[data-recent^='chats:']")).toHaveCount(0);
+    // What happened is a link away, under it.
+    expect((await recent.boundingBox())!.y).toBeLessThan((await page.getByRole("link", { name: "All activity" }).boundingBox())!.y);
+
+    // A workflow opens in the workpane with its form to run it (not run here: the click on Home starts nothing by itself).
+    await cards.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`#/\\?open=workflows%3A${FLOW}$`));
     await expect(preview.locator(".run-form")).toBeVisible();
-
-    // A routine: its form, with "run now".
+    // A run stands for its workflow, which leads now.
+    await page.goto(`/#/?open=runs:${runs[1]}`);
     await page.goto("/#/");
-    await routine.click();
-    await expect(page).toHaveURL(/#\/\?open=routines%3Atrigger-owner%3A/);
-    await expect(preview.getByRole("button", { name: "Run now" })).toBeVisible();
-
-    // The line's label shows all of the kind in the list.
-    await page.goto("/#/");
-    await start.getByRole("link", { name: /Run a workflow/ }).click();
-    await expect(page).toHaveURL(/#\/\?kind=workflows$/);
-    await expect(page.locator(".kind-filter")).toContainText("Workflows");
-    await expect(page.locator(`.artifact-row[data-key='workflows:${FLOW}']`)).toBeVisible();
+    await expect(cards.first()).toHaveAttribute("data-recent", `workflows:${FLOW}`);
+    await expect(recent.locator(`[data-recent='workflows:${FLOW}']`)).toHaveCount(1);
   });
 
   test("routines, workflows and skills are kinds of the list's filter; the list by itself shows the newest run of a workflow, not the workflow", async ({ page }) => {

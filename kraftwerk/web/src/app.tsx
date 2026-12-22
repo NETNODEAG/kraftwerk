@@ -15,6 +15,7 @@ import { NavButtons, PlaceTitle, SpaceHead, TitleRow } from "./place-title";
 import { chatScreenOf, routeOf } from "./routes";
 import { FocusBar } from "./focus-bar";
 import { ModeChip } from "./cloud-mode";
+import { useRemember } from "./recent";
 import { Pulse } from "./pulse";
 import { useTab } from "./tab";
 import { SideNav } from "./rail";
@@ -102,6 +103,8 @@ const NAV_KEY = "kw-nav";
 export function App() {
   const hash = useHashPath();
   useFocusRequest();
+  // For Home's "Recently used".
+  useRemember(hash);
   // "#/runs/<id>?workflow=x": the query rides along the hash path.
   const [path] = hash.split("?");
   const seg = path.split("/").filter(Boolean);
