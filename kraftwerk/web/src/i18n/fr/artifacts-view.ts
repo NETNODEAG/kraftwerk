@@ -5,6 +5,7 @@ const d: Record<string, string> = {
   "No apps yet.": "Pas encore d'apps.",
   "No boards yet.": "Pas encore de tableaux.",
   "No knowledge yet.": "Pas encore de connaissances.",
+  "No repositories yet.": "Pas encore de dépôts.",
   "Artifacts": "Artefacts",
   "New": "Nouveau",
   "New artifact": "Nouvel artefact",

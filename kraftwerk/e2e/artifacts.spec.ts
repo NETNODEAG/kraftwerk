@@ -398,6 +398,12 @@ test.describe("artifacts", () => {
       await expect(preview.locator(".repo-code[data-mode=diff]")).toContainText("changed");
       await preview.getByRole("tab", { name: "Commits" }).click();
       await expect(preview.locator(".repo-commit")).toContainText("first");
+      // Artifacts lists it too, with a filter of its own; the row leads to the same page.
+      const made = await artifacts(page);
+      await made.getByRole("tab", { name: /^Repos/ }).click();
+      const listed = made.locator("[data-artifact='repos:probe-repo']");
+      await expect(listed).toContainText("probe-repo");
+      await expect(listed).toHaveAttribute("href", "#/repos/probe-repo");
       await expect(preview.getByRole("link", { name: "Repositories" })).toHaveCount(0);
     } finally {
       await request.put("/api/settings", { data: { repos: { enabled: false } } });
