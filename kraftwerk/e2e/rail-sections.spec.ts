@@ -34,7 +34,8 @@ test.describe("rail sections", () => {
     await projects(page);
     await expect(rail.locator("[data-sort='sort-gamma']")).toBeVisible();
 
-    await rail.getByRole("button", { name: "New section" }).click();
+    // "New section" is at the end of the pane's head, above the rows.
+    await page.locator(".ctx .pane-head").getByRole("button", { name: "New section" }).click();
     const name = rail.getByRole("textbox", { name: "Section name" });
     await expect(name).toBeFocused();
     await name.fill("Clients");

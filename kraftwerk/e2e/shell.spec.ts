@@ -41,11 +41,11 @@ test.describe("the shell", () => {
     const rows = list.locator(".artifact-row");
     const preview = page.getByRole("complementary", { name: "Preview" });
     const context = page.getByRole("complementary", { name: "Context" });
-    const crumb = page.locator(".space-title .session-crumb");
+    const crumb = page.locator(".chat-head .session-crumb");
     const deck = rows.filter({ hasText: "Shell deck" });
     const shell = page.locator("main.shell");
     // What the chat has in context: one button at the end of the title row, and under it a row per thing.
-    const button = page.locator(".space-title .in-context");
+    const button = page.locator(".chat-head .in-context");
     const thing = async () => (await inContext(page)).locator("[data-thing^='presentations:']");
     const pin = preview.locator(".thing-link");
 
@@ -143,7 +143,7 @@ test.describe("the shell", () => {
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
     await expect(shell).toHaveAttribute("data-pane", "both");
     // The list is put away once a row is picked; the row of what is open closes it again.
-    await expect(page.locator(".space-title").getByRole("menu")).toHaveCount(0);
+    await expect(page.locator(".chat-head").getByRole("menu")).toHaveCount(0);
     await (await thing()).getByRole("menuitem").click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(shell).toHaveAttribute("data-pane", "chat");
@@ -190,7 +190,7 @@ test.describe("the shell", () => {
     const context = page.getByRole("complementary", { name: "Context" });
     const shell = page.locator("main.shell");
     const files = navButton(page, "files");
-    const crumb = page.locator(".space-title .session-crumb");
+    const crumb = page.locator(".chat-head .session-crumb");
     // A chat is open: the chat alone, and nothing in the title row to switch it away.
     await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect(crumb).toContainText("First talk");
@@ -221,7 +221,7 @@ test.describe("the shell", () => {
     await expect(shell).toHaveAttribute("data-pane", "thing");
     await expect(context.getByRole("region", { name: "Overview" })).toBeVisible();
     await expect(chat).toHaveCount(0);
-    await expect(page.locator(".space-title .in-context")).toHaveCount(0);
+    await expect(page.locator(".chat-head .in-context")).toHaveCount(0);
     await page.locator(".space-title .place-new-chat").click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/new$`));
     await expect(shell).toHaveAttribute("data-pane", "chat");
@@ -321,7 +321,7 @@ test.describe("the shell", () => {
     const crew = await agents(page);
     await expect(page).toHaveURL(/#\/\?view=agents$/);
     await expect(navButton(page, "agents")).toHaveAttribute("aria-current", "page");
-    await expect(crew.getByRole("heading", { name: "Agents" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { name: "Agents" })).toBeVisible();
     await expect(list).toBeVisible();
 
     // What was made opens in the main content too, one list with the kinds as filters, the projects' included: each row says its kind and its project.
@@ -329,7 +329,7 @@ test.describe("the shell", () => {
     await expect(page).toHaveURL(/#\/\?view=artifacts$/);
     await expect(navButton(page, "artifacts")).toHaveAttribute("aria-current", "page");
     await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
-    await expect(made.getByRole("heading", { name: "Artifacts" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { name: "Artifacts" })).toBeVisible();
     const filters = made.getByRole("tablist", { name: "Filter the artifacts" });
     await expect(filters.getByRole("tab", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
     await expect(filters.getByRole("tab", { name: /Knowledge/ })).toBeVisible();
@@ -347,7 +347,8 @@ test.describe("the shell", () => {
     await expect(filters.getByRole("tab", { name: /Presentations/ })).toHaveAttribute("aria-selected", "true");
     await expect(deckRow).toBeVisible();
     await expect(made.locator("[data-artifact]:not([data-kind='presentations'])")).toHaveCount(0);
-    await expect(made.getByRole("link", { name: "New slides" })).toHaveAttribute("href", "#/presentations/new");
+    // What adds one is at the end of the pane's head.
+    await expect(page.locator(".ctx .pane-head").getByRole("link", { name: "New slides" })).toHaveAttribute("href", "#/presentations/new");
     // A row opens the thing in the workpane, as a row of the list does.
     await deckRow.click();
     await expect(page).toHaveURL(/#\/\?open=presentations%3A[^&]*shell-deck$/);
@@ -422,7 +423,7 @@ test.describe("the shell", () => {
     await bar.getByRole("link", { name: "Full width" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}\\?open=presentations`));
     await expect(preview.getByRole("heading", { level: 2, name: "Shell deck" })).toBeVisible();
-    await expect(page.locator(".space-title .session-crumb")).toContainText("First talk");
+    await expect(page.locator(".chat-head .session-crumb")).toContainText("First talk");
     await expect(bar).toHaveCount(0);
 
     // Reached by its address from another place, narrowing leads to its project with the deck open; Escape is the same step.

@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../shared";
 import { cn } from "./cn";
 
@@ -86,6 +87,84 @@ export function Panel({
 /** A heading: `md` for a pane or a chat, `lg` for the thing a page is about (an agent, a project, a run). */
 export function Title({ children, size = "md", className }: { children: ReactNode; size?: "md" | "lg"; className?: string }) {
   return <h1 className={cn("m-0 font-semibold tracking-[-0.01em] text-fg", size === "lg" ? "text-2xl" : "text-xl", className)}>{children}</h1>;
+}
+
+/**
+ * The head of a pane of the workpane: one small row that stays at the pane's top while what is under it scrolls —
+ * what the pane shows (a mark and its name), and at its end what can be done with it. The chat, a thing beside it
+ * and the place's own views (its overview, its files, the lists of projects, agents, …) all carry this one, so a
+ * title is in the same place and the same size whatever is open.
+ *
+ * `icon` is a glyph's name: on a tile in `hue` where the pane is a thing of a kind, plain otherwise; `lead` is a
+ * mark of the pane's own instead (a chat's signal). `title` as text is the pane's heading; as a node it is put
+ * as it is (the chat's name is a menu). `after` follows the title (a count); the children are the row's end.
+ */
+export function PaneHead({
+  icon,
+  hue,
+  lead,
+  title,
+  after,
+  level = 2,
+  kind,
+  children,
+  className,
+}: {
+  icon?: string;
+  hue?: string;
+  lead?: ReactNode;
+  title: ReactNode;
+  after?: ReactNode;
+  level?: 1 | 2;
+  /** What the mark stands for ("Whiteboard"), as its tooltip. */
+  kind?: string;
+  children?: ReactNode;
+  className?: string;
+}) {
+  const H = level === 1 ? "h1" : "h2";
+  return (
+    // pane-head: the shell keeps it the pane's full width (shell.css); the tests find a pane's title by it.
+    <header className={cn("pane-head flex min-h-11 flex-none items-center gap-2 border-b border-line px-3 py-1.5", className)}>
+      {lead ??
+        (icon &&
+          (hue ? (
+            <span className="grid size-6 flex-none place-items-center rounded-md" style={{ background: `color-mix(in srgb, ${hue} 16%, var(--color-surface))`, color: hue }} title={kind}>
+              <Icon name={icon} className="ms-sm" />
+            </span>
+          ) : (
+            <span className="grid size-6 flex-none place-items-center text-fg-2" title={kind}>
+              <Icon name={icon} className="ms-sm" />
+            </span>
+          )))}
+      {typeof title === "string" ? (
+        <H className="m-0 min-w-0 truncate text-sm font-semibold text-fg" title={title}>
+          {title}
+        </H>
+      ) : (
+        title
+      )}
+      {after}
+      <span className="min-w-2 flex-1" />
+      {children}
+    </header>
+  );
+}
+
+/**
+ * The end of the pane's head, for what is shown under it: the pane (the context column) names the view in its
+ * head and leaves the row's end to the view — how many it lists, what adds one (`PaneEnd`).
+ */
+export const PaneEndSlot = createContext<{ after: HTMLElement | null; end: HTMLElement | null }>({ after: null, end: null });
+
+/** A view's own part of its pane's head: what follows the title (a count) and the row's end (its actions). Nothing where the view is not in a pane. */
+export function PaneEnd({ after, children }: { after?: ReactNode; children?: ReactNode }) {
+  const slot = useContext(PaneEndSlot);
+  return (
+    <>
+      {slot.after && after ? createPortal(after, slot.after) : null}
+      {slot.end && children ? createPortal(children, slot.end) : null}
+    </>
+  );
 }
 
 /** A page's head: an icon, the title, an optional line under it, actions on the right. */

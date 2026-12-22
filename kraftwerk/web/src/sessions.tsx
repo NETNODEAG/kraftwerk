@@ -9,7 +9,7 @@ import { t } from "./i18n";
 
 /**
  * Pieces of a conversation context's sessions (a project, an agent, Ralv):
- * the open session's crumb in the title row (`SessionCrumb`, with the chat's
+ * the open session's name at the head of its pane (`SessionCrumb`, with the chat's
  * own actions after it through `StripEnd`), renaming, the session menu. The
  * overview with the composer and the recents is `SessionHome`.
  */
@@ -64,10 +64,10 @@ export function ChatNameInput({ name, className, onDone }: { name: string; class
 export const sessionTitle = (c: Session, fallback: string): string => c.title || fallback;
 
 /**
- * The open session's name next to the title of the space it belongs to
- * ("Project / Session ▾"), where the tab strip used to name it: the menu
- * renames or deletes it, and the chat's own actions (file under a
- * project) render after it (`StripEnd`).
+ * The open session's name, at the head of the chat's pane (`ChatHead`, chat-head.tsx): its signal — what its agent
+ * is doing, a check when it is through —, its name as a menu that renames or deletes it, and after it the chat's
+ * own actions (file under a project: `StripEnd`). It was a crumb after the place's name in the top bar
+ * ("Project / Session ▾") until the title became part of the pane it names (Lukas, 2026-12-22).
  */
 export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fallbackTitle: string; backHref: string }) {
   const data = useApi("chats.list", {}, { refresh: id });
@@ -77,13 +77,10 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
   const title = c ? sessionTitle(c, fallbackTitle) : "";
   return (
     <>
-      <span className="flex-none text-lg text-line-strong" aria-hidden>
-        /
-      </span>
       {renaming && c ? (
         <ChatNameInput
           name={title}
-          className="w-[280px] text-base font-semibold"
+          className="w-[280px] text-sm font-semibold"
           onDone={(name) => {
             setRenaming(false);
             if (name) void api.request("chats.rename", { id, body: { title: name } }).catch(() => null);
@@ -97,7 +94,8 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               aria-haspopup="menu"
               aria-expanded={open}
               aria-label={t("Session menu")}
-              className="session-crumb inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-title font-semibold not-phone:text-md text-fg transition-colors hover:bg-surface-2"
+              // session-crumb: the tests read the open chat's name by it.
+              className="session-crumb -ml-1 inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-control px-1 py-0.5 text-sm font-semibold text-fg transition-colors hover:bg-surface-2"
               title={title}
               onClick={() => {
                 setConfirming(false);
@@ -105,7 +103,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               }}
             >
               {/* The chat's window: what its agent is doing, a check when it is through, the bubble dimmed at rest. */}
-              {c && <LiveSignal glyph="chats" state={chatSignal(c)} rest="idle" size={24} title={chatSignalTitle(c)} label={chatSignalTitle(c)} />}
+              {c && <LiveSignal glyph="chats" state={chatSignal(c)} rest="idle" size={22} title={chatSignalTitle(c)} label={chatSignalTitle(c)} />}
               <span className="truncate">{title || "…"}</span>
               <Icon name="expand_more" className="ms-sm flex-none text-fg-2" />
             </button>

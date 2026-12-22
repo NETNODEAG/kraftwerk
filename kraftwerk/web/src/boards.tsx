@@ -5,7 +5,7 @@ import { ChatThread } from "./chat";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { AgentChat, useFocusChat } from "./focus-page";
 import { Icon, Link, LocalNav, navigate, setOwnTitle, type BoardUp } from "./shared";
-import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint, IconButton, Modal, Notice, Panel, Select, SideNote, Tag, TextArea, TextField, Title, Loading } from "./ui";
+import { Badge, Button, Checkbox, cn, Eyebrow, Field, FieldRow, FormStack, Hint, IconButton, Modal, Notice, PaneHead, Panel, Select, SideNote, Tag, TextArea, TextField, Loading } from "./ui";
 import type { Column, TaskSummary } from "./types";
 import { TaskPage } from "./board-task";
 import { t, tn } from "./i18n";
@@ -223,13 +223,20 @@ export function BoardPlace({ project, board, task }: BoardUp) {
   return (
     <section className="col-board" aria-label={t("Board {title}", { title: data.title })} data-board={board}>
     <div className="board-main">
-      <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2">
-        <Icon name="view_kanban" className="text-[26px] text-fg-2" />
-        <Title>{data.title}</Title>
-        <Tag title={t("Tasks on the board")}>{tn(data.tasks, "{n} task", "{n} tasks")}</Tag>
-        <Badge n={data.review} title={t("Waiting for review")} />
-        {data.agent && <Tag tone="accent" title={t("Tasks entering todo without an assignee go to this agent")}>→ {data.agent}</Tag>}
-        <span className="flex-1" />
+      {/* The board's name as every pane has it (PaneHead): small, at the top. The board is not a framed pane, so no line under it. */}
+      <PaneHead
+        level={1}
+        icon="view_kanban"
+        title={data.title}
+        className="flex-wrap border-b-0 px-0 py-0"
+        after={
+          <>
+            <Tag title={t("Tasks on the board")}>{tn(data.tasks, "{n} task", "{n} tasks")}</Tag>
+            <Badge n={data.review} title={t("Waiting for review")} />
+            {data.agent && <Tag tone="accent" title={t("Tasks entering todo without an assignee go to this agent")}>→ {data.agent}</Tag>}
+          </>
+        }
+      >
         {data.notes.trim() && (
           <Button size="sm" variant="quiet" icon={rules ? "expand_less" : "gavel"} aria-expanded={rules} onClick={() => setRules((v) => !v)}>
             {t("Rules")}
@@ -249,7 +256,7 @@ export function BoardPlace({ project, board, task }: BoardUp) {
           ) : (
             <IconButton size="sm" icon="delete" label={t("Move the board, tasks and all, to the trash")} onClick={() => setConfirmRemove(true)} />
           ))}
-      </div>
+      </PaneHead>
       {data.configError && <Notice tone="bad">{t("board.md: {error} — the columns show defaults; fix the file by hand.", { error: data.configError })}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
       {rules && (

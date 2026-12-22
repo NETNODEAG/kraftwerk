@@ -9,6 +9,7 @@ import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatSho
 import { aboutOf, link, migratePairs, openOf, reopen } from "./about";
 import { refKey } from "./refs";
 import { ChatWatch } from "./in-context";
+import { ChatHead } from "./chat-head";
 import { OpenHere } from "./chat-card";
 import { NavButtons, PlaceTitle, SpaceHead, TitleRow } from "./place-title";
 import { chatScreenOf, routeOf } from "./routes";
@@ -308,7 +309,7 @@ export function App() {
             )}
           />
         }
-        // The title row of what is on screen — where you are, the open chat, the workpane's tabs — is in the bar (place-title.tsx).
+        // Where you are — the place's name — is in the bar (place-title.tsx); what is open names itself in its pane.
         row={setBarRow}
         tools={
           <>
@@ -350,7 +351,6 @@ export function App() {
       <main className="shell cols" data-focus={focus} data-pane={pane} data-side={side} hidden={side === "away"} style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as CSSProperties) : undefined}>
         <PlaceLocation.Provider value={effLoc}>
           <PlaceTitle
-            bare={!!boardUp || side === "over"}
             inline={side === "away" || side === "over"}
             workspace={{ name: workspaceName, tile }}
             fold={canFold && side !== "over" ? { open: navOpen, toggle: toggleNav } : undefined}
@@ -366,6 +366,8 @@ export function App() {
             <section className="col-chat" aria-label={t("Conversation")} onClickCapture={openRef}>
               {/* What the agent makes or changes in the open chat is marked on the chat's things, or shows in the panel that is open (in-context.tsx). */}
               {at.chatId && <ChatWatch key={at.chatId} chatId={at.chatId} />}
+              {/* The chat's name, at the head of its own pane (chat-head.tsx). */}
+              <ChatHead />
               <OpenHere.Provider value={openBeside}>{chatScreenOf(effPath)}</OpenHere.Provider>
               <SplitHandle onResize={resizeCtx} />
             </section>

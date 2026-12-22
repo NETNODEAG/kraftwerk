@@ -12,8 +12,6 @@ const d: Record<string, string> = {
   "Workspace settings": "Paramètres de l'espace de travail",
   "Start a new chat here": "Démarrer un nouveau chat ici",
   "Start a new chat": "Démarrer un nouveau chat",
-  "New session": "Nouvelle session",
-  "New chat": "Nouveau chat",
 };
 
 export default d;

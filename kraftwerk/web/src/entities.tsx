@@ -6,7 +6,7 @@ import { api, failure, useApi } from "./api";
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusPage } from "./focus-page";
-import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
+import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 import { RecordsPanel } from "./project-records";
 import { t, tr } from "./i18n";
@@ -207,18 +207,24 @@ export function ContactsDirectory({ selected, hrefOf, only, className }: { selec
   const shown = needle ? items.filter((e) => `${e.title} ${e.slug} ${str(e.org)} ${str(e.role)} ${str(e.email)} ${str(e.phone)} ${e.tags.join(" ")}`.toLowerCase().includes(needle)) : items;
   return (
     <section className={cn("flex min-h-0 min-w-0 flex-col", className)} aria-label={t("Contacts")}>
-      <header className="flex flex-none flex-wrap items-center gap-2 px-5 pt-4 pb-2">
-        <h2 className="m-0 text-lg font-semibold">{t("Contacts")}</h2>
-        <span className="text-sm tabular-nums text-fg-2">{needle ? t("{shown} of {total}", { shown: shown.length, total: items.length }) : items.length}</span>
-        <label className="relative ml-2 block min-w-[150px] max-w-[320px] flex-1">
-          <Icon name="search" className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
-          <TextField type="search" value={q} className="h-8 rounded-full pl-8 text-sm" placeholder={t("Name, organisation, role…")} aria-label={t("Find a contact")} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        <span className="flex-1" />
+      {/* The pane's head, as every view has it: the name, how many, and here the search beside them. */}
+      <PaneHead
+        icon="person"
+        title={t("Contacts")}
+        after={
+          <>
+            <span className="text-xs tabular-nums text-fg-2">{needle ? t("{shown} of {total}", { shown: shown.length, total: items.length }) : items.length}</span>
+            <label className="relative ml-2 block min-w-[150px] max-w-[320px] flex-1">
+              <Icon name="search" className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
+              <TextField type="search" value={q} className="h-7 rounded-full pl-8 text-sm" placeholder={t("Name, organisation, role…")} aria-label={t("Find a contact")} onChange={(e) => setQ(e.target.value)} />
+            </label>
+          </>
+        }
+      >
         <Button variant="quiet" size="sm" icon="add" href="/contacts/new">
           {t("New contact")}
         </Button>
-      </header>
+      </PaneHead>
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-6">
         {!data ? (
           <Loading />

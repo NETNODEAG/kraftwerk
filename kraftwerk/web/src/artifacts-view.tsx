@@ -38,7 +38,7 @@ export function ArtifactsView() {
   return (
     // places-view: laid out as the projects' and the agents' pages are (rail.tsx).
     <div data-view="artifacts" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title={t("Artifacts")} count={loading ? undefined : made.length}>
+      <ViewHead count={loading ? undefined : made.length}>
         {filter !== "all" ? (
           <Button variant="quiet" size="sm" icon="add" href={newOf(filter)?.newHref} title={newOf(filter)?.newTitle}>
             {newOf(filter)?.add}

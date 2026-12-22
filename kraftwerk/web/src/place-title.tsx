@@ -2,9 +2,7 @@ import { useContext, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useApi } from "./api";
 import { Icon, Link } from "./shared";
-import { isPageView, placeViewOf, placeHome, placeNewChat, usePlace } from "./place";
-import { InContext } from "./in-context";
-import { SessionCrumb } from "./sessions";
+import { placeHome, placeNewChat, usePlace } from "./place";
 import { PLACE_HEAD, PlaceName } from "./rail";
 import { BarRow } from "./topbar";
 import { cn, IconButton } from "./ui";
@@ -83,25 +81,23 @@ export function SpaceHead({ name, tile }: { name: string; tile: ReactNode }) {
  * the space's name on Home, a project's or an agent's in theirs (`PlaceName`
  * in rail.tsx; the ways to another place are the sidebar's buttons, another
  * space is under the K, pulse.tsx) —, its pencil
- * and a new chat — over the sidebar, then the open chat's name with its menu
- * over the chat, and at the row's end what that chat has in context
- * (in-context.tsx). The place's info is its name here; its files are a
+ * and a new chat — over the sidebar. What is open names itself: the chat, a
+ * thing beside it and the place's views each carry their title at the head
+ * of their own pane (`PaneHead`, ui/layout.tsx), so this row is the place
+ * and nothing else. The place's info is its name here; its files are a
  * button of the sidebar (rail.tsx). The button at its start folds the sidebar away (`fold`), which leaves
  * what is open the whole window; a sidebar that is not a column — folded, or
  * the window has no room for it — is in the drawer the menu button opens
- * (`drawer`). `bare` is the row over something that is not the place's
- * workpane (a board): the place and its buttons, no chat and no views.
+ * (`drawer`).
  */
 export function PlaceTitle({
   workspace,
   fold,
   drawer,
-  bare,
   inline,
 }: {
   /** The space: its name is the title of its own place (Home), its tile leads the title in every place. */
   workspace: { name: string; tile?: ReactNode };
-  bare?: boolean;
   /** Not in the top bar: the columns are under a page, or only their sidebar shows. */
   inline?: boolean;
   /** Absent where the window has no room for a list column anyway. */
@@ -110,8 +106,7 @@ export function PlaceTitle({
   drawer?: { open: boolean; toggle: () => void };
 }) {
   const state = usePlace();
-  const { place, chatId } = state;
-  const view = placeViewOf(state);
+  const { place } = state;
   const agents = useApi("agents.list", place.kind === "agent" ? {} : null, { interval: 30_000 });
   const projects = useApi("projects.list", place.kind === "project" ? {} : null, { interval: 30_000 });
   const agent = place.kind === "agent" ? agents?.agents.find((a) => a.slug === place.slug) : undefined;
@@ -153,13 +148,6 @@ export function PlaceTitle({
           <Icon name="add_comment" className="ms-sm" />
         </Link>
       </div>
-      {!bare && chatId && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? t("New session") : t("New chat")} backHref={home} />}
-      {/* What the open chat has in context, behind one button (in-context.tsx): the row's end. */}
-      {!bare && !isPageView(view) && (
-        <div className="order-last ml-auto flex flex-none items-center pl-2">
-          <InContext />
-        </div>
-      )}
     </TitleRow>
   );
 }

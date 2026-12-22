@@ -51,7 +51,7 @@ test.describe("agents' chats in projects", () => {
     await expect(pick).toHaveValue("");
     await pick.selectOption("moon-base");
     await expect.poll(async () => ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { project?: string } }).meta.project).toBe("moon-base");
-    await expect(page.locator(".space-title .session-crumb")).toBeVisible();
+    await expect(page.locator(".chat-head .session-crumb")).toBeVisible();
     // The agent's place (its title in the title row) lists the session with its project.
     await placeStart(page);
     await expect(page).toHaveURL(/#\/agents\/desk-scout$/);

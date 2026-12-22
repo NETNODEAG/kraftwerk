@@ -16,7 +16,7 @@ test.describe("chat rename", () => {
 
   test("the session menu next to Ralv renames the chat; Escape keeps the name", async ({ page, request }) => {
     await page.goto(`/#/agents/chats/${chatId}`);
-    const crumb = page.locator(".space-title .session-crumb");
+    const crumb = page.locator(".chat-head .session-crumb");
     await expect(crumb).toContainText("New chat");
 
     await crumb.click();

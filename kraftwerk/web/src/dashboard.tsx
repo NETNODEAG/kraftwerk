@@ -106,7 +106,7 @@ export function ActivityView() {
 
   return (
     <div data-view="activity" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title={t("Activity")}>
+      <ViewHead>
       <span className="flex flex-wrap gap-x-[18px] gap-y-1 text-xs text-fg-2 phone:gap-x-3.5">
         {mini.map(([count, label, href]) => (
           <Link key={label} href={href} className="group/mini text-inherit no-underline hover:text-accent hover:underline">

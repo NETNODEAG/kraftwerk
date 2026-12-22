@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AsIs, Icon, LocalNav, isFocusPath, navigate } from "./shared";
+import { AsIs, LocalNav, isFocusPath, navigate } from "./shared";
 import { chatOfPath, chatShows, placeCompose, placeOf, samePlace } from "./place";
 import { closeBeside, isGiven, link, thingsOf, unlink } from "./about";
 import { PlacesMap, type MapPlace } from "./places-map";
@@ -16,7 +16,7 @@ import { SkillView } from "./skills";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { widenFrom } from "./focus-page";
 import { NEW_ROUTINE, RoutinePreview, WORKSPACE_ROUTINES } from "./routines";
-import { Button, cn, EmptyState } from "./ui";
+import { Button, cn, EmptyState, PaneHead } from "./ui";
 import { BoardGlance } from "./board-glance";
 import { TaskPage } from "./board-task";
 import { boardHref } from "./board-shared";
@@ -111,13 +111,7 @@ export function ArtifactPreview() {
   // A board is a place and a task is on it: their way to more room is the board (with the task open on it).
   const boardTo = item?.href && (item.kind === "boards" || item.kind === "tasks") ? item.href : undefined;
   const head = item && k && (
-    <div className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2.5">
-      <span className="grid size-8 flex-none place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${k.hue} 16%, var(--color-surface))`, color: k.hue }} title={k.one}>
-        <Icon name={k.icon} className="ms-sm" />
-      </span>
-      <h2 className="m-0 min-w-0 flex-1 truncate text-base font-semibold text-fg" title={item.title}>
-        {item.title}
-      </h2>
+    <PaneHead icon={k.icon} hue={k.hue} kind={k.one} title={item.title}>
       {item.href &&
         (boardTo ? (
           <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? t("The board, with this task open on it") : t("The board: its columns")}>
@@ -175,14 +169,17 @@ export function ArtifactPreview() {
       <span className="contents" onClickCapture={() => state.chatId && closeBeside(state.chatId)}>
         <Button variant="quiet" size="sm" icon="close" href={close} aria-label={t("Close the preview")} />
       </span>
-    </div>
+    </PaneHead>
   );
+  // The list filtered to a kind that shows as one view (the places' map, the events' calendar) with none picked: the view names itself.
+  const viewKind = !item && (mapped || dated) ? specOf(mapped ? "places" : "events") : undefined;
+  const viewHead = viewKind && <PaneHead icon={viewKind.icon} hue={viewKind.hue} title={viewKind.label} />;
   return (
     <>
       <aside className="ctx artifact-preview" aria-label={t("Preview")} data-open={item?.key}>
         {dated ? (
           <>
-            {head}
+            {head || viewHead}
             <div className={cn("flex min-h-0 flex-col p-3", item ? "h-[52%] flex-none" : "flex-1")}>
               <EventsCalendar events={cal} selected={item ? a : undefined} onPick={(slug) => navigate(artifactsHref({ kind, open: `events:${slug}` }))} />
             </div>
@@ -196,7 +193,7 @@ export function ArtifactPreview() {
           </>
         ) : mapped ? (
           <>
-            {head}
+            {head || viewHead}
             <div className={cn("flex min-h-0 flex-col gap-1.5 p-3", item ? "h-[48%] flex-none" : "flex-1")}>
               <PlacesMap places={pins} selected={item ? a : undefined} onPick={(slug) => navigate(artifactsHref({ kind, open: `places:${slug}` }))} />
               {(unmapped > 0 || (item && item.lat === undefined)) && (

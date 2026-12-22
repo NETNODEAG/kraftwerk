@@ -97,10 +97,10 @@ test.describe("full width", () => {
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?open=workflows%3A${WF}$`));
     // The workflow beside its chat: both show, and the workflow is the one thing in the chat's context.
     const talk = page.getByRole("region", { name: "Conversation" });
-    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
+    await expect(page.locator("main.shell.cols")).toHaveAttribute("data-pane", "both");
     await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
     await expect(talk).toContainText("add a review step");
-    await expect(page.locator(".space-title .in-context")).toHaveAttribute("data-count", "1");
+    await expect(page.locator(".chat-head .in-context")).toHaveAttribute("data-count", "1");
     await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}$`));
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
@@ -129,7 +129,7 @@ test.describe("full width", () => {
     await page.locator(`.artifact-row[data-key='workflows:${WF}']`).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?.*open=workflows%3A${WF}`));
     await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
+    await expect(page.locator("main.shell.cols")).toHaveAttribute("data-pane", "both");
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText("add a review step");
   });
 

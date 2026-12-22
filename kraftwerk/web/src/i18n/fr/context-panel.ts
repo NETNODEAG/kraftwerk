@@ -15,6 +15,7 @@ const d: Record<string, string> = {
   "Full width": "Pleine largeur",
   "Close the app": "Fermer l'app",
   "Close the pane; the app stays with the chat": "Fermer le panneau ; l'app reste avec le chat",
+  "Home": "Accueil",
 };
 
 export default d;

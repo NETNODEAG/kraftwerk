@@ -51,7 +51,7 @@ test.describe("rail folding", () => {
     await expect(page).toHaveURL(/#\/\?view=projects$/);
     await expect(navButton(page, "projects")).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("region", { name: "Contents" })).toBeVisible();
-    await expect(view.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { name: "Projects" })).toBeVisible();
     await expect(view.locator("a[data-project]")).toHaveCount(3);
     // The view has the room of the main content: it is wider than the sidebar.
     expect((await view.boundingBox())!.width).toBeGreaterThan((await page.locator(".side-nav").boundingBox())!.width * 1.5);

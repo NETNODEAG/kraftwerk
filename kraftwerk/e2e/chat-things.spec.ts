@@ -35,7 +35,7 @@ test.describe("the things a chat works on", () => {
     const shell = page.locator("main.shell");
     const chat = page.getByRole("region", { name: "Conversation" });
     const preview = page.getByRole("complementary", { name: "Preview" });
-    const button = page.locator(".space-title .in-context");
+    const button = page.locator(".chat-head .in-context");
     /** A thing's row in the button's list, which is opened for it. */
     const row = async (slug: string) => (await inContext(page)).locator(`[data-thing='workflows:${slug}']`);
     const say = async (text: string) => {

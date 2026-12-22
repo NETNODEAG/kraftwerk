@@ -7,7 +7,7 @@ import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKF
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, EmptyState, ListRow, Loading, Tag, cn } from "./ui";
+import { Badge, Button, EmptyState, ListRow, Loading, PaneEnd, Tag, cn } from "./ui";
 import { LiveSignal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 import { kept } from "./storage";
@@ -184,16 +184,12 @@ export function SideNav() {
   );
 }
 
-/** The head of a view of places in the main content: what it lists, how many, and what adds one. */
-export function ViewHead({ title, count, children }: { title: string; count?: number; children?: ReactNode }) {
-  return (
-    <header className="flex flex-wrap items-center gap-2 pb-3">
-      <h2 className="m-0 text-xl leading-tight font-[750] tracking-[-0.015em]">{title}</h2>
-      {count !== undefined && <span className="text-sm tabular-nums text-fg-2">{count}</span>}
-      <span className="flex-1" />
-      {children}
-    </header>
-  );
+/**
+ * A view's part of its pane's head (`PaneHead`: the context column names the view there): how many it lists, and
+ * what adds one. It was a heading of the view's own, large, above its rows.
+ */
+export function ViewHead({ count, children }: { count?: number; children?: ReactNode }) {
+  return <PaneEnd after={count !== undefined && <span className="text-xs tabular-nums text-fg-2">{count}</span>}>{children}</PaneEnd>;
 }
 
 /**
@@ -271,7 +267,7 @@ export function ProjectsView() {
   return (
     // places-view: the tests find the projects and the agents by it.
     <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title={t("Projects")} count={projects?.enabled ? projectList.length : undefined}>
+      <ViewHead count={projects?.enabled ? projectList.length : undefined}>
         {projects?.layout && projectList.length > 0 && (
           <Button variant="quiet" size="sm" icon="create_new_folder" title={t("New section: drag projects into it")} onClick={() => void addSection()}>
             {t("New section")}
@@ -324,7 +320,7 @@ export function AgentsView() {
   const list = (agents?.agents ?? []).filter((a) => !a.archived);
   return (
     <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title={t("Agents")} count={agents ? list.length : undefined}>
+      <ViewHead count={agents ? list.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href="/agents/new">
           {t("New agent")}
         </Button>
@@ -379,7 +375,7 @@ export function WorkflowsView() {
     (runs?.runs ?? []).filter((r) => r.workflow === w.slug || (!!w.name && r.workflow === w.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
     <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title={t("Workflows")} count={wfs ? list.length : undefined}>
+      <ViewHead count={wfs ? list.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Describe a workflow and Ralv makes it")}>
           {t("New workflow")}
         </Button>
@@ -450,7 +446,7 @@ export function RoutinesView() {
   const rows = [...(list?.routines ?? [])].sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
   return (
     <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead title={t("Routines")} count={list ? rows.length : undefined}>
+      <ViewHead count={list ? rows.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("A prompt that runs by itself, on a schedule")}>
           {t("New routine")}
         </Button>

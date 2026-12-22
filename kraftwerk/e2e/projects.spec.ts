@@ -102,7 +102,7 @@ test.describe("projects", () => {
 
     // No tabs: the session is named next to the project's title.
     await expect(page.locator(".session-tab")).toHaveCount(0);
-    await expect(page.locator(".space-title .session-crumb")).toBeVisible();
+    await expect(page.locator(".chat-head .session-crumb")).toBeVisible();
 
     // The project's name in the title row shows the project in place of the chat: where it stands (state.md) and lately (log.md).
     const ctx = page.locator(".ctx");
@@ -112,14 +112,14 @@ test.describe("projects", () => {
     await expect(ctx.locator("section", { hasText: "Lately" })).toContainText("Created");
     // Back is the chat again.
     await page.goBack();
-    await expect(page.locator(".space-title .session-crumb")).toBeVisible();
+    await expect(page.locator(".chat-head .session-crumb")).toBeVisible();
 
     // Renamed from the session menu; the title row and the list show the new name.
     await page.getByRole("button", { name: "Session menu" }).click();
     await page.getByRole("menuitem", { name: "Rename" }).click();
     await page.getByRole("textbox", { name: "Chat name" }).fill("Kickoff");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".space-title .session-crumb")).toContainText("Kickoff");
+    await expect(page.locator(".chat-head .session-crumb")).toContainText("Kickoff");
 
     // In the workspace it is a project's chat: no link takes it for one of Ralv's.
     await page.goto("/#/agents/chats");

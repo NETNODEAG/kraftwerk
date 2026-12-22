@@ -10,7 +10,7 @@ import { t, tn } from "./i18n";
 /**
  * What a chat has in context, and what is open beside it. The chat is the workpane; a thing — one of the chat's
  * (`about.ts`) or one opened for a look — shows in a panel beside it, and only once it is opened: from the list,
- * from a link in the conversation, or from the one button at the end of the title row, which names how many things
+ * from a link in the conversation, or from the one button at the end of the chat's head (chat-head.tsx), which names how many things
  * the chat works on and lists them (`InContext`). The panel is closed from its own head, or by picking the thing
  * that is open once more.
  *
@@ -85,7 +85,7 @@ export function ChatWatch({ chatId }: { chatId: string }) {
 /* ---------- the button and its list ---------- */
 
 /**
- * The things the open chat works on, behind one button at the end of the title row: how many there are, a dot when
+ * The things the open chat works on, behind one button at the end of the chat's head: how many there are, a dot when
  * the agent changed one that was not looked at since, and under it the list — each opens beside the chat, the one
  * that is open closes again. Nothing where the chat has no thing and none is open beside it.
  */
@@ -119,9 +119,9 @@ export function InContext() {
   return (
     <Popover
       align="end"
-      inBar
       closeOnMove
-      className="w-[min(340px,calc(100vw-24px))]"
+      // As wide as a phone's chat column leaves it: the list opens inside the pane.
+      className="w-[min(320px,calc(100vw-72px))]"
       trigger={({ open: up, toggle }) => (
         <button
           type="button"
@@ -138,9 +138,7 @@ export function InContext() {
           onClick={toggle}
         >
           <Icon name="layers" fill={!!shown} className="ms-sm" />
-          {/* The words where the row has the room; the number alone where it has not. */}
-          <span className="max-[1360px]:hidden">{label}</span>
-          {linked.length > 0 && <span className="tabular-nums min-[1361px]:hidden" aria-hidden>{linked.length}</span>}
+          <span className="whitespace-nowrap">{label}</span>
           {/* in-context-mark: the agent made or changed one of them, and it was not looked at since. */}
           {changed > 0 && <span className="in-context-mark flex"><Dot tone="live" title={t("Changed since you looked")} /></span>}
           <Icon name="expand_more" className="ms-sm -mx-0.5" />

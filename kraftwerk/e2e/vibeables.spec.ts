@@ -31,7 +31,7 @@ test.describe("vibeables", () => {
   test("the chat offers no vibeable until settings turn the feature on", async ({ page }) => {
     await page.goto(`/#/agents/chats/${chatId}`);
     // The chat is named next to Ralv: the sign it loaded.
-    await expect(page.locator(".space-title .session-crumb")).toContainText("New chat");
+    await expect(page.locator(".chat-head .session-crumb")).toContainText("New chat");
 
     await page.goto("/#/settings");
     await expect(page.locator(".settings-nav a[href='#/settings/apps']")).toHaveCount(0);

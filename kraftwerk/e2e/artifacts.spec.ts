@@ -432,7 +432,7 @@ test.describe("artifacts", () => {
 
       // Its + opens the form for a new one.
       await routines(page);
-      await page.locator(".places-view[data-view='routines']").getByRole("link", { name: "New routine" }).click();
+      await page.locator(".ctx .pane-head").getByRole("link", { name: "New routine" }).click();
       await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
     } finally {
       await request.delete("/api/routines/sidebar-digest");
@@ -550,7 +550,7 @@ test.describe("artifacts", () => {
       await row.click();
       await expect(page).toHaveURL(new RegExp(`#/agents/chats/${id}\\?kind=chats$`));
       await expect(row).toHaveAttribute("aria-current", "true");
-      await expect(page.locator(".space-title .session-crumb")).toContainText("Plan the offsite");
+      await expect(page.locator(".chat-head .session-crumb")).toContainText("Plan the offsite");
       await expect(page.getByRole("region", { name: "Conversation" }).locator("textarea")).toBeVisible();
       await expect(page.getByRole("complementary", { name: "Preview" })).toHaveCount(0);
       // An old link to a chat as a pick lands on the conversation.

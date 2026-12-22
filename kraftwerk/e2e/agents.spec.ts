@@ -95,7 +95,7 @@ test.describe("general chats landing", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     await expect(page.locator(".session-tab")).toHaveCount(0);
-    await expect(page.locator(".space-title .session-crumb")).toContainText("New chat");
+    await expect(page.locator(".chat-head .session-crumb")).toContainText("New chat");
     // Home, by its button in the sidebar, leads back to it with nothing open; the list stays filtered.
     await goHome(page);
     await expect(page).toHaveURL(/#\/\?kind=chats$/);

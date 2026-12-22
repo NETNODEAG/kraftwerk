@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi } from "./api";
 import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
 import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
@@ -11,7 +11,7 @@ import { FileBrowser } from "./files";
 import { Overview } from "./overview";
 import { ProjectHome } from "./projects";
 import { AgentHome, RalvHome } from "./agents/landing";
-import { Button, Tabs, cn } from "./ui";
+import { Button, PaneEndSlot, PaneHead, Tabs, cn } from "./ui";
 import { VIBE_ATTACH_EVENT, VIBE_SLOT_ID, VibePane, type VibeAttachment } from "./vibeables";
 import { BROWSE_EVENT, ContextBrowser } from "./context-browser";
 import type { AgentDetail, ProjectDetail } from "./types";
@@ -27,6 +27,18 @@ const VIEW_LABEL: Record<string, string> = {
   workflows: t("Workflows"),
   routines: t("Routines"),
   artifacts: t("Artifacts"),
+};
+
+/** The views' marks in the pane's head: the sidebar's own for the views its buttons ask for. */
+const VIEW_ICON: Record<string, string> = {
+  overview: "info",
+  activity: "history",
+  files: "folder_open",
+  projects: "folder",
+  agents: "smart_toy",
+  workflows: "account_tree",
+  routines: "schedule",
+  artifacts: "category",
 };
 
 /** What the middle column talks to, read off its route. */
@@ -73,6 +85,10 @@ export function ContextPanel({ chatPath, hidden, compose }: {
   const [links, setLinks] = useState<Links | null>(null);
   const [version, setVersion] = useState(0);
   const [browserTabs, setBrowserTabs] = useState(0);
+  // The end of the pane's head: the view under it puts its count and its actions there (`PaneEnd`).
+  const [headAfter, setHeadAfter] = useState<HTMLElement | null>(null);
+  const [headEnd, setHeadEnd] = useState<HTMLElement | null>(null);
+  const headSlots = useMemo(() => ({ after: headAfter, end: headEnd }), [headAfter, headEnd]);
   // One view at a time. Which one is in the location (`open=<view>`, place.tsx), so the list's links and the chat
   // can ask for one whatever the workpane shows; a place with nothing open is on its overview.
   const at = usePlace();
@@ -189,9 +205,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
       <aside className="ctx" aria-label={t("Context")} hidden={hidden}>
         {tabs.length > 0 && <Tabs className="flex-none gap-y-0.5 pt-2" label={t("Beside the chat")} items={tabs} value={current} onChange={pickTab} />}
         {appOpen && appPath && (
-          <div className="flex items-center gap-2 px-3 pb-1 pt-2">
-            <span className="min-w-0 truncate text-sm font-medium text-fg">{decodeURIComponent(appPath.split("/").filter(Boolean)[1] ?? "")}</span>
-            <span className="flex-1" />
+          <PaneHead icon="web" kind={t("App")} title={decodeURIComponent(appPath.split("/").filter(Boolean)[1] ?? "")}>
             {/* More room and everything that runs the app is one step: the app at full width. */}
             <AsIs>
               <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title={t("Full width: the app takes the room, with its chat and what runs it")}>
@@ -199,7 +213,19 @@ export function ContextPanel({ chatPath, hidden, compose }: {
               </Button>
             </AsIs>
             <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label={t("Close the app")} title={attached ? t("Close the pane; the app stays with the chat") : t("Close the app")} />
-          </div>
+          </PaneHead>
+        )}
+        {/* The place's own view names itself at the head of the pane: the same small row a chat and a thing have. Home is the workspace's overview, as its button in the sidebar says. */}
+        {current !== "browser" && !appOpen && (
+          <PaneHead
+            icon={current === OVERVIEW_KEY && ctx.kind === "general" ? "home" : (VIEW_ICON[current] ?? "info")}
+            title={current === OVERVIEW_KEY && ctx.kind === "general" ? t("Home") : (VIEW_LABEL[current] ?? current)}
+            after={<span ref={setHeadAfter} className="contents" />}
+            // A view's actions go under its name where the pane is narrow (a phone).
+            className="flex-wrap gap-y-1"
+          >
+            <span ref={setHeadEnd} className="flex min-w-0 items-center gap-2" />
+          </PaneHead>
         )}
         {appOpen && appPath && !attachedShown && (
           <div className="ctx-body ctx-embed ctx-embed-vibe">
@@ -220,6 +246,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
           />
         </div>
         <div key={current} className={cn("ctx-body", current === FILES_KEY && "ctx-files")} role={tabs.length > 0 ? "tabpanel" : "region"} aria-label={VIEW_LABEL[current] ?? current} hidden={current === "browser" || appOpen}>
+          <PaneEndSlot.Provider value={headSlots}>
           {current === "overview" && (
             // place-info: a column that reads — the info alone has the whole workpane (shell.css).
             <div className="place-info">
@@ -273,6 +300,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
               onOpen={(dir, file, _replace, scope) => setFilesAt({ scope, dir, file })}
             />
           )}
+          </PaneEndSlot.Provider>
         </div>
       </aside>
     </>

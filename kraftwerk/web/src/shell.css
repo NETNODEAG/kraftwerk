@@ -90,7 +90,8 @@
  * side by side divided by a line. Alone, either takes the two columns; the chat keeps a width that reads.
  */
 .shell.cols[data-pane="chat"] > .col-chat { grid-column: chat-start / ctx-end; border-right: 1px solid var(--line); border-radius: var(--radius); }
-.shell.cols[data-pane="chat"] > .col-chat > * { width: 100%; max-width: 920px; margin-inline: auto; }
+/* The pane's head (PaneHead) keeps the pane's width: its title at the pane's edge, as beside a thing. */
+.shell.cols[data-pane="chat"] > .col-chat > :not(.pane-head) { width: 100%; max-width: 920px; margin-inline: auto; }
 .shell.cols[data-pane="chat"] .split-handle { display: none; }
 .shell.cols[data-pane="thing"] > .ctx { grid-column: chat-start / ctx-end; border-radius: var(--radius); }
 .shell.cols[data-pane="thing"] > .ctx::before { display: none; }
