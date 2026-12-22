@@ -22,7 +22,7 @@ const code = all.filter((f) => /\.(tsx?|html)$/.test(f)).map(read).join("\n") + 
 /** Classes the editor library and CodeMirror put on their own markup. */
 const THIRD_PARTY = /^(cm-|mdxeditor|_codeMirror|codeMirror)/;
 /** Custom properties set at runtime (inline styles), by Tailwind, or by the editor. */
-const RUNTIME = /^--(wsp-|ws-c$|chat-w$|kside-w$|aid$|tw-|base|accent(Text|Bg|Border|Solid|Line)|color-|text-|font-(sans|mono|reading)$|radius-|shadow-|animate-|spacing)/;
+const RUNTIME = /^--(wsp-|ws-c$|chat-w$|kside-w$|aid$|tw-|base|accent(Text|Bg|Border|Solid|Line)|color-|text-|font-(sans|mono)$|radius-|shadow-|animate-|spacing)/;
 
 const stripComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
 

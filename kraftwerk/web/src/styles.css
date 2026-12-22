@@ -53,8 +53,6 @@
   --color-on-ask-soft: var(--on-ask-soft);
   --color-live: var(--live);
 
-  --font-reading: var(--reading);
-
   --radius-card: var(--radius);
   --radius-control: var(--radius-s);
 
@@ -129,9 +127,9 @@
   --text-md--line-height: 22px;
   --text-title: 17px;
   --text-title--line-height: 22px;
-  /* What an agent says, in the reading serif (chat/thread.tsx). */
-  --text-reading: 17px;
-  --text-reading--line-height: 1.62;
+  /* What an agent says (chat/thread.tsx): the size of your own message, with room between the lines. */
+  --text-reading: 15px;
+  --text-reading--line-height: 1.6;
   --text-lg: 18px;
   --text-lg--line-height: 24px;
   --text-xl: 22px;

@@ -2,7 +2,7 @@
  * Rendered markdown (`md-body`): agent replies, knowledge pages, files,
  * a run's artifacts. Typography for HTML we do not write ourselves, so it is
  * styled by element here; the container's size and font come from the
- * utilities on it (`p-0 font-reading text-[17px]` in the chat, …).
+ * utilities on it (`p-0 font-sans text-reading` in the chat, …).
  */
 .md-body {
   height: 100%;

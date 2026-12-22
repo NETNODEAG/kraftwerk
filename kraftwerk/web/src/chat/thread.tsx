@@ -252,7 +252,7 @@ function AgentMessage({ text, small }: { text: string; small?: boolean }) {
     <div
       className={cn(
         "md-body h-auto self-stretch overflow-visible p-0 break-words text-fg",
-        small ? "font-sans text-sm leading-[1.6]" : "font-reading text-reading",
+        small ? "font-sans text-sm leading-[1.6]" : "font-sans text-reading",
         "[&_img]:my-1 [&_img]:block [&_img]:rounded-xl [&_pre]:max-w-full"
       )}
       dangerouslySetInnerHTML={{ __html: html }}

@@ -11,7 +11,6 @@
 :root {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --reading: ui-serif, "New York", "Iowan Old Style", Charter, "Bitstream Charter", Georgia, serif;
   --radius: 14px;
   --radius-s: 9px;
   /* The top bar's height: the columns and sticky sidebars subtract it from the viewport. */
