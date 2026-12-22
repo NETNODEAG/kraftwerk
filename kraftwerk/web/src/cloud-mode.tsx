@@ -368,8 +368,7 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
 }
 
 /**
- * Where a workspace is, as three places — the top bar says which one, the
- * popover shows all three with this one marked:
+ * Where a workspace is — the top bar's icon says which one, its popover says what that means:
  *
  *   local      runs on a machine, not connected to kraftwerk cloud
  *   connected  runs on a machine, connected to kraftwerk cloud (cloud mode)
@@ -377,73 +376,51 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
  */
 type Place = "local" | "connected" | "hosted";
 
-const PLACES: Record<Place, { icon: string; title: string; text: string }> = {
+/** What each means, as the two things one asks: where the files and the agents are, and who gets in. */
+const PLACES: Record<Place, { icon: string; title: string; files: string; people: string }> = {
   local: {
     icon: "laptop_mac",
-    title: t("Local only"),
-    text: t("Runs on this machine. Not connected to kraftwerk cloud — nobody else gets in."),
+    title: t("Only on this machine"),
+    files: t("Files and agents are on this machine."),
+    people: t("Nobody else gets in. Connect to the cloud to work with others and from anywhere."),
   },
   connected: {
     icon: "cloud_sync",
-    title: t("Local, cloud connected"),
-    text: t("Runs on this machine: files and agents are here. The cloud signs people in and shares boards — it works while this machine is on."),
+    title: t("Connected to the cloud"),
+    files: t("Files and agents stay on this machine. It has to be on for others to work here."),
+    people: t("People sign in with their cloud account, and cloud boards are shared."),
   },
   hosted: {
     icon: "cloud_done",
     title: t("Runs in the cloud"),
-    text: t("Runs on kraftwerk cloud's hardware: files and agents are there, and it keeps running with every machine off."),
+    files: t("Files and agents are in the cloud. It keeps running with every machine off."),
+    people: t("People sign in with their cloud account, and cloud boards are shared."),
   },
 };
 
-/** The three places as a list, this workspace's one marked. */
-function Places({ place }: { place: Place }) {
+/** This workspace's place and what it means. Only the one it is: the others are on the page behind "What's the difference?". */
+function PlaceFacts({ place, trouble }: { place: Place; /** What is wrong with the connection, in place of the name. */ trouble?: string }) {
+  const p = PLACES[place];
   return (
-    <ol className="places m-0 flex list-none flex-col gap-1 p-0">
-      {(Object.keys(PLACES) as Place[]).map((p) => {
-        const here = p === place;
-        return (
-          <li
-            key={p}
-            aria-current={here ? "true" : undefined}
-            className={cn(
-              "flex items-start gap-2.5 rounded-control border px-2.5 py-2",
-              here
-                ? p === "hosted"
-                  ? "border-accent bg-accent text-on-accent"
-                  : p === "connected"
-                    ? "border-accent/50 bg-accent/10"
-                    : "border-fg/30 bg-surface-2"
-                : "border-transparent opacity-55",
-            )}
-          >
-            <Icon name={PLACES[p].icon} className="mt-px text-[18px]" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex items-center gap-2 text-sm font-semibold">
-                {PLACES[p].title}
-                {here && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 text-2xs font-semibold",
-                      p === "hosted" ? "bg-on-accent/20" : "bg-fg/10",
-                    )}
-                  >
-                    {t("This workspace")}
-                  </span>
-                )}
-              </span>
-              {here && <span className={cn("text-xs", p === "hosted" ? "opacity-90" : "text-fg-2")}>{PLACES[p].text}</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="flex flex-col gap-2.5">
+      <span className={cn("flex items-center gap-2.5 font-semibold", trouble && "text-bad")}>
+        <Icon name={trouble ? "cloud_off" : p.icon} className={cn("text-[20px]", !trouble && place !== "local" && "text-accent")} />
+        {trouble ?? p.title}
+      </span>
+      {([[place === "hosted" ? "cloud" : "laptop_mac", p.files], ["group", p.people]] as const).map(([icon, text]) => (
+        <span key={icon} className="flex items-start gap-2.5 text-sm text-fg-2">
+          <Icon name={icon} className="ms-sm mt-0.5 w-5 text-center" />
+          <span>{text}</span>
+        </span>
+      ))}
+    </div>
   );
 }
 
 /** For a member, who has no mode to switch: that the workspace runs in the cloud. On a machine there is nothing to say; the mode's panel has it. */
 function RunsChip() {
   return (
-    <span className="runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent" title={PLACES.hosted.text}>
+    <span className="runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent" title={PLACES.hosted.files}>
       <Icon name="cloud_done" className="ms-sm" />
       <span className="max-[640px]:hidden">{t("Runs in the cloud")}</span>
     </span>
@@ -494,7 +471,7 @@ export function ModeChip() {
                   : offline
                   ? t("Cloud mode — the cloud does not answer right now")
                   : hosted
-                    ? PLACES.hosted.text
+                    ? PLACES.hosted.files
                     : t("Cloud connected — multiplayer; the workspace itself runs on this machine")
                 : t("Local only — connect to the cloud for multiplayer")
             }
@@ -525,49 +502,32 @@ export function ModeChip() {
         )}
       >
         {(close) => (
-          <div className="flex flex-col gap-3 p-4">
-            <span className="text-sm font-semibold">{t("Where this workspace is")}</span>
-            <Places place={place} />
-            {/* A workspace that runs in the cloud has no local mode to switch to. */}
-            {!hosted && (
-              <>
-                <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-                  <span className="text-sm font-semibold">{t("Cloud connection")}</span>
-                  <ModeToggle
-                    mode={sw.waiting ? "cloud" : cloud.mode}
-                    busy={sw.busy}
-                    onPick={(m) => void sw.to(m)}
-                  />
-                </div>
-                <Hint>
-                  {isCloud
-                    ? t("Connected: people sign in with their kraftwerk cloud account, cloud boards are shared, members join without a clone. Your files and agents stay on this machine.")
-                    : t("Just you, everything in files on this machine. Connect to the cloud to work with others and reach this workspace from anywhere — your files and agents stay here.")}
-                </Hint>
-              </>
-            )}
+          // One statement and one thing to do about it: the workspace is where it says, and the button changes that.
+          <div className="flex flex-col gap-3.5 p-4">
+            <PlaceFacts place={place} trouble={isCloud ? (cloud.deleted ? t("Deleted in the cloud") : offline ? t("Cloud not answering") : undefined) : undefined} />
             {sw.waiting && <Steps cloud={cloud} waiting />}
             <Problem cloud={cloud} error={sw.error} />
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                className={buttonClass("secondary", "sm")}
-                href={CLOUD_PAGE}
-                onClick={close}
-              >
-                <Icon name="info" className="ms-sm" /> {t("Local or cloud?")}
-              </a>
-              {cloud.url && (
-                <Button
-                  external
-                  variant="quiet"
-                  size="sm"
-                  href={cloudLink ?? cloud.webUrl ?? cloud.url}
-                >
-                  <Icon name="open_in_new" className="ms-sm" />{" "}
-                  {cloudLink ? t("Open in the cloud") : t("Open kraftwerk cloud")}
+              {cloudLink && (
+                <Button external variant="primary" size="sm" icon="open_in_new" href={cloudLink}>
+                  {t("Open in the cloud")}
                 </Button>
               )}
+              {/* A workspace that runs in the cloud has nothing to disconnect. */}
+              {!hosted &&
+                (isCloud || sw.waiting ? (
+                  <Button variant="secondary" size="sm" busy={sw.busy} onClick={() => void sw.to("local")} title={isCloud ? t("The workspace stays on this machine; cloud boards are out of sight until you connect again") : undefined}>
+                    {isCloud ? t("Disconnect") : t("Cancel")}
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="sm" icon="cloud" busy={sw.busy} onClick={() => void sw.to("cloud")}>
+                    {t("Connect to the cloud")}
+                  </Button>
+                ))}
             </div>
+            <a className="self-start text-xs text-fg-2 underline-offset-2 hover:text-accent" href={CLOUD_PAGE} onClick={close}>
+              {t("What's the difference?")}
+            </a>
           </div>
         )}
       </Popover>
