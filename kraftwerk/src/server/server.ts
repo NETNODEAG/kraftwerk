@@ -9,6 +9,7 @@ import { markWorkspaceStopped, registerInstance, registerWorkspace, unregisterIn
 import { startGitSync, stopGitSync } from "../core/git.js";
 import { disposeAllDevs, disposeWorkspaceDevs, safeVibeableSlug } from "../core/vibeables.js";
 import { proxyUpgrade, serveVibeable, takeVibeablePass, vibeablePass } from "./preview.js";
+import { disposeWorkspaceTerminals } from "../core/terminals.js";
 import { startRoutineScheduler, stopRoutineScheduler } from "../core/routines.js";
 import { startBoardWake, stopBoardWake } from "../core/board-wake.js";
 import { startRunLinks, stopRunLinks } from "../core/chat/runs.js";
@@ -570,6 +571,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         closeWatches();
         disposeWorkspaceBackends();
         disposeWorkspaceDevs();
+        disposeWorkspaceTerminals();
       }),
     );
     await entry.registered;

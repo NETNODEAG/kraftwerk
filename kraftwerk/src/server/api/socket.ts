@@ -1,6 +1,8 @@
 import { subscribeChat } from "../../core/chat/sessions.js";
 import { watch } from "../live.js";
 import { resolveVibeable, subscribeVibeable } from "../../core/vibeables.js";
+import { followTerminal } from "../../core/terminals.js";
+import { mayUseTerminals } from "../terminal-access.js";
 import { existingDeckDir } from "../../core/presentations/index.js";
 import { leavePresence, subscribePresence, watchDeckFiles } from "../../core/presentations/presence.js";
 import { changed } from "../../core/changes.js";
@@ -32,6 +34,8 @@ import { MAX_BODY } from "./router.js";
  *   open, where: the whole list on each change; with `@<client>`, that
  *   editor leaves the deck when the subscription or the socket ends) → `{event: key, data}` per event.
  *   `{unsub: key}` stops.
+ *
+ *   `terminal.<id>[@<view>]`: what a terminal prints, after `after` (only for the browser on this machine).
  *
  * `key`s are the client's own names, unique per connection. A refusal of a
  * message is `{id?, watch?, sub?, error}`.
@@ -150,6 +154,10 @@ export function serveSocket(
           if (client) leavePresence(dir, client);
         };
       }
+    } else if (kind === "terminal" && name) {
+      // As its routes: the browser on this machine, nobody else (../terminal-access.ts).
+      const [id, view] = name.split("@");
+      if (mayUseTerminals(trust)) unsubscribe = followTerminal(id, after, view ?? key, push, () => conn.backlog);
     } else {
       if (stops.get(key) === placeholder) stops.delete(key);
       return send({ sub: key, error: `unknown topic ${topic}` });

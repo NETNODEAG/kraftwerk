@@ -15,6 +15,8 @@
   --radius-s: 9px;
   /* The top bar's height: the columns and sticky sidebars subtract it from the viewport. */
   --topbar-h: 56px;
+  /* What the terminal at the bottom takes of the window while it is open (terminal-dock.tsx sets it): as the top bar, subtracted. */
+  --dock-h: 0px;
   /* The title row (TitleRow in place-title.tsx). It is in the top bar; a phone has it under the bar, as a row of its
      own: its height, the room above it and the room below — together that row's height. */
   --title-h: 32px;

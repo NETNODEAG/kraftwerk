@@ -112,6 +112,7 @@ const d: Record<string, string> = {
   "Paths & port": "Pfade & Port",
   "{path} (not created yet)": "{path} (noch nicht angelegt)",
   "Read-only here — edit <1>kraftwerk.yml</1> directly to change these.": "Hier nur lesbar – bearbeite <1>kraftwerk.yml</1> direkt, um das zu ändern.",
+  "Open your own shell at the bottom of every page (⌘J or Ctrl+J), only in the browser on this machine. Update kraftwerk on every machine of this workspace first: an older version cannot open it with this setting.": "Öffne deine eigene Shell unten auf jeder Seite (⌘J oder Ctrl+J), nur im Browser auf diesem Rechner. Aktualisiere kraftwerk zuerst auf allen Rechnern dieses Workspace: Eine ältere Version kann ihn mit dieser Einstellung nicht öffnen.",
 };
 
 export default d;

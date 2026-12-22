@@ -24,6 +24,7 @@ import { BarMenu, GitAlert, PhoneTools, SettingsNav } from "./workspace-tabs";
 import { ContextPanel, VIEW_LABEL } from "./context-panel";
 import { specOf } from "./artifacts";
 import { BarRow, NotificationBell, PersonMenu, RelaunchNote, Topbar } from "./topbar";
+import { TerminalButton, TerminalDock } from "./terminal-dock";
 import { SpaceMenu, type SwitcherEntry } from "./space-menu";
 import { kept, keptInTab } from "./storage";
 import { ArtifactPreview } from "./artifact-preview";
@@ -236,6 +237,7 @@ export function App() {
         <SearchPalette />
         <NextButton />
         <NotificationBell />
+        {!phone && meta?.terminal && <TerminalButton />}
         {/* Expert mode, git, the trash and the settings: one menu. A phone has them under the K (PhoneTools). */}
         {!phone && <BarMenu path={path} />}
         <PersonMenu />
@@ -331,6 +333,8 @@ export function App() {
           )}
         </nav>
       )}
+      {/* The shell on this machine, for the browser on this machine (the server says whether that is who asks). */}
+      {meta?.terminal && <TerminalDock />}
     </BarRow.Provider>
   );
 }

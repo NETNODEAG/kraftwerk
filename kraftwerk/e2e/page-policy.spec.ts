@@ -25,7 +25,7 @@ test.describe("the inspector's page under its policy", () => {
     const shell = await request.get("/");
     const policy = shell.headers()["content-security-policy"] ?? "";
     // The page's own files and nothing else: no inline script, not even one named by its hash (the theme is web/public/theme.js).
-    expect(policy).toMatch(/script-src 'self'(;|$)/);
+    expect(policy).toMatch(/script-src 'self' 'wasm-unsafe-eval'(;|$)/);
     expect(policy).not.toContain("sha256-");
     expect(policy).toContain("frame-ancestors 'self'");
     expect(policy).toContain("object-src 'none'");

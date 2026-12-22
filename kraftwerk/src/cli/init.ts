@@ -40,6 +40,7 @@ skills: ${DATA_DIR}/skills         # workspace skills (shared instruction packag
 # boards:                         # tasks as folders in columns (Draft, Todo, In progress, Review, Done) per project and under ${DATA_DIR}/boards — agents are woken when a task is assigned to them (uncomment to enable)
 # presentations:                  # slide decks as folders (deck.md + assets) per project and under ${DATA_DIR}/presentations — rendered from a template into PPTX, PDF and slide images (uncomment to enable)
 # whiteboards:                    # free canvases of sticky notes, shapes and connectors (whiteboard.json) per project and under ${DATA_DIR}/whiteboards — people and agents think on them together (uncomment to enable)
+# terminal:                       # a terminal in the web UI (⌘J): your own shell, only in the browser on this machine (uncomment to enable)
 # cloud:                          # the daemon registers this MACHINE with the kraftwerk cloud and lists this workspace (\`kraftwerk login\` claims the machine)
 #   enabled: false                # uncomment both lines to leave this workspace out (\`kraftwerk cloud off\` turns the cloud off for the whole machine)
 # users:                          # who works here: local (default) = this machine's handle; cloud = people sign in with their kraftwerk cloud account

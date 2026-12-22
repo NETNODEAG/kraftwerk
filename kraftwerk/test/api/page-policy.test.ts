@@ -39,8 +39,8 @@ describe("the pages' policy", () => {
   /** What holds for every page of ours: the UI's own files and nothing else run, no other site frames it. */
   const sound = (p: Page, what: string) => {
     assert.match(String(p.headers["content-type"]), /^text\/html/, what);
-    assert.equal(directive(p, "script-src"), "'self'", `${what}: scripts are the page's own files, nothing inline`);
-    assert.doesNotMatch(String(p.headers["content-security-policy"]), /sha256-|unsafe-eval/, what);
+    assert.equal(directive(p, "script-src"), "'self' 'wasm-unsafe-eval'", `${what}: scripts are the page's own files, nothing inline; the terminal's WebAssembly may compile`);
+    assert.doesNotMatch(String(p.headers["content-security-policy"]), /sha256-|'unsafe-eval'/, what);
     assert.equal(directive(p, "frame-ancestors"), "'self'", what);
     assert.equal(p.headers["x-frame-options"], "SAMEORIGIN", what);
     assert.equal(p.headers["x-content-type-options"], "nosniff", what);

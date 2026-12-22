@@ -262,6 +262,20 @@
         }
       }
     },
+    "terminal": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "description": "A terminal in the web UI (⌘J, Ctrl+J): the person's own shell in the workspace's folder, only for the browser on the machine kraftwerk runs on. Absent = feature off, a bare `terminal:` = on.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Turn the feature off while keeping the block. Default: true when this block exists"
+        }
+      }
+    },
     "boards": {
       "type": [
         "object",

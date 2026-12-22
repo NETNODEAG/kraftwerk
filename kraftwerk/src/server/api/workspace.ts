@@ -1,6 +1,7 @@
 import path from "node:path";
+import { mayUseTerminals } from "../terminal-access.js";
 import * as z from "zod";
-import { absolutePath, cloudIncluded, resolveWorkspace, slugFromFolder, usersMode, workspaceSlug } from "../../config.js";
+import { absolutePath, cloudIncluded, resolveWorkspace, slugFromFolder, usersMode, workspaceSlug, terminalOn } from "../../config.js";
 import { disposeAllBackends } from "../../core/chat/sessions.js";
 import { cloudStatus } from "../cloud.js";
 import { workspaceRoot } from "../../core/context.js";
@@ -43,6 +44,7 @@ const SettingsFields = z.looseObject({
   boards: RootBlock.optional(),
   presentations: RootBlock.optional(),
   whiteboards: RootBlock.optional(),
+  terminal: z.object({ enabled: z.boolean() }).optional(),
 });
 
 /** A start's answer; `here` (with its slug) when the hub answering serves it now. */
@@ -110,6 +112,8 @@ export const workspaceRoutes = [
       diskVersion: await getDiskVersion(),
       restartable: supervised(),
       ...identity,
+      // Switched on, and whoever asks may open one here (terminal-access.ts).
+      terminal: terminalOn(ws?.config) && mayUseTerminals(c.trust),
       git: (ws?.config.git && ws.config.git.enabled !== false) === true,
       repos: (ws?.config.repos && ws.config.repos.enabled !== false) === true,
       vibeables: (ws?.config.vibeables && ws.config.vibeables.enabled !== false) === true,

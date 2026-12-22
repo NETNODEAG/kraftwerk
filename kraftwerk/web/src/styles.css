@@ -64,6 +64,8 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { height: 100%; }
   body {
+    /* A page that scrolls ends above the open terminal. */
+    padding-bottom: var(--dock-h);
     min-height: 100%;
     background: var(--bg);
     color: var(--text);

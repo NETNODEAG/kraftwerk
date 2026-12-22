@@ -21,6 +21,8 @@ export interface Socket {
   onMessage(fn: (text: string) => void): void;
   onClose(fn: () => void): void;
   readonly open: boolean;
+  /** Bytes sent that have not left yet: the peer reads slower than we write. */
+  readonly backlog: number;
 }
 
 /** Complete the upgrade, or answer 400 and return null when the request is not a WebSocket handshake. */
@@ -132,6 +134,9 @@ export function acceptWebSocket(req: http.IncomingMessage, socket: Duplex, head:
   return {
     get open() {
       return open;
+    },
+    get backlog() {
+      return socket.writableLength;
     },
     send(text) {
       if (open) socket.write(frame(0x1, Buffer.from(text, "utf8")));

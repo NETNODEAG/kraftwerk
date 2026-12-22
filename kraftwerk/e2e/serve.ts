@@ -25,6 +25,8 @@ await fx.write("knowledge/.env", "SECRET=1\n");
 writeFileSync(path.join(here, ".fixture.json"), JSON.stringify({ root: fx.root }));
 
 process.env.HOME = fx.home;
+// The terminal's shell (terminal.spec.ts): the plain one, not whoever runs the tests has.
+process.env.SHELL = "/bin/sh";
 // The speech model for dictation.spec.ts: downloaded once into kraftwerk/.cache, not into the fixture's HOME each run.
 process.env.KRAFTWERK_WHISTLE_DIR ??= path.resolve(here, "../.cache/whistle");
 process.env.KRAFTWERK_CLOUD_URL = "off"; // never register the e2e fixture with the real cloud

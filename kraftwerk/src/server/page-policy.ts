@@ -22,6 +22,8 @@
  * them.
  */
 
+import { terminalsHere } from "./terminal-access.js";
+
 /** Headers every page of ours carries, whatever its policy: not framed by another site (for browsers that predate `frame-ancestors`), read as what it says it is. */
 const ALWAYS = { "x-frame-options": "SAMEORIGIN", "x-content-type-options": "nosniff" } as const;
 
@@ -37,7 +39,8 @@ export function shellHeaders(host?: string): Record<string, string> {
   const own = cleanHost(host);
   const policy = [
     "default-src 'self'",
-    "script-src 'self'",
+    // The terminal is WebAssembly (ghostty-web): compiling that is allowed where there are terminals. JavaScript's own eval stays off.
+    `script-src 'self'${terminalsHere() ? " 'wasm-unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data:",

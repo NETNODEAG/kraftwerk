@@ -55,6 +55,7 @@ interface SettingsData {
     boards?: { enabled?: boolean; root?: string };
     presentations?: { enabled?: boolean; root?: string };
     whiteboards?: { enabled?: boolean; root?: string };
+    terminal?: { enabled?: boolean };
   };
   resolved: { workflowsRoot: string | null; outputDir: string; port: number };
 }
@@ -119,6 +120,9 @@ function whiteboardsForm(d: SettingsData): ReposForm {
   if (!b) return REPOS_OFF;
   return { enabled: b.enabled !== false, root: b.root ?? "" };
 }
+
+/** Whether the terminal is switched on. */
+const terminalOf = (d: SettingsData | null): boolean => !!d?.config.terminal && d.config.terminal.enabled !== false;
 
 /** The contacts, places and events blocks: the same shape, one form each. */
 type EntityKind = "contacts" | "places" | "events";
@@ -379,6 +383,7 @@ export function SettingsScreen() {
   const [boards, setBoards] = useState<ReposForm>(REPOS_OFF);
   const [decks, setDecks] = useState<ReposForm>(REPOS_OFF);
   const [whiteboards, setWhiteboards] = useState<ReposForm>(REPOS_OFF);
+  const [terminal, setTerminal] = useState(false);
   const [entities, setEntities] = useState<EntityForms>(ENTITIES_OFF);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -402,6 +407,7 @@ export function SettingsScreen() {
         setBoards(boardsForm(d));
         setDecks(presentationsForm(d));
         setWhiteboards(whiteboardsForm(d));
+        setTerminal(terminalOf(d));
         setEntities(entityForms(d));
       })
       .catch(() => setError(t("Could not load settings")));
@@ -431,6 +437,8 @@ export function SettingsScreen() {
           boards,
           presentations: decks,
           whiteboards,
+          // Only when it was moved here: "off" ends the open shells, and this page may be older than the switch.
+          ...(terminal === terminalOf(data) ? {} : { terminal: { enabled: terminal } }),
           ...entities,
         },
       });
@@ -445,6 +453,7 @@ export function SettingsScreen() {
       setBoards(boardsForm(d));
       setDecks(presentationsForm(d));
         setWhiteboards(whiteboardsForm(d));
+        setTerminal(terminalOf(d));
       setEntities(entityForms(d));
       setDirty(false);
       setSaved(true);
@@ -639,6 +648,17 @@ export function SettingsScreen() {
             )}
           </ToggleRow>
         ))}
+        <ToggleRow
+          id="set-terminal"
+          icon="terminal"
+          title={t("Terminal")}
+          what={t("Open your own shell at the bottom of every page (⌘J or Ctrl+J), only in the browser on this machine. Update kraftwerk on every machine of this workspace first: an older version cannot open it with this setting.")}
+          checked={terminal}
+          onChange={(on) => {
+            setTerminal(on);
+            touch();
+          }}
+        />
       </Panel>
 
       <CloudModePanel />

@@ -1442,6 +1442,27 @@ decks in their context with the format, the theme's pieces and the
 commands; agents write `deck.md` directly, put pictures into `assets/`, and
 look at the slide images `render --png` writes before handing the deck over.
 
+## Terminal
+
+Turn on `terminal:` in `kraftwerk.yml` (or the switch in settings) and ⌘J
+(Ctrl+J outside macOS) opens your own shell at the bottom of every page, in
+the workspace's folder. Folding it, reloading or going to another page
+leaves it running; it ends with `exit`, its ×, the switch in the settings,
+or when kraftwerk restarts.
+
+```yaml
+terminal:
+  enabled: true
+```
+
+The setting is synced with the workspace. Update kraftwerk on every machine
+that has it first: a version before 0.134 refuses a `kraftwerk.yml` with a
+key it does not know.
+
+It is only for the browser on the machine kraftwerk runs on: a paired
+device or a member never gets one, and there is none in a container or a
+cloud sandbox. The log says when one was opened, never what is typed.
+
 ## Whiteboards
 
 Turn on `whiteboards:` in `kraftwerk.yml` (or the checkbox in settings)

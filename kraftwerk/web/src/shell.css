@@ -21,7 +21,7 @@
 .shell-global > * { animation: var(--animate-rise); }
 /* The settings: their navigation is a list at the left, as wide as the room allows; the page beside it is a page like any. */
 .settings-frame { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; }
-.settings-side { position: sticky; top: var(--page-top); height: calc(100vh - var(--page-top)); border-right: 1px solid var(--line); }
+.settings-side { position: sticky; top: var(--page-top); height: calc(100vh - var(--dock-h) - var(--page-top)); border-right: 1px solid var(--line); }
 /* No room for a list: a row under the bar. The page counts it as what is above it. */
 .settings-strip { position: sticky; top: var(--topbar-h); z-index: var(--z-bar); display: flex; align-items: center; height: 44px; padding: 0 20px; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }
 .settings-strip ~ .contents > .page-pane { --pane-top: calc(var(--page-top) + 44px); }
@@ -37,7 +37,7 @@
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "list pane";
   max-width: none;
-  height: calc(100vh - var(--topbar-h));
+  height: calc(100vh - var(--dock-h) - var(--topbar-h));
   min-height: 0;
   margin: 0;
   padding: 14px 20px 20px;
@@ -202,7 +202,7 @@ body.kw-resizing iframe { pointer-events: none; }
   top: var(--topbar-h);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--topbar-h));
+  height: calc(100vh - var(--dock-h) - var(--topbar-h));
   background: var(--surface-1);
   border-right: 1px solid var(--line);
 }
@@ -223,7 +223,7 @@ body.kw-resizing iframe { pointer-events: none; }
 
 .runs-main { min-width: 0; padding: 18px 22px 40px; }
 /* The file browser is columns that scroll by themselves: it takes the window's height, no more. */
-.files-screen > .runs-main { height: calc(100vh - var(--topbar-h)); padding-bottom: 12px; }
+.files-screen > .runs-main { height: calc(100vh - var(--dock-h) - var(--topbar-h)); padding-bottom: 12px; }
 .ctx-body.ctx-files { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 10px; }
 /* A place's info has the workpane to itself: a column that reads, its composer (a place with nothing open) at its head. */
 .place-info { width: 100%; max-width: 900px; margin-inline: auto; }
@@ -232,7 +232,7 @@ body.kw-resizing iframe { pointer-events: none; }
 .place-info .session-home { max-width: none; margin: 0; padding: 14px 0 12px; }
 /* The chat pane sizes itself and brings its own padding. */
 .runs-main:has(> .chat-main) { padding: 0; }
-.chat-main { display: flex; flex-direction: column; height: calc(100vh - var(--topbar-h)); padding: 16px 20px; }
+.chat-main { display: flex; flex-direction: column; height: calc(100vh - var(--dock-h) - var(--topbar-h)); padding: 16px 20px; }
 .new-chat { width: 100%; max-width: 640px; margin: 0 auto; }
 .agent-view { display: flex; flex-direction: column; gap: 16px; }
 .new-chat, .agent-view { animation: var(--animate-rise); }
@@ -258,7 +258,7 @@ body.kw-resizing iframe { pointer-events: none; }
   /* A page's sidebar (workflows, bundles, apps, files, runs) stacks above it instead of beside it. */
   .runs-screen { grid-template-columns: 1fr; }
   .runs-side { position: static; height: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); }
-  .chat-main { height: auto; min-height: calc(100vh - var(--topbar-h)); }
+  .chat-main { height: auto; min-height: calc(100vh - var(--dock-h) - var(--topbar-h)); }
 }
 @media (max-width: 900px) {
   .agents-screen, .agents-screen.has-knowledge { grid-template-columns: 1fr; }
@@ -271,7 +271,7 @@ body.kw-resizing iframe { pointer-events: none; }
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "title" "main";
     row-gap: var(--title-pb);
-    height: calc(100vh - var(--topbar-h) - 52px);
+    height: calc(100vh - var(--dock-h) - var(--topbar-h) - 52px);
   }
   .shell.cols > .col-list, .shell.cols > .col-chat, .shell.cols > .ctx, .shell.cols > .col-page { grid-area: main; display: none; margin: 0; }
   /* Under the workspace's name. */

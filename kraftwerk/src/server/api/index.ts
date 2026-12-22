@@ -17,6 +17,7 @@ import { whiteboardRoutes } from "./whiteboards.js";
 import { projectRoutes } from "./projects.js";
 import { createRouter, route, type BodyInputOf, type PathOf, type ResultOf, type Route } from "./router.js";
 import { runRoutes } from "./runs.js";
+import { terminalRoutes } from "./terminal.js";
 import { vibeableRoutes } from "./vibeables.js";
 import { workspaceRoutes } from "./workspace.js";
 
@@ -54,6 +55,7 @@ const domainRoutes = [
   ...fileRoutes,
   ...gitRoutes,
   ...vibeableRoutes,
+  ...terminalRoutes,
   ...deviceRoutes,
   ...harnessRoutes,
   ...cloudRoutes,

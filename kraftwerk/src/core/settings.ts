@@ -8,6 +8,7 @@ import { ensureProjectsRoot } from "./projects.js";
 import { disposeAllDevs, ensureVibeablesRoot } from "./vibeables.js";
 import { workspaceRoot } from "./context.js";
 import { ensureReposRoot } from "./repos.js";
+import { disposeWorkspaceTerminals } from "./terminals.js";
 
 /**
  * Workspace settings: read kraftwerk.yml for the UI and write the
@@ -54,6 +55,8 @@ export interface SaveSettingsInput {
   presentations?: ReposSettingsInput;
   /** Omitted = untouched. Same shape and rules as repos. */
   whiteboards?: ReposSettingsInput;
+  /** Omitted = untouched; off = no block. */
+  terminal?: { enabled: boolean };
 }
 
 export interface ReposSettingsInput {
@@ -233,8 +236,15 @@ export async function saveSettings(input: SaveSettingsInput): Promise<SettingsVi
     if (block === null) doc.delete("whiteboards");
     else doc.set("whiteboards", block);
   }
+  if (input.terminal !== undefined) {
+    if (typeof input.terminal?.enabled !== "boolean") throw new Error("terminal.enabled must be true or false");
+    if (input.terminal.enabled) doc.set("terminal", { enabled: true });
+    else doc.delete("terminal");
+  }
 
   await fs.writeFile(configPath, doc.toString());
+  // Off: nothing shows the open shells any more, so they end with it.
+  if (input.terminal?.enabled === false) disposeWorkspaceTerminals();
   // Turning repositories on prepares the folder so the first clone and the
   // workspace git both find it in the right state.
   if (input.repos?.enabled) await ensureReposRoot().catch(() => {});

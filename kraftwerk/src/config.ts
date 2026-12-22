@@ -238,6 +238,14 @@ export interface WhiteboardsConfig {
   root?: string;
 }
 
+export interface TerminalConfig {
+  /** Default: true when the block exists. */
+  enabled?: boolean;
+}
+
+/** Whether the workspace has the terminal switched on (whose it is: server/terminal-access.ts). */
+export const terminalOn = (config: WorkspaceConfig | undefined): boolean => !!config?.terminal && config.terminal.enabled !== false;
+
 export const WHITEBOARDS_DEFAULT_ROOT = "kraftwerk-data/whiteboards";
 
 /** Absolute workspace whiteboards root when the feature is on, undefined otherwise. */
@@ -423,6 +431,8 @@ export interface WorkspaceConfig {
   presentations?: PresentationsConfig;
   /** Whiteboards: free canvases as folders, per project and workspace-wide. Absent = off. */
   whiteboards?: WhiteboardsConfig;
+  /** The terminal in the web UI (⌘J), for the browser on the machine itself. Absent = off. */
+  terminal?: TerminalConfig;
   /** The machine's cloud record lists this workspace. Absent = listed; `enabled: false` leaves it out. */
   cloud?: CloudConfig;
   /** Who the people working here are: local (default) or signed in with a cloud account. */
@@ -570,7 +580,7 @@ export async function addWorkspaceId(configPath: string): Promise<string> {
   return id;
 }
 
-const KNOWN_KEYS = ["id", "name", "slug", "icon", "color", "port", "workflows", "output", "knowledge", "agents", "skills", "switcher", "git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations", "whiteboards", "cloud", "users"];
+const KNOWN_KEYS = ["id", "name", "slug", "icon", "color", "port", "workflows", "output", "knowledge", "agents", "skills", "switcher", "git", "repos", "vibeables", "projects", "contacts", "places", "events", "boards", "presentations", "whiteboards", "terminal", "cloud", "users"];
 
 /**
  * kraftwerk.yml, parsed and checked — from the file cache while the file is
@@ -650,6 +660,9 @@ function checkConfig(configPath: string, text: string): WorkspaceConfig {
     } else if (key === "projects" || key === "contacts" || key === "places" || key === "events" || key === "presentations" || key === "whiteboards") {
       if (config[key] === null) config[key] = {};
       validateRootBlock(configPath, key, config[key]);
+    } else if (key === "terminal") {
+      if (config[key] === null) config[key] = {};
+      validateTerminal(configPath, config[key]);
     } else if (key === "boards") {
       if (config[key] === null) config[key] = {};
       validateBoards(configPath, config[key]);
@@ -773,6 +786,13 @@ function validateBoards(configPath: string, value: unknown): void {
   const { columns, ...rest } = value as Record<string, unknown>;
   if (columns !== undefined && columns !== null && !Array.isArray(columns)) throw new Error(`${file}: boards.columns must be a list of columns`);
   validateRootBlock(configPath, "boards", rest);
+}
+
+function validateTerminal(configPath: string, value: unknown): void {
+  const file = path.basename(configPath);
+  if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).some((k) => k !== "enabled")) throw new Error(`${file}: terminal must be a mapping (enabled)`);
+  const { enabled } = value as Record<string, unknown>;
+  if (enabled !== undefined && typeof enabled !== "boolean") throw new Error(`${file}: terminal.enabled must be true or false`);
 }
 
 function validateRootBlock(configPath: string, block: "repos" | "vibeables" | "projects" | "boards" | "presentations" | "whiteboards" | EntityKind, value: unknown): void {

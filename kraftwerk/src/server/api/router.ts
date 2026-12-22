@@ -75,6 +75,8 @@ export interface RouteDef<N extends string, P extends string = string, S extends
    * the protocol). `local`: this machine only (managing devices).
    */
   access?: "public" | "local";
+  /** Not a GET, but nothing anyone watches changes by it (a key typed in a terminal): the watches are left alone. */
+  quiet?: boolean;
 }
 
 /** What `c.body()` returns: the schema's output, else a loose object. */
@@ -424,7 +426,7 @@ export function createRouter(routes: readonly Route[]): Router {
         };
         // Whoever asks is who a human change is signed with (core/person.ts).
         const result = await runAs(() => personOf(trust), () => route.handle(c));
-        if (route.method !== "GET") touch();
+        if (route.method !== "GET" && !route.quiet) touch();
         if (route.raw) return;
         if (result instanceof Reply) return json(res, result.body, result.status, result.headers);
         // What a GET answers can be asked for again: tagged, so an unchanged one is not sent twice.
@@ -463,7 +465,7 @@ export function createRouter(routes: readonly Route[]): Router {
           body: async <T>() => validate(route, input.body ?? {}) as T,
         };
         const result = await runAs(() => personOf(trust), () => route.handle(c));
-        if (route.method !== "GET") touch();
+        if (route.method !== "GET" && !route.quiet) touch();
         return result instanceof Reply ? { status: result.status, data: result.body } : { status: 200, data: result };
       } catch (err) {
         return failure(route, err);
