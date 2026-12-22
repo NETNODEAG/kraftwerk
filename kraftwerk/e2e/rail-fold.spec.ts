@@ -22,25 +22,27 @@ test.describe("rail folding", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false } } });
   });
 
-  test("Home is one click from a project: the space's tile at the head of the sidebar leads there", async ({ page }) => {
+  test("the head of the sidebar says where you are, over the buttons; Home is one click from a project", async ({ page }) => {
     await page.goto("/#/projects/fold-alpha");
-    const home = page.locator(".space-title").getByRole("link", { name: "Home", exact: true });
-    await expect(home).not.toHaveAttribute("aria-current", "page");
-    await home.click();
-    // No menu in between: the address is Home's, the head names the space, and the tile says it is where you are.
-    await expect(page).toHaveURL(/#\/$/);
-    await expect(page.locator(".place-name")).toContainText("fixture");
-    await expect(page.locator(".place-name .place-space")).toHaveCount(0);
-    await expect(home).toHaveAttribute("aria-current", "page");
-    // The sidebar's Home button does the same from a project, and is the current one on Home.
-    await expect(navButton(page, "home")).toHaveAttribute("aria-current", "page");
-    await page.goto("/#/projects/fold-alpha");
+    const name = page.locator(".col-list .space-title .place-name");
+    await expect(name).toContainText("fold-alpha");
+    await expect(name.locator(".place-space")).toHaveText("fixture");
+    // In the sidebar, above its first button; no tile, and nothing of it in the top bar.
+    expect((await name.boundingBox())!.y).toBeLessThan((await navButton(page, "home").boundingBox())!.y);
+    await expect(page.locator(".topbar .space-title")).toHaveCount(0);
+    await expect(page.locator(".place-home")).toHaveCount(0);
     await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
+    const y = (await navButton(page, "home").boundingBox())!.y;
     await navButton(page, "home").click();
     await expect(page).toHaveURL(/#\/$/);
-    // The name at the head is not a menu: it leads to the start of the place it names.
-    await expect(page.locator(".place-name")).toHaveAttribute("href", "#/");
-    await expect(page.locator(".place-name")).not.toHaveAttribute("aria-haspopup", "menu");
+    await expect(navButton(page, "home")).toHaveAttribute("aria-current", "page");
+    // The buttons stay where they are, though the head has one line now instead of two.
+    expect((await navButton(page, "home").boundingBox())!.y).toBe(y);
+    // The head names the space. It is not a menu: it leads to the start of the place it names.
+    await expect(name).toContainText("fixture");
+    await expect(name.locator(".place-space")).toHaveCount(0);
+    await expect(name).toHaveAttribute("href", "#/");
+    await expect(name).not.toHaveAttribute("aria-haspopup", "menu");
   });
 
   test("the projects open in the main content, a row each; a project's agents are in the session picker", async ({ page }) => {

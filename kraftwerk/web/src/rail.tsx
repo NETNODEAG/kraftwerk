@@ -16,23 +16,22 @@ import { t, tn, tr } from "./i18n";
 /** A project's state (projects.ts `PROJECT_STATUSES`), in words. */
 const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t("paused"), done: t("done"), archived: t("archived") };
 
-/** The head of the title row: the space's tile and the place's name beside it, in the title's type — at the head of the sidebar and of a page that has none. */
+/** The type of the place's name, at the head of the sidebar and of a page that has none. */
 export const PLACE_HEAD = "flex min-w-0 items-center gap-1 text-title leading-[1.15] font-[750] tracking-[-0.015em] not-phone:text-md";
 
 /**
- * The name of the place you are in, at the head of the one sidebar: the space's tile, which leads Home, and the
- * place's name — the space's own on Home, a project's or an agent's in theirs with the space's small above it. It
- * says where you are and leads to that place's start; it is not a menu: the ways to another place are the sidebar's
- * three buttons (`SideNav`).
- * Another workspace is the K's to lead to (pulse.tsx): the logo is every workspace's.
- * A page that has no sidebar beside it shows the same two, the space's own (`SpaceHead` in place-title.tsx): `page`.
+ * The name of the place you are in, at the head of the sidebar over its buttons: the space's own on Home, a
+ * project's or an agent's in theirs with the space's small above it. It says where you are and leads to that
+ * place's start; it is not a menu: the ways to another place are the sidebar's buttons (`SideNav`), another
+ * workspace is the K's to lead to (pulse.tsx). The space had a tile of its initials before the name; the name says
+ * it (Lukas, 2026-12-22), and the tile is left to the lists that tell several workspaces apart.
+ * A page that has no such sidebar shows the space's own name (`SpaceHead` in place-title.tsx): `page`.
  */
 export function PlaceName({
   title,
   href,
-  lead,
   over,
-  home,
+  homeLink,
   page,
 }: {
   title: string;
@@ -40,25 +39,22 @@ export function PlaceName({
   href: string;
   /** Above the name, small: the space's name, in a place that is not the space itself (a project, an agent). */
   over?: string;
-  /** Before the name: the space's tile — the sidebar's head is where the space says which one it is. It leads Home. */
-  lead?: ReactNode;
-  /** Home is up with nothing open: the tile leads where you are. */
-  home?: boolean;
-  /** At the head of a page, not of the sidebar: the columns wait under the page with their own name, so the tests find this one by other names. A phone keeps the tile. */
+  /** Before the name: a way Home, where the sidebar with its Home button is not beside it. */
+  homeLink?: boolean;
+  /** At the head of a page, not of the sidebar: the columns wait under the page with their own name, so the tests find this one by other names. A phone has the way Home alone. */
   page?: boolean;
 }) {
   return (
     <>
-      {lead && (
+      {(homeLink || page) && (
         // place-home: the tests go Home by it.
         <Link
           href="/"
           aria-label={t("Home")}
-          aria-current={home ? "page" : undefined}
-          title={home ? t("Home") : t("Home: the workspace's start")}
-          className={cn(!page && "place-home", "flex-none rounded-full no-underline outline-offset-2 transition-[box-shadow,scale] hover:ring-2 hover:ring-line active:scale-96")}
+          title={t("Home: the workspace's start")}
+          className={cn(page ? "not-phone:hidden" : "place-home", "inline-grid size-8 flex-none place-items-center rounded-full text-fg-2 no-underline transition-colors hover:bg-surface-2 hover:text-accent active:scale-96")}
         >
-          {lead}
+          <Icon name="home" />
         </Link>
       )}
       {/* place-name: the tests read where they are by it; space-home: they go Home from a page by it. */}

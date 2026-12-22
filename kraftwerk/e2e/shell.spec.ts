@@ -475,7 +475,7 @@ test.describe("the shell", () => {
     await page.reload();
     await expect(page.getByRole("button", { name: "Show the sidebar" })).toHaveAttribute("aria-expanded", "false");
     await expect(list).toBeHidden();
-    // The ways around went with the sidebar; the space's tile at the head still leads Home.
+    // The ways around went with the sidebar; the way Home is before the place's name in the bar.
     await expect(page.locator(".side-nav")).toBeHidden();
     await expect(page.locator(".place-home")).toBeVisible();
     // What is folded away is one click off, in a drawer over the workpane; picking closes it.

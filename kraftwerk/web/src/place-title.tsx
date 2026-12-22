@@ -1,4 +1,4 @@
-import { useContext, type ComponentProps, type ReactNode } from "react";
+import { useContext, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { useApi } from "./api";
 import { Icon, Link } from "./shared";
@@ -40,12 +40,12 @@ export function NavButtons({ fold, drawer, foldClassName }: { fold?: { open: boo
 }
 
 /**
- * The title row, the same on every screen: it starts with the space's tile and the name of where you are. It stands
+ * The title row, the same on every screen: it says where you are. It stands
  * in the top bar (`BarRow` in topbar.tsx), whichever screen writes it: the columns (`PlaceTitle`), a page (the
- * settings, the trash), a thing at full width (focus-bar.tsx) — so the name does not move when a page opens. A
+ * settings, the trash), a thing at full width (focus-bar.tsx). A
  * phone's bar has no room for it: there it is a row of its own under the bar, over the columns the first of their
  * grid, on a page a bar that stays while the page scrolls (`bar`). `inline`: where it is written on any screen, for
- * the columns that wait under a page and the sidebar over a thing at full width.
+ * the head of the sidebar, the columns that wait under a page and the sidebar over a thing at full width.
  */
 export function TitleRow({ bar, inline, as: Tag = "div", className, ...rest }: { bar?: boolean; inline?: boolean; as?: "div" | "nav" } & ComponentProps<"div">) {
   const into = useContext(BarRow);
@@ -63,25 +63,23 @@ export function TitleRow({ bar, inline, as: Tag = "div", className, ...rest }: {
   return up ? createPortal(row, into) : row;
 }
 
-/**
- * The space's tile and name at the head of a page's bar: what the sidebar's head shows on Home (`PlaceName`), the
- * space's own. Both lead Home.
- */
-export function SpaceHead({ name, tile }: { name: string; tile: ReactNode }) {
+/** The space's name at the head of a page: over the settings' list, in the bar of a page that has no list. It leads Home. */
+export function SpaceHead({ name }: { name: string }) {
   return (
     // space-head: the tests measure where the space's name stands on a page by it.
     <span className={cn("space-head max-w-[230px] flex-none", PLACE_HEAD)}>
-      <PlaceName title={name} href="/" lead={tile} page />
+      <PlaceName title={name} href="/" page />
     </span>
   );
 }
 
 /**
- * The row above the columns: the space's tile and the place you are in —
+ * The head of the sidebar, over its buttons: the place you are in —
  * the space's name on Home, a project's or an agent's in theirs (`PlaceName`
  * in rail.tsx; the ways to another place are the sidebar's buttons, another
  * space is under the K, pulse.tsx) —, its pencil
- * and a new chat — over the sidebar. What is open names itself: the chat, a
+ * and a new chat. It was in the top bar over the sidebar, and is again where the sidebar is not a
+ * column. What is open names itself: the chat, a
  * thing beside it and the place's views each carry their title at the head
  * of their own pane (`PaneHead`, ui/layout.tsx), so this row is the place
  * and nothing else. The place's info is its name here; its files are a
@@ -95,11 +93,14 @@ export function PlaceTitle({
   fold,
   drawer,
   inline,
+  side,
 }: {
-  /** The space: its name is the title of its own place (Home), its tile leads the title in every place. */
-  workspace: { name: string; tile?: ReactNode };
+  /** The space: its name is the title of its own place (Home). */
+  workspace: { name: string };
   /** Not in the top bar: the columns are under a page, or only their sidebar shows. */
   inline?: boolean;
+  /** At the head of the sidebar, which is a column: its Home button is right under it. */
+  side?: boolean;
   /** Absent where the window has no room for a list column anyway. */
   fold?: { open: boolean; toggle: () => void };
   /** Present while a list is out of the columns. */
@@ -127,13 +128,14 @@ export function PlaceTitle({
         ? [`${home}/info`, t("Edit the agent: profile and settings")]
         : ["/settings", t("Workspace settings")];
   return (
-    <TitleRow inline={inline} className="space-title gap-2">
-      {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the head starts with the space's tile, on the list's edge. */}
+    <TitleRow inline={inline || side} className={cn("space-title gap-2", // One height for one line and for two (the space's name over a project's): the buttons under it stay where they are.
+      side && "h-11 flex-none pr-2.5 pb-1.5 pl-4")}>
+      {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the name starts where the buttons' icons do. */}
       <NavButtons fold={fold?.open ? undefined : fold} drawer={drawer} />
       <div className="place-head group/title relative flex min-w-0 items-center gap-1">
         {/* Keyed by the name: a new place fades its title in. */}
         <h1 key={title} className={cn("m-0 flex-1 animate-fade [&>span]:min-w-0", PLACE_HEAD)}>
-          <PlaceName title={title} href={home} over={place.kind === "workspace" ? undefined : workspace.name || undefined} lead={workspace.tile} home={place.kind === "workspace" && (state.location || "/") === "/"} />
+          <PlaceName title={title} href={home} over={place.kind === "workspace" ? undefined : workspace.name || undefined} homeLink={!side && place.kind !== "workspace"} />
         </h1>
         {/* ctx-edit: the tests open the editor by it. The pencil and what hides the sidebar are rare: they lie over the name's end, there when the row is pointed at or focused, so the name has the room. The space's own settings are in the bar's menu. */}
         <span className={cn("absolute right-8 flex items-center rounded-full bg-bg pointer-coarse:static", QUIET, "focus-within:opacity-100")}>

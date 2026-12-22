@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useApi } from "./api";
 import { NextButton, useFocusRequest } from "./attention";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, WorkspaceTile, setFeatures } from "./shared";
+import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, setFeatures } from "./shared";
 
 import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, paneOf, parsePlace, placeHome, placeOf, placeViewOf, samePlace } from "./place";
 import { aboutOf, link, migratePairs, openOf, reopen } from "./about";
@@ -290,11 +290,20 @@ export function App() {
   }, [workspaceName]);
   useTab();
 
-  // The space's tile and name head the title row: the sidebar's head over the columns, the bar of a page that has none.
-  const tile = workspaceName ? <WorkspaceTile size="sm" name={workspaceName} seed={seed} /> : undefined;
+  // The space's name on a page: over the settings' list, in the bar of a page that has none.
   const [barRow, setBarRow] = useState<HTMLElement | null>(null);
-  const spaceHead = workspaceName ? <SpaceHead name={workspaceName} tile={tile} /> : null;
+  const spaceHead = workspaceName ? <SpaceHead name={workspaceName} /> : null;
 
+  // Where you are: the head of the sidebar while it is a column, else in the bar (a phone: a row under it).
+  const placeTitle = (
+    <PlaceTitle
+      side={side === "in"}
+      inline={side === "away" || side === "over"}
+      workspace={{ name: workspaceName }}
+      fold={canFold && side !== "over" ? { open: navOpen, toggle: toggleNav } : undefined}
+      drawer={side === "out" || side === "open" ? drawerButton : undefined}
+    />
+  );
   return (
     <BarRow.Provider value={phone ? null : barRow}>
       <Topbar
@@ -309,7 +318,7 @@ export function App() {
             )}
           />
         }
-        // Where you are — the place's name — is in the bar (place-title.tsx); what is open names itself in its pane.
+        // Where you are is the sidebar's head, and in the bar while there is no such column (place-title.tsx); what is open names itself in its pane.
         row={setBarRow}
         tools={
           <>
@@ -324,11 +333,11 @@ export function App() {
           </>
         }
       />
-      {/* A page: the space's name where the sidebar's head has it. The settings' navigation is beside the pages of that section (below); without the room for it, a row under the bar, and on a phone the end of this one. */}
+      {/* A page: the space's name, in the bar or over the settings' list. The settings' navigation is beside the pages of that section (below); without the room for it, a row under the bar, and on a phone the end of this one. */}
       {layout === "page" && (
         // space-bar: the tests find the row by it.
         <TitleRow bar className="space-bar gap-3">
-          {spaceHead}
+          {!(settingsNav && canFold) && spaceHead}
           {settingsNav && phone && <SettingsNav path={path} />}
         </TitleRow>
       )}
@@ -340,7 +349,7 @@ export function App() {
       {layout === "focus" && <FocusBar path={path} columns={colsAt} nav={<><NavButtons drawer={drawerButton} />{spaceHead}</>} />}
       {page && (
         <div className={settingsNav && canFold ? "settings-frame" : "contents"}>
-          {settingsNav && canFold && <SettingsNav side path={path} />}
+          {settingsNav && canFold && <SettingsNav side path={path} head={spaceHead} />}
           <main className="shell shell-global">
             <ChatAsideHost>{screen}</ChatAsideHost>
           </main>
@@ -350,15 +359,11 @@ export function App() {
       {(side === "open" || side === "over") && <button type="button" className="side-scrim" aria-label={t("Close the list")} onClick={() => setDrawer(false)} />}
       <main className="shell cols" data-focus={focus} data-pane={pane} data-side={side} hidden={side === "away"} style={ctxW ? ({ "--ctx-w": `${ctxW}px` } as CSSProperties) : undefined}>
         <PlaceLocation.Provider value={effLoc}>
-          <PlaceTitle
-            inline={side === "away" || side === "over"}
-            workspace={{ name: workspaceName, tile }}
-            fold={canFold && side !== "over" ? { open: navOpen, toggle: toggleNav } : undefined}
-            drawer={side === "out" || side === "open" ? drawerButton : undefined}
-          />
+          {side !== "in" && placeTitle}
           {/* A board is up: its columns take the workpane's room, the open task is beside them. The chat and what is beside it wait under it as they were. */}
           {boardUp && <BoardPlace key={`${boardUp.project ?? ""}/${boardUp.board}`} {...boardUp} />}
           <section className="col-list" aria-label={t("Contents")}>
+            {side === "in" && placeTitle}
             <SideNav />
             <ArtifactsList />
           </section>

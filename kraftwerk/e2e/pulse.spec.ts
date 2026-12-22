@@ -47,23 +47,17 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await expect(k).toHaveAttribute("href", "#/workspaces");
     const more = page.locator(".topbar .pulse-more");
 
-    // One bar: the space says which one it is beside the K. A page with no sidebar (the settings, the trash, a thing
-    // at full width) names it in the very same place, as the way back Home, so the name does not move when it opens.
-    await expect(page.locator(".topbar .place-name")).toContainText("fixture");
-    const mid = async (l: typeof k) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; };
-    expect(Math.abs((await mid(page.locator(".place-name"))) - (await mid(k)))).toBeLessThan(4);
-    const at = async (sel: string) => {
-      const b = (await page.locator(sel).boundingBox())!;
-      return [b.x, b.y, b.height].map(Math.round);
-    };
-    const [tile, name] = [await at(".place-home"), await at(".place-name")];
-    for (const hash of ["/#/settings", "/#/trash"]) {
+    // The space says which one it is at the head of the sidebar. The settings name it over their own list, a page with
+    // no list (the trash) in the bar, level with the K: both the way back Home.
+    await expect(page.locator(".col-list .place-name")).toContainText("fixture");
+    for (const [hash, head] of [["/#/settings", ".settings-side"], ["/#/trash", ".topbar .space-bar"]]) {
       await page.goto(hash);
-      await expect(page.locator(".space-bar .space-home")).toHaveAttribute("href", "#/");
-      await expect(page.locator(".space-bar .space-home")).toHaveText("fixture");
-      expect(await at(".space-bar .space-head a >> nth=0")).toEqual(tile);
-      expect(await at(".space-bar .space-home")).toEqual(name);
+      await expect(page.locator(`${head} .space-home`)).toHaveAttribute("href", "#/");
+      await expect(page.locator(`${head} .space-home`)).toHaveText("fixture");
+      await expect(page.locator(".space-home")).toHaveCount(1);
     }
+    const mid = async (l: typeof k) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; };
+    expect(Math.abs((await mid(page.locator(".space-home"))) - (await mid(k)))).toBeLessThan(4);
     // The settings' navigation is a list beside the page where there is room, in groups; a row under the bar where there
     // is less, and on a phone in the title row, with the labels it has room for: none is cut off.
     await page.goto("/#/settings");

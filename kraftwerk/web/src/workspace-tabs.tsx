@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useApi } from "./api";
 import { Icon, Link, setExpertMode, useExpertMode, useFeatures } from "./shared";
 import { cn, Eyebrow, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
@@ -80,9 +80,9 @@ const NAV_GROUPS: Array<[NavItem["group"], string]> = [
  * The settings navigation: the base settings, then every overview the workspace has (all workflows, all knowledge,
  * …). It is the way to those pages for everyone, and stays on them, so one leads to the next without going back.
  * `side`: a list beside the page, every entry by its name, in three parts. A window with no room for that has it as
- * a row: under the bar, on a phone after the space's tile — see `fitLabels`.
+ * a row: under the bar, on a phone after the way Home — see `fitLabels`.
  */
-export function SettingsNav({ path, side }: { path: string; side?: boolean }) {
+export function SettingsNav({ path, side, head }: { path: string; side?: boolean; /** Over the list: the space's name, as the sidebar has it. */ head?: ReactNode }) {
   const items = useNavItems();
   const [first = "", second = ""] = path.split("?")[0].split("/").filter(Boolean);
   // The overviews live under the settings (#/settings/agents, …; apps are the vibeables); #/agents is the conversations.
@@ -108,6 +108,7 @@ export function SettingsNav({ path, side }: { path: string; side?: boolean }) {
   if (side)
     return (
       <nav className="settings-nav settings-side flex flex-col gap-4 overflow-y-auto px-2.5 py-4" aria-label={t("Settings")}>
+        {head && <div className="-mb-1 flex min-h-[var(--title-h)] items-center px-1.5">{head}</div>}
         {NAV_GROUPS.map(([id, label]) => (
           <div key={id} role="group" aria-label={label} className="flex flex-col gap-px">
             <Eyebrow className="block px-2.5 pb-1">{label}</Eyebrow>

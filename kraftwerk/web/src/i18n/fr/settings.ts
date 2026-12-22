@@ -79,7 +79,7 @@ const d: Record<string, string> = {
   "Save changes": "Enregistrer les modifications",
   "Workspace": "Espace de travail",
   "Name": "Nom",
-  "In the header, the browser tab and the workspace switcher; its initials are the workspace's tile.": "Dans l'en-tête, l'onglet du navigateur et le sélecteur d'espaces ; ses initiales forment la tuile de l'espace.",
+  "At the head of the sidebar, in the browser tab and the workspace switcher; its initials are the workspace's tile there.": "En haut de la barre latérale, dans l'onglet du navigateur et le sélecteur d'espaces ; ses initiales y forment la tuile de l'espace.",
   "My workspace": "Mon espace de travail",
   "Switcher entries": "Entrées du sélecteur",
   "Workspaces running on this machine appear by themselves; add remote instances or extra links.": "Les espaces de travail qui tournent sur cette machine apparaissent d'eux-mêmes ; ajoute des instances distantes ou des liens en plus.",

@@ -555,7 +555,7 @@ export function SettingsScreen() {
       />
 
       <Panel title={t("Workspace")}>
-        <SettingRow title={t("Name")} sub={t("In the header, the browser tab and the workspace switcher; its initials are the workspace's tile.")}>
+        <SettingRow title={t("Name")} sub={t("At the head of the sidebar, in the browser tab and the workspace switcher; its initials are the workspace's tile there.")}>
           <TextField
             aria-label={t("Name")}
             className="h-8 text-sm"

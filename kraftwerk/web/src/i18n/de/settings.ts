@@ -79,7 +79,7 @@ const d: Record<string, string> = {
   "Save changes": "Änderungen speichern",
   "Workspace": "Workspace",
   "Name": "Name",
-  "In the header, the browser tab and the workspace switcher; its initials are the workspace's tile.": "In der Kopfzeile, im Browser-Tab und im Workspace-Umschalter; die Initialen sind die Kachel des Workspace.",
+  "At the head of the sidebar, in the browser tab and the workspace switcher; its initials are the workspace's tile there.": "Oben in der Seitenleiste, im Browser-Tab und im Workspace-Umschalter; die Initialen sind dort die Kachel des Workspace.",
   "My workspace": "Mein Workspace",
   "Switcher entries": "Einträge im Umschalter",
   "Workspaces running on this machine appear by themselves; add remote instances or extra links.": "Workspaces, die auf dieser Maschine laufen, erscheinen von selbst; füge entfernte Instanzen oder weitere Links hinzu.",

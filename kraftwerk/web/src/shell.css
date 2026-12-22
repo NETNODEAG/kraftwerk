@@ -45,10 +45,9 @@
 .shell.cols[hidden] { display: none; }
 .shell.cols > * { min-width: 0; min-height: 0; }
 
-/* The place you are in (place-title.tsx), in the top bar: its name over the sidebar, the open chat's name where the
-   workpane begins (the bar's logo and its own room are the 80px). */
-.place-head { flex: 0 0 calc(var(--side-w) - 80px); }
-.topbar:has(~ .cols:is([data-side="out"], [data-side="open"])) .place-head { flex: 0 1 auto; max-width: 260px; }
+/* The place you are in (place-title.tsx): the head of the sidebar, as wide as it; in the top bar while the sidebar is not a column. */
+.place-head { flex: 1 1 auto; }
+.topbar .place-head { flex: 0 1 auto; max-width: 260px; }
 .shell.cols > .space-title { grid-area: title; }
 .col-list { grid-area: list; display: flex; flex-direction: column; min-height: 0; margin-right: 14px; }
 .col-chat { grid-area: chat; }
