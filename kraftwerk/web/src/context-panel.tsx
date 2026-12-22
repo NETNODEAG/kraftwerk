@@ -149,10 +149,10 @@ export function ContextPanel({ chatPath, hidden, compose }: {
     return () => window.removeEventListener(VIBE_ATTACH_EVENT, onAttach);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Where this place's files are: a project's own, else the workspace's.
+  // Files is one explorer, the workspace's with every project's files in it; a project's opens it at the project (Lukas, 2026-12-22).
   const filesScope = ctx.kind === "project" ? `project:${ctx.slug}` : "workspace";
-  // The workspace's files show the projects' files too, as folders of the first column.
-  const fileRoots = useApi("files.scopes", filesScope === "workspace" && placeView === FILES_KEY ? {} : null, { interval: 30_000 });
+  // The projects' files, as folders of the explorer's first column.
+  const fileRoots = useApi("files.scopes", placeView === FILES_KEY ? {} : null, { interval: 30_000 });
   // The app open in the column: the one attached to the chat, or a project's pinned one (?app=).
   const appPath = features.vibeables ? (open.vibeables ?? null) : null;
   // What shows: the place's own overview or files (the list's two links ask for them), or what the chat brought —
@@ -295,11 +295,11 @@ export function ContextPanel({ chatPath, hidden, compose }: {
             <FileBrowser
               key={filesScope}
               compact
-              // Only the workspace's browser moves between roots (into a project's files and back).
-              scope={filesScope === "workspace" ? (filesAt.scope ?? filesScope) : filesScope}
+              // It moves between the roots: into a project's files, to another's, back to the workspace's own.
+              scope={filesAt.scope ?? filesScope}
               dir={filesAt.dir}
               file={filesAt.file}
-              roots={filesScope === "workspace" ? (fileRoots?.scopes ?? []).filter((r) => r.scope !== "workspace") : undefined}
+              roots={(fileRoots?.scopes ?? []).filter((r) => r.scope !== "workspace")}
               onOpen={(dir, file, _replace, scope) => setFilesAt({ scope, dir, file })}
             />
           )}

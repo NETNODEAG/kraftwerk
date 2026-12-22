@@ -56,7 +56,7 @@ const d: Record<string, string> = {
   "Waiting for your approval": "Wartet auf deine Freigabe",
   "Working": "Arbeitet",
   "Files": "Dateien",
-  "The files of this project": "Die Dateien dieses Projekts",
+  "The files of the workspace, open at this project's": "Die Dateien des Workspace, offen bei denen dieses Projekts",
   "The files of the workspace, with every project's": "Die Dateien des Workspace, samt denen aller Projekte",
   "Skills": "Skills",
   "New skill": "Neuer Skill",

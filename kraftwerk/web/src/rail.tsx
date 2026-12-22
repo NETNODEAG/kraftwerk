@@ -189,7 +189,7 @@ export function SideNav() {
         active={inFiles}
         leading={icon("folder_open")}
         title={t("Files")}
-        innerProps={{ "data-nav": "files", title: now.place.kind === "project" ? t("The files of this project") : t("The files of the workspace, with every project's") }}
+        innerProps={{ "data-nav": "files", title: now.place.kind === "project" ? t("The files of the workspace, open at this project's") : t("The files of the workspace, with every project's") }}
       />
     </nav>
   );

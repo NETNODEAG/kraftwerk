@@ -10,9 +10,9 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
  * Files in the browser, as columns like the Finder's: upload into the
  * workspace, select a file and see it, a new folder, a rename, delete to
  * the trash; the keyboard (arrows through the columns, space for Quick
- * Look, letters, return, ⌘⌫); a project's files as the project's "Files"
- * view; and the workspace's "Files" view with every project's files as a
- * folder of its first column, under "Project files".
+ * Look, letters, return, ⌘⌫); the workspace's "Files" view with every
+ * project's files as a folder of its first column, under "Project files";
+ * and the same explorer from a project, open at that project's files.
  */
 test.describe("files", () => {
   test.beforeAll(async ({ request }) => {
@@ -167,8 +167,13 @@ test.describe("files", () => {
     await expect(page).toHaveURL(/#\/projects\/files-probe\?view=files$/);
     await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
     const ctx = page.locator(".ctx .files-browser");
-    await ctx.getByRole("option", { name: "briefing" }).click();
+    // The workspace's explorer, open at the project: its row is the selection, its files the next column.
+    const project = ctx.locator("[data-root='project:files-probe']");
+    await expect(ctx.locator(".files-divider")).toHaveText("Project files");
+    await expect(project).toHaveAttribute("data-hot", "true");
     await expect(ctx.getByRole("listbox")).toHaveCount(2);
+    await ctx.getByRole("option", { name: "briefing" }).click();
+    await expect(ctx.getByRole("listbox")).toHaveCount(3);
     await ctx.getByRole("option", { name: "brief.txt" }).click();
     await expect(ctx.locator(".files-text")).toHaveText("Launch in November.");
     // Double click: Quick Look, over the page.
@@ -178,8 +183,15 @@ test.describe("files", () => {
     await page.keyboard.press("Escape");
     await expect(look).toHaveCount(0);
     // The path above the columns leads back up.
-    await ctx.getByRole("navigation", { name: "Folder" }).getByRole("button", { name: "Files probe" }).click();
+    const crumbs = ctx.getByRole("navigation", { name: "Folder" });
+    await crumbs.getByRole("button", { name: "Files probe" }).click();
+    await expect(ctx.getByRole("listbox")).toHaveCount(2);
+    // And on to the workspace's own files, still in the project; its row leads back in.
+    await crumbs.getByRole("button", { name: "Workspace" }).click();
     await expect(ctx.getByRole("listbox")).toHaveCount(1);
+    await expect(page).toHaveURL(/#\/projects\/files-probe\?view=files$/);
+    await project.click();
+    await expect(ctx.getByRole("option", { name: "briefing" })).toBeVisible();
     await request.delete(`/api/chats/${chat.id}`);
   });
 
@@ -249,10 +261,11 @@ test.describe("files", () => {
     await option("house-rules.txt").click();
     await expect(ctx.getByRole("region", { name: "Preview of house-rules.txt" }).locator(".files-text")).toHaveText("Quiet after ten.");
 
-    // A project's own Files view has only its files: no projects in it.
+    // From the project it is the same explorer, open at the project.
     await page.goto("/#/projects/files-probe?view=files");
     await expect(option("offers")).toBeVisible();
-    await expect(ctx.locator(".files-divider")).toHaveCount(0);
+    await expect(project).toHaveAttribute("data-hot", "true");
+    await expect(option("house-rules.txt")).toBeVisible();
   });
 
   test("a column's edge changes its width: dragged, fitted to the longest name by a double-click, kept for the browser", async ({ page }) => {
