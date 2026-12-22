@@ -16,6 +16,7 @@ const d: Record<string, string> = {
   "Close the app": "App schliessen",
   "Close the pane; the app stays with the chat": "Bereich schliessen; die App bleibt beim Chat",
   "Home": "Home",
+  "Skills": "Skills",
 };
 
 export default d;

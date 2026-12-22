@@ -58,6 +58,13 @@ const d: Record<string, string> = {
   "Files": "Fichiers",
   "The files of this project": "Les fichiers de ce projet",
   "The files of the workspace, with every project's": "Les fichiers de l'espace de travail, avec ceux de chaque projet",
+  "Skills": "Skills",
+  "New skill": "Nouveau skill",
+  "Ask Ralv to make a skill": "Demander à Ralv de créer un skill",
+  "Every skill: what the agents know how to do, each a command in a chat": "Tous les skills : ce que les agents savent faire, chacun une commande dans un chat",
+  "No skills yet. A skill is a way of working the agents can follow; describe one to Ralv and it makes it.": "Pas encore de skills. Un skill est une manière de travailler que les agents peuvent suivre ; décris-en un à Ralv et il le crée.",
+  "The agents' own skills and the personal ones on this machine, in the settings": "Les skills propres aux agents et les skills personnels de cette machine, dans les paramètres",
+  "{n} more, personal or an agent's": "{n} de plus, personnels ou d'un agent",
 };
 
 export default d;

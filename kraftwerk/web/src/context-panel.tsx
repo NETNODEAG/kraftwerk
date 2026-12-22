@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, useApi } from "./api";
 import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
 import { ActivityView, DashboardScreen } from "./dashboard";
 import { StartPanel } from "./start";
-import { AgentsView, ProjectsView, RoutinesView, WorkflowsView } from "./rail";
+import { AgentsView, ProjectsView, RoutinesView, SkillsView, WorkflowsView } from "./rail";
 import { ArtifactsView } from "./artifacts-view";
 import { FileBrowser } from "./files";
 import { Overview } from "./overview";
@@ -26,6 +26,7 @@ const VIEW_LABEL: Record<string, string> = {
   agents: t("Agents"),
   workflows: t("Workflows"),
   routines: t("Routines"),
+  skills: t("Skills"),
   artifacts: t("Artifacts"),
 };
 
@@ -38,6 +39,7 @@ const VIEW_ICON: Record<string, string> = {
   agents: "smart_toy",
   workflows: "account_tree",
   routines: "schedule",
+  skills: "extension",
   artifacts: "category",
 };
 
@@ -285,6 +287,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
           {current === AGENTS_KEY && <AgentsView />}
           {current === WORKFLOWS_KEY && <WorkflowsView />}
           {current === ROUTINES_KEY && <RoutinesView />}
+          {current === SKILLS_KEY && <SkillsView />}
           {current === ARTIFACTS_KEY && <ArtifactsView />}
           {current === ACTIVITY_KEY && <ActivityView />}
 

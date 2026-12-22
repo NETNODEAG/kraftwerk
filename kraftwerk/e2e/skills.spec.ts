@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { navButton } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -24,6 +25,22 @@ test.describe("skills landing", () => {
     await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
     await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Skill");
     await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
+  });
+
+  test("Skills is a button of the sidebar: every skill of the workspace in the main content, one opens in the workpane, its button stays lit", async ({ page }) => {
+    await page.goto("/#/");
+    await navButton(page, "skills").click();
+    await expect(page).toHaveURL(/#\/\?view=skills$/);
+    await expect(navButton(page, "skills")).toHaveAttribute("aria-current", "page");
+    await expect(navButton(page, "home")).not.toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".ctx .pane-head").getByRole("heading", { name: "Skills" })).toBeVisible();
+    await expect(page.locator(".ctx .pane-head").getByRole("link", { name: "New skill" })).toBeVisible();
+    const row = page.locator(`.places-view[data-view='skills'] [data-skill='${NAME}']`);
+    await expect(row).toContainText("probes the landing");
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`open=skills%3A${NAME}`));
+    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("heading", { level: 2, name: `/${NAME}` })).toBeVisible();
+    await expect(navButton(page, "skills")).toHaveAttribute("aria-current", "page");
   });
 
   test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays beside it", async ({ page }) => {

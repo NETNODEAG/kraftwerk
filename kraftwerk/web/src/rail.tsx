@@ -3,7 +3,7 @@ import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
 import { Icon, Link, fmtAgo, focusOf, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, placeHome, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, placeHome, placeViewOf, usePlace } from "./place";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
@@ -79,10 +79,10 @@ export function PlaceName({
 const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(kind) ? kind : undefined);
 
 /**
- * The sidebar's way around, above its list: Home, Projects, Agents, Workflows, Routines, Artifacts, Files — each one
- * click from anywhere. Home is the workspace itself, and Files are the files of where you are (they were a tab of
+ * The sidebar's way around, above its list: Home, Projects, Agents, Workflows, Routines, Skills, Artifacts, Files — each one
+ * click from anywhere, in two columns so the list below has the height (Lukas, 2026-12-22). Home is the workspace itself, and Files are the files of where you are (they were a tab of
  * the title row). The others open in the main content (`ProjectsView`, `AgentsView`,
- * `WorkflowsView`, `RoutinesView`, `ArtifactsView` in artifacts-view.tsx), where
+ * `WorkflowsView`, `RoutinesView`, `SkillsView`, `ArtifactsView` in artifacts-view.tsx), where
  * there is room for what each one is about, what waits there and what its agents are doing; the sidebar stays as
  * lean as its list. They were a menu under the place's name, two clicks to anywhere, and before that a column.
  */
@@ -101,20 +101,22 @@ export function SideNav() {
   const inWorkflows = !inFiles && (view === WORKFLOWS_KEY || !!openKey?.startsWith("workflows:") || !!openKey?.startsWith("runs:"));
   // Likewise a routine that is open: Routines is where you are.
   const inRoutines = !inFiles && (view === ROUTINES_KEY || !!openKey?.startsWith("routines:"));
-  const inProjects = !inFiles && !inWorkflows && !inRoutines && (now.place.kind === "project" || view === PROJECTS_KEY);
-  const inAgents = !inFiles && !inWorkflows && !inRoutines && (now.place.kind === "agent" || view === AGENTS_KEY);
+  // And a skill.
+  const inSkills = !inFiles && (view === SKILLS_KEY || !!openKey?.startsWith("skills:"));
+  const inProjects = !inFiles && !inWorkflows && !inRoutines && !inSkills && (now.place.kind === "project" || view === PROJECTS_KEY);
+  const inAgents = !inFiles && !inWorkflows && !inRoutines && !inSkills && (now.place.kind === "agent" || view === AGENTS_KEY);
   const inArtifacts = view === ARTIFACTS_KEY;
   const icon = (name: string) => <Icon name={name} className="ms-sm text-fg-2" />;
   // A button's icon and name sit where a row of the list below has its glyph and its name.
-  const row = "[&>a]:gap-2 [&>a]:pl-1.5";
+  const row = "min-w-0 [&>a]:gap-2 [&>a]:pr-1.5 [&>a]:pl-1.5";
   return (
     // side-nav: the tests go to a place by it.
-    <nav className="side-nav flex flex-none flex-col gap-px px-2.5 pt-1 pb-3" aria-label={t("Places")}>
+    <nav className="side-nav grid flex-none grid-cols-2 gap-x-1 gap-y-px px-2.5 pt-1 pb-3" aria-label={t("Places")}>
       <ListRow
         size="sm"
         className={row}
         href={to()}
-        active={!inFiles && !inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
+        active={!inFiles && !inProjects && !inAgents && !inWorkflows && !inRoutines && !inSkills && !inArtifacts}
         leading={icon("home")}
         title={t("Home")}
         titleExtra={<Badge tone="neutral" n={attentionFor.general(waiting).length} title={t("Waiting for you in the workspace's chats")} />}
@@ -161,6 +163,15 @@ export function SideNav() {
         title={t("Routines")}
         titleExtra={<RoutinesBadge />}
         innerProps={{ "data-nav": "routines", title: t("Every routine: what runs by itself, when, and what waits for your approval") }}
+      />
+      <ListRow
+        size="sm"
+        className={row}
+        href={to(SKILLS_KEY)}
+        active={inSkills}
+        leading={icon("extension")}
+        title={t("Skills")}
+        innerProps={{ "data-nav": "skills", title: t("Every skill: what the agents know how to do, each a command in a chat") }}
       />
       <ListRow
         size="sm"
@@ -418,6 +429,55 @@ export function WorkflowsView() {
               />
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Every skill of the workspace, in the main content (`view=skills` on Home), like the workflows: its command, what
+ * it is for and when it changed. A click opens it beside the list, where it is used from. The agents' own and the
+ * personal ones of this machine are counted at the end: the settings list those too.
+ */
+export function SkillsView() {
+  const data = useApi("skills.list", {}, { interval: 30_000 });
+  const now = usePlace();
+  const kind = keptKind(now.kind);
+  const all = data?.skills ?? [];
+  // The same ones the list has (artifacts.tsx).
+  const list = all.filter((s) => s.source === "workspace" || s.source === "project").sort((a, b) => a.name.localeCompare(b.name));
+  const others = all.length - list.length;
+  return (
+    <div data-view="skills" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
+      <ViewHead count={data ? list.length : undefined}>
+        <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Ask Ralv to make a skill")}>
+          {t("New skill")}
+        </Button>
+      </ViewHead>
+      {!data ? (
+        <Loading />
+      ) : list.length === 0 ? (
+        <EmptyState icon="extension">{t("No skills yet. A skill is a way of working the agents can follow; describe one to Ralv and it makes it.")}</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Skills")}>
+          {list.map((s) => (
+            <ListRow
+              key={`${s.source}:${s.name}`}
+              href={now.href({ kind, open: `skills:${s.name}`, path: "/" })}
+              innerProps={{ "data-skill": s.name, title: s.description ? `/${s.name}: ${s.description}` : `/${s.name}` }}
+              title={`/${s.name}`}
+              sub={s.description || undefined}
+              meta={<span title={s.updatedAt}>{fmtAgo(s.updatedAt)}</span>}
+            />
+          ))}
+        </div>
+      )}
+      {others > 0 && (
+        <div className="flex justify-end pt-3">
+          <Button variant="quiet" size="sm" href="/settings/skills" title={t("The agents' own skills and the personal ones on this machine, in the settings")}>
+            {tn(others, "{n} more, personal or an agent's", "{n} more, personal or an agent's")}
+          </Button>
         </div>
       )}
     </div>

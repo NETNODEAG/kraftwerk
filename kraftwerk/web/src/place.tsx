@@ -132,6 +132,8 @@ export const AGENTS_KEY = "agents";
 export const WORKFLOWS_KEY = "workflows";
 /** `view=routines` on Home: every routine, in the main content (rail.tsx). */
 export const ROUTINES_KEY = "routines";
+/** `view=skills` on Home: every skill of the workspace, in the main content (rail.tsx). */
+export const SKILLS_KEY = "skills";
 /** `view=artifacts` on Home: what was made — slides, apps, boards, knowledge — in the main content (artifacts-view.tsx). */
 export const ARTIFACTS_KEY = "artifacts";
 /** `view=activity` on Home: everything that happened, and how much there is of each (dashboard.tsx). */
@@ -141,7 +143,7 @@ export const ENTITY_KINDS = ["contacts", "places", "events"] as const;
 export const isEntityKind = (kind?: string): kind is (typeof ENTITY_KINDS)[number] => (ENTITY_KINDS as readonly string[]).includes(kind ?? "");
 
 /** The workspace's pages the sidebar's buttons open: not views of one place's work. */
-export const isPageView = (view?: string): boolean => view === PROJECTS_KEY || view === AGENTS_KEY || view === WORKFLOWS_KEY || view === ROUTINES_KEY || view === ARTIFACTS_KEY || view === ACTIVITY_KEY;
+export const isPageView = (view?: string): boolean => view === PROJECTS_KEY || view === AGENTS_KEY || view === WORKFLOWS_KEY || view === ROUTINES_KEY || view === SKILLS_KEY || view === ARTIFACTS_KEY || view === ACTIVITY_KEY;
 
 /** An `open` without a colon names what a chat brought into the context column (its app, its browser); with one, a thing of the list. */
 export const isContextView = (open?: string): boolean => !!open && !open.includes(":");
@@ -150,9 +152,9 @@ export const isContextView = (open?: string): boolean => !!open && !open.include
  * The place's own view that is up — its info or its files — or none: the workpane shows. They take the whole
  * workpane, no chat beside them (Lukas, 2026-12-06). Asked for with `view=`; a place with nothing open is on its info.
  */
-export function placeViewOf(s: PlaceState): typeof OVERVIEW_KEY | typeof FILES_KEY | typeof PROJECTS_KEY | typeof AGENTS_KEY | typeof WORKFLOWS_KEY | typeof ROUTINES_KEY | typeof ARTIFACTS_KEY | typeof ACTIVITY_KEY | undefined {
-  // The projects, the agents, the workflows, the routines and the artifacts are views of the workspace's own place: the sidebar's buttons ask for them.
-  if (s.place.kind === "workspace" && (s.view === PROJECTS_KEY || s.view === AGENTS_KEY || s.view === WORKFLOWS_KEY || s.view === ROUTINES_KEY || s.view === ARTIFACTS_KEY || s.view === ACTIVITY_KEY)) return s.view;
+export function placeViewOf(s: PlaceState): typeof OVERVIEW_KEY | typeof FILES_KEY | typeof PROJECTS_KEY | typeof AGENTS_KEY | typeof WORKFLOWS_KEY | typeof ROUTINES_KEY | typeof SKILLS_KEY | typeof ARTIFACTS_KEY | typeof ACTIVITY_KEY | undefined {
+  // The projects, the agents, the workflows, the routines, the skills and the artifacts are views of the workspace's own place: the sidebar's buttons ask for them.
+  if (s.place.kind === "workspace" && (s.view === PROJECTS_KEY || s.view === AGENTS_KEY || s.view === WORKFLOWS_KEY || s.view === ROUTINES_KEY || s.view === SKILLS_KEY || s.view === ARTIFACTS_KEY || s.view === ACTIVITY_KEY)) return s.view;
   if (s.view) return s.view === FILES_KEY ? FILES_KEY : OVERVIEW_KEY;
   if (s.open || s.app || s.talking || s.composing || isEntityKind(s.kind)) return undefined;
   return OVERVIEW_KEY;

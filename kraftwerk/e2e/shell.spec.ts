@@ -250,8 +250,8 @@ test.describe("the shell", () => {
     // Home: the space's name heads the sidebar, with everything in the workspace under it, and its overview — what happened, under a composer to start from.
     await expect(page.locator(".place-name")).toContainText("fixture");
     await current("#/");
-    // The ways around this space are six buttons, in this order, and the place's files after them; the name above them is not a menu.
-    await expect(page.locator(".side-nav a")).toHaveText([/Home/, /Projects/, /Agents/, /Workflows/, /Routines/, /Artifacts/, /Files/]);
+    // The ways around this space are seven buttons, in this order, and the place's files after them; the name above them is not a menu.
+    await expect(page.locator(".side-nav a")).toHaveText([/Home/, /Projects/, /Agents/, /Workflows/, /Routines/, /Skills/, /Artifacts/, /Files/]);
     await expect(page.locator(".place-name")).not.toHaveAttribute("aria-haspopup", "menu");
     // The workspaces — this one, the others to switch to — are under the K, with the theme.
     await expect(page.locator(".space-title .space-menu, .side-nav .space-menu")).toHaveCount(0);
