@@ -112,4 +112,22 @@ describe("chats API: the things a chat works on", () => {
     assert.deepEqual(touched(await turn(id, "make bundle quiet-notes quietly")), ["knowledge:quiet-notes"]);
     assert.deepEqual((await listed(id))?.things, ["knowledge:quiet-notes"]);
   });
+
+  it("a run is linked to the chat that started it, also when it starts after the turn; one no chat started is nobody's", async () => {
+    const id = await newChat();
+    const other = await newChat();
+    await turn(other, "which model");
+    await fx.write("output/runs/2026-01-02-0304-05-by-hand/trace.jsonl", JSON.stringify({ ts: new Date().toISOString(), event: "run_start", workflow: "alpha", request: "" }) + "\n");
+    assert.deepEqual(touched(await turn(id, "start run 2026-01-02-0304-06-alpha")), []);
+    const key = "runs:2026-01-02-0304-06-alpha";
+    for (let i = 0; i < 100 && !(await listed(id))?.things; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual((await listed(id))?.things, [key]);
+    assert.deepEqual(touched((await chat(id)).events), [key], "reported once, to who has the chat open");
+    assert.equal((await listed(other))?.things, undefined);
+    // Taken off, it stays off.
+    await send(`/api/chats/${id}/things/${encodeURIComponent(key)}`, "DELETE");
+    await fx.write("output/runs/2026-01-02-0304-07-by-hand/trace.jsonl", "{}\n");
+    await new Promise((r) => setTimeout(r, 800));
+    assert.equal((await listed(id))?.things, undefined);
+  });
 });

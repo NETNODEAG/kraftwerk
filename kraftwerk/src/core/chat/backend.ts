@@ -52,7 +52,7 @@ export interface BackendTuning {
   addDirs?: string[];
   /** The session's scratch folder (core/temp.ts): handed to the process as TMPDIR and KRAFTWERK_TEMP. */
   temp?: string;
-  /** The chat this seat talks in, handed to the process as KRAFTWERK_CHAT: `kraftwerk chats show` puts a picture into it. */
+  /** The chat this seat talks in, handed to the process as KRAFTWERK_CHAT: `kraftwerk chats show` puts a picture into it, `kraftwerk run` records it as the one that started the run. */
   chat?: string;
   /** The agent this seat is (its slug), handed to the process as KRAFTWERK_AGENT, with KRAFTWERK_ACTOR = <slug>/<harness>; absent for a project assistant or Ralv. */
   agent?: string;

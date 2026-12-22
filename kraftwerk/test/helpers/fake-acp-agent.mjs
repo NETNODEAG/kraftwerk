@@ -6,7 +6,8 @@
 // "make workflow <slug>", "read workflow <slug>", "refine workflow <slug>" and
 // "make bundle <name> quietly" write (or only name) files in the session's
 // folder, the way an agent's tools would: what a turn links to its chat
-// (core/chat/things.ts). "think, run and ask" reasons, starts a tool and then
+// (core/chat/things.ts). "start run <id>" leaves a run's trace as `kraftwerk
+// run` does, in the background: a second later, when the turn is over. "think, run and ask" reasons, starts a tool and then
 // asks for the permission: a turn that stays open mid-work, for what a list
 // says an agent is doing (core/chat/state.ts activityOf). `call this chat
 // "<title>"` names the session, as an agent does on its own. "work in steps"
@@ -86,6 +87,15 @@ agent({ name: "fake-acp-agent" })
       await client.notify(methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "tool_call", toolCallId: `w${Date.now()}`, status: "completed", ...call } });
       // Named as a reference, the way an agent points at what it made.
       said = `${verb}: workflow:${slug}`;
+    } else if (/start run ([a-z0-9-]+)/.test(text)) {
+      const id = /start run ([a-z0-9-]+)/.exec(text)[1];
+      const dir = path.join(cwd, "output", "runs", id);
+      setTimeout(() => {
+        mkdirSync(dir, { recursive: true });
+        // The folder is there before the trace, as with a real run.
+        setTimeout(() => writeFileSync(path.join(dir, "trace.jsonl"), JSON.stringify({ ts: new Date().toISOString(), event: "run_start", workflow: "alpha", request: "", chat: process.env.KRAFTWERK_CHAT, steps: [] }) + "\n"), 400);
+      }, 1000);
+      said = `started: ${id}`;
     } else if (/make bundle ([a-z0-9-]+) quietly/.test(text)) {
       // Files written with no tool call naming them (a script, a harness that reports no paths).
       const name = /make bundle ([a-z0-9-]+) quietly/.exec(text)[1];

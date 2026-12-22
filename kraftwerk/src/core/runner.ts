@@ -72,7 +72,8 @@ export async function triggerRun(opts: {
     cwd: workspaceRoot(),
     detached: true,
     stdio: ["ignore", log, log],
-    env: { ...workspaceEnv(), FORCE_COLOR: "0" },
+    // Started by a person in the UI: no chat's run, also when the inspector itself was started from a chat's shell.
+    env: { ...workspaceEnv(), KRAFTWERK_CHAT: undefined, FORCE_COLOR: "0" },
   });
   child.unref();
   closeSync(log);

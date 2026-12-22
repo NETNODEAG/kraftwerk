@@ -47,6 +47,19 @@ describe("kraftwerk run without a request", () => {
     assert.match(r.all, /No request given/);
   });
 
+  it("records the chat that started it, and none when there is none", async () => {
+    const start = async (chat: string, runId: string) => {
+      const r = await cli(dir.root, dir.home, ["run", "tick", "--yes", "--json", "--run-id", runId], { env: { KRAFTWERK_CHAT: chat } });
+      assert.equal(r.code, 0, r.all);
+      const { runDir } = JSON.parse(r.stdout) as { runDir: string };
+      return JSON.parse((await readFile(path.join(runDir, "trace.jsonl"), "utf8")).split("\n")[0]) as { event: string; chat?: string };
+    };
+    const by = await start("chat-2026-01-01-0000-00-abcd", "by-chat");
+    assert.equal(by.event, "run_start");
+    assert.equal(by.chat, "chat-2026-01-01-0000-00-abcd");
+    assert.ok(!("chat" in (await start("", "by-hand"))));
+  });
+
   it("runs a script-only workflow with no request at all", async () => {
     const r = await cli(dir.root, dir.home, ["run", "tick", "--yes", "--json"]);
     assert.equal(r.code, 0, r.all);

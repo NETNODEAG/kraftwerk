@@ -1018,7 +1018,8 @@ that writes to it — on the row and beside the field.
 **What a chat works on.** A chat keeps the things it works on with it,
 behind the one button at the end of its head ("2 in context"). A thing is
 linked when the agent makes or changes it in the chat (a workflow, a deck,
-an app, a knowledge bundle, a skill), when the chat is started from it, and
+an app, a knowledge bundle, a skill), when it starts a workflow run there
+(the run, as soon as it starts), when the chat is started from it, and
 when you pin it in that list. A row of the list leads to the thing's page
 and brings the chat along: it is beside the thing (`?chat=<id>` in the
 address), and "Back" leads to it again. A reference in a message

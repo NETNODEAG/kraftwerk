@@ -11,6 +11,7 @@ import { disposeAllDevs, disposeWorkspaceDevs, safeVibeableSlug } from "../core/
 import { proxyUpgrade, serveVibeable, takeVibeablePass, vibeablePass } from "./preview.js";
 import { startRoutineScheduler, stopRoutineScheduler } from "../core/routines.js";
 import { startBoardWake, stopBoardWake } from "../core/board-wake.js";
+import { startRunLinks, stopRunLinks } from "../core/chat/runs.js";
 import { readWorkspaceDotenv } from "../core/env.js";
 import { closeWatches } from "./live.js";
 import { MACHINE_PATHS, runInHub } from "./hub-context.js";
@@ -538,6 +539,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       ws.run(() => {
         startRoutineScheduler();
         startBoardWake();
+        startRunLinks();
         startGitSync();
         // Best-effort, in the background: none of them may hold up (or, failing, break) the open.
         entry.registered = registerInstance(entry.aliasPort ?? port, abs, opts.daemon ? { hub: true, slug, url: entry.url } : {}).catch(() => {});
@@ -563,6 +565,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       entry.ws.run(async () => {
         stopRoutineScheduler();
         stopBoardWake();
+        stopRunLinks();
         stopGitSync();
         closeWatches();
         disposeWorkspaceBackends();

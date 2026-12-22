@@ -13,7 +13,8 @@ import type { ChatMeta, StoredChatEvent } from "./types.js";
  * The things a chat works on (`ChatMeta.things`, keys as in core/things.ts):
  * a person links and unlinks them, and a turn links what the agent made or
  * changed while it ran — so the deck, app or workflow a chat produced is
- * with the chat without anybody saying so.
+ * with the chat without anybody saying so. The runs it starts are linked by
+ * chat/runs.ts.
  */
 
 /** A chat keeps this many; the ones linked longest ago go first. */
@@ -43,6 +44,13 @@ export async function unlinkThing(id: string, key: string): Promise<{ meta?: Cha
   else delete state.meta.things;
   await writeMeta(state.meta);
   return { meta: state.meta };
+}
+
+/** The agent made, changed or started these: they are the chat's things, and who has it open is told. */
+export function touch(state: ChatState, keys: string[]): void {
+  keep(state.meta, keys);
+  emit(state, { type: "touched", things: keys });
+  void writeMeta(state.meta).catch(() => {});
 }
 
 /** A turn under way: whether another one ran in the workspace at the same time. */
@@ -117,9 +125,7 @@ export function watchTurn(state: ChatState, fromSeq: number): { settle(): Promis
     }
     if (!hits.length) return;
     for (const k of hits) found.add(k);
-    keep(state.meta, hits);
-    emit(state, { type: "touched", things: hits });
-    void writeMeta(state.meta).catch(() => {});
+    touch(state, hits);
   };
 
   // One look at a time, a moment after the tool activity that asked for it.

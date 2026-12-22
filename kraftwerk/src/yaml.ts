@@ -369,6 +369,8 @@ export async function loadWorkflow(givenPath: string): Promise<LoadedWorkflow> {
         workflow: raw.name,
         description: raw.description,
         request,
+        // The chat whose agent started the run (core/chat/backend.ts): the server links the run to it (core/chat/runs.ts).
+        ...(process.env.KRAFTWERK_CHAT ? { chat: process.env.KRAFTWERK_CHAT } : {}),
         steps: steps.map((s) =>
           s.kind === "script"
             ? { name: s.name, kind: "script" }

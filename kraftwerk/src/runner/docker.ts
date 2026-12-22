@@ -25,7 +25,8 @@ import { newRunId, runDirFor } from "../workflow.js";
 
 const IMAGE = "kraftwerk-runner";
 export const ENV_FILE = "runner.env";
-const PASSTHROUGH_ENV = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"];
+/** KRAFTWERK_CHAT: the chat that started the run, for its trace (yaml.ts). */
+const PASSTHROUGH_ENV = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "KRAFTWERK_CHAT"];
 
 /** Framework package root (contains runner/Dockerfile). */
 const frameworkDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
