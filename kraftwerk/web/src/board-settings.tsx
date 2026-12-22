@@ -342,7 +342,7 @@ function NewBoard({ root, project, cloudState }: { root?: string; project?: stri
                 {cloudState?.local && (
                   <Hint className="mt-1.5">
                     <Icon name="cloud" className="ms-sm align-[-3px] text-accent" />{" "}
-                    {tr("Want to share a board with others? Cloud boards need the workspace in cloud mode — <1>switch to cloud</1>.", null, <a href="#/settings/cloud" className="text-accent" />)}
+                    {tr("Want to share a board with others? Cloud boards need the workspace in cloud mode — <1>switch to cloud</1>.", null, <a href="#/settings/cloud" className="text-live" />)}
                   </Hint>
                 )}
               </Field>

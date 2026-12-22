@@ -284,7 +284,7 @@ export function NotificationBell() {
       >
         <Icon name="notifications" />
         {/* What waits is counted on "next"; the bell only marks unread updates. */}
-        {unreadUpdates > 0 && <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-accent" />}
+        {unreadUpdates > 0 && <span className="absolute top-1.5 right-1.5 size-[7px] rounded-full bg-signal" />}
       </button>
       {open && (
         <div className={cn("notif-pop absolute right-0 top-[calc(100%+8px)] z-popover flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-pop", UNDER_BAR)} role="menu">

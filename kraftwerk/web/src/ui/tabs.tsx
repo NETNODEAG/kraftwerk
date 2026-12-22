@@ -40,7 +40,7 @@ export function Tabs<T extends string>({
         const on = t.id === value;
         const cls = cn(
           "-mb-px inline-flex cursor-pointer items-center gap-1.5 border-0 border-b-2 bg-transparent px-0 pt-2 pb-[7px] text-sm font-semibold no-underline transition-colors",
-          on ? "border-accent text-accent" : "border-transparent text-fg-2 hover:text-fg"
+          on ? "border-signal text-fg" : "border-transparent text-fg-2 hover:text-fg"
         );
         const body = (
           <>

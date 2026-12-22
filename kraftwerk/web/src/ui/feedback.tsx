@@ -3,15 +3,15 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { Icon, Link } from "../shared";
 import { cn } from "./cn";
 
-/** A count that needs you, round, on rows and headers: red where it is answered, `neutral` where it only leads there. Nothing when zero. */
-export function Badge({ n, tone = "bad", title }: { n: number; tone?: "bad" | "neutral"; title?: string }) {
+/** A count that needs you, round, on rows and headers: the signal where it is answered, `neutral` where it only leads there. Nothing when zero. */
+export function Badge({ n, tone = "signal", title }: { n: number; tone?: "signal" | "neutral"; title?: string }) {
   if (!n) return null;
   return (
     <span
       data-ui="badge"
       className={cn(
         "inline-grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1.5 text-2xs font-bold tabular-nums",
-        tone === "bad" ? "bg-bad text-on-bad" : "bg-surface-3 text-fg-2"
+        tone === "signal" ? "bg-signal text-on-signal" : "bg-surface-3 text-fg-2"
       )}
       title={title}
       aria-label={title ?? `${n}`}

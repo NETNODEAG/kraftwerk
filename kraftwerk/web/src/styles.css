@@ -32,12 +32,15 @@
   /* Text: fg for what you read, fg-2 for what explains it */
   --color-fg: var(--text);
   --color-fg-2: var(--text-2);
-  /* The accent: what starts something; the workspace's colour */
+  /* The accent: what starts something, in ink */
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-on-accent-soft: var(--on-accent-soft);
+  /* The signal: where you are, what is new, what waits for you */
+  --color-signal: var(--signal);
+  --color-on-signal: var(--on-signal);
   /* Outcomes */
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);

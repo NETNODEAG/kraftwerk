@@ -62,7 +62,7 @@ function NeedsYou({ items }: { items: AttentionItem[] }) {
         <ListRow
           key={i.id}
           onClick={() => openAttention(i)}
-          leading={<Icon name={attentionIcon(i.kind)} className="ms-sm text-bad" />}
+          leading={<Icon name={attentionIcon(i.kind)} className={`ms-sm ${i.kind === "failed" ? "text-bad" : "text-ask"}`} />}
           title={i.title}
           sub={`${i.owner.agent ? `${i.owner.agent.emoji ?? ""} ${i.owner.agent.name} · ` : ""}${attentionLabel(i.kind)} · ${fmtAgo(i.since)}`}
         />
@@ -177,7 +177,7 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
   return (
     <div className={OV}>
       <p className={GOAL}>{a.description || <span className="text-fg-2">{t("No description yet.")}</span>}</p>
-      {line && line.text !== a.description && <p className={`m-0 px-2.5 text-sm ${line.tone === "waiting" ? "text-bad" : line.tone === "working" ? "text-accent" : "text-fg-2"}`}>{line.text}</p>}
+      {line && line.text !== a.description && <p className={`m-0 px-2.5 text-sm ${line.tone === "waiting" ? "text-ask" : line.tone === "working" ? "text-accent" : "text-fg-2"}`}>{line.text}</p>}
       <NeedsYou items={attentionFor.agent(waiting, a.slug)} />
       {mine.length > 0 && (
         <Section size="lg" title={t("Works on")}>

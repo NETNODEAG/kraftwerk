@@ -1,7 +1,7 @@
 /*
- * The design tokens: a warm paper ground, white panels with hairlines, one
- * accent for what starts something (the same violet in every workspace), colour otherwise
- * only for outcomes; the system sans for the interface and a reading serif
+ * The design tokens: a cool grey ground, white panels with hairlines, ink
+ * (the accent) for what starts something, the logo's amber (the signal) for where you
+ * are, what is new and what waits for you, colour otherwise only for outcomes and links; the system sans for the interface and a reading serif
  * for what an agent says. Dark is the default of :root, light is
  * [data-theme="light"] (index.html sets it before the first paint).
  *
@@ -38,33 +38,36 @@
   --z-stage: 1000;   /* a deck being presented: the screen to itself */
 
   /* Grounds and lines */
-  --bg: #151514;
-  --surface-1: #1e1e1c;
-  --surface-2: #272725;
-  --surface-3: #2f2f2c;
-  --line: #33322f;
-  --line-strong: #5a5851;
+  --bg: #0f1113;
+  --surface-1: #17191c;
+  --surface-2: #1f2226;
+  --surface-3: #292d32;
+  --line: #2a2e33;
+  --line-strong: #565d66;
   /* Text */
-  --text: #ecebe7;
-  --text-2: #a3a099;
+  --text: #eceef0;
+  --text-2: #9aa2ab;
   /* The accent, its tinted container and its soft wash */
-  --accent: #a996ff;
-  --accent-hover: #bcadff;
-  --on-accent: #151514;
-  --accent-container: #3b2a8a;
-  --on-accent-container: #e6e0ff;
-  --accent-soft: #2b2740;
-  --on-accent-soft: #d9d0ff;
+  --accent: #eceef0;
+  --accent-hover: #ffffff;
+  --on-accent: #15181c;
+  --accent-container: #292d32;
+  --on-accent-container: #eceef0;
+  --accent-soft: #292d32;
+  --on-accent-soft: #ffffff;
+  /* The signal: the logo's amber, the same in both themes. A fill, a line or a dot, never text on a light ground (that is --ask). */
+  --signal: #ffab2e;
+  --on-signal: #1f1500;
   /* Outcomes: done, failed, waiting for you, live */
   --ok: #5fc48f;
   --ok-soft: #0f3d25;
   --bad: #f2867e;
-  --on-bad: #151514;
+  --on-bad: #15181c;
   --bad-soft: #5c1a15;
   --on-bad-soft: #ffdad6;
-  --ask: #e5ac52;
-  --ask-soft: #4a3410;
-  --on-ask-soft: #ffe0b0;
+  --ask: #ffab2e;
+  --ask-soft: #3d2a0b;
+  --on-ask-soft: #ffdca6;
   --live: #86a8f5;
 
   --elev-pop: 0 12px 32px rgb(0 0 0 / 0.35);
@@ -88,31 +91,31 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #f6f5f2;
+  --bg: #f5f6f7;
   --surface-1: #ffffff;
-  --surface-2: #f1efea;
-  --surface-3: #e9e6df;
-  --line: #e3e0d9;
-  --line-strong: #b5b1a8;
-  --text: #1d1c1a;
-  --text-2: #64615a;
-  --accent: #5b3fd6;
-  --accent-hover: #4a30bd;
+  --surface-2: #eff1f3;
+  --surface-3: #e5e8eb;
+  --line: #e1e4e8;
+  --line-strong: #a9b0b8;
+  --text: #15181c;
+  --text-2: #59616b;
+  --accent: #15181c;
+  --accent-hover: #323840;
   --on-accent: #ffffff;
-  --accent-container: #e6e0ff;
-  --on-accent-container: #241466;
-  --accent-soft: #ebe6ff;
-  --on-accent-soft: #2c1a7a;
+  --accent-container: #e5e8eb;
+  --on-accent-container: #15181c;
+  --accent-soft: #e8ebee;
+  --on-accent-soft: #15181c;
   --ok: #1f7a4d;
   --ok-soft: #d5f0e0;
   --bad: #b3261e;
   --on-bad: #ffffff;
   --bad-soft: #f9dedc;
   --on-bad-soft: #410e0b;
-  --ask: #9a5b00;
-  --ask-soft: #ffe7c2;
-  --on-ask-soft: #4a2c00;
-  --live: #2457c5;
+  --ask: #8f5600;
+  --ask-soft: #ffedcc;
+  --on-ask-soft: #472b00;
+  --live: #1f5fd0;
   --elev-pop: 0 12px 32px rgb(0 0 0 / 0.14);
   --elev-modal: 0 24px 64px rgb(0 0 0 / 0.25);
   --divider-shade: rgb(0 0 0 / 0.05);

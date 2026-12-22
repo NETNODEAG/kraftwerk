@@ -156,7 +156,7 @@ function Queue({ list, close }: { list: AttentionItem[]; close: () => void }) {
                   close();
                   openAttention(i);
                 }}
-                leading={<Icon name={attentionIcon(i.kind)} className="ms-sm text-bad" />}
+                leading={<Icon name={attentionIcon(i.kind)} className={`ms-sm ${i.kind === "failed" ? "text-bad" : "text-ask"}`} />}
                 title={i.title}
                 sub={i.chatTitle ? t("{what} · in {chat}", { what: attentionLabel(i.kind), chat: i.chatTitle }) : attentionLabel(i.kind)}
                 meta={fmtAgo(i.since)}
@@ -209,7 +209,7 @@ export function NextButton() {
             title={t("Everything that waits for you, in every place")}
             onClick={toggle}
           >
-            <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-2xs font-bold tabular-nums text-on-bad">{list.length}</span>
+            <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-signal px-1.5 text-2xs font-bold tabular-nums text-on-signal">{list.length}</span>
             <span className="text-fg-2 max-[1600px]:hidden">{t("waiting")}</span>
             <Icon name="expand_more" className="ms-sm text-fg-2 max-[1600px]:hidden" />
           </button>

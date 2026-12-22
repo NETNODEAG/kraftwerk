@@ -467,7 +467,7 @@ export function ArtifactsList() {
     return (
       <div className={cn("group/row relative", o.under && "ml-4", foldable && "flex items-center gap-0.5")} data-context={marked ? "" : undefined} data-under={o.under ? "" : undefined}>
         {/* Of the project or agent you are in. */}
-        {marked && <span aria-hidden className="pointer-events-none absolute top-1.5 bottom-1.5 -left-1.5 w-[3px] rounded-full bg-accent" />}
+        {marked && <span aria-hidden className="pointer-events-none absolute top-1.5 bottom-1.5 -left-1.5 w-[3px] rounded-full bg-signal" />}
         <Link
           data-live={i.live}
           href={rowHref(i)}
@@ -506,7 +506,7 @@ export function ArtifactsList() {
           <span className="sr-only"> {about}{i.plain && ` · ${i.when}`} </span>
           {when && (
             // When it last changed is under the pointer: the dividers say it well enough (Lukas, 2026-12-22). What waits, went wrong or comes next stays, and a run's step; that something is at work the glyph shows by moving.
-            <span className={cn("row-when flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent", (i.plain || !(i.live || i.signal || i.broken || (i.kind === "routines" && i.when))) && "hidden group-hover/row:inline group-focus-within/row:inline")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
+            <span className={cn("row-when flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-ask", (i.plain || !(i.live || i.signal || i.broken || (i.kind === "routines" && i.when))) && "hidden group-hover/row:inline group-focus-within/row:inline")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
               {when}
               {i.since && <> <Elapsed since={i.since} /></>}
             </span>
@@ -630,7 +630,7 @@ export function ArtifactsList() {
                           meta={
                             none ? undefined : says ? (
                               // trigger-live: the tests read what the row says is going on by it.
-                              <span className={cn("trigger-live text-2xs", waits ? "text-accent" : "text-fg-2")}>{says}</span>
+                              <span className={cn("trigger-live text-2xs", waits ? "text-ask" : "text-fg-2")}>{says}</span>
                             ) : (
                               <span className="section-count">{rows.length || ""}</span>
                             )
@@ -711,7 +711,7 @@ export function ArtifactsList() {
       <section className="flex flex-col" aria-label={t("Everything")}>
         {kinds.length === 0 && (
           <p className="m-0 px-2.5 py-3 text-sm text-fg-2">
-            {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-accent" />)}
+            {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-live" />)}
           </p>
         )}
         {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && (
@@ -720,12 +720,12 @@ export function ArtifactsList() {
               t("Nothing matches “{q}”.", { q: q.trim() })
             ) : (filter === "boards" || filter === "tasks") && only && !items.some((i) => i.kind === "boards") ? (
               // A project's first board is its tasks board, made by opening it.
-              tr("No board yet. <1>Open the tasks board</1> — it is created on first use.", null, <Link href={`${at}/boards`} className="text-accent" />)
+              tr("No board yet. <1>Open the tasks board</1> — it is created on first use.", null, <Link href={`${at}/boards`} className="text-live" />)
             ) : filter === "tasks" && items.some((i) => i.kind === "boards") ? (
               tr(
                 "No tasks yet. Add the first on <1/>.",
                 null,
-                <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-accent">
+                <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-live">
                   {items.find((i) => i.kind === "boards")!.title}
                 </Link>,
               )
