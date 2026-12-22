@@ -19,24 +19,26 @@ interface NavItem {
 /** The overviews the settings navigation links to, as the workspace's features allow. */
 function useNavItems(): NavItem[] {
   const features = useFeatures();
+  // An entry a feature brings: there while the feature is on.
+  const when = (on: boolean | undefined, item: NavItem): NavItem[] => (on ? [item] : []);
   return [
     { id: "settings", group: "workspace", main: true, href: "/settings", label: t("Base settings"), icon: "settings" },
     { id: "agents", group: "work", main: true, href: "/settings/agents", label: t("Agents"), icon: "smart_toy" },
-    ...(features.projects ? [{ id: "projects", group: "work", main: true, href: "/settings/projects", label: t("Projects"), icon: "folder_special" }] : []),
+    ...when(features.projects, { id: "projects", group: "work", main: true, href: "/settings/projects", label: t("Projects"), icon: "folder_special" }),
     { id: "routines", group: "work", main: true, href: "/settings/routines", label: t("Routines"), icon: "schedule" },
     { id: "workflows", group: "work", main: true, href: "/settings/workflows", label: t("Workflows"), icon: "account_tree" },
     { id: "knowledge", group: "content", main: true, href: "/settings/knowledge", label: t("Knowledge"), icon: "menu_book" },
     { id: "files", group: "content", main: true, href: "/files", label: t("Files"), icon: "folder_open" },
-    ...(features.boards ? [{ id: "boards", group: "work", main: true, href: "/settings/boards", label: t("Boards"), icon: "view_kanban" }] : []),
-    ...(features.presentations ? [{ id: "presentations", group: "content", href: "/presentations", label: t("Presentations"), icon: "slideshow" }] : []),
-    ...(features.whiteboards ? [{ id: "whiteboards", group: "content", href: "/whiteboards", label: t("Whiteboards"), icon: "draw" }] : []),
-    ...(features.vibeables ? [{ id: "vibeables", group: "content", href: "/settings/apps", label: t("Apps"), icon: "web" }] : []),
+    ...when(features.boards, { id: "boards", group: "work", main: true, href: "/settings/boards", label: t("Boards"), icon: "view_kanban" }),
+    ...when(features.presentations, { id: "presentations", group: "content", href: "/presentations", label: t("Presentations"), icon: "slideshow" }),
+    ...when(features.whiteboards, { id: "whiteboards", group: "content", href: "/whiteboards", label: t("Whiteboards"), icon: "draw" }),
+    ...when(features.vibeables, { id: "vibeables", group: "content", href: "/settings/apps", label: t("Apps"), icon: "web" }),
     { id: "skills", group: "work", main: true, href: "/settings/skills", label: t("Skills"), icon: "extension" },
     { id: "harnesses", group: "workspace", href: "/settings/harnesses", label: t("Harnesses"), icon: "key" },
-    ...(features.repos ? [{ id: "repos", group: "content", href: "/repos", label: t("Repositories"), icon: "source" }] : []),
-    ...(features.contacts ? [{ id: "contacts", group: "content", href: "/contacts", label: t("Contacts"), icon: "person" }] : []),
-    ...(features.places ? [{ id: "places", group: "content", href: "/places", label: t("Places"), icon: "location_on" }] : []),
-    ...(features.events ? [{ id: "events", group: "content", href: "/events", label: t("Events"), icon: "event" }] : []),
+    ...when(features.repos, { id: "repos", group: "content", href: "/repos", label: t("Repositories"), icon: "source" }),
+    ...when(features.contacts, { id: "contacts", group: "content", href: "/contacts", label: t("Contacts"), icon: "person" }),
+    ...when(features.places, { id: "places", group: "content", href: "/places", label: t("Places"), icon: "location_on" }),
+    ...when(features.events, { id: "events", group: "content", href: "/events", label: t("Events"), icon: "event" }),
     { id: "workspaces", group: "workspace", href: "/workspaces", label: t("Workspaces"), icon: "grid_view" },
   ];
 }
