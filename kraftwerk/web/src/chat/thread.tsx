@@ -285,7 +285,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
         // What a person said is a bubble on the right, as wide as its text; the agent's reply keeps the full width.
         <div
           className={cn(
-            "msg user my-1.5 max-w-[min(72ch,85%)] self-end rounded-2xl rounded-br-md bg-[color-mix(in_srgb,var(--accent)_14%,var(--surface-1))] px-4 py-2.5 text-md leading-[1.55] break-words whitespace-pre-wrap text-fg",
+            "msg user my-1.5 max-w-[min(72ch,85%)] self-end rounded-2xl rounded-br-md bg-[color-mix(in_srgb,var(--accent)_7%,var(--surface-1))] px-4 py-2.5 text-md leading-[1.55] break-words whitespace-pre-wrap text-fg",
             b.steered && "border border-ask"
           )}
         >
