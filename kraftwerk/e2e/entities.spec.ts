@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { goHome, navButton } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -38,6 +39,37 @@ test.describe("contacts, places and events", () => {
     await expect(page.locator("nav a[href='#/contacts']")).toBeVisible();
     await expect(page.locator("nav a[href='#/places']")).toBeVisible();
     await expect(page.locator("nav a[href='#/events']")).toHaveCount(0);
+  });
+
+  test("the sidebar has a button for each kind that is on, under the others; it opens all of them and Home leads out again", async ({ page, request }) => {
+    await page.goto("/#/");
+    await expect(page.locator(".side-nav a")).toHaveText([/Home/, /Agents/, /Workflows/, /Routines/, /Skills/, /Artifacts/, /Files/, /Contacts/, /Places/]);
+    expect((await request.put("/api/settings", { data: { events: { enabled: true } } })).ok()).toBeTruthy();
+    try {
+      await page.reload();
+      const views = { contacts: "Contacts", places: "Map of the places", events: "Calendar of the events" } as const;
+      for (const kind of ["contacts", "places", "events"] as const) {
+        await navButton(page, kind).click();
+        await expect(page).toHaveURL(new RegExp(`#/\\?kind=${kind}$`));
+        await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: views[kind] })).toBeVisible();
+        await expect(page.locator(".side-nav a[aria-current='page']")).toHaveAttribute("data-nav", kind);
+      }
+      // The filter does not stick to the other buttons: Home is Home.
+      await goHome(page);
+      await expect(page).toHaveURL(/#\/$/);
+      await expect(page.getByRole("complementary", { name: "Preview" })).toHaveCount(0);
+      // The form for a new one is still in its kind.
+      await page.goto("/#/contacts/new");
+      await expect(navButton(page, "contacts")).toHaveAttribute("aria-current", "page");
+      // On a phone the button leads on to them, not to the list behind it.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/#/");
+      await page.locator("nav.places").getByRole("button", { name: "List" }).click();
+      await navButton(page, "contacts").click();
+      await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Contacts" })).toBeVisible();
+    } finally {
+      await request.put("/api/settings", { data: { events: { enabled: false } } });
+    }
   });
 
   test("a place is created from the form and lands on its page with a maps link", async ({ page }) => {

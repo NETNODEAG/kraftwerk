@@ -2,10 +2,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * The ways around are the buttons at the top of the sidebar — Home, Projects, Agents, Workflows, Routines, Skills, Artifacts,
- * and the files of the place you are in (`SideNav` in web/src/rail.tsx). Home is the workspace itself; Projects, Agents, Workflows and Routines open in the
+ * the files of the place you are in, and the contacts, places and events while they are on (`SideNav` in web/src/rail.tsx). Home is the workspace itself; Projects, Agents, Workflows and Routines open in the
  * main content, a row per project, agent, workflow or routine, and a click on one enters it; Artifacts lists what was made, one list with the kinds as filters.
  */
-export const navButton = (page: Page, which: "home" | "projects" | "agents" | "workflows" | "routines" | "skills" | "artifacts" | "files"): Locator => page.locator(`.side-nav [data-nav='${which}']`);
+export const navButton = (page: Page, which: "home" | "projects" | "agents" | "workflows" | "routines" | "skills" | "artifacts" | "files" | "contacts" | "places" | "events"): Locator => page.locator(`.side-nav [data-nav='${which}']`);
 
 /** Home, by its button in the sidebar. */
 export async function goHome(page: Page): Promise<void> {

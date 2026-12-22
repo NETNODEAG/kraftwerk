@@ -3,7 +3,7 @@ import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, failure, useApi } from "./api";
 import { Icon, Link, fmtAgo, focusOf, navigate, thingHref, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, placeHome, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, directoryOf, isEntityKind, parsePlace, placeHome, placeViewOf, usePlace } from "./place";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
@@ -49,8 +49,15 @@ export function PlaceName({ title, page }: { title: string; page?: boolean }) {
   );
 }
 
-/** A kind picked in the list stays picked from place to place: looking at tasks on Home and then in a project is looking at its tasks. (Not a trigger kind: a place may have none, and its list would open empty.) */
-const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(kind) ? kind : undefined);
+/** A kind picked in the list stays picked from place to place: looking at tasks on Home and then in a project is looking at its tasks. (Not a trigger kind: a place may have none, and its list would open empty. Nor the contacts, the places or the events: they are a page of their own, and Home would lead back to it.) */
+const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" && !isEntityKind(kind) && !(TRIGGER_KINDS as readonly string[]).includes(kind) ? kind : undefined);
+
+/** The workspace's records with a button of their own while their feature is on, in the order of the settings. */
+const ENTITY_NAV = [
+  { kind: "contacts", icon: "person", label: t("Contacts"), title: t("Every contact: people and organisations, and how to reach them") },
+  { kind: "places", icon: "location_on", label: t("Places"), title: t("Every place, on a map") },
+  { kind: "events", icon: "event", label: t("Events"), title: t("Every event, in a calendar") },
+] as const;
 
 /**
  * The sidebar's way around, above its list: Home, Projects, Agents, Workflows, Routines, Skills, Artifacts, Files — each one
@@ -58,9 +65,11 @@ const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" 
  * the title row). The others open in the main content (`ProjectsView`, `AgentsView`,
  * `WorkflowsView`, `RoutinesView`, `SkillsView`, `ArtifactsView` in artifacts-view.tsx), where
  * there is room for what each one is about, what waits there and what its agents are doing; the sidebar stays as
- * lean as its list. They were a menu under the place's name, two clicks to anywhere, and before that a column.
+ * lean as its list. Under them are the contacts, the places and the events, each while its feature is on: the button
+ * filters the list to them, which shows them in the workpane (artifact-preview.tsx). They were a menu under the place's name, two clicks to anywhere, and before that a
+ * column. `onDirectory`: one of these three was picked (a phone goes on to it from the list).
  */
-export function SideNav() {
+export function SideNav({ onDirectory }: { onDirectory?: () => void }) {
   const features = useFeatures();
   const now = usePlace();
   const kind = keptKind(now.kind);
@@ -70,7 +79,8 @@ export function SideNav() {
   const inFiles = placeViewOf(now) === FILES_KEY;
   const to = (v?: string) => now.href({ kind, view: v, path: "/" });
   // A workflow is open — beside the list, or its page or one of its runs' is up: Workflows is where you are, before the place it is open in.
-  const hash = useHashPath().split("?")[0];
+  const address = useHashPath();
+  const hash = address.split("?")[0];
   const openKey = focusOf(hash)?.key;
   const inWorkflows = !inFiles && (view === WORKFLOWS_KEY || !!openKey?.startsWith("workflows:") || !!openKey?.startsWith("runs:"));
   // Likewise a routine that is open: Routines is where you are.
@@ -79,8 +89,10 @@ export function SideNav() {
   const inSkills = !inFiles && (view === SKILLS_KEY || !!openKey?.startsWith("skills:"));
   // And what was made: slides, a whiteboard, an app, a knowledge bundle.
   const inArtifacts = !inFiles && (view === ARTIFACTS_KEY || /^(presentations|whiteboards|vibeables|knowledge):/.test(openKey ?? ""));
-  const inProjects = !inFiles && !inWorkflows && !inRoutines && !inSkills && !inArtifacts && (now.place.kind === "project" || view === PROJECTS_KEY);
-  const inAgents = !inFiles && !inWorkflows && !inRoutines && !inSkills && !inArtifacts && (now.place.kind === "agent" || view === AGENTS_KEY);
+  // And the contacts, the places or the events: all of them in the workpane, one of them open, or the form for a new one.
+  const inEntity = inFiles ? undefined : ENTITY_NAV.find((e) => hash.split("/")[1] === e.kind || (now.place.kind === "workspace" && directoryOf(parsePlace(address)) === e.kind))?.kind;
+  const inProjects = !inFiles && !inEntity && !inWorkflows && !inRoutines && !inSkills && !inArtifacts && (now.place.kind === "project" || view === PROJECTS_KEY);
+  const inAgents = !inFiles && !inEntity && !inWorkflows && !inRoutines && !inSkills && !inArtifacts && (now.place.kind === "agent" || view === AGENTS_KEY);
   const icon = (name: string) => <Icon name={name} className="ms-sm text-fg-2" />;
   // A button's icon and name sit where a row of the list below has its glyph and its name.
   const row = "min-w-0 [&>a]:gap-2 [&>a]:pr-1.5 [&>a]:pl-1.5";
@@ -91,7 +103,7 @@ export function SideNav() {
         size="sm"
         className={row}
         href={to()}
-        active={!inFiles && !inProjects && !inAgents && !inWorkflows && !inRoutines && !inSkills && !inArtifacts}
+        active={!inFiles && !inEntity && !inProjects && !inAgents && !inWorkflows && !inRoutines && !inSkills && !inArtifacts}
         leading={icon("home")}
         title={t("Home")}
         titleExtra={<Badge tone="neutral" n={attentionFor.general(waiting).length} title={t("Waiting for you in the workspace's chats")} />}
@@ -166,6 +178,19 @@ export function SideNav() {
         title={t("Files")}
         innerProps={{ "data-nav": "files", title: now.place.kind === "project" ? t("The files of the workspace, open at this project's") : t("The files of the workspace, with every project's") }}
       />
+      {ENTITY_NAV.filter((e) => features[e.kind]).map((e) => (
+        <ListRow
+          key={e.kind}
+          size="sm"
+          className={row}
+          href={`/?kind=${e.kind}`}
+          active={inEntity === e.kind}
+          leading={icon(e.icon)}
+          title={e.label}
+          innerProps={{ "data-nav": e.kind, title: e.title }}
+          onClick={onDirectory}
+        />
+      ))}
     </nav>
   );
 }

@@ -290,7 +290,7 @@ export function App() {
           )}
           <section className="col-list" aria-label={t("Contents")}>
             {side === "in" && placeTitle}
-            <SideNav />
+            <SideNav onDirectory={() => setFocus("context")} />
             <ArtifactsList />
           </section>
           {chatIn && (
