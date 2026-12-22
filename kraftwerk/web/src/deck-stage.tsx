@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, withBase } from "./api";
 import { Icon } from "./shared";
-import { cn, MenuItem, MenuSep, ToolButton } from "./ui";
+import { BarSep, cn, MenuItem, MenuSep, SelectionBar, ToolButton } from "./ui";
 import type { SlideDef } from "./types";
 // The renderer and the slot helpers are shared with the server: one HTML for the editor, present mode and the exports.
 import { slideView, slotStyle, stageCss, stageHeight, type SlideView, type SlotView, type StageTemplate } from "../../src/core/presentations/html";
@@ -510,8 +510,11 @@ export function Stage(p: StageProps) {
       }
       if (!sel.length) return;
       const step = e.shiftKey ? 0.25 : 0.05;
-      if (e.key === "Escape") p.onSelect([]);
-      else if (e.key === "Enter" && one) {
+      if (e.key === "Escape") {
+        // Lets go of the boxes and nothing else: the page does not take the key as its way out (focus-bar.tsx).
+        e.preventDefault();
+        p.onSelect([]);
+      } else if (e.key === "Enter" && one && !el?.closest?.("button, a")) {
         e.preventDefault();
         open(one);
       } else if (e.key === "Delete" || e.key === "Backspace") {
@@ -534,8 +537,9 @@ export function Stage(p: StageProps) {
         p.onPatches(Object.fromEntries(sel.map((s) => [s.name, { x: round(s.x + dx), y: round(s.y + dy) }])), `nudge:${selected.join(",")}`);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before the page's own keys (capture): Escape is taken here first.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   });
 
   const layers = (dir: "front" | "forward" | "backward" | "back") => {
@@ -569,7 +573,7 @@ export function Stage(p: StageProps) {
     );
   };
 
-  const handle = "absolute size-2.5 rounded-full border-2 border-accent bg-white";
+  const handle = "absolute size-2.5 rounded-full border-2 border-live bg-white";
   const boxOf = (s: SlotView) => ({ ...s, ...(live[s.name] ?? {}) });
   const outer = one ? boxOf(one) : null;
   const groupBox = sel.length > 1 ? { x: Math.min(...sel.map((s) => boxOf(s).x)), y: Math.min(...sel.map((s) => boxOf(s).y)), w: 0, h: 0 } : null;
@@ -635,7 +639,7 @@ export function Stage(p: StageProps) {
                 <div
                   key={s.name}
                   aria-hidden
-                  className={cn("pointer-events-none absolute rounded-[2px]", on ? "outline outline-2 outline-accent" : "")}
+                  className={cn("pointer-events-none absolute rounded-[2px]", on ? "outline outline-2 outline-live" : "")}
                   style={{ left: b.x * perInch, top: b.y * perInch, width: b.w * perInch, height: b.h * perInch, transform: b.rotate ? `rotate(${b.rotate}deg)` : undefined }}
                   data-frame={s.name}
                 />
@@ -666,7 +670,7 @@ export function Stage(p: StageProps) {
                 </div>
               );
             })}
-            {band && <div className="pointer-events-none absolute border border-accent bg-accent/10" style={{ left: band.x * perInch, top: band.y * perInch, width: band.w * perInch, height: band.h * perInch }} />}
+            {band && <div className="pointer-events-none absolute border border-live bg-live/10" style={{ left: band.x * perInch, top: band.y * perInch, width: band.w * perInch, height: band.h * perInch }} />}
             {one && outer && editing !== one.name && (
               <>
                 {(["nw", "ne", "sw", "se"] as const).map((m) => (
@@ -683,11 +687,11 @@ export function Stage(p: StageProps) {
                   role="presentation"
                   aria-label={`rotate ${one.name}`}
                   title={t("Rotate (snaps to 15°; ⌥ for free)")}
-                  className="absolute grid size-4 cursor-grab place-items-center rounded-full border-2 border-accent bg-white"
+                  className="absolute grid size-4 cursor-grab place-items-center rounded-full border-2 border-live bg-white"
                   style={{ left: (outer.x + outer.w / 2) * perInch - 8, top: (outer.y + outer.h) * perInch + 10 }}
                   onPointerDown={(e) => startDrag(e, one, "rotate")}
                 >
-                  <Icon name="rotate_right" className="text-[11px] leading-none text-accent" />
+                  <Icon name="rotate_right" className="text-[11px] leading-none text-live" />
                 </span>
               </>
             )}
@@ -698,32 +702,30 @@ export function Stage(p: StageProps) {
             s={one}
             editing={editing === one.name}
             theme={theme}
-            style={{ left: Math.max(0, Math.min(outer.x * perInch, width - 640)), top: outer.y * perInch - 42 }}
+            style={{ left: Math.max(0, Math.min(outer.x * perInch, width - 470)), top: outer.y * perInch - 46 }}
             onPatch={(patch) => p.onPatches({ [one.name]: patch })}
-            onReset={one.changed ? () => p.onPatches({ [one.name]: null }) : undefined}
             onEdit={() => open(one)}
             onRemove={() => p.onRemove([one.name])}
-            onDuplicate={() => p.onDuplicate([one.name])}
             onAsk={(quick) => p.onAsk(one.name, quick)}
             onFormat={p.onFormat}
           />
         )}
         {sel.length > 1 && groupBox && !Object.keys(live).length && !menu && (
-          <div role="toolbar" aria-label={t("Selection")} className="absolute z-30 flex items-center gap-0.5 rounded-lg border border-line bg-surface px-1 py-0.5 text-xs shadow-[var(--elev-pop)]" style={{ left: Math.max(0, groupBox.x * perInch), top: groupBox.y * perInch - 42 }} onPointerDown={(e) => e.stopPropagation()}>
+          <SelectionBar label={t("Selection")} style={{ left: Math.max(0, groupBox.x * perInch), top: groupBox.y * perInch - 46 }}>
             <span className="px-1.5 font-semibold">{tn(sel.length, "{n} box", "{n} boxes")}</span>
             {(["left", "center", "right", "top", "middle", "bottom"] as const).map((a) => (
               <ToolButton key={a} aria-label={ALIGN[a]} title={ALIGN[a]} onClick={() => alignAll(a)}>
                 <Icon name={a === "left" ? "align_horizontal_left" : a === "center" ? "align_horizontal_center" : a === "right" ? "align_horizontal_right" : a === "top" ? "align_vertical_top" : a === "middle" ? "align_vertical_center" : "align_vertical_bottom"} className="ms-sm" />
               </ToolButton>
             ))}
-            <span className="mx-0.5 h-4 w-px bg-line" />
+            <BarSep />
             <ToolButton aria-label={t("Duplicate")} title={t("Duplicate (⌘D)")} onClick={() => p.onDuplicate(sel.map((s) => s.name))}>
               <Icon name="content_copy" className="ms-sm" />
             </ToolButton>
             <ToolButton aria-label={t("Remove boxes")} title={t("Remove (Delete)")} onClick={() => p.onRemove(sel.map((s) => s.name))}>
               <Icon name="delete" className="ms-sm" />
             </ToolButton>
-          </div>
+          </SelectionBar>
         )}
         {menu && (
           <Menu label={t("Box")} onClose={() => setMenu(null)} className="absolute w-[240px]" style={{ left: Math.min(menu.x, width - 240), top: Math.max(0, Math.min(menu.y, width * (h / STAGE_W) - 360)) }}>
@@ -747,6 +749,7 @@ export function Stage(p: StageProps) {
                   <MenuItem icon="auto_awesome" title={t("Ask an agent about this…")} onClick={run(() => p.onAsk(menu.slot))} />
                   {p.onComments && <MenuItem icon="add_comment" title={t("Comment…")} onClick={run(() => p.onComments!(menu.slot))} />}
                   <MenuItem icon="tune" title={t("Format…")} onClick={run(p.onFormat)} />
+                  {one?.changed && <MenuItem icon="restart_alt" title={t("Back to the layout")} onClick={run(() => p.onPatches({ [one.name]: null }))} />}
                   <MenuSep />
                   <MenuItem icon="delete" title={t("Delete")} keys="⌫" danger onClick={run(() => p.onRemove(names))} />
                 </>
@@ -759,8 +762,8 @@ export function Stage(p: StageProps) {
   );
 }
 
-/** The bar over the selected box: how its text looks; while typing, bold, italic and lists. */
-function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemove, onDuplicate, onAsk, onFormat }: { s: SlotView; editing: boolean; theme: StageTemplate; style: CSSProperties; onPatch: (p: SlotPatch) => void; onReset?: () => void; onEdit: () => void; onRemove: () => void; onDuplicate: () => void; onAsk: (quick?: string) => void; onFormat: () => void }) {
+/** The bar over the selected box: what is changed most; while typing, bold, italic and lists. The rest is in the Format panel. */
+function FormatBar({ s, editing, theme, style, onPatch, onEdit, onRemove, onAsk, onFormat }: { s: SlotView; editing: boolean; theme: StageTemplate; style: CSSProperties; onPatch: (p: SlotPatch) => void; onEdit: () => void; onRemove: () => void; onAsk: (quick?: string) => void; onFormat: () => void }) {
   const [asking, setAsking] = useState(false);
   const textual = s.kind === "text" || s.kind === "markdown" || s.kind === "table" || s.kind === "html" || s.kind === "chart";
   const size = s.size ?? 18;
@@ -770,7 +773,7 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
   };
   const swatches = Object.entries(theme.colors).filter(([n]) => !["surface", "line", "onAccent"].includes(n));
   return (
-    <div role="toolbar" aria-label={t("{name} format", { name: s.name })} className="absolute z-30 flex items-center gap-0.5 whitespace-nowrap rounded-lg border border-line bg-surface px-1 py-0.5 text-xs text-fg shadow-[var(--elev-pop)]" style={style} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => editing && e.preventDefault()}>
+    <SelectionBar label={t("{name} format", { name: s.name })} style={style} keepFocus={editing}>
       <span className="relative">
         <button type="button" className="flex h-7 items-center gap-1 rounded-md px-1.5 text-fg-2 hover:bg-surface-2 hover:text-fg" title={t("Ask an agent to change this box")} aria-label={t("Ask an agent about this box")} aria-haspopup="menu" aria-expanded={asking} onClick={() => setAsking((v) => !v)}>
           <Icon name="auto_awesome" className="ms-sm" />
@@ -787,7 +790,7 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
           </Menu>
         )}
       </span>
-      <span className="mx-0.5 h-4 w-px bg-line" />
+      <BarSep />
       {editing ? (
         <>
           <ToolButton aria-label={t("Bold")} title={t("Bold (⌘B)")} onMouseDown={exec("bold")}>
@@ -815,20 +818,6 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
           </ToolButton>
           {textual && (
             <>
-              <select
-                aria-label={t("Font")}
-                className="h-7 max-w-[118px] cursor-pointer rounded-md border-0 bg-transparent px-1 text-xs text-fg outline-none hover:bg-surface-2"
-                value={s.font ?? "body"}
-                onChange={(e) => onPatch({ font: e.target.value === "body" ? undefined : e.target.value })}
-              >
-                <option value="body">{t("{font} (body)", { font: theme.fonts.body })}</option>
-                <option value="heading">{t("{font} (heading)", { font: theme.fonts.heading })}</option>
-                {FONT_CHOICES.filter((f) => f !== theme.fonts.body && f !== theme.fonts.heading).map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
               <ToolButton aria-label={t("Smaller")} title={t("Smaller")} onClick={() => onPatch({ size: Math.max(6, size - (size > 24 ? 4 : 1)) })}>
                 <Icon name="text_decrease" className="ms-sm" />
               </ToolButton>
@@ -841,38 +830,22 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
               <ToolButton pressed={!!(s.bold)} aria-label={t("Bold")} title={t("Bold")} onClick={() => onPatch({ bold: !s.bold })}>
                 <Icon name="format_bold" className="ms-sm" />
               </ToolButton>
-              <ToolButton pressed={!!(s.italic)} aria-label={t("Italic")} title={t("Italic")} onClick={() => onPatch({ italic: !s.italic })}>
-                <Icon name="format_italic" className="ms-sm" />
-              </ToolButton>
-              {(["left", "center", "right"] as const).map((a) => (
-                <ToolButton key={a} pressed={(s.align ?? "left") === a} aria-label={ALIGN[a]} title={ALIGN[a]} onClick={() => onPatch({ align: a })}>
-                  <Icon name={`format_align_${a}`} className="ms-sm" />
-                </ToolButton>
-              ))}
-              <span className="mx-0.5 h-4 w-px bg-line" />
+              <BarSep />
               {swatches.slice(0, 5).map(([n, hex]) => (
                 <button key={n} type="button" aria-label={t("Color {name}", { name: n })} title={n} aria-pressed={(s.color ?? "text") === n} className={cn("mx-0.5 size-4 rounded-full border", (s.color ?? "text") === n ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} style={{ background: hex }} onClick={() => onPatch({ color: n })} />
               ))}
             </>
           )}
-          <span className="mx-0.5 h-4 w-px bg-line" />
+          <BarSep />
           <ToolButton aria-label={t("Format")} title={t("Everything about this box")} onClick={onFormat}>
             <Icon name="tune" className="ms-sm" />
           </ToolButton>
-          <ToolButton aria-label={t("Duplicate")} title={t("Duplicate (⌘D)")} onClick={onDuplicate}>
-            <Icon name="content_copy" className="ms-sm" />
-          </ToolButton>
-          {onReset && (
-            <ToolButton aria-label={t("Back to the layout")} title={t("Back to the layout's position and look")} onClick={onReset}>
-              <Icon name="restart_alt" className="ms-sm" />
-            </ToolButton>
-          )}
           <ToolButton aria-label={s.own ? t("Remove box") : t("Clear")} title={s.own ? t("Remove this box (Delete)") : t("Clear this slot (Delete)")} onClick={onRemove}>
             <Icon name="delete" className="ms-sm" />
           </ToolButton>
         </>
       )}
-    </div>
+    </SelectionBar>
   );
 }
 
@@ -906,6 +879,17 @@ function RichEdit({ s, onCommit, onCancel }: { s: SlotView; onCommit: (md: strin
     if (keep && el.current) onCommit(htmlToMd(el.current, inline));
     else onCancel();
   };
+  // The page changes while the cursor is in the field: what was typed is kept too. React says nothing of a field it
+  // takes away (no onBlur), so this is where it is taken, before the field is gone.
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+  useLayoutEffect(() => {
+    const node = el.current;
+    const before = node?.innerHTML;
+    return () => {
+      if (node && node.innerHTML !== before) finishRef.current(true);
+    };
+  }, []);
   return (
     <div
       ref={el}

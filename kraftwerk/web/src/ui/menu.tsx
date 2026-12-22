@@ -9,7 +9,8 @@ export const UNDER_BAR = "phone:fixed phone:inset-x-3 phone:top-[calc(var(--topb
  * A popover anchored to its trigger: opens on click, closes on a click
  * outside, on Escape, or when `close()` is called from inside — and, with
  * `closeOnMove`, when the address changes: a menu of places to go to.
- * `inBar`: its trigger is in the top bar (`UNDER_BAR`).
+ * `inBar`: its trigger is in the top bar (`UNDER_BAR`); `up`: it opens above
+ * its trigger, for one at the bottom of the page. `label` names the menu.
  */
 export function Popover({
   trigger,
@@ -18,6 +19,8 @@ export function Popover({
   className,
   closeOnMove,
   inBar,
+  up,
+  label,
 }: {
   trigger: (p: { open: boolean; toggle: () => void }) => ReactNode;
   children: (close: () => void) => ReactNode;
@@ -25,6 +28,8 @@ export function Popover({
   className?: string;
   closeOnMove?: boolean;
   inBar?: boolean;
+  up?: boolean;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -51,10 +56,12 @@ export function Popover({
       {open && (
         <div
           role="menu"
+          aria-label={label}
           // A link picked in a menu of places closes it at once, with the click: the address follows a moment later.
           onClick={closeOnMove ? (e) => (e.target as HTMLElement).closest?.("a[href]") && setOpen(false) : undefined}
           className={cn(
-            "absolute top-[calc(100%+6px)] z-popover min-w-[260px] overflow-hidden rounded-card border border-line bg-surface p-1.5 shadow-pop",
+            "absolute z-popover max-h-[70vh] min-w-[260px] overflow-x-hidden overflow-y-auto rounded-card border border-line bg-surface p-1.5 shadow-pop",
+            up ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]",
             align === "end" ? "right-0" : "left-0",
             className,
             inBar && UNDER_BAR

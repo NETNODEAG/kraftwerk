@@ -12,6 +12,7 @@ export { ListRow, SubLine, ProjectName, type RowTone } from "./row";
 export { Tabs, FileTabs, Segmented } from "./tabs";
 export { TextField, SearchField, TextArea, Select, Field, FormStack, FieldRow, Checkbox, Switch, SwitchRow, SwitchTrack } from "./field";
 export { SideHead, SideSearch, SideList, SideNote } from "./side";
+export { EditorBar, BarGroup, BarGap, BarSep, UndoRedo, SaveState, ZoomControl, KeysHelp, MoreMenu, SelectionBar, SidePanel } from "./editor-bar";
 export { Popover, MenuItem, MenuSep, UNDER_BAR } from "./menu";
 export { Table, Tr, TitleCell, AgentLinks } from "./table";
 export { Modal } from "./modal";

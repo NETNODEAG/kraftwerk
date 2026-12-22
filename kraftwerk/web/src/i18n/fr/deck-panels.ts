@@ -38,6 +38,7 @@ const d: Record<string, string> = {
   "Reply…": "Répondre…",
   "Warnings": "Avertissements",
   "Deck": "Présentation",
+  "Close design": "Fermer le design",
 };
 
 export default d;

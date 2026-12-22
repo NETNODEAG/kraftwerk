@@ -78,29 +78,30 @@ export function Button({
 
 /**
  * An icon-only button. `label` is required: it is the tooltip and what a
- * screen reader says.
+ * screen reader says. `pressed` is a switch, or the tool in hand, that is on.
  */
 export function IconButton({
   icon,
   label,
   variant = "quiet",
   size = "md",
+  pressed,
   className,
   href,
   ...rest
-}: { icon: string; label: string; variant?: "quiet" | "danger"; size?: "sm" | "md"; className?: string; href?: string } & Omit<
+}: { icon: string; label: string; pressed?: boolean; variant?: "quiet" | "danger"; size?: "sm" | "md"; className?: string; href?: string } & Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "className"
 >) {
   const cls = cn(
     "inline-grid shrink-0 place-items-center rounded-control transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default no-underline",
-    variant === "danger" ? "text-bad hover:bg-bad-soft" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
+    variant === "danger" ? "text-bad hover:bg-bad-soft" : pressed ? "bg-accent-soft text-on-accent-soft" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
     size === "sm" ? "size-7" : "size-8",
     className
   );
   if (href) return <Link href={href} className={cls} title={label} aria-label={label}><Icon name={icon} className="ms-sm" /></Link>;
   return (
-    <button type="button" className={cls} title={label} aria-label={label} {...rest}>
+    <button type="button" className={cls} title={label} aria-label={label} aria-pressed={pressed} {...rest}>
       <Icon name={icon} className="ms-sm" />
     </button>
   );

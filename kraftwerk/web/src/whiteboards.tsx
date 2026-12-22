@@ -3,7 +3,7 @@ import { api, failure, useApi, withBase } from "./api";
 import { fmtAgo, Icon, navigate } from "./shared";
 import { FocusFrame, useFocusChat } from "./focus-page";
 import { ThingTitle } from "./thing-title";
-import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Loading, MenuItem, MenuSep, Notice, Page, Panel, Popover, SideHead, SideList, SideNote, TextArea, TextField, PageHeader } from "./ui";
+import { BarGap, BarGroup, BarSep, Button, cn, EditorBar, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, KeysHelp, ListRow, Loading, MenuItem, MenuSep, MoreMenu, Notice, Page, Panel, Popover, SaveState, SelectionBar, SideHead, SideList, SideNote, TextArea, TextField, PageHeader, UndoRedo, ZoomControl } from "./ui";
 import type { WhiteboardDetail } from "./types";
 import { t, tr } from "./i18n";
 import {
@@ -203,6 +203,16 @@ function NewWhiteboard({ root, project }: { root?: string; project?: string }) {
 
 type Tool = "select" | "hand" | BoxType | "text" | ConnectorType | "pen";
 
+/** What the "?" says; a tool's key is in its own tooltip. */
+const KEYS: [string, string][] = [
+  [t("Double click"), t("A sticky note, or edit what is there")],
+  [t("⇧ click"), t("Select several, or drag a frame")],
+  ["← → ↑ ↓", t("Move what is selected (⇧: further)")],
+  ["⌘C ⌘V ⌘D", t("Copy, paste, duplicate")],
+  ["⌘Z ⇧⌘Z", t("Undo, redo")],
+  [t("Space + drag"), t("Move the canvas")],
+];
+
 const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
   { id: "select", icon: "arrow_selector_tool", label: t("Select and move"), key: "v" },
   { id: "hand", icon: "pan_tool", label: t("Move the canvas"), key: "h" },
@@ -310,7 +320,6 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
     dragRef.current = d;
     setDragState(d);
   };
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [notice, setNotice] = useState("");
   const [source, setSource] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -817,7 +826,6 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
     setTimeout(() => setNotice(""), 4000);
   };
 
-  const group = "relative flex items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-1";
   const flag = project ? ` --project ${project}` : "";
   const cursor = drag?.kind === "pan" ? "cursor-grabbing" : tool === "hand" ? "cursor-grab" : tool === "select" ? "cursor-default" : "cursor-crosshair";
   const only = selected.length === 1 ? selected[0] : undefined;
@@ -854,58 +862,26 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
       {/* wb-page: takes the window's height (shell.css); the canvas fills what the bar leaves. */}
       <div className="wb-page flex min-h-0 flex-1 flex-col gap-3">
         <ThingTitle value={doc.title} label={t("Whiteboard title")} onChange={(title) => apply({ ...doc, title }, { record: false })} />
-        <header className="flex flex-wrap items-center gap-2" aria-label={t("Whiteboard toolbar")}>
-          <div className={group} role="toolbar" aria-label={t("Tools")}>
+        <EditorBar label={t("Whiteboard toolbar")}>
+          <BarGroup label={t("Tools")}>
             {TOOLS.map((tl) => (
-              <IconButton key={tl.id} icon={tl.icon} label={`${tl.label} (${tl.key.toUpperCase()})`} data-tool={tl.id} aria-pressed={tool === tl.id} className={cn(tool === tl.id && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent")} onClick={() => setTool(tl.id)} />
+              <IconButton key={tl.id} icon={tl.icon} label={`${tl.label} (${tl.key.toUpperCase()})`} data-tool={tl.id} pressed={tool === tl.id} onClick={() => setTool(tl.id)} />
             ))}
-          </div>
-          <div className={group}>
-            <IconButton icon="undo" label={t("Undo (⌘Z)")} disabled={past.current.length === 0} onClick={undo} />
-            <IconButton icon="redo" label={t("Redo (⇧⌘Z)")} disabled={future.current.length === 0} onClick={redo} />
-          </div>
-          <div className={group}>
-            <IconButton icon="remove" label={t("Zoom out")} onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)} />
-            <button type="button" className="h-8 min-w-[48px] rounded-control px-1 text-sm text-fg-2 tabular-nums hover:bg-surface-2 hover:text-fg" title={t("Show the whole board")} aria-label={t("Zoom: show the whole board")} onClick={fit}>
-              {Math.round(view.k * 100)}%
-            </button>
-            <IconButton icon="add" label={t("Zoom in")} onClick={() => zoomAt(size.w / 2, size.h / 2, 1.25)} />
-          </div>
-          <span className="text-xs text-fg-2" role="status" aria-label={t("Save state")} data-state={saving || dirty ? "saving" : "saved"}>
-            {saving || dirty ? t("Saving…") : t("Saved")}
-          </span>
-          <div className="ml-auto flex items-center gap-1">
-            <Popover
-              align="end"
-              trigger={({ open, toggle }) => (
-                <Button variant="quiet" size="sm" icon="ios_share" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-                  {t("Share")}
-                </Button>
-              )}
-            >
-              {(close) => (
-                <div role="menu" aria-label={t("Share the whiteboard")} className="min-w-[250px] p-1">
-                  <MenuItem icon="link" title={t("Copy its reference")} sub={`whiteboard:${name}`} onClick={() => (close(), void copyRef())} />
-                  <MenuSep />
-                  <MenuItem icon="download" title={t("Download as SVG")} sub={t("The vector picture")} onClick={() => (close(), download("svg"))} />
-                  <MenuItem icon="image" title={t("Download as PNG")} sub={t("Drawn by a browser on this machine")} onClick={() => (close(), download("png"))} />
-                </div>
-              )}
-            </Popover>
-            {confirmRemove ? (
+          </BarGroup>
+          <UndoRedo onUndo={past.current.length ? undo : undefined} onRedo={future.current.length ? redo : undefined} />
+          <BarGap />
+          <SaveState saving={saving || dirty} />
+          <MoreMenu remove={{ label: t("Remove whiteboard"), onRemove: () => void removeBoard() }}>
+            {(close) => (
               <>
-                <Button variant="danger" size="sm" onClick={() => void removeBoard()}>
-                  {t("Move to trash")}
-                </Button>
-                <Button variant="quiet" size="sm" onClick={() => setConfirmRemove(false)}>
-                  {t("Keep")}
-                </Button>
+                <MenuItem icon="download" title={t("Download as SVG")} sub={t("The vector picture")} onClick={() => (close(), download("svg"))} />
+                <MenuItem icon="image" title={t("Download as PNG")} sub={t("Drawn by a browser on this machine")} onClick={() => (close(), download("png"))} />
+                <MenuSep />
+                <MenuItem icon="alternate_email" title={t("Copy reference")} sub={t("{ref} — paste into a chat, a task or a note", { ref: `whiteboard:${name}` })} onClick={() => (close(), void copyRef())} />
               </>
-            ) : (
-              <IconButton icon="delete" label={t("Move the whiteboard to the trash")} variant="danger" onClick={() => setConfirmRemove(true)} />
             )}
-          </div>
-        </header>
+          </MoreMenu>
+        </EditorBar>
         {error && <Notice tone="bad">{error}</Notice>}
         {notice && <Notice>{notice}</Notice>}
         {detail.warnings.length > 0 && !dirty && (
@@ -987,7 +963,7 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
 
           {/* What the selection can be: its colour, its place in the stack, a copy, gone. */}
           {selected.length > 0 && !editing && !drag && (
-            <div className="absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 shadow-md" role="toolbar" aria-label={t("Selection")}>
+            <SelectionBar label={t("Selection")} className="top-2 left-1/2 -translate-x-1/2">
               {COLOR_NAMES.map((c) => (
                 <button
                   key={c}
@@ -1000,7 +976,7 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
                   onClick={() => setColor(c)}
                 />
               ))}
-              <span className="mx-1 h-5 w-px bg-line" />
+              <BarSep />
               {selected.some((el) => !isConnector(el) && el.type !== "pen") && (
                 <>
                   <IconButton size="sm" icon="text_decrease" label={t("Smaller text")} onClick={() => resizeFont(-2)} />
@@ -1010,16 +986,33 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
               {only && isConnector(only) && (
                 <>
                   <IconButton size="sm" icon={only.type === "arrow" ? "horizontal_rule" : "arrow_right_alt"} label={only.type === "arrow" ? t("Make it a line") : t("Make it an arrow")} onClick={() => patch(only.id, { type: only.type === "arrow" ? "line" : "arrow" } as Partial<WbElement>)} />
-                  <IconButton size="sm" icon="line_style" label={only.dashed ? t("Solid") : t("Dashed")} aria-pressed={!!only.dashed} onClick={() => patch(only.id, { dashed: only.dashed ? undefined : true } as Partial<WbElement>)} />
+                  <IconButton size="sm" icon="line_style" label={only.dashed ? t("Solid") : t("Dashed")} pressed={!!only.dashed} onClick={() => patch(only.id, { dashed: only.dashed ? undefined : true } as Partial<WbElement>)} />
                   <IconButton size="sm" icon="swap_horiz" label={t("Turn it around")} onClick={() => patch(only.id, { from: only.to, to: only.from } as Partial<WbElement>)} />
                 </>
               )}
-              <IconButton size="sm" icon="flip_to_front" label={t("Bring to the front")} onClick={() => restack(true)} />
-              <IconButton size="sm" icon="flip_to_back" label={t("Send to the back")} onClick={() => restack(false)} />
-              <IconButton size="sm" icon="content_copy" label={t("Duplicate (⌘D)")} onClick={() => paste(selected)} />
+              <Popover
+                align="end"
+                label={t("More for the selection")}
+                className="w-[230px] min-w-0"
+                trigger={({ open, toggle }) => <IconButton size="sm" icon="more_horiz" label={t("More for the selection")} aria-haspopup="menu" aria-expanded={open} onClick={toggle} />}
+              >
+                {(close) => (
+                  <>
+                    <MenuItem icon="content_copy" title={t("Duplicate")} keys="⌘D" onClick={() => (close(), paste(selected))} />
+                    <MenuItem icon="flip_to_front" title={t("Bring to front")} onClick={() => (close(), restack(true))} />
+                    <MenuItem icon="flip_to_back" title={t("Send to back")} onClick={() => (close(), restack(false))} />
+                  </>
+                )}
+              </Popover>
               <IconButton size="sm" icon="delete" label={t("Delete (⌫)")} variant="danger" onClick={() => remove(sel)} />
-            </div>
+            </SelectionBar>
           )}
+
+          {/* The view: how near, and the keys. A press here is not one on the canvas. */}
+          <div className="absolute right-2 bottom-2 z-20 flex items-center gap-0.5 rounded-full border border-line bg-surface px-1.5 py-0.5" onDoubleClick={(e) => e.stopPropagation()}>
+            <ZoomControl k={view.k} onZoom={(f) => zoomAt(size.w / 2, size.h / 2, f)} onFit={fit} fitLabel={t("Zoom: show the whole board")} />
+            <KeysHelp keys={KEYS} />
+          </div>
 
           {els.length === 0 && !drag && !editing && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">

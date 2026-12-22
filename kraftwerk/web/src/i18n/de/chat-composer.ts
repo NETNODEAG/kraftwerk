@@ -22,6 +22,7 @@ const d: Record<string, string> = {
   "Send": "Senden",
   "Steer: hand this into the running turn (Enter)": "Lenken: in den laufenden Durchgang geben (Enter)",
   "Send (Enter)": "Senden (Enter)",
+  "The agent is told that you are here": "Der Agent erfährt, dass du gerade hier bist",
 };
 
 export default d;

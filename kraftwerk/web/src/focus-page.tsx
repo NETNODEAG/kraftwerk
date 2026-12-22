@@ -140,6 +140,8 @@ export interface FocusFrameProps {
   placeholder?: string;
   /** Names the composer's field. */
   inputLabel?: string;
+  /** The thing needs the chat's width for now (a panel beside a slide): the chat is put away, and asking for it calls this. */
+  instead?: () => void;
   /** Wraps the thread (an app's chat brings no pane of its own here). */
   wrap?: (thread: ReactNode) => ReactNode;
 }
@@ -275,11 +277,12 @@ export function AgentChat({
 }
 
 /** The frame itself, for a page that needs the chat in hand (a deck sends to it from under the slide). */
-export function FocusFrame({ thing, label, children, className, chat, project, about, start, controls, own, linked, hint, empty, placeholder, inputLabel, wrap }: FocusFrameProps & { chat: FocusChat }) {
+export function FocusFrame({ thing, label, children, className, chat, project, about, start, controls, own, linked, hint, empty, placeholder, inputLabel, instead, wrap }: FocusFrameProps & { chat: FocusChat }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // On a phone the bar at the bottom picks the thing or its chat (shell.css): both are there.
   const phone = useMedia(PHONE);
-  const talking = chat.open || phone;
+  const shown = chat.open && !instead;
+  const talking = shown || phone;
   const [chatW, setChatW] = useState(readChatW);
   // The thing's head is a sibling above the page: its slot is there once both are up.
   const [tools, setTools] = useState<HTMLElement | null>(null);
@@ -336,12 +339,15 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
           !phone &&
           createPortal(
             <Button
-              variant={chat.open ? "secondary" : "quiet"}
+              variant={shown ? "secondary" : "quiet"}
               size="sm"
               icon="forum"
-              aria-pressed={chat.open}
-              onClick={() => chat.setOpen(!chat.open)}
-              title={chat.open ? t("Hide the chat: the thing takes the width") : t("Show the chat beside it")}
+              aria-pressed={shown}
+              onClick={() => {
+                instead?.();
+                chat.setOpen(!shown);
+              }}
+              title={shown ? t("Hide the chat: the thing takes the width") : t("Show the chat beside it")}
             >
               {t("Chat")}
             </Button>,

@@ -1339,11 +1339,16 @@ kraftwerk presentations templates [init <slug>]
 ```
 
 **The editor** (`#/projects/<slug>/presentations/<name>`) is the slide
-itself, live, and works like ChatGPT's presentation editor:
+itself, live, and works like ChatGPT's presentation editor. It is used the
+same way as a whiteboard: one row on top with what you put in, how it looks
+and presenting; what is rare (downloads, links, the version history, the
+markdown, removing it) under "…"; a small bar at what is selected; zoom and
+the keys ("?") at the bottom right.
 
 - **Slides.** A numbered strip (drag to reorder; right click to duplicate,
   hide, move or delete), a grid of all slides, a new slide from a picture of
-  each layout, zoom from fit to 150 %. Hidden slides stay in the deck and
+  each layout, and the layout of the slide that is there, shown with its own
+  content. The arrow keys change the slide while no box is selected. Hidden slides stay in the deck and
   out of present mode and the exports.
 - **On the slide.** Every slot is a box: click to select, ⇧-click or drag a
   frame for several, drag to move with guides to the slide's edges and
@@ -1352,9 +1357,9 @@ itself, live, and works like ChatGPT's presentation editor:
   ⌘C/⌘V/⌘D, Delete, ⌘Z/⇧⌘Z. A double click types into a box where it
   stands in the slide's own fonts, or opens the source of HTML, charts and
   embeds beside the slide, which follows as you type.
-- **Format.** The bar over a box sets font, size, bold, italic, alignment
-  and color; the Format panel adds position, rotation, alignment to the
-  slide, underline and strikethrough, text and fill colors (the theme's or
+- **Format.** The bar over a box sets size, bold and color; the Format
+  panel has the rest: font, italic, alignment, position, rotation, alignment
+  to the slide, underline and strikethrough, text and fill colors (the theme's or
   any), corners, border, shadow, opacity and how a picture fits; several
   boxes align to each other; right click orders the layers. With nothing
   selected it sets the slide's background, a color or a picture.
@@ -1364,8 +1369,10 @@ itself, live, and works like ChatGPT's presentation editor:
 - **Design.** The design panel switches the theme with a preview of the
   slide in each and takes CSS for this deck; slides carry their number
   (`data-n`, `data-nn`, `data-of`) for the theme to show.
-- **Agent.** "Ask an agent" under the slide opens the deck's chat beside the
-  editor (the chat panel beside the deck) with the deck and the slide named; the agent edits `deck.md` and the
+- **Agent.** The deck's chat is beside the editor, and each message says
+  which slide you are on; with the chat hidden, "Ask an agent" under the
+  slide opens it. Where there is no room for both, a panel (Format, Design,
+  Comments …) takes the chat's place until it is closed. The agent edits `deck.md` and the
   slide changes in front of you (the server watches an open deck's folder,
   so an agent's save shows at once). "ask" on a box has one-click
   requests: shorten, rewrite clearer, bullet points, make it a chart,
@@ -1509,13 +1516,13 @@ is the board with its chat beside it:
   its words.
 - **Moving around.** The wheel (two fingers on a trackpad) moves the
   canvas, with ⌘ or ctrl (a pinch) it zooms where the pointer is; the
-  space bar or the middle button drags it. The percentage in the bar shows
-  the whole board.
+  space bar or the middle button drags it. The percentage at the bottom
+  right shows the whole board, the "?" beside it the keys.
 - **Selecting.** Click, shift-click, or drag a box over the canvas. What
   is selected moves by dragging or with the arrow keys (shift: ten
   pixels), is sized by its corners, and has a bar above the canvas: its
-  color, larger and smaller text, to the front or the back, a copy (⌘D),
-  delete (⌫). A connector's bar turns it around, makes it dashed, or an
+  color, larger and smaller text, delete (⌫), and under "…" a copy (⌘D),
+  to the front or the back. A connector's bar turns it around, makes it dashed, or an
   arrow a line; its ends are dragged onto another element, or into the
   open. ⌘C and ⌘V copy and paste, ⌘A selects everything, ⌘Z and ⇧⌘Z undo
   and redo.
@@ -1535,7 +1542,7 @@ is the board with its chat beside it:
   agent gets the file's path and edits it; in every chat of a project (or
   of an agent, for the workspace's boards) the boards are listed with the
   file format and the CLI.
-- **Share.** The share menu copies the board's reference and downloads it
+- **Share.** The "…" menu copies the board's reference and downloads it
   as SVG or PNG. `whiteboard:<name>` in a message, a note or a task's
   `refs:` links to the board (`kraftwerk ref whiteboard:<name>`), the ⌘K
   palette finds it, and `![Launch plan](/api/whiteboards/<name>/svg)` shows

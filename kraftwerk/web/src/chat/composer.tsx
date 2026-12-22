@@ -1,5 +1,5 @@
 /** The composer: the message field with attachments, the / skill menu, deck references and steering. */
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type {
   AgentCommand,
   Attachment,
@@ -13,6 +13,7 @@ import { useFieldDictation } from "./dictation-ui";
 import { useSpeaker } from "./helpers";
 import { t } from "../i18n";
 import { useDraft, useDraftFiles } from "../drafts";
+import { ChatNote } from "../chat-note";
 
 /** How long after asking for the chat's agent the composer asks again (chats.warm). */
 const WARM_AGAIN_MS = 5 * 60_000;
@@ -44,6 +45,7 @@ export function Composer({
   // Kept while another page is up, with the files put to it.
   const [text, setText] = useDraft(`chat:${id}`);
   const [problem, setProblem] = useState<string | null>(null);
+  const note = useContext(ChatNote);
   // The agent starts while the message is written, so the message does not wait a second or two for it. Asked
   // again after a while: an agent that sat idle is stopped, and the server does nothing while one is there.
   const warmed = useRef({ id: "", at: 0 });
@@ -188,7 +190,8 @@ export function Composer({
     setText("");
     setFiles([]);
     setProblem(null);
-    const body = { text: msg, ...(attachments.length ? { attachments } : {}) };
+    // A command (/skill) has to stand first.
+    const body = { text: note && msg && !msg.startsWith("/") ? `${note.text} ${msg}` : msg, ...(attachments.length ? { attachments } : {}) };
     const r = await (steering ? api.request("chats.steer", { id, body }) : api.request("chats.message", { id, body })).catch(() => null);
     if (r && !r.ok) {
       setProblem(r.error ?? t("Not sent ({status})", { status: r.status }));
@@ -321,7 +324,14 @@ export function Composer({
         />
         {dictation.recorder ?? (
         <div className="flex min-w-0 items-end gap-0.5">
-        <div className="composer-details flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 self-center">{footer}</div>
+        <div className="composer-details flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 self-center">
+          {note && (
+            <span className={FILE_CHIP} title={t("The agent is told that you are here")}>
+              {note.label}
+            </span>
+          )}
+          {footer}
+        </div>
         {busy && (
           <Button size="sm" variant="danger" icon="stop" className="mr-1 self-center" onClick={() => api.request("chats.cancel", { id }).catch(() => {})}>
             {t("Stop")}

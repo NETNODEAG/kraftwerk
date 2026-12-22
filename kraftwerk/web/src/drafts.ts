@@ -30,13 +30,18 @@ export function useDraft(key: string): [string, Dispatch<SetStateAction<string>>
   const set = useCallback<Dispatch<SetStateAction<string>>>(
     (next) => {
       const value = typeof next === "function" ? next(textOf(key)) : next;
-      texts.set(key, value);
-      keptInTab.set(KEY + key, value || null);
-      tell();
+      putDraft(key, value);
     },
     [key],
   );
   return [text, set];
+}
+
+/** Put words into a message field from outside it: what a box on a slide asks, for the chat beside it. */
+export function putDraft(key: string, text: string): void {
+  texts.set(key, text);
+  keptInTab.set(KEY + key, text || null);
+  tell();
 }
 
 const NONE: never[] = [];

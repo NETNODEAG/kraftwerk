@@ -257,7 +257,7 @@ test.describe("whiteboards", () => {
     await ready(page);
     await expect(canvas(page).locator("[data-el]")).toHaveCount(6);
 
-    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: /Download as SVG/ }).click();
     const got = await download;
@@ -269,7 +269,8 @@ test.describe("whiteboards", () => {
 
   test("removal asks once and moves the folder to the trash", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Move the whiteboard to the trash" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Remove whiteboard" }).click();
     await page.getByRole("button", { name: "Move to trash", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/whiteboards$`));
     await expect(page.getByText("No whiteboards yet")).toBeVisible();

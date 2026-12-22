@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./shared";
-import { cn, Segmented, ToolButton } from "./ui";
+import { cn, Segmented, SidePanel, ToolButton } from "./ui";
 import type { SlideDef } from "./types";
 import { stageHeight, type SlideView, type SlotView, type StageTemplate } from "../../src/core/presentations/html";
 import { PPI, STAGE_W, type SlotPatch } from "../../src/core/presentations/layout";
@@ -111,15 +111,7 @@ export function FormatPanel({
   const pick = useRef<HTMLInputElement>(null);
   const bgIsPicture = !!slide.background && /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(slide.background);
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Format")}>
-      <div className="flex items-center gap-2">
-        <Icon name="tune" className="ms-sm text-fg-2" />
-        <span className="font-semibold">{one ? one.name : sel.length > 1 ? tn(sel.length, "{n} box", "{n} boxes") : t("Slide")}</span>
-        <span className="flex-1" />
-        <ToolButton aria-label={t("Close format")} onClick={onClose}>
-          <Icon name="close" className="ms-sm" />
-        </ToolButton>
-      </div>
+    <SidePanel label={t("Format")} icon="tune" title={one ? one.name : sel.length > 1 ? tn(sel.length, "{n} box", "{n} boxes") : t("Slide")} closeLabel={t("Close format")} onClose={onClose}>
       {sel.length === 0 ? (
         <>
           <Section title={t("Background")}>
@@ -307,7 +299,7 @@ export function FormatPanel({
           </Section>
         </>
       )}
-    </div>
+    </SidePanel>
   );
 }
 
@@ -409,19 +401,19 @@ export function SourcePanel({ s, onChange, onClose }: { s: SlotView; onChange: (
   const chart = useMemo(parse, [s.kind, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const what = s.kind === "chart" ? t("Chart data (YAML)") : s.kind === "embed" ? t("Embed: a URL, or a whole page (scripts run, sandboxed)") : s.kind === "html" ? "HTML" : t("Markdown (with HTML)");
   return (
-    <div className="sticky top-3 flex flex-col gap-2 rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("{name} source", { name: s.name })}>
-      <div className="flex items-center gap-2">
-        <Icon name={s.kind === "chart" ? "bar_chart" : s.kind === "embed" ? "public" : "code"} className="ms-sm text-fg-2" />
-        <span className="text-sm font-semibold">{s.name}</span>
-        <span className="text-xs text-fg-2">{what}</span>
-        <span className="flex-1" />
-        {s.kind === "chart" && (
+    <SidePanel
+      label={t("{name} source", { name: s.name })}
+      icon={s.kind === "chart" ? "bar_chart" : s.kind === "embed" ? "public" : "code"}
+      title={s.name}
+      head={
+        s.kind === "chart" && (
           <Segmented label={t("Chart editor")} value={mode} items={[{ id: "data", label: t("Data") }, { id: "source", label: t("Source") }]} onChange={(m) => (m === "source" && setText(s.md ?? ""), setMode(m))} />
-        )}
-        <ToolButton aria-label={t("Close source")} onClick={onClose}>
-          <Icon name="close" className="ms-sm" />
-        </ToolButton>
-      </div>
+        )
+      }
+      closeLabel={t("Close source")}
+      onClose={onClose}
+    >
+      <span className="text-xs text-fg-2">{what}</span>
       {chart && mode === "data" ? (
         <ChartGrid data={chart} fenced={/^\s*```/.test(s.md ?? "")} onChange={(md) => (setText(md), onChange(md))} />
       ) : (
@@ -451,6 +443,6 @@ export function SourcePanel({ s, onChange, onClose }: { s: SlotView; onChange: (
       )}
       {s.error && <span className="text-xs text-bad">{s.error}</span>}
       <span className="text-xs text-fg-2">{s.kind === "chart" ? t("Kind: column, bar, line, area, pie or doughnut · categories · series with name and values") : s.kind === "html" ? t("Use the theme's classes (cards, kpis, flow, timeline, callout, compare, cols) or inline styles; SVG works.") : s.kind === "embed" ? t("A page of your own runs in a sandbox: no access to kraftwerk.") : t("Markdown and HTML mixed.")}</span>
-    </div>
+    </SidePanel>
   );
 }

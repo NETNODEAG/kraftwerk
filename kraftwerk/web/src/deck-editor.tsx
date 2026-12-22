@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, failure, useApi } from "./api";
-import { fmtAgo, Icon, Link, navigate } from "./shared";
+import { Icon, navigate, PHONE, useMedia } from "./shared";
 import { link } from "./about";
 import { sendFirst } from "./chat-card";
 import { FocusFrame, findChatAbout, useFocusChat } from "./focus-page";
 import { ThingTitle } from "./thing-title";
-import { Button, cn, FieldRow, FormStack, Hint, IconButton, Notice, Panel, TextArea, ToolButton, toolButtonClass, Loading, MenuItem, MenuSep } from "./ui";
+import { BarGap, BarGroup, Button, cn, EditorBar, FieldRow, FormStack, Hint, IconButton, KeysHelp, Loading, MenuItem, MenuSep, MoreMenu, Notice, Panel, Popover, SaveState, SidePanel, TextArea, ToolButton, UndoRedo, ZoomControl } from "./ui";
+import { ChatNote } from "./chat-note";
+import { putDraft } from "./drafts";
 import type { PresentationDetail, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
 import { stageHeight, type SlotView } from "../../src/core/presentations/html";
@@ -47,6 +49,36 @@ const SHAPES: { name: string; label: string; icon: string; html: string; w: numb
   { name: "Star", label: t("Star"), icon: "star", html: '<svg viewBox="0 0 100 100" style="width:100%;height:100%"><polygon points="50,4 61,38 97,38 68,59 79,94 50,73 21,94 32,59 3,38 39,38" fill="currentColor"/></svg>', w: 1.6, h: 1.6, patch: { color: "accent" } },
 ];
 
+/** What the "?" says. */
+const KEYS: [string, string][] = [
+  ["← → ↑ ↓", t("Another slide — or move what is selected (⇧: further)")],
+  [t("Double click"), t("Edit a box")],
+  [t("⇧ click"), t("Select several, or drag a frame")],
+  ["⌘C ⌘V ⌘D", t("Copy, paste, duplicate")],
+  ["⌘Z ⇧⌘Z", t("Undo, redo")],
+  [t("Right click"), t("Everything else, on a box or a slide")],
+];
+
+/** How wide the page has to be for the chat, the slides, the slide and a panel side by side; below it the chat makes room for the panel. */
+const ROOM_FOR_ALL = 1400;
+
+/** The widths the editor lays itself out by: its own, and its page's (the chat counted in). */
+function useWidths(ref: React.RefObject<HTMLElement | null>, on: boolean): { own: number; page: number } {
+  const [w, setW] = useState({ own: 0, page: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const page = el.closest<HTMLElement>(".focus-page") ?? el;
+    const read = () => setW((cur) => (cur.own === el.clientWidth && cur.page === page.clientWidth ? cur : { own: el.clientWidth, page: page.clientWidth }));
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    ro.observe(page);
+    read();
+    return () => ro.disconnect();
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return w;
+}
+
 /** What ⌘C took: boxes with their settings and text, pasted onto any slide. */
 let clipboard: { kind: SlotView["kind"]; patch: SlotPatch; md: string; base: string }[] = [];
 
@@ -73,9 +105,7 @@ export function DeckEditor({ project, name }: DeckAt) {
   const [notice, setNotice] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
   const [source, setSource] = useState<string | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const [dragThumb, setDragThumb] = useState<number | null>(null);
-  const [menu, setMenu] = useState<"none" | "slide" | "insert" | "shapes" | "present" | "zoom" | "share">("none");
   const [thumbMenu, setThumbMenu] = useState<{ i: number; x: number; y: number } | null>(null);
   const [grid, setGrid] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -84,6 +114,11 @@ export function DeckEditor({ project, name }: DeckAt) {
   const [ask, setAsk] = useState("");
   const [pasteTick, setPasteTick] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Saves go one after the other: each starts from what the one before it wrote. */
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const root = useRef<HTMLDivElement>(null);
+  const width = useWidths(root, !!detail && !!draft);
+  const phone = useMedia(PHONE);
   const seen = useRef<string | undefined>(undefined);
   const picker = useRef<HTMLInputElement>(null);
   const pickFor = useRef<string | null>(null);
@@ -95,9 +130,14 @@ export function DeckEditor({ project, name }: DeckAt) {
   /** The deck as last read from or written to the server: what a merge compares against. */
   const baseRef = useRef<Draft | null>(null);
 
+  /** What was read before the last save: older than what is here, so it must not come back over it. */
+  const outdated = useRef<PresentationDetail | null | undefined>(null);
+  const detailRef = useRef(detail);
+  detailRef.current = detail;
+
   // The server's deck becomes the draft while nothing is being edited here; an edit elsewhere (an agent, the CLI) shows up on the next poll.
   useEffect(() => {
-    if (!detail) return;
+    if (!detail || detail === outdated.current) return;
     if (!dirty && !editSlot && detail.updatedAt !== seen.current) {
       seen.current = detail.updatedAt;
       baseRef.current = draftOf(detail);
@@ -107,10 +147,10 @@ export function DeckEditor({ project, name }: DeckAt) {
   }, [detail, dirty, panel, source, editSlot]);
 
   const save = useCallback(
-    async (next: Draft) => {
+    async (next: Draft, leaving?: boolean): Promise<void> => {
       setSaving(true);
       setError("");
-      const r = await api.request("presentations.save", { name, query, body: { title: next.title, template: next.template, numbers: next.numbers !== false, slides: next.slides, ...(seen.current ? { base: seen.current } : {}) } });
+      const r = await api.request("presentations.save", { name, query, body: { title: next.title, template: next.template, numbers: next.numbers !== false, slides: next.slides, ...(seen.current ? { base: seen.current } : {}) }, ...(leaving ? { keepalive: true } : {}) });
       setSaving(false);
       if (!r.ok && r.status === 409) {
         // Changed elsewhere since it was read here: take theirs, put this editor's changes on top, save again.
@@ -122,7 +162,7 @@ export function DeckEditor({ project, name }: DeckAt) {
         draftRef.current = merged;
         setDraft(merged);
         setNotice(lost.length ? t("Changed elsewhere meanwhile: your edit to slide {slides} gave way to theirs (⌘Z brings it back).", { slides: lost.join(", ") }) : t("Changed elsewhere meanwhile: merged with your edits."));
-        return void save(merged);
+        return save(merged);
       }
       if (!r.ok) return setError(failure(r));
       baseRef.current = next;
@@ -138,10 +178,23 @@ export function DeckEditor({ project, name }: DeckAt) {
         seen.current = r.data.updatedAt;
         setSource(r.data.source);
       }
-      setDirty(false);
+      outdated.current = detailRef.current;
+      // Not while something newer waits for its turn.
+      if (!timer.current) setDirty(false);
     },
     [name, project],
   );
+  /** Write what waits to be written, now. */
+  const flush = () => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    queue.current = queue.current.then(() => (draftRef.current ? save(draftRef.current) : undefined)).catch(() => setError(t("Not saved: the server does not answer")));
+  };
+  const later = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 600);
+  };
   /** Change the draft; `mark` coalesces a run of the same edit (typing, dragging) into one undo step. */
   const update = (fn: (d: Draft) => Draft, mark?: string) => {
     const cur = draftRef.current;
@@ -155,15 +208,13 @@ export function DeckEditor({ project, name }: DeckAt) {
     draftRef.current = next;
     setDraft(next);
     setDirty(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(next), 600);
+    later();
   };
   const jump = (to: Draft) => {
     draftRef.current = to;
     setDraft(to);
     setDirty(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void save(to), 600);
+    later();
   };
   const undo = () => {
     const prev = past.current.pop();
@@ -177,12 +228,24 @@ export function DeckEditor({ project, name }: DeckAt) {
     past.current.push({ draft: draftRef.current, at: Date.now() });
     jump(next);
   };
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  // Leaving is no way to lose the last words: what is being typed on the slide is taken, and written before the page goes.
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => {
+    const closing = () => {
+      const el = document.activeElement;
+      if (el instanceof HTMLElement && el.isContentEditable && root.current?.contains(el)) el.blur();
+      if (!timer.current || !draftRef.current) return;
+      clearTimeout(timer.current);
+      timer.current = null;
+      void save(draftRef.current, true).catch(() => {});
+    };
+    window.addEventListener("pagehide", closing);
+    return () => {
+      window.removeEventListener("pagehide", closing);
+      flushRef.current();
+    };
+  }, [save]);
 
   const themes = detail?.themes ?? [];
   const theme = (draft && themes.find((th) => th.slug === draft.template)) ?? detail?.theme;
@@ -204,7 +267,14 @@ export function DeckEditor({ project, name }: DeckAt) {
     setSlide({ content: setSlot(slide.content, slotName, md, defaultOf(theme, view.layout)) }, mark);
   };
 
-  // ⌘Z / ⇧⌘Z anywhere but in a text field; ⌘K (or /) focuses the ask field.
+  const pick = (i: number) => {
+    setSelected(i);
+    setSel([]);
+    setEditSlot(null);
+    setSourceSlot(null);
+  };
+
+  // ⌘Z / ⇧⌘Z and the arrows anywhere but in a text field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -217,12 +287,31 @@ export function DeckEditor({ project, name }: DeckAt) {
       } else if (mod && e.key.toLowerCase() === "y" && !typing) {
         e.preventDefault();
         redo();
-      } else if (!typing && e.key === "PageDown") setSelected((v) => Math.min(v + 1, slides.length - 1));
-      else if (!typing && e.key === "PageUp") setSelected((v) => Math.max(0, v - 1));
+      } else if (!typing && !mod && !e.altKey && !e.shiftKey && !el?.closest?.("[role=menu], [role=dialog]") && !document.querySelector("[role=menu], [role=dialog]") && panel !== "source") {
+        // The arrows change the slide; with a box selected they move the box (deck-stage.tsx).
+        const arrow = e.key.startsWith("Arrow");
+        if (arrow && view?.slots.some((s) => sel.includes(s.name))) return;
+        const last = slides.length - 1;
+        const to = e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "PageDown" ? idx + 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "PageUp" ? idx - 1 : e.key === "Home" ? 0 : e.key === "End" ? last : null;
+        if (to === null || last < 0) return;
+        e.preventDefault();
+        const next = Math.max(0, Math.min(to, last));
+        if (next !== idx) pick(next);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  // The current slide stays in view in the list, and the focus goes along: ⌫ on a thumbnail must mean the slide that is shown.
+  const thumbs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = thumbs.current;
+    const item = list?.children[idx];
+    if (!list || !item) return;
+    item.scrollIntoView({ block: "nearest" });
+    if (list.contains(document.activeElement)) item.querySelector<HTMLElement>("[data-thumb]")?.focus({ preventScroll: true });
+  }, [idx]);
 
   const others = usePresence(at, idx + 1, sel.length === 1 ? sel[0] : undefined, !!draft);
 
@@ -250,20 +339,21 @@ export function DeckEditor({ project, name }: DeckAt) {
       </div>
     );
   const layouts = Object.entries(theme.layouts);
+  const { own, page } = width;
+  // A panel beside the slide and the chat beside both leave no slide: the chat makes room until the panel is closed.
+  const crowded = !phone && chat.open && (panel !== "none" || !!sourceSlot) && panel !== "source" && page > 0 && page < ROOM_FOR_ALL;
+  const chatShown = chat.open && !crowded && !phone;
+  const closeSide = () => {
+    setPanel("none");
+    setSourceSlot(null);
+  };
   const deckWarnings = detail.warnings.filter((w) => w.slide === 0);
   const slideWarnings = (n: number) => detail.warnings.filter((w) => w.slide === n);
   const back = project ? `/projects/${enc(project)}/presentations` : "/presentations";
 
-  const pick = (i: number) => {
-    setSelected(i);
-    setSel([]);
-    setEditSlot(null);
-    setSourceSlot(null);
-  };
   const addSlide = (layout: string) => {
     update((d) => ({ ...d, slides: [...d.slides.slice(0, idx + 1), { layout, extra: {}, content: "" }, ...d.slides.slice(idx + 1)] }));
     pick(idx + 1);
-    setMenu("none");
   };
   const duplicateSlide = (i: number) => {
     // A copy is a slide of its own: the comments stay with the original (its id is not copied).
@@ -319,7 +409,6 @@ export function DeckEditor({ project, name }: DeckAt) {
     setSel([slotName]);
     setEditSlot(then === "edit" ? slotName : null);
     setSourceSlot(then === "source" ? slotName : null);
-    setMenu("none");
   };
   const upload = async (file: File): Promise<string | null> => {
     setError("");
@@ -391,6 +480,17 @@ export function DeckEditor({ project, name }: DeckAt) {
   };
   const askAbout = (slotName: string, quick?: string) => {
     if (quick) return void sendToAgent(`In the box "${slotName}" on slide ${idx + 1}: ${quick}`);
+    // Into the chat beside the slide where there is one, else into the field under the slide.
+    if (chatShown || crowded) {
+      putDraft(chat.id ? `chat:${chat.id}` : deckKey(at), `In the box "${slotName}": `);
+      if (crowded) closeSide();
+      setTimeout(() => {
+        const field = document.querySelector<HTMLTextAreaElement>(".focus-chat textarea");
+        field?.focus();
+        field?.setSelectionRange(field.value.length, field.value.length);
+      }, 50);
+      return;
+    }
     setAsk(`In the box "${slotName}" on slide ${idx + 1}: `);
     requestAnimationFrame(() => askInput.current?.focus());
   };
@@ -414,7 +514,6 @@ export function DeckEditor({ project, name }: DeckAt) {
     } catch {
       setNotice(token);
     }
-    setMenu("none");
   };
   const share = async (what: "edit" | "present") => {
     const href = `${location.origin}${location.pathname}#${deckHref(at)}${what === "present" ? "/present" : ""}`;
@@ -424,7 +523,6 @@ export function DeckEditor({ project, name }: DeckAt) {
     } catch {
       setNotice(href);
     }
-    setMenu("none");
   };
 
   /* The agent beside the deck: one chat per deck, kept across visits. Answers the chat's id; throws what went wrong. */
@@ -463,6 +561,7 @@ export function DeckEditor({ project, name }: DeckAt) {
     if (given === undefined) setAsk("");
     chat.setOpen(true);
     setSourceSlot(null);
+    if (page < ROOM_FOR_ALL) setPanel("none");
   };
 
   sendRef.current = (text) => void sendToAgent(text);
@@ -473,12 +572,22 @@ export function DeckEditor({ project, name }: DeckAt) {
   };
 
   const sourceView = view?.slots.find((s) => s.name === sourceSlot) ?? null;
-  // A link among the bar's buttons looks like one.
-  const tool = toolButtonClass("md");
-  const group = "relative flex max-w-full flex-wrap items-center gap-0.5 rounded-[22px] border border-line bg-surface px-1.5 py-1 phone:rounded-card";
-  const side = sourceView || panel !== "none";
+  const side = !!sourceView || panel !== "none";
+
+  const scale = zoom ?? (stageW ? stageW / STAGE_W : 1);
+  const zoomBy = (f: number) => setZoom(Math.min(3, Math.max(0.2, scale * f)));
+  const download = (format: "pptx" | "pdf" | "html") => {
+    const a = document.createElement("a");
+    a.href = exportHref(at, format);
+    a.download = "";
+    a.click();
+  };
+  // The bar's words go before its buttons do.
+  const words = own >= 800;
+  const strip = own < 560 || (side && own < 864);
 
   return (
+    <ChatNote.Provider value={{ label: t("Slide {n}", { n: idx + 1 }), text: `(slide ${idx + 1})` }}>
     <FocusFrame
       thing={deckKey(at)}
       label={t("Slides {title}", { title: draft.title })}
@@ -492,75 +601,69 @@ export function DeckEditor({ project, name }: DeckAt) {
       hint={t("Edits deck.md; the slide follows")}
       empty={t("Ask here or below the slide: “make slide 3 a comparison”, “add a chart of these numbers”, “tighten every title”. The agent edits the deck and you watch it change.")}
       placeholder={t("Say what to change on the deck")}
+      instead={crowded ? closeSide : undefined}
     >
-    <div className="flex flex-col gap-3">
+    <div ref={root} className="flex flex-col gap-3">
       <ThingTitle value={draft.title} label={t("Presentation title")} onChange={(title) => update((d) => ({ ...d, title }), "title")} />
-      {/* The bar: what goes on a slide, how it shows, how to show it and take it away. */}
-      <header className="flex flex-wrap items-center gap-2" aria-label={t("Presentation toolbar")}>
-        <div className={group}>
-          <ToolButton size="md" aria-haspopup="menu" aria-expanded={menu === "slide"} onClick={() => setMenu((m) => (m === "slide" ? "none" : "slide"))}>
-            <Icon name="add_to_photos" className="ms-sm" />
-            {t("Slide")}
-          </ToolButton>
-          <ToolButton size="md" title={t("A text box on this slide")} onClick={() => insert("markdown", "text", "Text", 4, 0.9, "edit")}>
-            <Icon name="title" className="ms-sm" />
-            {t("Text")}
-          </ToolButton>
-          <ToolButton size="md"
-            title={t("A picture on this slide (png, jpg, gif) — or drop one onto the slide")}
-            onClick={() => {
-              pickFor.current = null;
-              picker.current?.click();
-            }}
+      {/* The bar: what goes on a slide, how it looks, showing it; what is rare is under "…". */}
+      <EditorBar label={t("Presentation toolbar")}>
+        <BarGroup label={t("Insert")}>
+          <Popover
+            label={t("New slide")}
+            className="w-[330px]"
+            trigger={({ open, toggle }) => (
+              <ToolButton size="md" aria-label={t("Slide")} title={t("New slide")} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+                <Icon name="add_to_photos" className="ms-sm" />
+                {words && t("Slide")}
+              </ToolButton>
+            )}
           >
-            <Icon name="image" className="ms-sm" />
-            {t("Picture")}
+            {(close) => <LayoutGrid layouts={layouts} theme={theme} asset={asset} onPick={(l) => (close(), addSlide(l))} />}
+          </Popover>
+          <ToolButton size="md" aria-label={t("Text")} title={t("A text box on this slide")} onClick={() => insert("markdown", "text", "Text", 4, 0.9, "edit")}>
+            <Icon name="title" className="ms-sm" />
+            {words && t("Text")}
           </ToolButton>
-          <ToolButton size="md" title={t("A chart on this slide")} onClick={() => insert("chart", "chart", SAMPLE_CHART, 6, 3.2, "source")}>
-            <Icon name="bar_chart" className="ms-sm" />
-            {t("Chart")}
-          </ToolButton>
-          <ToolButton size="md" title={t("A table on this slide")} onClick={() => insert("table", "table", SAMPLE_TABLE, 6, 1.6, "none")}>
-            <Icon name="table" className="ms-sm" />
-            {t("Table")}
-          </ToolButton>
-          <ToolButton size="md" aria-haspopup="menu" aria-expanded={menu === "shapes"} title={t("Rectangles, circles, lines, arrows")} onClick={() => setMenu((m) => (m === "shapes" ? "none" : "shapes"))}>
-            <Icon name="category" className="ms-sm" />
-            {t("Shapes")}
-          </ToolButton>
-          <ToolButton size="md" aria-haspopup="menu" aria-expanded={menu === "insert"} title={t("HTML, embeds and the theme's pieces")} onClick={() => setMenu((m) => (m === "insert" ? "none" : "insert"))}>
-            <Icon name="widgets" className="ms-sm" />
-            {t("More")}
-          </ToolButton>
-          {menu === "slide" && (
-            <Menu label={t("New slide")} onClose={() => setMenu("none")} className="absolute left-0 top-[calc(100%+6px)] w-[520px]">
-              <div className="grid grid-cols-3 gap-2 p-1">
-                {layouts.map(([lname, l]) => (
-                  <button key={lname} type="button" role="menuitem" className="flex flex-col items-start gap-1 rounded-md p-1 text-left hover:bg-surface-2" title={l.description} onClick={() => addSlide(lname)}>
-                    <Thumb slide={{ layout: lname, extra: {}, content: "" }} theme={theme} asset={asset} width={152} />
-                    <span className="text-xs text-fg">{lname}</span>
-                  </button>
+          <Popover
+            label={t("Insert")}
+            className="w-[300px]"
+            trigger={({ open, toggle }) => (
+              <ToolButton size="md" aria-label={t("Insert")} title={t("Pictures, charts, tables, shapes and more")} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+                <Icon name="add" className="ms-sm" />
+                {words && t("Insert")}
+              </ToolButton>
+            )}
+          >
+            {(close) => (
+              <>
+                <MenuItem
+                  icon="image"
+                  title={t("Picture")}
+                  sub={t("Or drop one onto the slide")}
+                  onClick={() => {
+                    close();
+                    pickFor.current = null;
+                    picker.current?.click();
+                  }}
+                />
+                <MenuItem icon="bar_chart" title={t("Chart")} onClick={() => (close(), insert("chart", "chart", SAMPLE_CHART, 6, 3.2, "source"))} />
+                <MenuItem icon="table" title={t("Table")} onClick={() => (close(), insert("table", "table", SAMPLE_TABLE, 6, 1.6, "none"))} />
+                <div className="flex gap-0.5 px-1 py-1" role="group" aria-label={t("Shapes")}>
+                  {SHAPES.map((sh) => (
+                    <IconButton key={sh.name} role="menuitem" icon={sh.icon} label={sh.label} onClick={() => (close(), insert("html", sh.name.toLowerCase(), sh.html, sh.w, sh.h, "none", sh.patch))} />
+                  ))}
+                </div>
+                <MenuSep />
+                {theme.snippets.length > 0 && <div className="px-2 pb-1 pt-1 text-2xs text-fg-2">{t("From the theme")}</div>}
+                {theme.snippets.map((sn) => (
+                  <MenuItem key={sn.name} icon="dashboard_customize" title={sn.name} sub={sn.description} onClick={() => (close(), insert(sn.kind === "markdown" ? "markdown" : "html", sn.name.toLowerCase().replace(/[^a-z0-9]+/g, "") || "piece", sn.content, Math.min(sn.w, STAGE_W / PPI), sn.h, "none"))} />
                 ))}
-              </div>
-            </Menu>
-          )}
-          {menu === "shapes" && (
-            <Menu label={t("Shapes")} onClose={() => setMenu("none")} className="absolute left-0 top-[calc(100%+6px)] w-[240px]">
-              {SHAPES.map((sh) => (
-                <MenuItem key={sh.name} icon={sh.icon} title={sh.label} onClick={() => insert("html", sh.name.toLowerCase(), sh.html, sh.w, sh.h, "none", sh.patch)} />
-              ))}
-            </Menu>
-          )}
-          {menu === "insert" && (
-            <Menu label={t("Insert")} onClose={() => setMenu("none")} className="absolute left-0 top-[calc(100%+6px)] w-[340px]">
-              <MenuItem icon="code" title="HTML" sub={t("Any markup; the theme's classes apply")} onClick={() => insert("html", "html", SAMPLE_HTML, 6, 1.2, "source")} />
-              <MenuItem icon="public" title={t("Embed")} sub={t("A web page by URL, or a page of your own with scripts")} onClick={() => insert("embed", "embed", SAMPLE_EMBED, 4, 2.4, "source")} />
-              {theme.snippets.length > 0 && <div className="mt-1 border-t border-line px-2 pb-1 pt-2 text-2xs text-fg-2">{t("From the theme")}</div>}
-              {theme.snippets.map((sn) => (
-                <MenuItem key={sn.name} icon="dashboard_customize" title={sn.name} sub={sn.description} onClick={() => insert(sn.kind === "markdown" ? "markdown" : "html", sn.name.toLowerCase().replace(/[^a-z0-9]+/g, "") || "piece", sn.content, Math.min(sn.w, STAGE_W / PPI), sn.h, "none")} />
-              ))}
-            </Menu>
-          )}
+                {theme.snippets.length > 0 && <MenuSep />}
+                <MenuItem icon="code" title="HTML" sub={t("Any markup; the theme's classes apply")} onClick={() => (close(), insert("html", "html", SAMPLE_HTML, 6, 1.2, "source"))} />
+                <MenuItem icon="public" title={t("Embed")} sub={t("A web page by URL, or a page of your own with scripts")} onClick={() => (close(), insert("embed", "embed", SAMPLE_EMBED, 4, 2.4, "source"))} />
+              </>
+            )}
+          </Popover>
           <input
             ref={picker}
             type="file"
@@ -573,49 +676,11 @@ export function DeckEditor({ project, name }: DeckAt) {
               if (f) void insertPicture(f, pickFor.current);
             }}
           />
-        </div>
-        {slide && !grid && (
-          <div className={group}>
-            <span className="pl-1.5 text-xs text-fg-2">{t("Layout")}</span>
-            <select value={view?.layout ?? slide.layout ?? ""} aria-label={t("Layout")} className="h-8 cursor-pointer border-0 bg-transparent pr-1 text-sm text-fg outline-none" onChange={(e) => setSlide({ layout: e.target.value })}>
-              {layouts.map(([lname, l]) => (
-                <option key={lname} value={lname} title={l.description}>
-                  {lname}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        <div className={group}>
-          <ToolButton size="md" disabled={!past.current.length} title={t("Undo (⌘Z)")} aria-label={t("Undo")} onClick={undo}>
-            <Icon name="undo" className="ms-sm" />
-          </ToolButton>
-          <ToolButton size="md" disabled={!future.current.length} title={t("Redo (⇧⌘Z)")} aria-label={t("Redo")} onClick={redo}>
-            <Icon name="redo" className="ms-sm" />
-          </ToolButton>
-          <ToolButton size="md" aria-haspopup="menu" aria-expanded={menu === "zoom"} aria-label={t("Zoom")} title={t("Zoom")} onClick={() => setMenu((m) => (m === "zoom" ? "none" : "zoom"))}>
-            {zoom ? `${Math.round(zoom * 100)}%` : t("Fit")}
-            <Icon name="expand_more" className="ms-sm" />
-          </ToolButton>
-          <ToolButton size="md" pressed={grid} aria-label={t("Grid view")} title={t("All slides at once")} onClick={() => setGrid((v) => !v)}>
-            <Icon name="grid_view" className="ms-sm" />
-          </ToolButton>
-          {menu === "zoom" && (
-            <Menu label={t("Zoom")} onClose={() => setMenu("none")} className="absolute right-0 top-[calc(100%+6px)] w-[140px]">
-              {[null, 0.5, 0.75, 1, 1.5].map((z) => (
-                <MenuItem
-                  key={String(z)}
-                  title={z ? `${z * 100}%` : t("Fit")}
-                  onClick={() => {
-                    setZoom(z);
-                    setMenu("none");
-                  }}
-                />
-              ))}
-            </Menu>
-          )}
-        </div>
-        <span className="flex-1" />
+        </BarGroup>
+        {/* Where the row is full, ⌘Z does; a phone has no keys. */}
+        {(own >= 520 || phone) && <UndoRedo onUndo={past.current.length ? undo : undefined} onRedo={future.current.length ? redo : undefined} />}
+        <BarGap />
+        <SaveState saving={saving || dirty} />
         {others.length > 0 && (
           <div className="flex items-center -space-x-1.5" role="group" aria-label={t("Also here")}>
             {others.map((o) => (
@@ -625,93 +690,74 @@ export function DeckEditor({ project, name }: DeckAt) {
             ))}
           </div>
         )}
-        <span className="text-xs text-fg-2" aria-live="polite">
-          {saving ? t("Saving…") : dirty ? t("Unsaved") : detail.updatedAt ? t("saved {ago}", { ago: fmtAgo(detail.updatedAt) }) : ""}
-        </span>
-        <div className={group}>
-          <ToolButton size="md" pressed={panel === "format"} onClick={() => openPanel("format")}>
+        <BarGroup label={t("Look")}>
+          <Popover
+            align="end"
+            label={t("Layout")}
+            className="w-[330px]"
+            trigger={({ open, toggle }) => (
+              <ToolButton size="md" aria-label={t("Layout")} title={t("The slide's layout: {name}", { name: view?.layout ?? "" })} aria-haspopup="menu" aria-expanded={open} disabled={!slide || panel === "source"} onClick={toggle}>
+                <Icon name="space_dashboard" className="ms-sm" />
+                {words && t("Layout")}
+              </ToolButton>
+            )}
+          >
+            {(close) => <LayoutGrid layouts={layouts} theme={theme} asset={asset} slide={slide} current={view?.layout} onPick={(layout) => (close(), setSlide({ layout }))} />}
+          </Popover>
+          <ToolButton size="md" aria-label={t("Format")} title={t("Format: the slide, or what is selected")} pressed={panel === "format"} onClick={() => openPanel("format")}>
             <Icon name="tune" className="ms-sm" />
-            {t("Format")}
+            {words && t("Format")}
           </ToolButton>
-          <ToolButton size="md" pressed={panel === "design"} onClick={() => openPanel("design")}>
+          <ToolButton size="md" aria-label={t("Design")} title={t("Design: the deck's theme")} pressed={panel === "design"} onClick={() => openPanel("design")}>
             <Icon name="palette" className="ms-sm" />
-            {t("Design")}
+            {words && t("Design")}
           </ToolButton>
-          <ToolButton size="md" pressed={panel === "comments"} aria-label={t("Comments")} onClick={() => (panel === "comments" ? setPanel("none") : openComments(sel.length === 1 ? sel[0] : undefined))}>
+          <ToolButton size="md" pressed={panel === "comments"} aria-label={t("Comments")} title={t("Comments")} onClick={() => (panel === "comments" ? setPanel("none") : openComments(sel.length === 1 ? sel[0] : undefined))}>
             <Icon name="comment" className="ms-sm" />
-            {open.length > 0 && <span className="rounded-full bg-[#f59e0b] px-1.5 text-2xs font-semibold text-black">{open.length}</span>}
+            {open.length > 0 && <span className="rounded-full bg-signal px-1.5 text-2xs font-semibold text-on-signal">{open.length}</span>}
           </ToolButton>
-          <ToolButton size="md" pressed={panel === "history"} aria-label={t("Version history")} title={t("Version history")} onClick={() => openPanel("history")}>
-            <Icon name="history" className="ms-sm" />
-          </ToolButton>
-          <ToolButton size="md" aria-haspopup="menu" aria-expanded={menu === "share"} aria-label={t("Share")} onClick={() => setMenu((m) => (m === "share" ? "none" : "share"))}>
-            <Icon name="share" className="ms-sm" />
-          </ToolButton>
-          {menu === "share" && (
-            <Menu label={t("Share")} onClose={() => setMenu("none")} className="absolute right-0 top-[calc(100%+6px)] w-[280px]">
-              <MenuItem icon="link" title={t("Copy link to the editor")} sub={t("For anyone with this workspace (paired devices, members)")} onClick={() => void share("edit")} />
-              <MenuItem icon="slideshow" title={t("Copy link to present mode")} onClick={() => void share("present")} />
-              <MenuItem icon="html" title={t("Download as one HTML file")} sub={t("Opens anywhere, no kraftwerk needed")} onClick={() => (setMenu("none"), (window.location.href = exportHref(at, "html")))} />
-              <MenuItem icon="alternate_email" title={t("Copy reference")} sub={t("{ref} — paste into a chat, a task or a note", { ref: `presentation:${name}` })} onClick={() => void copyRef()} />
+        </BarGroup>
+        <div className="flex items-center gap-0.5">
+          <Button variant="primary" size="sm" icon="play_arrow" href={`${deckHref(at)}/present`} aria-label={t("Present")} title={t("Present from the start")}>
+            {own >= 560 && t("Present")}
+          </Button>
+          <Popover align="end" label={t("Present")} trigger={({ open, toggle }) => <IconButton size="sm" icon="expand_more" label={t("Present options")} aria-haspopup="menu" aria-expanded={open} onClick={toggle} />}>
+            {() => (
+              <>
+                <MenuItem icon="play_arrow" title={t("From the start")} onClick={() => navigate(`${deckHref(at)}/present`)} />
+                <MenuItem icon="slideshow" title={t("From slide {n}", { n: idx + 1 })} onClick={() => navigate(`${deckHref(at)}/present/${idx + 1}`)} />
+                <MenuItem icon="co_present" title={t("With notes (presenter view)")} sub={t("Current and next slide, notes, a clock")} onClick={() => navigate(`${deckHref(at)}/presenter/${idx + 1}`)} />
+              </>
+            )}
+          </Popover>
+        </div>
+        <MoreMenu remove={{ label: t("Remove presentation"), onRemove: () => void remove() }}>
+          {(close) => (
+            <>
+              <MenuItem icon="download" title={t("Download as PowerPoint")} onClick={() => (close(), download("pptx"))} />
+              <MenuItem icon="picture_as_pdf" title={t("Download as PDF")} onClick={() => (close(), download("pdf"))} />
+              <MenuItem icon="html" title={t("Download as one HTML file")} sub={t("Opens anywhere, no kraftwerk needed")} onClick={() => (close(), download("html"))} />
               <MenuSep />
-              <div className="px-2 pb-1 pt-0.5 text-2xs font-semibold text-fg-2">{t("Linked from tasks")}</div>
-              {links?.tasks.length ? (
-                links.tasks.map((tk) => <MenuItem key={tk.ref} icon="task_alt" title={`${tk.number} ${tk.title}`} sub={`${tk.project ? `${tk.project} · ` : ""}${tk.board} · ${tk.status}${tk.assignee ? ` · ${tk.assignee}` : ""}`} onClick={() => (setMenu("none"), navigate(tk.href))} />)
-              ) : (
-                <div className="px-2 pb-1.5 text-xs text-fg-2">{t("None yet — link the deck from a task's links")}</div>
+              <MenuItem icon="link" title={t("Copy link to the editor")} sub={t("For anyone with this workspace (paired devices, members)")} onClick={() => (close(), void share("edit"))} />
+              <MenuItem icon="slideshow" title={t("Copy link to present mode")} onClick={() => (close(), void share("present"))} />
+              <MenuItem icon="alternate_email" title={t("Copy reference")} sub={t("{ref} — paste into a chat, a task or a note", { ref: `presentation:${name}` })} onClick={() => (close(), void copyRef())} />
+              {!!links?.tasks.length && (
+                <>
+                  <MenuSep />
+                  <div className="px-2 pb-1 pt-0.5 text-2xs font-semibold text-fg-2">{t("Linked from tasks")}</div>
+                  {links.tasks.map((tk) => (
+                    <MenuItem key={tk.ref} icon="task_alt" title={`${tk.number} ${tk.title}`} sub={`${tk.project ? `${tk.project} · ` : ""}${tk.board} · ${tk.status}${tk.assignee ? ` · ${tk.assignee}` : ""}`} onClick={() => (close(), navigate(tk.href))} />
+                  ))}
+                </>
               )}
-            </Menu>
+              <MenuSep />
+              <MenuItem icon="history" title={t("Version history")} onClick={() => (close(), openPanel("history"))} />
+              <MenuItem icon="notes" title={t("This slide's markdown")} onClick={() => (close(), openPanel("markdown"))} />
+              <MenuItem icon="code" title={t("The whole deck.md")} onClick={() => (close(), openPanel("source"))} />
+            </>
           )}
-        </div>
-        <div className={group}>
-          <Link href={`${deckHref(at)}/present`} className={cn(tool, "font-semibold text-fg")} aria-label={t("Present")}>
-            <Icon name="play_arrow" className="ms-sm" />
-            {t("Present")}
-          </Link>
-          <ToolButton size="md" className="px-1" aria-haspopup="menu" aria-expanded={menu === "present"} aria-label={t("Present options")} onClick={() => setMenu((m) => (m === "present" ? "none" : "present"))}>
-            <Icon name="expand_more" className="ms-sm" />
-          </ToolButton>
-          <a className={tool} href={exportHref(at, "pptx")} download title={t("Download as PowerPoint")} aria-label="pptx">
-            <Icon name="download" className="ms-sm" />
-            pptx
-          </a>
-          <a className={tool} href={exportHref(at, "pdf")} download title={t("Download as PDF")} aria-label="pdf">
-            <Icon name="picture_as_pdf" className="ms-sm" />
-          </a>
-          <a className={tool} href={exportHref(at, "html")} download title={t("Download as one HTML file")} aria-label="html">
-            <Icon name="html" className="ms-sm" />
-          </a>
-          {menu === "present" && (
-            <Menu label={t("Present")} onClose={() => setMenu("none")} className="absolute left-0 top-[calc(100%+6px)] w-[230px]">
-              <MenuItem icon="play_arrow" title={t("From the start")} onClick={() => navigate(`${deckHref(at)}/present`)} />
-              <MenuItem icon="slideshow" title={t("From slide {n}", { n: idx + 1 })} onClick={() => navigate(`${deckHref(at)}/present/${idx + 1}`)} />
-              <MenuItem icon="co_present" title={t("With notes (presenter view)")} sub={t("Current and next slide, notes, a clock")} onClick={() => navigate(`${deckHref(at)}/presenter/${idx + 1}`)} />
-            </Menu>
-          )}
-        </div>
-        <div className={group}>
-          <ToolButton size="md" pressed={panel === "markdown"} title={t("This slide's markdown")} onClick={() => openPanel("markdown")}>
-            <Icon name="notes" className="ms-sm" />
-            <span className="sr-only">{t("markdown")}</span>
-          </ToolButton>
-          <ToolButton size="md" pressed={panel === "source"} title={t("The whole deck.md")} onClick={() => openPanel("source")}>
-            <Icon name="code" className="ms-sm" />
-            <span className="sr-only">{t("Source")}</span>
-          </ToolButton>
-          {confirmRemove ? (
-            <span className="flex items-center gap-1 pl-1">
-              <Button size="sm" variant="danger" onClick={() => void remove()}>
-                {t("Move to trash")}
-              </Button>
-              <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>
-                {t("Keep")}
-              </Button>
-            </span>
-          ) : (
-            <IconButton icon="delete" label={t("Remove presentation")} size="sm" onClick={() => setConfirmRemove(true)} />
-          )}
-        </div>
-      </header>
+        </MoreMenu>
+      </EditorBar>
       {error && <Notice tone="bad">{error}</Notice>}
       {notice && (
         <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm" role="status">
@@ -739,6 +785,9 @@ export function DeckEditor({ project, name }: DeckAt) {
               <Button variant="primary" icon="save" busy={saving} disabled={!dirty || saving} onClick={() => void saveSource()}>
                 {t("Save deck.md")}
               </Button>
+              <Button variant="quiet" onClick={() => setPanel("none")}>
+                {t("Back to the slides")}
+              </Button>
               <Hint>
                 {tr(
                   "<1/> — slides are separated by <2/> lines; a YAML block right after one sets <3/> and <4/>; <5/> marks a slot, <6/> the speaker notes.",
@@ -755,24 +804,30 @@ export function DeckEditor({ project, name }: DeckAt) {
           </FormStack>
         </Panel>
       ) : (
-        <div className={cn("grid items-start gap-4", side ? "grid-cols-[172px_minmax(0,1fr)_minmax(300px,380px)]" : "grid-cols-[172px_minmax(0,1fr)]")}>
+        <div
+          className={cn(
+            "grid items-start gap-4",
+            strip ? (side && own >= 560 ? "grid-cols-[minmax(0,1fr)_300px]" : "grid-cols-[minmax(0,1fr)]") : side ? "grid-cols-[172px_minmax(0,1fr)_minmax(300px,360px)]" : "grid-cols-[172px_minmax(0,1fr)]",
+          )}
+        >
           {/* The slides, numbered; drag to reorder, right click for more. */}
-          <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-2">
+          <div className={cn("flex flex-col gap-2 rounded-xl border border-line bg-surface p-2", strip ? "col-span-full min-w-0" : "sticky top-3 max-h-[calc(100vh-190px)] overflow-auto")}>
             <div className="flex items-center px-1 text-xs text-fg-2">
               <span>
                 {tn(slides.length, "{n} slide", "{n} slides")}
               </span>
               <span className="flex-1" />
+              <IconButton icon="grid_view" label={t("All slides at once")} pressed={grid} size="sm" onClick={() => setGrid((v) => !v)} />
               <IconButton icon="add" label={t("Add slide")} size="sm" onClick={() => addSlide(view?.layout && view.layout !== "title" ? view.layout : (theme.default ?? "content"))} />
             </div>
-            <div className="flex flex-col gap-2" role="list" aria-label={t("Slides")}>
+            <div ref={thumbs} className={cn("flex gap-2", strip ? "overflow-x-auto" : "flex-col")} role="list" aria-label={t("Slides")}>
               {slides.map((s, i) => (
                 <div
                   key={i}
                   role="listitem"
                   aria-current={i === idx}
                   draggable
-                  className={cn("group relative flex items-start gap-1.5", dragThumb === i && "opacity-40")}
+                  className={cn("group relative flex flex-none items-start gap-1.5", dragThumb === i && "opacity-40")}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";
                     setDragThumb(i);
@@ -795,6 +850,7 @@ export function DeckEditor({ project, name }: DeckAt) {
                   <span className={cn("w-4 pt-1 text-right text-2xs", i === idx ? "font-semibold text-fg" : "text-fg-2")}>{i + 1}</span>
                   <button
                     type="button"
+                    data-thumb
                     aria-label={isHidden(s) ? t("Slide {n} (hidden)", { n: i + 1 }) : t("Slide {n}", { n: i + 1 })}
                     className={cn("min-w-0 flex-1 overflow-hidden rounded-md border-2", i === idx ? "border-accent" : "border-transparent hover:border-line-strong", isHidden(s) && "opacity-45")}
                     title={firstLine(s)}
@@ -902,15 +958,25 @@ export function DeckEditor({ project, name }: DeckAt) {
                   others={others.filter((o) => o.slide === idx + 1 && o.slot).map((o) => ({ slot: o.slot!, who: o.who, color: o.color }))}
                   onComments={openComments}
                 />
-                <div className="flex w-full items-start gap-3" style={{ maxWidth: stageW || undefined }}>
-                  <div className="min-w-0 flex-1">{slideWarnings(idx + 1).length > 0 ? <Warnings items={slideWarnings(idx + 1)} /> : <span className="text-xs text-fg-2">{t("No warnings on this slide · double click a box to edit it · ⇧ or a frame for several · right click for more")}</span>}</div>
-                  <button type="button" className="flex items-center gap-1 text-xs text-fg-2 hover:text-fg" aria-expanded={notesOpen} onClick={() => setNotesOpen((v) => !v)}>
+                {slideWarnings(idx + 1).length > 0 && (
+                  <div className="w-full" style={{ maxWidth: stageW || undefined }}>
+                    <Warnings items={slideWarnings(idx + 1)} />
+                  </div>
+                )}
+                <div className="flex w-full items-center gap-0.5" style={{ maxWidth: stageW || undefined }}>
+                  <button type="button" className="flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs text-fg-2 hover:text-fg" aria-expanded={notesOpen} onClick={() => setNotesOpen((v) => !v)}>
                     <Icon name={notesOpen ? "expand_less" : "expand_more"} className="ms-sm" />
-                    {t("Speaker notes")}{slide.notes?.trim() ? " ·" : ""}
+                    {t("Speaker notes")}
+                    {slide.notes?.trim() && <span className="size-1.5 rounded-full bg-signal" />}
                   </button>
+                  <BarGap />
+                  <ZoomControl k={scale} onZoom={zoomBy} onFit={() => setZoom(null)} fitLabel={t("Zoom: fit the slide")} />
+                  <KeysHelp keys={KEYS} />
                 </div>
                 <div className="flex w-full flex-col gap-2" style={{ maxWidth: stageW || undefined }}>
                   {notesOpen && <TextArea value={slide.notes ?? ""} aria-label={t("Speaker notes")} rows={3} placeholder={t("What you say on this slide")} onChange={(e) => setSlide({ notes: e.target.value }, "notes")} />}
+                  {/* With the chat beside the slide that is where to ask. */}
+                  {!chatShown && (
                   <form
                     className="mt-1 flex items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-1.5"
                     onSubmit={(e) => {
@@ -922,6 +988,7 @@ export function DeckEditor({ project, name }: DeckAt) {
                     <input ref={askInput} value={ask} aria-label={t("Ask an agent")} placeholder={t("Ask an agent to change slide {n} or the deck…", { n: idx + 1 })} className="h-8 min-w-0 flex-1 border-0 bg-transparent text-sm text-fg outline-none placeholder:text-fg-2" onChange={(e) => setAsk(e.target.value)} />
                     <IconButton icon="arrow_upward" label={t("Send to an agent")} size="sm" disabled={!ask.trim()} onClick={() => void sendToAgent()} />
                   </form>
+                  )}
                 </div>
               </div>
             )
@@ -933,7 +1000,7 @@ export function DeckEditor({ project, name }: DeckAt) {
           ) : panel === "format" && slide && view ? (
             <FormatPanel theme={theme} slide={slide} view={view} selected={sel} assets={detail.assets} onPatches={(changes, mark) => setSlide(withPatches(slide, changes), mark)} onSlide={(patch) => setSlide(patch)} numbers={draft.numbers !== false} onNumbers={(on) => update((d) => ({ ...d, numbers: on }))} onUpload={upload} onClose={() => setPanel("none")} />
           ) : panel === "design" ? (
-            <DesignPanel themes={themes} current={draft.template} css={draft.css} slide={slide} asset={asset} onTemplate={(tp) => update((d) => ({ ...d, template: tp }))} onCss={(css) => update((d) => ({ ...d, css }), "css")} />
+            <DesignPanel themes={themes} current={draft.template} css={draft.css} slide={slide} asset={asset} onTemplate={(tp) => update((d) => ({ ...d, template: tp }))} onCss={(css) => update((d) => ({ ...d, css }), "css")} onClose={() => setPanel("none")} />
           ) : panel === "history" ? (
             <HistoryPanel
               at={at}
@@ -949,7 +1016,7 @@ export function DeckEditor({ project, name }: DeckAt) {
           ) : panel === "comments" ? (
             <CommentsPanel at={at} comments={comments} slide={idx + 1} slot={commentSlot} onSlot={setCommentSlot} onGo={(n, slot) => (pick(n - 1), slot && setSel([slot]))} onClose={() => setPanel("none")} />
           ) : panel === "markdown" && slide ? (
-            <div className="flex flex-col gap-2">
+            <SidePanel label={t("This slide's markdown")} icon="notes" title={t("This slide's markdown")} closeLabel={t("Close the markdown")} onClose={() => setPanel("none")}>
               <div className="flex flex-wrap gap-1 text-xs text-fg-2">
                 {t("Slots:")}
                 {view?.slots.map((s) => (
@@ -960,12 +1027,13 @@ export function DeckEditor({ project, name }: DeckAt) {
               </div>
               <TextArea value={slide.content} aria-label={t("Slide content")} spellCheck={false} className="min-h-[380px] font-mono text-sm leading-5" onChange={(e) => setSlide({ content: e.target.value }, "md")} />
               {detail.assets.length > 0 && <span className="text-xs text-fg-2">{t("Pictures: {list}", { list: detail.assets.join(", ") })}</span>}
-            </div>
+            </SidePanel>
           ) : null}
         </div>
       )}
     </div>
     </FocusFrame>
+    </ChatNote.Provider>
   );
 
   async function saveSource() {
@@ -986,4 +1054,18 @@ export function DeckEditor({ project, name }: DeckAt) {
     if (!r.ok) return setError(failure(r));
     navigate(back, { replace: true });
   }
+}
+
+/** The theme's layouts to choose from, as they look: empty for a new slide, with the slide's own content for one that is there. */
+function LayoutGrid({ layouts, theme, asset, slide, current, onPick }: { layouts: [string, { description?: string }][]; theme: PresentationDetail["theme"]; asset: (s: string) => string; slide?: SlideDef; current?: string; onPick: (layout: string) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1">
+      {layouts.map(([name, l]) => (
+        <button key={name} type="button" role="menuitem" aria-current={name === current || undefined} className={cn("flex cursor-pointer flex-col items-start gap-1 rounded-md border-2 bg-transparent p-1 text-left hover:bg-surface-2", name === current ? "border-accent" : "border-transparent")} title={l.description} onClick={() => onPick(name)}>
+          <Thumb slide={slide ? { ...slide, layout: name } : { layout: name, extra: {}, content: "" }} theme={theme} asset={asset} width={142} />
+          <span className="text-xs text-fg">{name}</span>
+        </button>
+      ))}
+    </div>
+  );
 }

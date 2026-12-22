@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, failure, live, useApi } from "./api";
 import { fmtAgo, Icon } from "./shared";
-import { Button, cn, Hint, IconButton } from "./ui";
+import { Button, cn, Hint, IconButton, SidePanel } from "./ui";
 import type { RenderWarning, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
 import { type StageTemplate } from "../../src/core/presentations/html";
@@ -11,10 +11,10 @@ import { t, tn, tr, locale } from "./i18n";
 import { DeckAt, queryOf } from "./deck-shared";
 
 /** The deck's look: the templates as previews of this slide, and CSS of the deck's own over the theme. */
-export function DesignPanel({ themes, current, css, slide, asset, onTemplate, onCss }: { themes: StageTemplate[]; current: string; css: string; slide?: SlideDef; asset: (s: string) => string; onTemplate: (t: string) => void; onCss: (css: string) => void }) {
+export function DesignPanel({ themes, current, css, slide, asset, onTemplate, onCss, onClose }: { themes: StageTemplate[]; current: string; css: string; slide?: SlideDef; asset: (s: string) => string; onTemplate: (t: string) => void; onCss: (css: string) => void; onClose: () => void }) {
   const [text, setText] = useState(css);
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("Design")}>
+    <SidePanel label={t("Design")} icon="palette" title={t("Design")} closeLabel={t("Close design")} onClose={onClose}>
       <div className="text-sm font-semibold">{t("Theme")}</div>
       <div className="grid grid-cols-2 gap-2">
         {themes.map((th) => (
@@ -55,7 +55,7 @@ export function DesignPanel({ themes, current, css, slide, asset, onTemplate, on
           <code>attr(data-nn)</code>,
         )}
       </Hint>
-    </div>
+    </SidePanel>
   );
 }
 
@@ -105,13 +105,7 @@ export function HistoryPanel({ at, theme, asset, onRestore, onClose }: { at: Dec
   const version = useApi("presentations.version", open ? { name: at.name, id: open, query } : null, { interval: 600_000 });
   const shown = version && version.id === open ? version : null;
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Version history")}>
-      <div className="flex items-center gap-2">
-        <Icon name="history" className="ms-sm text-fg-2" />
-        <span className="font-semibold">{t("Version history")}</span>
-        <span className="flex-1" />
-        <IconButton icon="close" label={t("Close history")} size="sm" onClick={onClose} />
-      </div>
+    <SidePanel label={t("Version history")} icon="history" title={t("Version history")} closeLabel={t("Close history")} onClose={onClose}>
       <span className="text-xs text-fg-2">{t("Kept before saves (once a minute while you edit) and whenever an agent or a tool changes deck.md. The newest 50 stay.")}</span>
       {list && list.versions.length === 0 && <span className="text-xs text-fg-2">{t("No earlier versions yet.")}</span>}
       <ul className="flex flex-col gap-1" aria-label={t("Versions")}>
@@ -143,7 +137,7 @@ export function HistoryPanel({ at, theme, asset, onRestore, onClose }: { at: Dec
           </li>
         ))}
       </ul>
-    </div>
+    </SidePanel>
   );
 }
 
@@ -177,17 +171,19 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
   };
   const shown = comments.filter((c) => showResolved || !c.resolved).sort((a, b) => (a.n === slide ? -1 : 0) - (b.n === slide ? -1 : 0) || (a.n ?? 999) - (b.n ?? 999) || a.at.localeCompare(b.at));
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-170px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Comments")}>
-      <div className="flex items-center gap-2">
-        <Icon name="comment" className="ms-sm text-fg-2" />
-        <span className="font-semibold">{t("Comments")}</span>
-        <span className="flex-1" />
+    <SidePanel
+      label={t("Comments")}
+      icon="comment"
+      title={t("Comments")}
+      head={
         <label className="flex items-center gap-1 text-xs text-fg-2">
           <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} aria-label={t("Show resolved")} />
           {t("Resolved")}
         </label>
-        <IconButton icon="close" label={t("Close comments")} size="sm" onClick={onClose} />
-      </div>
+      }
+      closeLabel={t("Close comments")}
+      onClose={onClose}
+    >
       <form
         className="flex flex-col gap-1.5 rounded-lg border border-line bg-bg p-2"
         onSubmit={(e) => {
@@ -245,7 +241,7 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
           </li>
         ))}
       </ul>
-    </div>
+    </SidePanel>
   );
 }
 
