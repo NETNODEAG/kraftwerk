@@ -1,4 +1,5 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Icon } from "../shared";
 import { cn } from "./cn";
 
 const controlBase =
@@ -35,6 +36,16 @@ function control(defaults: string, className?: string): string {
 export const TextField = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function TextField({ className, ...rest }, ref) {
   return <input ref={ref} className={control("w-full h-9 px-3 font-sans text-base", className)} {...rest} />;
 });
+
+/** A search or a filter: a round field with a glass in it. `className` places it (its width); `md` is as tall as the buttons of a form. */
+export function SearchField({ size = "sm", icon = "search", className, ...rest }: { size?: "sm" | "md"; icon?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "size">) {
+  return (
+    <label className={cn("relative block min-w-0", className)}>
+      <Icon name={icon} className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
+      <TextField type="search" className={cn("rounded-full pl-8 text-sm", size === "sm" ? "h-7" : "h-8")} {...rest} />
+    </label>
+  );
+}
 
 export const TextArea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function TextArea({ className, ...rest }, ref) {
   return <textarea ref={ref} className={control("w-full px-3 py-2 font-sans text-base leading-normal", className)} {...rest} />;

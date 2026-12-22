@@ -77,9 +77,9 @@ test.describe("settings overviews", () => {
       await expect(nav.locator("a", { hasText: "knowledge" })).toHaveAttribute("aria-current", "page");
       const bundle = page.locator(".knowledge-admin tr[data-bundle='overview-notes']");
       await expect(bundle).toBeVisible();
-      await page.getByRole("textbox", { name: "Filter knowledge" }).fill("no such bundle");
+      await page.getByRole("searchbox", { name: "Filter knowledge" }).fill("no such bundle");
       await expect(bundle).toHaveCount(0);
-      await page.getByRole("textbox", { name: "Filter knowledge" }).fill("overview");
+      await page.getByRole("searchbox", { name: "Filter knowledge" }).fill("overview");
       await bundle.getByRole("link", { name: /overview-notes/ }).click();
       await expect(page).toHaveURL(/#\/knowledge\/overview-notes$/);
       // The bundle's own page is it at full width: its bar above it, not the settings navigation.

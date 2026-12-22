@@ -135,10 +135,10 @@ export function ProjectPicker({
   if (!projects.length) return null;
   return (
     <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={QUIET_SELECT}>
-      <option value="">📁 {t("No project")}</option>
+      <option value="">{t("No project")}</option>
       {projects.map((p) => (
         <option key={p.slug} value={p.slug}>
-          📁 {p.title}
+          {p.title}
         </option>
       ))}
     </Select>

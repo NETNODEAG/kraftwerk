@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import type { ReactNode } from "react";
 import { Icon } from "../shared";
 import { EmptyState, Loading } from "./feedback";
-import { TextField } from "./field";
+import { SearchField } from "./field";
 import { Page, PageHeader, Panel } from "./layout";
 import { Table } from "./table";
 
@@ -66,7 +66,7 @@ export function AdminList({
         actions={
           <>
             {tools}
-            {total > 0 && <TextField aria-label={filterLabel} placeholder={t("Filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
+            {total > 0 && <SearchField size="md" aria-label={filterLabel} placeholder={t("Filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
             {action}
           </>
         }

@@ -217,14 +217,14 @@ test.describe("general chats landing", () => {
 
       await page.goto("/#/agents/chats");
       const row = page.locator(`.artifact-row[data-key='chats:${id}']`);
-      await expect(row).toContainText("📁 Chats probe");
+      await expect(row).toContainText("Chats probe");
       await expect(row).toContainText("Assistant");
       await row.click();
       // The chat opens in its project (its route, Projects the current button), and the list stays the workspace's, the project's rows marked.
       await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${id}(\\?kind=chats)?$`));
       await expect(navButton(page, "projects")).toHaveAttribute("aria-current", "page");
       const ctx = page.locator(".list-context");
-      await expect(ctx).toContainText("📁 Chats probe");
+      await expect(ctx).toContainText("Chats probe");
       await expect(page.locator(`[data-context] .artifact-row[data-key='chats:${id}']`)).toBeVisible();
 
       // In the project itself too; its line narrows the list to it and back.

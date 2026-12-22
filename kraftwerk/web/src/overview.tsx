@@ -182,7 +182,7 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
       {mine.length > 0 && (
         <Section size="lg" title={t("Works on")}>
           {mine.map((p) => (
-            <ListRow key={p.slug} href={`/projects/${encodeURIComponent(p.slug)}`} leading={<span aria-hidden>📁</span>} title={p.title} sub={p.goal || undefined} />
+            <ListRow key={p.slug} href={`/projects/${encodeURIComponent(p.slug)}`} leading={<Icon name="folder" />} title={p.title} sub={p.goal || undefined} />
           ))}
         </Section>
       )}

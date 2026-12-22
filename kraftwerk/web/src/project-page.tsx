@@ -3,7 +3,7 @@ import { marked } from "marked";
 import { safeHtml } from "./safe-html";
 import type { ChatAgentId, ProjectDetail, ProjectStatus } from "./types";
 import { api, failure } from "./api";
-import { EFFORTS, navigate, useFeatures } from "./shared";
+import { EFFORTS, Icon, navigate, useFeatures } from "./shared";
 import { Button, EmptyState, IconButton, Notice, PanelRows, Select, TextArea, TextField, Loading } from "./ui";
 
 import { RecordsPanel, LinkRow, BoardLinkRow } from "./project-records";
@@ -207,7 +207,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
         <header className="flex flex-col gap-1.5">
           {/* In the modal the close button sits in this line's corner. */}
           <div className="flex min-h-7 items-center gap-2 text-sm text-fg-2 [.edit-modal_&]:pr-9">
-            <span aria-hidden>📁</span>
+            <Icon name="folder" className="ms-sm" />
             <span className="min-w-0 truncate font-mono text-xs" title={project.path}>
               {project.path}
             </span>

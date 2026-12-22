@@ -501,7 +501,7 @@ test.describe("artifacts", () => {
       await expect(preview.getByRole("heading", { level: 2, name: "Weekly digest" })).toBeVisible();
       const row = page.locator(".artifact-row", { hasText: "Weekly digest" });
       await expect(row).toContainText("🦉 Routine Owner");
-      await expect(row).toContainText("📁 Artifacts probe");
+      await expect(row).toContainText("Artifacts probe");
       expect(yml()).toMatch(/project: artifacts-probe\n\s+agent: routine-owner/);
 
       // Back to the project's assistant: saved in place.

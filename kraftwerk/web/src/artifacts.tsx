@@ -313,7 +313,7 @@ export function useArtifacts(place: Place) {
       signal: chatSignal(c),
       when: c.awaitingApproval ? t("needs approval") : c.busy ? (c.activity ?? t("working")) : undefined,
       // The project is on the row already: here only who is talked to.
-      sub: c.scope.kind === "project" ? t("Assistant") : chatOwner({ ...c, project: undefined }, agents, (slug) => slug),
+      sub: c.scope.kind === "project" ? t("Assistant") : chatOwner(c, agents),
     })),
     // A workflow one of whose runs is under way says so on its own tile; the run itself is the row that leads the list.
     // Its runs are folded into it: it says how many there are, and that the newest one failed.

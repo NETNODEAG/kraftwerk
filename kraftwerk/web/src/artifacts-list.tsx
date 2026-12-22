@@ -6,7 +6,7 @@ import { VIBE_VIEW, link, openOf, ownApp, thingsOf } from "./about";
 import { OpenHere, chatIdOf } from "./chat-card";
 import { NEW_KINDS, NewThingModal, type NewKind } from "./new-thing";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES } from "./routines";
-import { cn, Eyebrow, IconButton, ListRow, Popover } from "./ui";
+import { cn, Eyebrow, IconButton, SearchField, ListRow, Popover } from "./ui";
 import { LiveSignal, Signal } from "./signal";
 import { useArtifactsQuery, kindsOf, KINDS, on, enc, Kind, useArtifacts, Item, ofTrigger, TRIGGER_KINDS, startedBy, NEW_TITLES, dayOf, RECENT_MIN, justMade, specOf, GROUPS, short, TASK_ACTIVE_MS } from "./artifacts";
 import { kept } from "./storage";
@@ -337,7 +337,8 @@ export function ArtifactsList() {
   // The context: its rows are marked (not while the list is narrowed to it: then every row is), and the line above the list names it.
   const agentsList = useApi("agents.list", {}, { interval: 30_000 })?.agents;
   const ctxName = !ctx ? undefined : ctx.kind === "workflow" ? (all.find((i) => i.key === ctx.key)?.title ?? ctx.key.split(":").pop()) : ctx.kind === "project" ? (projectTitle(ctx.slug) ?? ctx.slug) : (agentsList?.find((a) => a.slug === ctx.slug)?.name ?? ctx.slug);
-  const ctxMark = !ctx ? undefined : `${ctx.kind === "workflow" ? (isRoutine ? "⏰" : "⚙️") : ctx.kind === "project" ? "📁" : "🤖"} ${ctxName}`;
+  // Its mark: a project has the folder everywhere, an agent its emoji.
+  const ctxIcon = !ctx ? undefined : ctx.kind === "agent" ? (agentsList?.find((a) => a.slug === ctx.slug)?.emoji || "🤖") : <Icon name={ctx.kind === "project" ? "folder" : isRoutine ? "schedule" : "account_tree"} className="ms-sm" />;
   // The line above the list, pressed and not: what it shows, by the context.
   const ctxSays = (pressed: boolean): string => {
     const name = ctxName ?? "";
@@ -470,7 +471,7 @@ export function ArtifactsList() {
     const when = g ? undefined : i.live || i.when ? i.when : i.updatedAt ? short(i.updatedAt) : undefined;
     // What the glyph stands for, in words: the kind, whose it is, where it is filed, that it is broken.
     const marked = inCtx(i);
-    const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · 📁 ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxMark}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? t("last run failed") : t("unreadable"))}` : ""}`;
+    const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxName}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? t("last run failed") : t("unreadable"))}` : ""}`;
     const foldable = !!g && g.tasks.length > 0;
     // Hovered, a row says more than fits on it, a line each: a task who has it and what was logged last, a board its tasks by column and how many of them are listed.
     const more = [...(i.hover ?? []), ...(g?.all ? [g.all > g.tasks.length ? t("{n} worked on in the last {h} hours, the {listed} most at hand listed", { n: g.all, h: TASK_ACTIVE_MS / 3_600_000, listed: g.tasks.length }) : t("{n} worked on in the last {h} hours", { n: g.all, h: TASK_ACTIVE_MS / 3_600_000 })] : [])];
@@ -666,24 +667,21 @@ export function ArtifactsList() {
         {filter !== "all" && <IconButton size="sm" icon="close" label={t("Show everything")} title={t("Show everything again")} onClick={() => setFilter("all")} />}
         <span className="flex-1" />
         {searching ? (
-          <input
+          <SearchField
             autoFocus
-            type="search"
             aria-label={t("Filter the list")}
             placeholder={t("Filter")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onBlur={() => !q && setSearching(false)}
-            className="w-32 min-w-0 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
+            className="w-36"
           />
         ) : (
-          <button type="button" aria-label={t("Filter the list")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
-            <Icon name="search" className="ms-sm" />
-          </button>
+          <IconButton size="sm" icon="search" label={t("Filter the list")} onClick={() => setSearching(true)} />
         )}
       </div>
 
-      {ctx && ctxMark && (
+      {ctx && (
         // list-context: the place you are in; its rows are marked, and a press narrows the list to it (and back).
         <button
           type="button"
@@ -696,7 +694,8 @@ export function ArtifactsList() {
           )}
         >
           <span aria-hidden className="h-3 w-[3px] flex-none rounded-full bg-accent" />
-          <span className="min-w-0 truncate">{ctxMark}</span>
+          <span aria-hidden className="flex-none">{ctxIcon}</span>
+          <span className="min-w-0 truncate">{ctxName}</span>
           <span className="flex-none opacity-70">· {narrowed ? t("show everything") : t("{n} marked · show only", { n: items.filter(inCtx).length })}</span>
         </button>
       )}
@@ -760,7 +759,7 @@ export function ArtifactsList() {
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
               <Eyebrow className={cn("list-day block px-2.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
-                <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns (📁 {project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
+                <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns ({project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
                   {board.title} <Icon name="arrow_forward" className="text-[13px]" />
                 </Link>
               </Eyebrow>

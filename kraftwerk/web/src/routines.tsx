@@ -244,10 +244,10 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
                 <option value="">{t("The whole workspace")}</option>
                 {(projects?.projects ?? []).map((p) => (
                   <option key={p.slug} value={p.slug}>
-                    📁 {p.title}
+                    {p.title}
                   </option>
                 ))}
-                {form.project && !projects?.projects.some((p) => p.slug === form.project) && <option value={form.project}>📁 {form.project}</option>}
+                {form.project && !projects?.projects.some((p) => p.slug === form.project) && <option value={form.project}>{form.project}</option>}
               </Select>
             )}
           </>

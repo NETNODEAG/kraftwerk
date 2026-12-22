@@ -24,7 +24,7 @@ function useNavItems(): NavItem[] {
   return [
     { id: "settings", group: "workspace", main: true, href: "/settings", label: t("Base settings"), icon: "settings" },
     { id: "agents", group: "work", main: true, href: "/settings/agents", label: t("Agents"), icon: "smart_toy" },
-    ...when(features.projects, { id: "projects", group: "work", main: true, href: "/settings/projects", label: t("Projects"), icon: "folder_special" }),
+    ...when(features.projects, { id: "projects", group: "work", main: true, href: "/settings/projects", label: t("Projects"), icon: "folder" }),
     { id: "routines", group: "work", main: true, href: "/settings/routines", label: t("Routines"), icon: "schedule" },
     { id: "workflows", group: "work", main: true, href: "/settings/workflows", label: t("Workflows"), icon: "account_tree" },
     { id: "knowledge", group: "content", main: true, href: "/settings/knowledge", label: t("Knowledge"), icon: "menu_book" },

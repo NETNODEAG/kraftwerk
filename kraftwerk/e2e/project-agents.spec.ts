@@ -61,7 +61,7 @@ test.describe("agents' chats in projects", () => {
     await expect(page.getByRole("textbox", { name: "New session" })).toHaveAttribute("placeholder", "New session with Desk Scout");
     await expect(page.locator(".session-tab")).toHaveCount(0);
     const row = page.locator(`.artifact-row[data-key='chats:${id}']`);
-    await expect(row).toContainText("📁 Moon base");
+    await expect(row).toContainText("Moon base");
     await row.click();
     await pick.selectOption("");
     await expect.poll(async () => ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { project?: string } }).meta.project).toBeUndefined();

@@ -251,7 +251,7 @@ test.describe("whiteboards", () => {
     const made = await artifacts(page);
     const row = made.locator(`[data-artifact='whiteboards:${project}:launch-plan']`);
     await expect(row).toContainText("Launch plan");
-    await expect(row).toContainText("Whiteboard · 📁 Board room · 2 notes, 2 shapes, 1 text, 1 connector");
+    await expect(row).toContainText(/Whiteboard · .*Board room · 2 notes, 2 shapes, 1 text, 1 connector/);
     await row.click();
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.locator(".wb-glance svg")).toBeVisible();

@@ -4,13 +4,13 @@ import { CloudPanel } from "./settings";
 import { Icon } from "./shared";
 import {
   Button,
-  buttonClass,
   cn,
   Hint,
   Page,
   PageHeader,
   Panel,
   Popover,
+  Tag,
 } from "./ui";
 import { t, tr } from "./i18n";
 
@@ -176,47 +176,6 @@ const STEPS: {
   },
 ];
 
-/** Local | Cloud as a segmented control. */
-function ModeToggle({
-  mode,
-  busy,
-  onPick,
-}: {
-  mode: "local" | "cloud";
-  busy: boolean;
-  onPick: (m: "local" | "cloud") => void;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t("Workspace mode")}
-      className="inline-flex rounded-full border border-line bg-surface-2 p-0.5"
-    >
-      {(["local", "cloud"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="radio"
-          aria-checked={mode === m}
-          disabled={busy}
-          onClick={() => mode !== m && onPick(m)}
-          className={cn(
-            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border-0 px-3.5 py-1.5 font-[inherit] text-sm font-semibold transition-colors disabled:cursor-default",
-            mode === m
-              ? m === "cloud"
-                ? "bg-accent text-on-accent"
-                : "bg-surface text-fg shadow-[0_0_0_1px_var(--line)]"
-              : "bg-transparent text-fg-2 hover:text-fg",
-          )}
-        >
-          <Icon name={MODES[m].icon} className="ms-sm" />
-          {MODES[m].title}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The steps cloud mode needs, ticked off; the claim with its link and code while it waits. */
 function Steps({
   cloud,
@@ -340,11 +299,7 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
               )}
             />
             <span className="font-semibold">{MODES[m].title}</span>
-            {mode === m && (
-              <span className="ml-auto rounded-full bg-surface-2 px-2 py-0.5 text-2xs font-semibold text-fg-2">
-                {t("This workspace")}
-              </span>
-            )}
+            {mode === m && <Tag className="ml-auto">{t("This workspace")}</Tag>}
           </div>
           <span className="text-sm text-fg-2">{MODES[m].tagline}</span>
           <ul className="m-0 flex flex-col gap-1.5 pl-0">
@@ -417,6 +372,36 @@ function PlaceFacts({ place, trouble }: { place: Place; /** What is wrong with t
   );
 }
 
+/** What is wrong with the connection, in place of the place's name. */
+const troubleOf = (cloud: WorkspaceCloud): string | undefined =>
+  cloud.mode !== "cloud" ? undefined : cloud.deleted ? t("Deleted in the cloud") : cloud.state !== "connected" ? t("Cloud not answering") : undefined;
+
+/** What can be done about where the workspace is — connect it, open it in the cloud, disconnect it: the same buttons in the top bar's popover, in the settings and on the cloud's page. */
+function CloudActions({ sw, cloud, hosted, children }: { sw: ReturnType<typeof useWorkspaceCloud>; cloud: WorkspaceCloud; hosted: boolean; children?: ReactNode }) {
+  const isCloud = cloud.mode === "cloud";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {isCloud && cloud.workspaceUrl && !cloud.deleted && (
+        <Button external variant="primary" size="sm" icon="open_in_new" href={cloud.workspaceUrl}>
+          {t("Open in the cloud")}
+        </Button>
+      )}
+      {children}
+      {/* A workspace that runs in the cloud has nothing to disconnect. */}
+      {!hosted &&
+        (isCloud || sw.waiting ? (
+          <Button variant="secondary" size="sm" busy={sw.busy} onClick={() => void sw.to("local")} title={isCloud ? t("The workspace stays on this machine; cloud boards are out of sight until you connect again") : undefined}>
+            {isCloud ? t("Disconnect") : t("Cancel")}
+          </Button>
+        ) : (
+          <Button variant="primary" size="sm" icon="cloud" busy={sw.busy} onClick={() => void sw.to("cloud")}>
+            {t("Connect to the cloud")}
+          </Button>
+        ))}
+    </div>
+  );
+}
+
 /** For a member, who has no mode to switch: that the workspace runs in the cloud. On a machine there is nothing to say; the mode's panel has it. */
 function RunsChip() {
   return (
@@ -441,8 +426,6 @@ export function ModeChip() {
   const isCloud = cloud.mode === "cloud";
   const place: Place = hosted ? "hosted" : isCloud ? "connected" : "local";
   const offline = isCloud && cloud.state !== "connected";
-  // In cloud mode the workspace's page in the cloud is one click away, beside the chip.
-  const cloudLink = isCloud && cloud.workspaceUrl && !cloud.deleted ? cloud.workspaceUrl : null;
   return (
     <span className="inline-flex flex-none items-center gap-1">
       <Popover
@@ -504,27 +487,10 @@ export function ModeChip() {
         {(close) => (
           // One statement and one thing to do about it: the workspace is where it says, and the button changes that.
           <div className="flex flex-col gap-3.5 p-4">
-            <PlaceFacts place={place} trouble={isCloud ? (cloud.deleted ? t("Deleted in the cloud") : offline ? t("Cloud not answering") : undefined) : undefined} />
+            <PlaceFacts place={place} trouble={troubleOf(cloud)} />
             {sw.waiting && <Steps cloud={cloud} waiting />}
             <Problem cloud={cloud} error={sw.error} />
-            <div className="flex flex-wrap items-center gap-2">
-              {cloudLink && (
-                <Button external variant="primary" size="sm" icon="open_in_new" href={cloudLink}>
-                  {t("Open in the cloud")}
-                </Button>
-              )}
-              {/* A workspace that runs in the cloud has nothing to disconnect. */}
-              {!hosted &&
-                (isCloud || sw.waiting ? (
-                  <Button variant="secondary" size="sm" busy={sw.busy} onClick={() => void sw.to("local")} title={isCloud ? t("The workspace stays on this machine; cloud boards are out of sight until you connect again") : undefined}>
-                    {isCloud ? t("Disconnect") : t("Cancel")}
-                  </Button>
-                ) : (
-                  <Button variant="primary" size="sm" icon="cloud" busy={sw.busy} onClick={() => void sw.to("cloud")}>
-                    {t("Connect to the cloud")}
-                  </Button>
-                ))}
-            </div>
+            <CloudActions sw={sw} cloud={cloud} hosted={hosted} />
             <a className="self-start text-xs text-fg-2 underline-offset-2 hover:text-accent" href={CLOUD_PAGE} onClick={close}>
               {t("What's the difference?")}
             </a>
@@ -535,47 +501,39 @@ export function ModeChip() {
   );
 }
 
-/** The settings page's panel: the switch, a line on each mode, the way to the full page. */
+/** The settings page's panel: where the workspace is and what can be done about it, as the top bar's popover says it, and the way to the full page. */
 export function CloudModePanel() {
   const sw = useWorkspaceCloud();
+  const hosted = useApi("me.get", {}, { interval: 60_000 })?.runsIn === "cloud";
   const { cloud } = sw;
   if (!cloud) return null;
+  const isCloud = cloud.mode === "cloud";
   return (
     <Panel
       title={t("Local or cloud")}
       actions={
-        <a className={buttonClass("secondary", "sm")} href={CLOUD_PAGE}>
-          <Icon name="info" className="ms-sm" /> {t("What's the difference?")}
-        </a>
+        <Button variant="quiet" size="sm" icon="info" href="/settings/cloud">
+          {t("What's the difference?")}
+        </Button>
       }
     >
-      <div className="flex flex-col gap-3 px-[18px] py-3.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <ModeToggle
-            mode={sw.waiting ? "cloud" : cloud.mode}
-            busy={sw.busy}
-            onPick={(m) => void sw.to(m)}
-          />
-          <span className="text-sm text-fg-2">
-            {cloud.mode === "cloud" ? MODES.cloud.tagline : MODES.local.tagline}
-          </span>
-        </div>
+      <div className="flex flex-col gap-3.5 px-[18px] py-3.5">
+        <PlaceFacts place={hosted ? "hosted" : isCloud ? "connected" : "local"} trouble={troubleOf(cloud)} />
         {sw.waiting && <Steps cloud={cloud} waiting />}
-        {cloud.mode === "cloud" && !sw.waiting && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-fg-2">
-            <Icon name="cloud_sync" className="ms-sm" />
-            {tr("The workspace's files: kraftwerk sync keeps them in step through kraftwerk cloud, for everyone on it — set up and set under <1>git sync</1>.", null, <a href="#/settings" />)}
-          </div>
+        {isCloud && !sw.waiting && (
+          <Hint>{tr("The workspace's files: kraftwerk sync keeps them in step through kraftwerk cloud, for everyone on it — set up and set under <1>git sync</1>.", null, <a href="#/settings" />)}</Hint>
         )}
         <Problem cloud={cloud} error={sw.error} />
+        <CloudActions sw={sw} cloud={cloud} hosted={hosted} />
       </div>
     </Panel>
   );
 }
 
-/** #/settings/cloud — the explanation, the switch, the steps, and this machine's record. */
+/** #/settings/cloud — the explanation, the steps with what can be done, and this machine's record. */
 export function CloudScreen() {
   const sw = useWorkspaceCloud();
+  const hosted = useApi("me.get", {}, { interval: 60_000 })?.runsIn === "cloud";
   const { cloud } = sw;
   const mode = cloud?.mode;
   return (
@@ -584,21 +542,10 @@ export function CloudScreen() {
         icon={mode === "cloud" ? "cloud" : "laptop_mac"}
         title={t("Local or cloud")}
         sub={t("kraftwerk runs fully on your machine. Cloud mode adds people — and a way in from anywhere.")}
-        actions={
-          cloud && (
-            <ModeToggle
-              mode={sw.waiting ? "cloud" : cloud.mode}
-              busy={sw.busy}
-              onPick={(m) => void sw.to(m)}
-            />
-          )
-        }
       />
       <ModeCompare mode={mode} />
       {cloud && (
-        <Panel
-          title={mode === "cloud" ? t("Cloud mode is on") : t("Switching to cloud")}
-        >
+        <Panel title={mode === "cloud" ? (troubleOf(cloud) ?? t("Connected to the cloud")) : t("Connect to the cloud")}>
           <div className="flex flex-col gap-3.5 px-[18px] py-4">
             {mode !== "cloud" && !sw.waiting && (
               <Hint>
@@ -607,34 +554,13 @@ export function CloudScreen() {
             )}
             <Steps cloud={cloud} waiting={sw.waiting} />
             <Problem cloud={cloud} error={sw.error} />
-            <div className="flex flex-wrap items-center gap-2">
-              {mode !== "cloud" ? (
-                <Button
-                  variant="primary"
-                  icon="cloud"
-                  busy={sw.busy || sw.waiting}
-                  onClick={() => void sw.to("cloud")}
-                >
-                  {sw.waiting ? (cloud.next === "connect" ? t("Connecting …") : t("Waiting for the claim …")) : t("Switch to cloud")}
+            <CloudActions sw={sw} cloud={cloud} hosted={hosted}>
+              {mode === "cloud" && !cloud.deleted && (
+                <Button variant="secondary" size="sm" icon="view_kanban" href="/boards">
+                  {t("Create a cloud board")}
                 </Button>
-              ) : (
-                <>
-                  {cloud.workspaceUrl && (
-                    <Button
-                      external
-                      variant="primary"
-                      size="sm"
-                      href={cloud.workspaceUrl}
-                    >
-                      <Icon name="open_in_new" className="ms-sm" /> {t("Open the workspace in the cloud")}
-                    </Button>
-                  )}
-                  <a className={buttonClass("secondary", "sm")} href="#/boards">
-                    <Icon name="view_kanban" className="ms-sm" /> {t("Create a cloud board")}
-                  </a>
-                </>
               )}
-            </div>
+            </CloudActions>
           </div>
         </Panel>
       )}
@@ -660,7 +586,7 @@ const QUESTIONS: [string, ReactNode][] = [
   ],
   [
     t("Can I go back to local?"),
-    t("Any time, with the same switch: nobody needs to sign in any more and cloud boards disappear from view — they stay in the cloud until you switch back. Local boards are untouched either way."),
+    t("Any time, with Disconnect: nobody needs to sign in any more and cloud boards disappear from view — they stay in the cloud until you connect again. Local boards are untouched either way."),
   ],
   [
     t("What about my teammates?"),
@@ -673,7 +599,7 @@ const QUESTIONS: [string, ReactNode][] = [
   [
     t("And in the terminal?"),
     tr(
-      "<1/> does the same as the switch, <2/> goes back; <3/> makes a cloud board.",
+      "<1/> does the same as the button, <2/> goes back; <3/> makes a cloud board.",
       null,
       <code>kraftwerk cloud connect</code>,
       <code>kraftwerk cloud disconnect</code>,

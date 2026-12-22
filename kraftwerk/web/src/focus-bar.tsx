@@ -5,7 +5,7 @@ import { parsePlace } from "./place";
 import { VIBE_VIEW, openOf } from "./about";
 import { chatHref } from "./dashboard";
 import { FOCUS_TOOLS, useFocusShown } from "./focus-page";
-import { Button, IconButton } from "./ui";
+import { Button, IconButton, ProjectName } from "./ui";
 import { TitleRow } from "./place-title";
 import { t } from "./i18n";
 
@@ -51,7 +51,7 @@ export function FocusBar({ path, columns, nav }: { path: string; /** Where the c
   // Closed: the columns as they were, without the thing if they had it open.
   const shut = cols.open === thing.key ? cols.href({ kind: cols.kind }) : cols.location;
   const what = thing.what;
-  const where = project ? `📁 ${projectTitle}` : thing.name;
+  const where = project ? <ProjectName>{projectTitle}</ProjectName> : thing.name;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

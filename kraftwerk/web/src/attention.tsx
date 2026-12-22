@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { api, useApi } from "./api";
 import { Icon, fmtAgo, navigate, useHashPath } from "./shared";
 import type { AttentionItem, AttentionOwner } from "./types";
-import { Button, ListRow, Popover, Section } from "./ui";
+import { Button, ListRow, ProjectName, Popover, Section } from "./ui";
 import { t } from "./i18n";
 
 /**
@@ -64,10 +64,10 @@ export const attentionIcon = (kind: AttentionItem["kind"]): string =>
 export const attentionLabel = (kind: AttentionItem["kind"]): string =>
   kind === "approval" ? t("needs approval") : kind === "question" ? t("asks you") : kind === "runner" ? t("no runner") : kind === "review" ? t("for review") : t("failed");
 
-/** "📁 Relaunch · 🦊 Lisa", "🦊 Lisa", "Ralv", "website-check run". */
+/** "Relaunch · 🦊 Lisa", "🦊 Lisa", "Ralv", "website-check run". */
 export function ownerText(o: AttentionOwner): string {
   const agent = o.agent ? `${o.agent.emoji ? `${o.agent.emoji} ` : ""}${o.agent.name}` : "";
-  const place = o.project ? `📁 ${o.project.title}` : o.general ? "Ralv" : o.workflow ? t("{workflow} run", { workflow: o.workflow }) : "";
+  const place = o.project ? o.project.title : o.general ? "Ralv" : o.workflow ? t("{workflow} run", { workflow: o.workflow }) : "";
   return [place, agent].filter(Boolean).join(" · ") || t("Workspace");
 }
 
@@ -145,7 +145,7 @@ function Queue({ list, close }: { list: AttentionItem[]; close: () => void }) {
     <Section title={t("Needs you")} count={list.length} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
       {groupByOwner(list).map(([owner, group]) => (
         <div key={owner}>
-          <div className="notif-owner px-2.5 pb-0.5 pt-2 text-xs font-semibold text-fg">{owner}</div>
+          <div className="notif-owner px-2.5 pb-0.5 pt-2 text-xs font-semibold text-fg">{group[0].owner.project ? <ProjectName>{owner}</ProjectName> : owner}</div>
           {group.map((i) => {
             const n = i.notificationId ? notes.find((x) => x.id === i.notificationId) : undefined;
             return (

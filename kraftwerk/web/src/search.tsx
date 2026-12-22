@@ -147,8 +147,6 @@ const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t(
 const ACT_TITLE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("Use here (Tab)"), workflow: t("Run here (Tab)"), chat: t("Chat here (Tab)"), task: t("Add here (Tab)") };
 const ACT_HERE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("Use here"), workflow: t("Run here"), chat: t("Chat here"), task: t("Add here") };
 const ENTITY_ICON: Record<EntityHit["kind"], string> = { contacts: "person", places: "location_on", events: "event" };
-/** The same marks the rail uses for a project's status. */
-const PROJECT_MARK: Record<ProjectHit["status"], string> = { active: "📁", paused: "⏸️", done: "✅", archived: "🗄️" };
 const emojiOf = (hit: Hit): React.ReactNode =>
   hit.kind === "workspace" ? (
     <Icon name="workspaces" className="text-[18px] text-fg-2" />
@@ -157,7 +155,7 @@ const emojiOf = (hit: Hit): React.ReactNode =>
   ) : hit.kind === "thing" ? (
     <Icon name={hit.thing.icon} className="text-[18px] text-fg-2" />
   ) : hit.kind === "project" ? (
-    PROJECT_MARK[hit.project.status]
+    <Icon name="folder" className="text-[18px] text-fg-2" />
   ) : hit.kind === "entity" ? (
     <Icon name={ENTITY_ICON[hit.entity.kind]} className="text-[18px] text-fg-2" />
   ) : hit.kind === "task" ? (

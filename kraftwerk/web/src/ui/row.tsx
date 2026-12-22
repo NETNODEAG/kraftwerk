@@ -1,5 +1,5 @@
-import type { MouseEvent, ReactNode } from "react";
-import { Link } from "../shared";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
+import { Icon, Link } from "../shared";
 import { cn } from "./cn";
 
 /**
@@ -51,7 +51,7 @@ export function ListRow({
   titleExtra?: ReactNode;
   /** Accessible name when the title alone is ambiguous. */
   label?: string;
-  /** A small line above the title: whose it is ("🐻 Max", "📁 Relaunch"). */
+  /** A small line above the title: whose it is ("🐻 Max", a project). */
   over?: ReactNode;
   /** Actions always visible, not only on hover (a fold chevron). */
   actionsAlways?: boolean;
@@ -110,5 +110,28 @@ export function ListRow({
         </span>
       )}
     </div>
+  );
+}
+
+/** A project named in a line: the folder, then its name. The one mark a project has; an emoji is an agent's. */
+export function ProjectName({ children }: { children: ReactNode }) {
+  return (
+    <span className="project-name">
+      <Icon name="folder" className="ms-sm" /> {children}
+    </span>
+  );
+}
+
+/** The parts of a row's second line, a dot between them; what is empty is left out. */
+export function SubLine({ parts }: { parts: ReactNode[] }) {
+  return (
+    <>
+      {parts.filter(Boolean).map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && " · "}
+          {p}
+        </Fragment>
+      ))}
+    </>
   );
 }

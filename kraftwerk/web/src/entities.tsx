@@ -7,7 +7,7 @@ import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { FocusPage } from "./focus-page";
 import { PlaceCrumb } from "./place-crumb";
-import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
+import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SearchField, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
 import { RecordsPanel } from "./project-records";
 import { t, tr } from "./i18n";
@@ -216,10 +216,7 @@ export function ContactsDirectory({ selected, hrefOf, only, className }: { selec
         after={
           <>
             <span className="text-xs tabular-nums text-fg-2">{needle ? t("{shown} of {total}", { shown: shown.length, total: items.length }) : items.length}</span>
-            <label className="relative ml-2 block min-w-[150px] max-w-[320px] flex-1">
-              <Icon name="search" className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
-              <TextField type="search" value={q} className="h-7 rounded-full pl-8 text-sm" placeholder={t("Name, organisation, role…")} aria-label={t("Find a contact")} onChange={(e) => setQ(e.target.value)} />
-            </label>
+            <SearchField className="ml-2 min-w-[150px] max-w-[320px] flex-1" value={q} placeholder={t("Name, organisation, role…")} aria-label={t("Find a contact")} onChange={(e) => setQ(e.target.value)} />
           </>
         }
       >

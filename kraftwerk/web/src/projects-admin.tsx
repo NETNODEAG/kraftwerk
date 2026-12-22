@@ -10,7 +10,6 @@ type Project = ProjectsView["projects"][number];
 type Status = Project["status"];
 
 const STATUSES: Status[] = ["active", "paused", "done", "archived"];
-const MARK: Record<Status, string> = { active: "📁", paused: "⏸️", done: "✅", archived: "🗄️" };
 
 /**
  * Every project of the workspace on one page (#/settings/projects): its
@@ -56,7 +55,7 @@ export function ProjectsAdmin() {
 
   return (
     <AdminList
-      icon="folder_special"
+      icon="folder"
       title={t("Projects")}
       sub={data ? `${tn(all.length, "{n} project", "{n} projects")}${archived ? ` · ${t("{n} archived", { n: archived })}` : ""}` : undefined}
       filterLabel={t("Filter projects")}
@@ -75,7 +74,7 @@ export function ProjectsAdmin() {
     >
       {shown.map((p) => (
         <Tr key={p.slug} dim={p.status === "archived"} data-project={p.slug}>
-          <TitleCell wide href={`/projects/${encodeURIComponent(p.slug)}`} title={<><span aria-hidden>{MARK[p.status]}</span> {p.title}</>} tags={p.configError && <Tag tone="bad" title={p.configError}>{t("error")}</Tag>} sub={p.goal || t("No goal written yet")} />
+          <TitleCell wide href={`/projects/${encodeURIComponent(p.slug)}`} title={p.title} tags={p.configError && <Tag tone="bad" title={p.configError}>{t("error")}</Tag>} sub={p.goal || t("No goal written yet")} />
           <td className="whitespace-nowrap">
             <Select aria-label={t("Status of {title}", { title: p.title })} value={p.status} disabled={busy === p.slug} onChange={(e) => void setStatus(p, e.target.value as Status)} className="h-8 w-[120px] text-sm">
               {STATUSES.map((s) => (

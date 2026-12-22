@@ -7,7 +7,7 @@ import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILL
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, EmptyState, ListRow, Loading, PaneEnd, Tag, cn } from "./ui";
+import { Badge, Button, ListPage, ListRow, Tag, cn } from "./ui";
 import { LiveSignal } from "./signal";
 import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
 import { kept } from "./storage";
@@ -170,14 +170,6 @@ export function SideNav() {
 }
 
 /**
- * A view's part of its pane's head (`PaneHead`: the context column names the view there): how many it lists, and
- * what adds one. It was a heading of the view's own, large, above its rows.
- */
-export function ViewHead({ count, children }: { count?: number; children?: ReactNode }) {
-  return <PaneEnd after={count !== undefined && <span className="text-xs tabular-nums text-fg-2">{count}</span>}>{children}</PaneEnd>;
-}
-
-/**
  * Every project, in the main content (`view=projects` on Home): its name and what it is about on a row, with what
  * waits for you there, whether its agents are at work and when it last changed. The order and the sections are the
  * workspace's (order.yml): rows are dragged, a section is folded by its head. A click enters the project.
@@ -223,11 +215,7 @@ export function ProjectsView() {
         title={p.title}
         titleExtra={
           <>
-            {p.status !== "active" && (
-              <span className="project-state flex-none text-xs" title={PROJECT_STATUS[p.status] ?? p.status} aria-label={PROJECT_STATUS[p.status] ?? p.status}>
-                {p.status === "done" ? "✅" : "⏸️"}
-              </span>
-            )}
+            {p.status !== "active" && <Tag className="project-state">{PROJECT_STATUS[p.status] ?? p.status}</Tag>}
             <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title={t("Waiting for you")} />
             {/* An agent of the project is at work: the signal, and a check for a moment when it is through. */}
             <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title={t("An agent is working")} label={working ? t("An agent is working") : undefined} />
@@ -250,47 +238,43 @@ export function ProjectsView() {
 
   const off = projects && !projects.enabled;
   return (
-    // places-view: the tests find the projects and the agents by it.
-    <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead count={projects?.enabled ? projectList.length : undefined}>
-        {projects?.layout && projectList.length > 0 && (
-          <Button variant="quiet" size="sm" icon="create_new_folder" title={t("New section: drag projects into it")} onClick={() => void addSection()}>
-            {t("New section")}
-          </Button>
-        )}
-        {projects?.enabled && (
-          <Button variant="primary" size="sm" icon="add" href="/projects/new">
-            {t("New project")}
-          </Button>
-        )}
-      </ViewHead>
-      {!projects ? (
-        <Loading />
-      ) : off ? (
-        <EmptyState icon="folder_off">
-          {tr("Projects are off. Turn them on in <1>settings</1>.", null, <a href="#/settings" />)}
-        </EmptyState>
-      ) : projectList.length === 0 ? (
-        <EmptyState icon="folder">{t("No projects yet. A project keeps a goal, its chats, its files and its agents together.")}</EmptyState>
-      ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Projects")}>
-          {projects.layout ? (
-            <SortableProjects
-              layout={projects.layout}
-              visible={() => false}
-              render={(slug) => (projectBySlug.get(slug) ? renderProject(projectBySlug.get(slug)!) : null)}
-              onSave={saveLayout}
-              collapsed={(name) => !!fold.sections[name]}
-              onCollapse={(name) => setFold((f) => ({ ...f, sections: { ...f.sections, [name]: !f.sections[name] } }))}
-              editing={newSection}
-              onEdited={() => setNewSection(undefined)}
-            />
-          ) : (
-            projectList.map((p) => <Fragment key={p.slug}>{renderProject(p)}</Fragment>)
+    <ListPage
+      view="projects"
+      label={t("Projects")}
+      count={projects?.enabled ? projectList.length : undefined}
+      actions={
+        <>
+          {projects?.layout && projectList.length > 0 && (
+            <Button variant="quiet" size="sm" icon="create_new_folder" title={t("New section: drag projects into it")} onClick={() => void addSection()}>
+              {t("New section")}
+            </Button>
           )}
-        </div>
+          {projects?.enabled && (
+            <Button variant="primary" size="sm" icon="add" href="/projects/new">
+              {t("New project")}
+            </Button>
+          )}
+        </>
+      }
+      loading={!projects}
+      icon={off ? "folder_off" : "folder"}
+      empty={off ? tr("Projects are off. Turn them on in <1>settings</1>.", null, <a href="#/settings" />) : projectList.length === 0 ? t("No projects yet. A project keeps a goal, its chats, its files and its agents together.") : undefined}
+    >
+      {projects?.layout ? (
+        <SortableProjects
+          layout={projects.layout}
+          visible={() => false}
+          render={(slug) => (projectBySlug.get(slug) ? renderProject(projectBySlug.get(slug)!) : null)}
+          onSave={saveLayout}
+          collapsed={(name) => !!fold.sections[name]}
+          onCollapse={(name) => setFold((f) => ({ ...f, sections: { ...f.sections, [name]: !f.sections[name] } }))}
+          editing={newSection}
+          onEdited={() => setNewSection(undefined)}
+        />
+      ) : (
+        projectList.map((p) => <Fragment key={p.slug}>{renderProject(p)}</Fragment>)
       )}
-    </div>
+    </ListPage>
   );
 }
 
@@ -304,36 +288,35 @@ export function AgentsView() {
   const waiting = useAttention() ?? [];
   const list = (agents?.agents ?? []).filter((a) => !a.archived);
   return (
-    <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead count={agents ? list.length : undefined}>
+    <ListPage
+      view="agents"
+      label={t("Agents")}
+      count={agents ? list.length : undefined}
+      actions={
         <Button variant="primary" size="sm" icon="add" href="/agents/new">
           {t("New agent")}
         </Button>
-      </ViewHead>
-      {!agents ? (
-        <Loading />
-      ) : list.length === 0 ? (
-        <EmptyState icon="smart_toy">{t("No agents yet. An agent is a coworker with a profile, its own memory and its own chats.")}</EmptyState>
-      ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Agents")}>
-          {list.map((a) => {
-            const line = statusLine(status?.[a.slug], a.description);
-            return (
-              <ListRow
-                key={a.slug}
-                href={`/agents/${encodeURIComponent(a.slug)}`}
-                innerProps={{ title: a.description || undefined }}
-                leading={<span aria-hidden>{a.emoji || "🤖"}</span>}
-                title={a.name}
-                titleExtra={<AgentMarks n={attentionFor.agent(waiting, a.slug).length} st={status?.[a.slug]} />}
-                sub={line ? <span className={`rail-status${line.tone === "plain" ? "" : ` ${line.tone}`}`}>{line.text}</span> : undefined}
-                subTone={line?.tone === "waiting" ? "bad" : line?.tone === "working" ? "accent" : "plain"}
-              />
-            );
-          })}
-        </div>
-      )}
-    </div>
+      }
+      loading={!agents}
+      icon="smart_toy"
+      empty={list.length === 0 ? t("No agents yet. An agent is a coworker with a profile, its own memory and its own chats.") : undefined}
+    >
+      {list.map((a) => {
+        const line = statusLine(status?.[a.slug], a.description);
+        return (
+          <ListRow
+            key={a.slug}
+            href={`/agents/${encodeURIComponent(a.slug)}`}
+            innerProps={{ title: a.description || undefined }}
+            leading={<span aria-hidden>{a.emoji || "🤖"}</span>}
+            title={a.name}
+            titleExtra={<AgentMarks n={attentionFor.agent(waiting, a.slug).length} st={status?.[a.slug]} />}
+            sub={line ? <span className={`rail-status${line.tone === "plain" ? "" : ` ${line.tone}`}`}>{line.text}</span> : undefined}
+            subTone={line?.tone === "waiting" ? "bad" : line?.tone === "working" ? "accent" : "plain"}
+          />
+        );
+      })}
+    </ListPage>
   );
 }
 
@@ -359,53 +342,52 @@ export function WorkflowsView() {
   const runsOf = (w: (typeof list)[number]) =>
     (runs?.runs ?? []).filter((r) => r.workflow === w.slug || (!!w.name && r.workflow === w.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
-    <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead count={wfs ? list.length : undefined}>
+    <ListPage
+      view="workflows"
+      label={t("Workflows")}
+      count={wfs ? list.length : undefined}
+      actions={
         <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Describe a workflow and Ralv makes it")}>
           {t("New workflow")}
         </Button>
-      </ViewHead>
-      {!wfs ? (
-        <Loading />
-      ) : list.length === 0 ? (
-        <EmptyState icon="account_tree">{t("No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.")}</EmptyState>
-      ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Workflows")}>
-          {list.map((w) => {
-            const mine = runsOf(w);
-            const going = mine.filter((r) => r.status === "running");
-            const asks = going.filter((r) => r.awaitingDecision).length;
-            const last = mine[0];
-            const state = asks ? "waiting" : going.length ? "working" : undefined;
-            const says = asks ? t("decision needed") : going.length > 1 ? t("{n} running", { n: going.length }) : going.length ? t("running") : !last ? t("never ran") : last.status === "failed" ? t("failed {when}", { when: fmtAgo(last.updatedAt) }) : t("ran {when}", { when: fmtAgo(last.updatedAt) });
-            return (
-              <ListRow
-                key={w.slug}
-                href={now.href({ kind, open: `workflows:${w.slug}`, path: "/" })}
-                innerProps={{ "data-workflow": w.slug, title: w.description ? `${w.name || w.slug}: ${w.description}` : w.name || w.slug }}
-                title={w.name || w.slug}
-                titleExtra={
-                  <>
-                    {w.error && <Tag tone="bad" title={w.error}>{t("error")}</Tag>}
-                    <Badge n={asks} title={t("Waiting for a decision")} />
-                    <LiveSignal glyph="workflows" state={state} size={18} title={says} label={state ? says : undefined} />
-                  </>
-                }
-                sub={w.description || undefined}
-                meta={
-                  <span className="flex items-center gap-2">
-                    {mine.length > 0 && <span className="tabular-nums">{tn(mine.length, "{n} run", "{n} runs")}</span>}
-                    <span className={asks ? "text-accent" : last?.status === "failed" && !going.length ? "text-on-bad-soft" : undefined} title={last?.updatedAt}>
-                      {says}
-                    </span>
-                  </span>
-                }
-              />
-            );
-          })}
-        </div>
-      )}
-    </div>
+      }
+      loading={!wfs}
+      icon="account_tree"
+      empty={list.length === 0 ? t("No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.") : undefined}
+    >
+      {list.map((w) => {
+        const mine = runsOf(w);
+        const going = mine.filter((r) => r.status === "running");
+        const asks = going.filter((r) => r.awaitingDecision).length;
+        const last = mine[0];
+        const state = asks ? "waiting" : going.length ? "working" : undefined;
+        const says = asks ? t("decision needed") : going.length > 1 ? t("{n} running", { n: going.length }) : going.length ? t("running") : !last ? t("never ran") : last.status === "failed" ? t("failed {when}", { when: fmtAgo(last.updatedAt) }) : t("ran {when}", { when: fmtAgo(last.updatedAt) });
+        return (
+          <ListRow
+            key={w.slug}
+            href={now.href({ kind, open: `workflows:${w.slug}`, path: "/" })}
+            innerProps={{ "data-workflow": w.slug, title: w.description ? `${w.name || w.slug}: ${w.description}` : w.name || w.slug }}
+            title={w.name || w.slug}
+            titleExtra={
+              <>
+                {w.error && <Tag tone="bad" title={w.error}>{t("error")}</Tag>}
+                <Badge n={asks} title={t("Waiting for a decision")} />
+                <LiveSignal glyph="workflows" state={state} size={18} title={says} label={state ? says : undefined} />
+              </>
+            }
+            sub={w.description || undefined}
+            meta={
+              <span className="flex items-center gap-2">
+                {mine.length > 0 && <span className="tabular-nums">{tn(mine.length, "{n} run", "{n} runs")}</span>}
+                <span className={asks ? "text-accent" : last?.status === "failed" && !going.length ? "text-on-bad-soft" : undefined} title={last?.updatedAt}>
+                  {says}
+                </span>
+              </span>
+            }
+          />
+        );
+      })}
+    </ListPage>
   );
 }
 
@@ -423,38 +405,39 @@ export function SkillsView() {
   const list = all.filter((s) => s.source === "workspace" || s.source === "project").sort((a, b) => a.name.localeCompare(b.name));
   const others = all.length - list.length;
   return (
-    <div data-view="skills" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead count={data ? list.length : undefined}>
+    <ListPage
+      view="skills"
+      label={t("Skills")}
+      count={data ? list.length : undefined}
+      actions={
         <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Ask Ralv to make a skill")}>
           {t("New skill")}
         </Button>
-      </ViewHead>
-      {!data ? (
-        <Loading />
-      ) : list.length === 0 ? (
-        <EmptyState icon="extension">{t("No skills yet. A skill is a way of working the agents can follow; describe one to Ralv and it makes it.")}</EmptyState>
-      ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Skills")}>
-          {list.map((s) => (
-            <ListRow
-              key={`${s.source}:${s.name}`}
-              href={now.href({ kind, open: `skills:${s.name}`, path: "/" })}
-              innerProps={{ "data-skill": s.name, title: s.description ? `/${s.name}: ${s.description}` : `/${s.name}` }}
-              title={`/${s.name}`}
-              sub={s.description || undefined}
-              meta={<span title={s.updatedAt}>{fmtAgo(s.updatedAt)}</span>}
-            />
-          ))}
-        </div>
-      )}
-      {others > 0 && (
-        <div className="flex justify-end pt-3">
-          <Button variant="quiet" size="sm" href="/settings/skills" title={t("The agents' own skills and the personal ones on this machine, in the settings")}>
-            {tn(others, "{n} more, personal or an agent's", "{n} more, personal or an agent's")}
-          </Button>
-        </div>
-      )}
-    </div>
+      }
+      loading={!data}
+      icon="extension"
+      empty={list.length === 0 ? t("No skills yet. A skill is a way of working the agents can follow; describe one to Ralv and it makes it.") : undefined}
+      foot={
+        others > 0 && (
+          <div className="flex justify-end pt-3">
+            <Button variant="quiet" size="sm" href="/settings/skills" title={t("The agents' own skills and the personal ones on this machine, in the settings")}>
+              {tn(others, "{n} more, personal or an agent's", "{n} more, personal or an agent's")}
+            </Button>
+          </div>
+        )
+      }
+    >
+      {list.map((s) => (
+        <ListRow
+          key={`${s.source}:${s.name}`}
+          href={now.href({ kind, open: `skills:${s.name}`, path: "/" })}
+          innerProps={{ "data-skill": s.name, title: s.description ? `/${s.name}: ${s.description}` : `/${s.name}` }}
+          title={`/${s.name}`}
+          sub={s.description || undefined}
+          meta={<span title={s.updatedAt}>{fmtAgo(s.updatedAt)}</span>}
+        />
+      ))}
+    </ListPage>
   );
 }
 
@@ -479,50 +462,49 @@ export function RoutinesView() {
   // Paused ones last, then by name.
   const rows = [...(list?.routines ?? [])].sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
   return (
-    <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
-      <ViewHead count={list ? rows.length : undefined}>
+    <ListPage
+      view="routines"
+      label={t("Routines")}
+      count={list ? rows.length : undefined}
+      actions={
         <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("A prompt that runs by itself, on a schedule")}>
           {t("New routine")}
         </Button>
-      </ViewHead>
-      {!list ? (
-        <Loading />
-      ) : rows.length === 0 ? (
-        <EmptyState icon="schedule">{t("No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.")}</EmptyState>
-      ) : (
-        <div className="flex flex-col gap-0.5" role="group" aria-label={t("Routines")}>
-          {rows.map((r) => {
-            const key = `routines:${r.owner}:${r.id}`;
-            const running = !!r.lastChatId && busy.has(r.lastChatId);
-            const due = r.enabled && r.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : NaN;
-            const state = r.awaitingApproval ? "waiting" : running ? "working" : due > 0 && due <= ROUTINE_SOON_MS ? "queued" : undefined;
-            const says = r.awaitingApproval ? t("needs approval") : running ? t("running") : routineWhen(r);
-            return (
-              <ListRow
-                key={key}
-                href={now.href({ kind, open: key, path: "/" })}
-                innerProps={{ "data-routine": key, title: `${r.name}: ${r.schedule}` }}
-                title={r.name}
-                titleExtra={
-                  <>
-                    {r.lastError && <Tag tone="bad" title={r.lastError}>{t("last run failed")}</Tag>}
-                    <Badge n={r.awaitingApproval ? 1 : 0} title={t("Waiting for your approval")} />
-                    <LiveSignal glyph="routines" state={state} size={18} title={says} label={state ? says : undefined} />
-                  </>
-                }
-                sub={routineWho(r)}
-                meta={
-                  <span className="flex items-center gap-2">
-                    {r.lastRunAt && <span title={r.lastRunAt}>{t("ran {when}", { when: fmtAgo(r.lastRunAt) })}</span>}
-                    <span className={r.awaitingApproval ? "text-accent" : !r.enabled ? "text-fg-2" : undefined}>{says}</span>
-                  </span>
-                }
-              />
-            );
-          })}
-        </div>
-      )}
-    </div>
+      }
+      loading={!list}
+      icon="schedule"
+      empty={rows.length === 0 ? t("No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.") : undefined}
+    >
+      {rows.map((r) => {
+        const key = `routines:${r.owner}:${r.id}`;
+        const running = !!r.lastChatId && busy.has(r.lastChatId);
+        const due = r.enabled && r.nextRunAt ? Date.parse(r.nextRunAt) - Date.now() : NaN;
+        const state = r.awaitingApproval ? "waiting" : running ? "working" : due > 0 && due <= ROUTINE_SOON_MS ? "queued" : undefined;
+        const says = r.awaitingApproval ? t("needs approval") : running ? t("running") : routineWhen(r);
+        return (
+          <ListRow
+            key={key}
+            href={now.href({ kind, open: key, path: "/" })}
+            innerProps={{ "data-routine": key, title: `${r.name}: ${r.schedule}` }}
+            title={r.name}
+            titleExtra={
+              <>
+                {r.lastError && <Tag tone="bad" title={r.lastError}>{t("last run failed")}</Tag>}
+                <Badge n={r.awaitingApproval ? 1 : 0} title={t("Waiting for your approval")} />
+                <LiveSignal glyph="routines" state={state} size={18} title={says} label={state ? says : undefined} />
+              </>
+            }
+            sub={routineWho(r)}
+            meta={
+              <span className="flex items-center gap-2">
+                {r.lastRunAt && <span title={r.lastRunAt}>{t("ran {when}", { when: fmtAgo(r.lastRunAt) })}</span>}
+                <span className={r.awaitingApproval ? "text-accent" : !r.enabled ? "text-fg-2" : undefined}>{says}</span>
+              </span>
+            }
+          />
+        );
+      })}
+    </ListPage>
   );
 }
 

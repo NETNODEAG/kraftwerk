@@ -80,7 +80,7 @@ export function FilesScreen({ scope, dir, file }: { scope: string; dir: string; 
           ))}
           {projects.length > 0 && <SideHead title={t("Projects")} divided />}
           {projects.map((s) => (
-            <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="folder_special" />
+            <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="folder" />
           ))}
         </SideList>
       </aside>
@@ -564,7 +564,7 @@ export function FileBrowser({
                       onClick={() => select(e)}
                       onDoubleClick={() => e.type === "file" && setLook(true)}
                     >
-                      <Icon name={e.root ? "folder_special" : iconOf(e)} fill={e.type === "dir"} className={cn("text-[18px]", hot ? "text-on-accent" : e.type === "dir" ? "text-accent" : "text-fg-2")} />
+                      <Icon name={iconOf(e)} fill={e.type === "dir"} className={cn("text-[18px]", hot ? "text-on-accent" : e.type === "dir" ? "text-accent" : "text-fg-2")} />
                       {/* files-name: a column fitted to its names measures these. */}
                       <span className="files-name min-w-0 flex-1 truncate">{e.name}</span>
                       {e.local && <span className={cn("flex-none text-2xs", hot ? "text-on-accent/80" : "text-fg-2")} title={t("Over 25 MB: kept out of git, stays on this machine")}>{t("local")}</span>}

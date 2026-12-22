@@ -38,7 +38,7 @@ test.describe("next: what needs you", () => {
     const rows = today.locator(".today-section").first().locator(".today-row.waiting");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("🦊 Nx Lisa");
-    await expect(rows.nth(1)).toContainText("📁 Nx Relaunch");
+    await expect(rows.nth(1)).toContainText("Nx Relaunch");
     await expect(rows.nth(0)).toContainText("needs approval");
     // Only what is open has a card: what got done is in the activity below.
     await expect(today).not.toContainText(/done today/i);
@@ -60,7 +60,7 @@ test.describe("next: what needs you", () => {
     // The queue: the count opens everything that waits, in every place, grouped by whose it is, owner first.
     const queue = next.getByRole("button", { name: "2 waiting for you: show them" });
     await queue.click();
-    await expect(page.locator(".notif-owner")).toHaveText(["🦊 Nx Lisa", "📁 Nx Relaunch"]);
+    await expect(page.locator(".notif-owner")).toHaveText(["🦊 Nx Lisa", /Nx Relaunch$/]);
     const needRows = page.locator(".notif-row.need");
     await expect(needRows).toHaveCount(2);
     await expect(needRows.nth(0)).toContainText("Run npm install");

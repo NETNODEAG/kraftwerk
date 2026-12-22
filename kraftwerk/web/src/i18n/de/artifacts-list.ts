@@ -310,7 +310,7 @@ const d: Record<string, string> = {
   "No board yet. <1>Open the tasks board</1> — it is created on first use.": "Noch kein Board. <1>Öffne das Aufgaben-Board</1> – es wird beim ersten Öffnen erstellt.",
   "No tasks yet. Add the first on <1/>.": "Noch keine Aufgaben. Füg die erste auf <1/> hinzu.",
   "Nothing here yet.": "Hier ist noch nichts.",
-  "{title}: open the board, its columns (📁 {project})": "{title}: Board mit seinen Spalten öffnen (📁 {project})",
+  "{title}: open the board, its columns ({project})": "{title}: Board mit seinen Spalten öffnen ({project})",
   "{title}: open the board, its columns": "{title}: Board mit seinen Spalten öffnen",
   "Show {n} older": "{n} ältere zeigen",
   "Everything that happened, to the beginning": "Alles, was passiert ist, bis zum Anfang",

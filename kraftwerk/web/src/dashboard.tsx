@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Agent, ChatMeta } from "./types";
 import { Icon, fmtAgo, useHashPath } from "./shared";
 import { attentionIcon, attentionLabel, nextItem, openAttention, ownerText, useAttention } from "./attention";
-import { Button, cn, ListRow, Panel } from "./ui";
+import { Button, cn, ListRow, Panel, ProjectName } from "./ui";
 import { ACTIVITY_KEY, usePlace } from "./place";
 import { t } from "./i18n";
 
@@ -13,16 +13,15 @@ export function chatHref(c: ChatMeta): string {
   return c.scope.kind === "agent" ? `/agents/${c.scope.slug}/chat/${c.id}` : `/agents/chats/${c.id}`;
 }
 
-/** Whose a chat is, the way a person says it: "🐻 Max", "📁 Relaunch netnode.ch", "🎩 Ralv". */
-export function chatOwner(c: ChatMeta, agents: Agent[], projectTitle: (slug: string) => string): string {
+/** Whose a chat is, the way a person says it: "🐻 Max", "🎩 Ralv". A project's own chat is its assistant's: the caller says so. */
+export function chatOwner(c: ChatMeta, agents: Agent[]): string {
   switch (c.scope.kind) {
     case "agent": {
       const slug = c.scope.slug;
       const a = agents.find((m) => m.slug === slug);
       const who = a ? `${a.emoji || "🤖"} ${a.name}` : slug;
-      return c.project ? `📁 ${projectTitle(c.project)} · ${who}` : who;
+      return who;
     }
-    case "project": return `📁 ${projectTitle(c.scope.slug)}`;
     case "run": return `⚙️ ${t("run {id}", { id: c.scope.runId })}`;
     case "knowledge": return c.scope.bundle ? `📚 ${c.scope.bundle}` : `📚 ${t("knowledge")}`;
     default: return "🎩 Ralv";
@@ -93,7 +92,7 @@ function Today() {
               className="today-row waiting"
               onClick={() => openAttention(i)}
               leading={<Icon name={attentionIcon(i.kind)} className={cn("ms-sm", i.kind === "failed" && "text-bad")} />}
-              over={ownerText(i.owner)}
+              over={i.owner.project ? <ProjectName>{ownerText(i.owner)}</ProjectName> : ownerText(i.owner)}
               title={i.title}
               titleExtra={times > 1 && <span className="flex-none text-xs tabular-nums text-fg-2" title={t("The same, {n} times", { n: times })}>×{times}</span>}
               meta={`${attentionLabel(i.kind)} · ${fmtAgo(i.since)}`}

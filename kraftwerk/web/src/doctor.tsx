@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, failure, type ApiResult } from "./api";
 import { useHashPath } from "./shared";
-import { Button, Checkbox, cn, Dot, EmptyState, Fact, Facts, Hint, Loading, Page, PageHeader, Panel, PanelRow, PanelRows, Pre, Stat, Table, Tabs, Tag, TextField, Tr } from "./ui";
+import { Button, Checkbox, cn, Dot, EmptyState, Fact, Facts, Hint, Loading, Page, PageHeader, Panel, PanelRow, PanelRows, Pre, Stat, Table, Tabs, Tag, SearchField, Tr } from "./ui";
 import { locale, t, tn } from "./i18n";
 
 /**
@@ -406,7 +406,7 @@ function Workspaces({ R, onNote, onRefresh }: { R: Report; onNote: (text: string
               { id: "stopped", label: t("Not running"), count: ws.length - running },
             ]}
           />
-          <TextField className="h-8 w-48" type="search" placeholder={t("Filter…")} aria-label={t("Filter the workspaces")} value={find} onChange={(e) => setFind(e.target.value)} />
+          <SearchField className="w-48" placeholder={t("Filter…")} aria-label={t("Filter the workspaces")} value={find} onChange={(e) => setFind(e.target.value)} />
         </>
       }
     >
@@ -573,7 +573,7 @@ function Log({ lines, live, loaded }: { lines: string[]; live: boolean; loaded: 
           <Checkbox checked={follow} onChange={setFollow}>
             {t("Follow")}
           </Checkbox>
-          <TextField className="h-8 w-48" type="search" placeholder={t("Filter lines…")} aria-label={t("Filter the log lines")} value={find} onChange={(e) => setFind(e.target.value)} />
+          <SearchField className="w-48" placeholder={t("Filter lines…")} aria-label={t("Filter the log lines")} value={find} onChange={(e) => setFind(e.target.value)} />
         </>
       }
     >

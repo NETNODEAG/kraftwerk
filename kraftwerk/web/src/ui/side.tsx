@@ -1,8 +1,7 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
-import { Icon } from "../shared";
+import type { ComponentProps, ReactNode } from "react";
 import { IconButton } from "./button";
 import { cn } from "./cn";
-import { TextField } from "./field";
+import { SearchField } from "./field";
 import { Eyebrow } from "./layout";
 
 /*
@@ -38,13 +37,8 @@ export function SideHead({
 }
 
 /** The list's search or filter box. */
-export function SideSearch({ icon = "search", ...rest }: { icon?: string } & InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="relative mx-2 mt-1 mb-1 block">
-      <Icon name={icon} className="ms-sm pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-2" />
-      <TextField type="search" className="h-8 rounded-full pl-8 text-sm" {...rest} />
-    </label>
-  );
+export function SideSearch(props: Omit<ComponentProps<typeof SearchField>, "size" | "className">) {
+  return <SearchField size="md" className="mx-2 my-1" {...props} />;
 }
 
 /** The rows. With `label` it is a navigation landmark of that name. */

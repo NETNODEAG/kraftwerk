@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Icon } from "./shared";
 import {
   AgentLinks, Avatar, Badge, Button, Checkbox, Dot, EmptyState, Fact, Facts, Field, FieldRow, FormStack, FileTabs, Hint, IconButton, Kbd, ListRow, Loading, MenuItem, MenuSep, Modal, Notice, PageHeader,
-  Panel, PanelRow, PanelRows, Popover, Pre, Section, Segmented, Select, SideHead, SideList, SideNote, SideSearch, Stat, Switch, SwitchRow, Table, Tabs, Tag, TextArea, TextField, TitleCell, Title, ToolButton, Tr,
+  Panel, PanelRow, PanelRows, Popover, Pre, Section, Segmented, Select, SideHead, SideList, SideNote, SearchField, SideSearch, Stat, Switch, SubLine, ProjectName, SwitchRow, Table, Tabs, Tag, TextArea, TextField, TitleCell, Title, ToolButton, Tr,
 } from "./ui";
 
 /** #/ui: every component of src/ui/ once, in both themes' tokens, for review. Not linked anywhere. */
@@ -60,7 +60,8 @@ export function UiGallery() {
             <ListRow leading="🦊" title="Lisa" sub="last active 2h ago" href="/ui" active />
             <ListRow leading={<span className="ms material-symbols-rounded ms-sm">folder</span>} title="briefing" meta="3 files" onClick={() => {}} actions={<IconButton icon="edit" label="Rename" size="sm" />} />
             <ListRow leading={<Dot tone="working" />} title="website-check" sub="https://netnode.ch" meta="running" size="sm" />
-            <ListRow leading="📁" title="Gone project" sub="not in this workspace" dim />
+            <ListRow leading={<Icon name="folder" />} title="Gone project" sub="not in this workspace" dim />
+            <ListRow leading={<Dot tone="idle" />} title="Kick-off" sub={<SubLine parts={["Whiteboard", <ProjectName key="p">Relaunch</ProjectName>, "2 notes"]} />} />
           </div>
         </Panel>
         <Panel title="Tabs and sections">
@@ -122,6 +123,7 @@ export function UiGallery() {
           <div className="w-[300px] border-r border-line">
             <SideHead title="workflows" count={3} action={<Button size="sm" variant="quiet" icon="add">new</Button>} />
             <SideSearch placeholder="search workflows" aria-label="search workflows" />
+            <SearchField className="m-2 w-[200px]" placeholder="in a head" aria-label="search in a head" />
             <SideList>
               <ListRow leading={<Dot tone="ok" />} title="triage" sub="checks, drafts, publishes" size="sm" active />
               <SideNote>no workflow matches “x”</SideNote>
