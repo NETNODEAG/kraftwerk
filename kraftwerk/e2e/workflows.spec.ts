@@ -193,11 +193,10 @@ test.describe("workflows screen", () => {
     const nav = page.locator(".settings-nav");
     await expect(nav.locator("a", { hasText: "Base settings" })).toHaveAttribute("aria-current", "page");
     await expect(nav.locator("a", { hasText: "knowledge" })).toBeVisible();
-    await expect(nav.locator("a", { hasText: "Skills" })).toBeVisible();
     // It stays on the overview it leads to.
-    await nav.locator("a", { hasText: "Workflows" }).click();
-    await expect(page).toHaveURL(/#\/settings\/workflows$/);
-    await expect(nav.locator("a", { hasText: "Workflows" })).toHaveAttribute("aria-current", "page");
+    await nav.locator("a", { hasText: "Knowledge" }).click();
+    await expect(page).toHaveURL(/#\/settings\/knowledge$/);
+    await expect(nav.locator("a", { hasText: "Knowledge" })).toHaveAttribute("aria-current", "page");
     await expect(nav.locator("a", { hasText: "Base settings" })).not.toHaveAttribute("aria-current", "page");
 
     await (await barMenu(page)).getByRole("link", { name: "Trash" }).click();
@@ -205,14 +204,13 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".settings-nav")).toHaveCount(0);
   });
 
-  test("a bare #/workflows is the list under the gear; a workflow opens on its own page, and its runs are its runs tab", async ({ page }) => {
+  test("a bare #/workflows is the list in the workpane; a workflow opens on its own page, and its runs are its runs tab", async ({ page }) => {
     await page.goto("/#/workflows");
-    await expect(page).toHaveURL(/#\/settings\/workflows$/);
-    await expect(page.locator(".settings-nav")).not.toContainText("workflow runs");
-    await expect(page.locator(".settings-nav a", { hasText: "Workflows" })).toBeVisible();
+    await expect(page).toHaveURL(/#\/\?view=workflows$/);
+    await expect(page.locator(".places-view [data-workflow=ask]")).toBeVisible();
 
     // The workflow's page is it at full width: its own view with the request box, no list of workflows beside it.
-    await page.locator(".shell-global a[href='#/workflows/ask']").first().click();
+    await page.goto("/#/workflows/ask");
     await expect(page).toHaveURL(/#\/workflows\/ask$/);
     await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Workflow");
     await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
@@ -371,9 +369,9 @@ test.describe("workflows screen", () => {
     await page.getByRole("button", { name: "Delete workflow" }).click();
     await page.getByRole("button", { name: "Confirm delete" }).click();
     // Back on the list of workflows, where it is no longer.
-    await expect(page).toHaveURL(/#\/settings\/workflows$/);
-    await expect(page.locator(".shell-global a[href='#/workflows/ask']").first()).toBeVisible();
-    await expect(page.locator(".shell-global a[href='#/workflows/scrap']")).toHaveCount(0);
+    await expect(page).toHaveURL(/#\/\?view=workflows$/);
+    await expect(page.locator(".places-view [data-workflow=ask]")).toBeVisible();
+    await expect(page.locator(".places-view [data-workflow=scrap]")).toHaveCount(0);
     expect(existsSync(dir)).toBe(false);
     await page.goto("/#/trash");
     await expect(page.getByText("scrap").first()).toBeVisible();

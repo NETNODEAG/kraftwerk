@@ -247,7 +247,8 @@ export function isEditPath(path: string): boolean {
   return false;
 }
 
-export function navigate(to: string, opts?: { replace?: boolean }): void {
+/** `leave`: a page that leads on to the columns (a bare #/workflows to the list in the workpane): the address goes with it. */
+export function navigate(to: string, opts?: { replace?: boolean; leave?: boolean }): void {
   // A thing opens in the workpane (see `workpane`); a redirect is not somebody opening a thing.
   if (!opts?.replace) to = workpane.take?.(to) ?? to;
   // Two columns share one hash. A screen that redirects on landing (a bare
@@ -256,7 +257,7 @@ export function navigate(to: string, opts?: { replace?: boolean }): void {
   // conversation under an edit modal: then the hash stays, and the column
   // alone follows the redirect.
   const at = window.location.hash.slice(1) || "/";
-  if (opts?.replace && (columnOf(to) !== columnOf(at) || (isEditPath(at) && !isEditPath(to) && columnOf(to) === "chat"))) {
+  if (opts?.replace && !opts.leave && (columnOf(to) !== columnOf(at) || (isEditPath(at) && !isEditPath(to) && columnOf(to) === "chat"))) {
     window.dispatchEvent(new CustomEvent(COLUMN_PATH_EVENT, { detail: to }));
     return;
   }

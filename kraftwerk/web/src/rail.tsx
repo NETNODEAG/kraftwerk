@@ -1,15 +1,15 @@
 import { Fragment, useState } from "react";
 import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
-import { api, useApi } from "./api";
-import { Icon, Link, fmtAgo, focusOf, useFeatures, useHashPath } from "./shared";
+import { api, failure, useApi } from "./api";
+import { Icon, Link, fmtAgo, focusOf, navigate, useFeatures, useHashPath } from "./shared";
 import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY, placeHome, placeViewOf, usePlace } from "./place";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
-import { Badge, Button, ListPage, ListRow, Tag, cn } from "./ui";
+import { Badge, Button, IconButton, ListPage, ListRow, MenuItem, MenuSep, Notice, Popover, ProjectName, SubLine, Tag, cn } from "./ui";
 import { LiveSignal } from "./signal";
-import type { Agent, AgentStatus, ProjectLayout, ProjectsView } from "./types";
+import type { Agent, AgentStatus, ProjectLayout, ProjectStatus, ProjectsView } from "./types";
 import { kept } from "./storage";
 import { t, tn, tr } from "./i18n";
 
@@ -169,6 +169,22 @@ export function SideNav() {
   );
 }
 
+/** Whether what is searched for is in one of these. */
+const matches = (q: string, ...of: Array<string | undefined>): boolean => {
+  const needle = q.trim().toLowerCase();
+  return !needle || of.some((x) => x?.toLowerCase().includes(needle));
+};
+/** What a list says when the search leaves nothing. */
+const nothing = (q: string): string => t("Nothing matches “{q}”.", { q: q.trim() });
+
+/** A project's next states, as what one does. */
+const STATUS_DO: { status: ProjectStatus; icon: string; title: string }[] = [
+  { status: "active", icon: "play_arrow", title: t("Set active") },
+  { status: "paused", icon: "pause", title: t("Pause") },
+  { status: "done", icon: "check", title: t("Mark as done") },
+  { status: "archived", icon: "archive", title: t("Archive") },
+];
+
 /**
  * Every project, in the main content (`view=projects` on Home): its name and what it is about on a row, with what
  * waits for you there, whether its agents are at work and when it last changed. The order and the sections are the
@@ -182,12 +198,18 @@ export function ProjectsView() {
   const now = usePlace();
   const kind = keptKind(now.kind);
   const [fold, setFold] = useFold();
+  const [q, setQ] = useState("");
+  const [archive, setArchive] = useState(false);
+  const [error, setError] = useState("");
   // What waits for you, counted on every row that leads there.
   const waiting = useAttention() ?? [];
   const agentBySlug = new Map((agents?.agents ?? []).filter((a) => !a.archived).map((a) => [a.slug, a]));
 
-  // An archived project is not listed here (Settings → projects lists it and brings it back).
+  // An archived project is behind the filter: from there it comes back.
   const projectList = (projects?.projects ?? []).filter((p) => p.status !== "archived");
+  const archived = (projects?.projects ?? []).filter((p) => p.status === "archived");
+  const inArchive = archive && archived.length > 0;
+  const found = (inArchive ? archived : projectList).filter((p) => matches(q, p.title, p.slug, p.goal));
   const teamOf = (p: ProjectsView["projects"][number]) =>
     (p.agents ?? []).map((slug) => agentBySlug.get(slug)).filter((a): a is Agent => !!a);
   const projectBySlug = new Map(projectList.map((p) => [p.slug, p]));
@@ -195,6 +217,12 @@ export function ProjectsView() {
   const saveLayout = async (layout: ProjectLayout): Promise<boolean> => {
     const r = await api.request("projects.saveLayout", { body: layout }).catch(() => null);
     return !!r?.ok;
+  };
+  const setStatus = async (p: (typeof projectList)[number], status: ProjectStatus) => {
+    setError("");
+    const r = await api.request("projects.save", { slug: p.slug, body: { status } }).catch((err: Error) => err);
+    if (r instanceof Error) setError(`${p.title}: ${r.message}`);
+    else if (!r.ok) setError(`${p.title}: ${failure(r)}`);
   };
   const [newSection, setNewSection] = useState<string>();
   const addSection = async () => {
@@ -215,6 +243,7 @@ export function ProjectsView() {
         title={p.title}
         titleExtra={
           <>
+            {p.configError && <Tag tone="bad" title={p.configError}>{t("error")}</Tag>}
             {p.status !== "active" && <Tag className="project-state">{PROJECT_STATUS[p.status] ?? p.status}</Tag>}
             <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title={t("Waiting for you")} />
             {/* An agent of the project is at work: the signal, and a check for a moment when it is through. */}
@@ -232,6 +261,22 @@ export function ProjectsView() {
             {p.updatedAt && <span title={p.updatedAt}>{fmtAgo(p.updatedAt)}</span>}
           </span>
         }
+        actions={
+          <Popover
+            align="end"
+            trigger={({ open, toggle }) => <IconButton size="sm" icon="more_horiz" label={t("What to do with {title}", { title: p.title })} aria-haspopup="menu" aria-expanded={open} onClick={toggle} />}
+          >
+            {(close) => (
+              <div role="menu" aria-label={p.title} className="min-w-[180px] p-1">
+                <MenuItem icon="edit" title={t("Edit")} onClick={() => (close(), navigate(`/projects/${encodeURIComponent(p.slug)}/info`))} />
+                <MenuSep />
+                {STATUS_DO.filter((x) => x.status !== p.status).map((x) => (
+                  <MenuItem key={x.status} icon={x.icon} title={x.title} onClick={() => (close(), void setStatus(p, x.status))} />
+                ))}
+              </div>
+            )}
+          </Popover>
+        }
       />
     );
   };
@@ -242,6 +287,9 @@ export function ProjectsView() {
       view="projects"
       label={t("Projects")}
       count={projects?.enabled ? projectList.length : undefined}
+      search={projects?.enabled ? { value: q, onChange: setQ, label: t("Search the projects"), placeholder: t("Search") } : undefined}
+      filters={archived.length > 0 ? { label: t("Filter the projects"), value: inArchive ? "archived" : "current", onChange: (id) => setArchive(id === "archived"), items: [{ id: "current", label: t("Current"), count: projectList.length }, { id: "archived", label: t("Archived"), count: archived.length }] } : undefined}
+      notice={error && <Notice tone="bad">{error}</Notice>}
       actions={
         <>
           {projects?.layout && projectList.length > 0 && (
@@ -258,9 +306,10 @@ export function ProjectsView() {
       }
       loading={!projects}
       icon={off ? "folder_off" : "folder"}
-      empty={off ? tr("Projects are off. Turn them on in <1>settings</1>.", null, <a href="#/settings" />) : projectList.length === 0 ? t("No projects yet. A project keeps a goal, its chats, its files and its agents together.") : undefined}
+      empty={off ? tr("Projects are off. Turn them on in <1>settings</1>.", null, <a href="#/settings" />) : found.length === 0 && q.trim() ? nothing(q) : projectList.length === 0 && !inArchive ? t("No projects yet. A project keeps a goal, its chats, its files and its agents together.") : undefined}
     >
-      {projects?.layout ? (
+      {/* The sections are the whole list's: what is found, and the archive, is a plain list. */}
+      {projects?.layout && !inArchive && !q.trim() ? (
         <SortableProjects
           layout={projects.layout}
           visible={() => false}
@@ -272,7 +321,7 @@ export function ProjectsView() {
           onEdited={() => setNewSection(undefined)}
         />
       ) : (
-        projectList.map((p) => <Fragment key={p.slug}>{renderProject(p)}</Fragment>)
+        found.map((p) => <Fragment key={p.slug}>{renderProject(p)}</Fragment>)
       )}
     </ListPage>
   );
@@ -286,12 +335,19 @@ export function AgentsView() {
   const agents = useApi("agents.list", {}, { interval: 15_000 });
   const status = useApi("agents.status", {}, { interval: 5000 });
   const waiting = useAttention() ?? [];
-  const list = (agents?.agents ?? []).filter((a) => !a.archived);
+  const [q, setQ] = useState("");
+  const [archive, setArchive] = useState(false);
+  const current = (agents?.agents ?? []).filter((a) => !a.archived);
+  const archived = (agents?.agents ?? []).filter((a) => a.archived);
+  const inArchive = archive && archived.length > 0;
+  const list = (inArchive ? archived : current).filter((a) => matches(q, a.name, a.slug, a.description, a.group, a.harness, a.model));
   return (
     <ListPage
       view="agents"
       label={t("Agents")}
-      count={agents ? list.length : undefined}
+      count={agents ? current.length : undefined}
+      search={{ value: q, onChange: setQ, label: t("Search the agents"), placeholder: t("Search") }}
+      filters={archived.length > 0 ? { label: t("Filter the agents"), value: inArchive ? "archived" : "current", onChange: (id) => setArchive(id === "archived"), items: [{ id: "current", label: t("Current"), count: current.length }, { id: "archived", label: t("Archived"), count: archived.length }] } : undefined}
       actions={
         <Button variant="primary" size="sm" icon="add" href="/agents/new">
           {t("New agent")}
@@ -299,7 +355,7 @@ export function AgentsView() {
       }
       loading={!agents}
       icon="smart_toy"
-      empty={list.length === 0 ? t("No agents yet. An agent is a coworker with a profile, its own memory and its own chats.") : undefined}
+      empty={list.length === 0 ? q.trim() ? nothing(q) : t("No agents yet. An agent is a coworker with a profile, its own memory and its own chats.") : undefined}
     >
       {list.map((a) => {
         const line = statusLine(status?.[a.slug], a.description);
@@ -313,6 +369,9 @@ export function AgentsView() {
             titleExtra={<AgentMarks n={attentionFor.agent(waiting, a.slug).length} st={status?.[a.slug]} />}
             sub={line ? <span className={`rail-status${line.tone === "plain" ? "" : ` ${line.tone}`}`}>{line.text}</span> : undefined}
             subTone={line?.tone === "waiting" ? "bad" : line?.tone === "working" ? "accent" : "plain"}
+            // What it runs on.
+            meta={[a.harness, a.model, a.effort].filter(Boolean).join(" · ")}
+            actions={<IconButton icon="edit" label={t("Edit {name}", { name: a.name })} size="sm" href={`/agents/${encodeURIComponent(a.slug)}/edit`} />}
           />
         );
       })}
@@ -337,7 +396,8 @@ export function WorkflowsView() {
   const runs = useApi("runs.list", {}, { fast: true });
   const now = usePlace();
   const kind = keptKind(now.kind);
-  const list = [...(wfs?.workflows ?? [])].sort((a, b) => (a.name || a.slug).localeCompare(b.name || b.slug));
+  const [q, setQ] = useState("");
+  const list = (wfs?.workflows ?? []).filter((w) => matches(q, w.name, w.slug, w.description)).sort((a, b) => (a.name || a.slug).localeCompare(b.name || b.slug));
   // A run names its workflow by slug (older ones by name); newest first.
   const runsOf = (w: (typeof list)[number]) =>
     (runs?.runs ?? []).filter((r) => r.workflow === w.slug || (!!w.name && r.workflow === w.name)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -345,7 +405,8 @@ export function WorkflowsView() {
     <ListPage
       view="workflows"
       label={t("Workflows")}
-      count={wfs ? list.length : undefined}
+      count={wfs ? wfs.workflows.length : undefined}
+      search={{ value: q, onChange: setQ, label: t("Search the workflows"), placeholder: t("Search") }}
       actions={
         <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Describe a workflow and Ralv makes it")}>
           {t("New workflow")}
@@ -353,7 +414,7 @@ export function WorkflowsView() {
       }
       loading={!wfs}
       icon="account_tree"
-      empty={list.length === 0 ? t("No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.") : undefined}
+      empty={list.length === 0 ? q.trim() ? nothing(q) : t("No workflows yet. A workflow is work in steps that runs by itself; describe one to Ralv and it makes it.") : undefined}
     >
       {list.map((w) => {
         const mine = runsOf(w);
@@ -378,6 +439,7 @@ export function WorkflowsView() {
             sub={w.description || undefined}
             meta={
               <span className="flex items-center gap-2">
+                <span className="phone:hidden">{tn(w.steps, "{n} step", "{n} steps")}</span>
                 {mine.length > 0 && <span className="tabular-nums">{tn(mine.length, "{n} run", "{n} runs")}</span>}
                 <span className={asks ? "text-accent" : last?.status === "failed" && !going.length ? "text-on-bad-soft" : undefined} title={last?.updatedAt}>
                   {says}
@@ -391,24 +453,45 @@ export function WorkflowsView() {
   );
 }
 
+/** Whose skills are listed. */
+type SkillsOf = "workspace" | "agent" | "user";
+
 /**
  * Every skill of the workspace, in the main content (`view=skills` on Home), like the workflows: its command, what
  * it is for and when it changed. A click opens it beside the list, where it is used from. The agents' own and the
- * personal ones of this machine are counted at the end: the settings list those too.
+ * personal ones of this machine have a filter each.
  */
 export function SkillsView() {
   const data = useApi("skills.list", {}, { interval: 30_000 });
   const now = usePlace();
   const kind = keptKind(now.kind);
   const all = data?.skills ?? [];
-  // The same ones the list has (artifacts.tsx).
-  const list = all.filter((s) => s.source === "workspace" || s.source === "project").sort((a, b) => a.name.localeCompare(b.name));
-  const others = all.length - list.length;
+  const agents = useApi("agents.list", {}, { interval: 30_000 })?.agents ?? [];
+  const [q, setQ] = useState("");
+  const [from, setFrom] = useState<SkillsOf>("workspace");
+  // The workspace's own are the ones the sidebar's list has (artifacts.tsx); an agent's and the personal ones of this machine have a filter each.
+  const of: Record<SkillsOf, typeof all> = { workspace: all.filter((s) => s.source === "workspace" || s.source === "project"), agent: all.filter((s) => s.source === "agent"), user: all.filter((s) => s.source === "user") };
+  const at: SkillsOf = of[from].length ? from : "workspace";
+  const owner = (slug?: string) => agents.find((a) => a.slug === slug)?.name ?? slug;
+  const list = of[at].filter((s) => matches(q, s.name, s.description, s.agent)).sort((a, b) => a.name.localeCompare(b.name));
+  // An agent with a list of its skills may use only those; the others may use every one.
+  const limitedTo = (name: string) => agents.filter((a) => !a.archived && a.skills?.includes(name));
   return (
     <ListPage
       view="skills"
       label={t("Skills")}
-      count={data ? list.length : undefined}
+      count={data ? of.workspace.length : undefined}
+      search={{ value: q, onChange: setQ, label: t("Search the skills"), placeholder: t("Search") }}
+      filters={
+        of.agent.length + of.user.length > 0
+          ? {
+              label: t("Filter the skills"),
+              value: at,
+              onChange: setFrom,
+              items: ([["workspace", t("Workspace")], ["agent", t("Of an agent")], ["user", t("Personal, on this machine")]] as const).filter(([id]) => id === "workspace" || of[id].length > 0).map(([id, label]) => ({ id, label, count: of[id].length })),
+            }
+          : undefined
+      }
       actions={
         <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Ask Ralv to make a skill")}>
           {t("New skill")}
@@ -416,25 +499,24 @@ export function SkillsView() {
       }
       loading={!data}
       icon="extension"
-      empty={list.length === 0 ? t("No skills yet. A skill is a way of working the agents can follow; describe one to Ralv and it makes it.") : undefined}
-      foot={
-        others > 0 && (
-          <div className="flex justify-end pt-3">
-            <Button variant="quiet" size="sm" href="/settings/skills" title={t("The agents' own skills and the personal ones on this machine, in the settings")}>
-              {tn(others, "{n} more, personal or an agent's", "{n} more, personal or an agent's")}
-            </Button>
-          </div>
-        )
-      }
+      empty={list.length === 0 ? q.trim() ? nothing(q) : t("No skills yet. A skill is a way of working the agents can follow; describe one to Ralv and it makes it.") : undefined}
     >
       {list.map((s) => (
         <ListRow
-          key={`${s.source}:${s.name}`}
-          href={now.href({ kind, open: `skills:${s.name}`, path: "/" })}
+          key={`${s.source}:${s.agent ?? ""}:${s.name}`}
+          href={at === "workspace" ? now.href({ kind, open: `skills:${s.name}`, path: "/" }) : `/skills/${encodeURIComponent(s.name)}`}
           innerProps={{ "data-skill": s.name, title: s.description ? `/${s.name}: ${s.description}` : `/${s.name}` }}
           title={`/${s.name}`}
           sub={s.description || undefined}
-          meta={<span title={s.updatedAt}>{fmtAgo(s.updatedAt)}</span>}
+          meta={
+            <span className="flex items-center gap-2">
+              {s.source === "agent" && <span>{owner(s.agent)}</span>}
+              {limitedTo(s.name).length > 0 && (
+                <span title={t("Agents that may use only the skills named to them, this one among them: {names}", { names: limitedTo(s.name).map((a) => a.name).join(", ") })}>{limitedTo(s.name).map((a) => a.emoji || "🤖").join(" ")}</span>
+              )}
+              <span title={s.updatedAt}>{fmtAgo(s.updatedAt)}</span>
+            </span>
+          }
         />
       ))}
     </ListPage>
@@ -459,13 +541,17 @@ export function RoutinesView() {
   const now = usePlace();
   const kind = keptKind(now.kind);
   const busy = new Set((chats?.chats ?? []).filter((c) => c.busy && c.startedBy?.routine).map((c) => c.id));
+  const projects = useApi("projects.list", {}, { interval: 60_000 })?.projects ?? [];
+  const [q, setQ] = useState("");
+  const projectOf = (slug?: string) => slug && (projects.find((p) => p.slug === slug)?.title ?? slug);
   // Paused ones last, then by name.
-  const rows = [...(list?.routines ?? [])].sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
+  const rows = (list?.routines ?? []).filter((r) => matches(q, r.name, r.prompt, r.schedule, r.agent?.name, projectOf(r.project), r.runsOn)).sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || a.name.localeCompare(b.name));
   return (
     <ListPage
       view="routines"
       label={t("Routines")}
-      count={list ? rows.length : undefined}
+      count={list ? list.routines.length : undefined}
+      search={{ value: q, onChange: setQ, label: t("Search the routines"), placeholder: t("Search") }}
       actions={
         <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("A prompt that runs by itself, on a schedule")}>
           {t("New routine")}
@@ -473,7 +559,7 @@ export function RoutinesView() {
       }
       loading={!list}
       icon="schedule"
-      empty={rows.length === 0 ? t("No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.") : undefined}
+      empty={rows.length === 0 ? q.trim() ? nothing(q) : t("No routines yet. A routine is a prompt that runs by itself on a schedule — a morning brief, a weekly digest.") : undefined}
     >
       {rows.map((r) => {
         const key = `routines:${r.owner}:${r.id}`;
@@ -490,11 +576,12 @@ export function RoutinesView() {
             titleExtra={
               <>
                 {r.lastError && <Tag tone="bad" title={r.lastError}>{t("last run failed")}</Tag>}
+                {r.private && <Tag>{t("private")}</Tag>}
                 <Badge n={r.awaitingApproval ? 1 : 0} title={t("Waiting for your approval")} />
                 <LiveSignal glyph="routines" state={state} size={18} title={says} label={state ? says : undefined} />
               </>
             }
-            sub={routineWho(r)}
+            sub={<SubLine parts={[routineWho(r), r.project && <ProjectName>{projectOf(r.project)}</ProjectName>, r.schedule]} />}
             meta={
               <span className="flex items-center gap-2">
                 {r.lastRunAt && <span title={r.lastRunAt}>{t("ran {when}", { when: fmtAgo(r.lastRunAt) })}</span>}

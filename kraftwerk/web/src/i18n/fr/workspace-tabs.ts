@@ -1,6 +1,5 @@
 /** Français: src/workspace-tabs.tsx. The key is the English text as the code has it. */
 const d: Record<string, string> = {
-  "Work@@settings group": "Travail",
   "Content@@settings group": "Contenu",
   "Base settings": "Paramètres de base",
   "Agents": "Agents",

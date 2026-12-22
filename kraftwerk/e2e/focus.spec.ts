@@ -239,10 +239,10 @@ test.describe("full width", () => {
       await request.put("/api/settings", { data: { boards: { enabled: false } } });
     }
 
-    // The lists: the admin's for workflows, knowledge and skills, the workspace's list for runs.
-    for (const kind of ["workflows", "knowledge", "skills"]) {
+    // The lists: a view of the workpane for workflows and skills, the settings' for knowledge, the workspace's list for runs.
+    for (const [kind, at] of [["workflows", "/\\?view=workflows"], ["knowledge", "/settings/knowledge"], ["skills", "/\\?view=skills"]]) {
       await page.goto(`/#/${kind}`);
-      await expect(page).toHaveURL(new RegExp(`#/settings/${kind}$`));
+      await expect(page).toHaveURL(new RegExp(`#${at}$`));
     }
     await page.goto("/#/runs");
     await expect(page).toHaveURL(/#\/\?kind=runs$/);

@@ -533,7 +533,7 @@ export function SettingsScreen() {
         title={t("Settings")}
         sub={
           running && (
-            <span className="settings-version font-mono text-xs" title={t("The kraftwerk version serving this workspace")}>
+            <span className="settings-version font-mono text-xs phone:hidden" title={t("The kraftwerk version serving this workspace")}>
               kraftwerk {running.version}
               {running.diskVersion && running.diskVersion !== running.version ? ` · ${t("{version} installed, runs after a restart", { version: running.diskVersion })}` : ""}
             </span>

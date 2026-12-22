@@ -169,7 +169,7 @@ function DeleteWorkflow({ slug }: { slug: string }) {
     try {
       const r = await api.request("workflows.delete", { slug });
       if (!r.ok) throw new Error(r.error || t("Failed"));
-      navigate("/settings/workflows", { replace: true });
+      navigate("/?view=workflows", { replace: true, leave: true });
     } catch (err) {
       setError((err as Error).message);
       setConfirm(false);

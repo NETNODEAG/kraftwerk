@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { boardOfPath, isAppFocusPath, isBoardPath, isFocusPath, isPresentationPath, isWhiteboardPath, type BoardUp } from "./shared";
+import { useEffect, type ReactNode } from "react";
+import { boardOfPath, isAppFocusPath, isBoardPath, isFocusPath, isPresentationPath, isWhiteboardPath, navigate, type BoardUp } from "./shared";
+import { AGENTS_KEY, PROJECTS_KEY, ROUTINES_KEY, SKILLS_KEY, WORKFLOWS_KEY } from "./place";
 import { Loading } from "./ui";
 import { inSettingsSection } from "./workspace-tabs";
 import { RunsScreen } from "./runs";
@@ -23,15 +24,10 @@ import { EntitiesScreen } from "./entities";
 
 import { PresentationsScreen } from "./presentations";
 import { WhiteboardsScreen } from "./whiteboards";
-import { AgentsAdmin } from "./agents/admin";
-import { RoutinesAdmin } from "./routines-admin";
-import { WorkflowsAdmin } from "./workflows-admin";
 import { KnowledgeAdmin } from "./knowledge-admin";
 import { BoardsAdmin } from "./boards-admin";
 import { AppsAdmin } from "./apps-admin";
 import { HarnessesAdmin } from "./harnesses-admin";
-import { ProjectsAdmin } from "./projects-admin";
-import { SkillsAdmin } from "./skills-admin";
 import { BoardsScreen } from "./board-settings";
 
 /**
@@ -56,19 +52,23 @@ export interface Route {
 
 const dec = decodeURIComponent;
 
-/** The overviews under the gear (#/settings/<id>); any other address there is the base settings. */
+/** The overviews under the gear (#/settings/<id>): what has no list of its own in the sidebar. Any other address there is the base settings. */
 const SETTINGS: Record<string, () => ReactNode> = {
-  agents: () => <AgentsAdmin />,
-  routines: () => <RoutinesAdmin />,
-  workflows: () => <WorkflowsAdmin />,
   knowledge: () => <KnowledgeAdmin />,
   boards: () => <BoardsAdmin />,
   apps: () => <AppsAdmin />,
   harnesses: () => <HarnessesAdmin />,
-  projects: () => <ProjectsAdmin />,
-  skills: () => <SkillsAdmin />,
   cloud: () => <CloudScreen />,
 };
+
+/** What had an overview here beside its list in the sidebar (Lukas, 2026-12-22: one list): the address leads there. */
+const LISTS = new Set([PROJECTS_KEY, AGENTS_KEY, WORKFLOWS_KEY, ROUTINES_KEY, SKILLS_KEY]);
+
+/** An old address: on to the list in the workpane. */
+function ToList({ view }: { view: string }) {
+  useEffect(() => navigate(`/?view=${view}`, { replace: true, leave: true }), [view]);
+  return <Loading />;
+}
 
 const entities = (kind: "contacts" | "places" | "events") => (seg: string[]) => <EntitiesScreen kind={kind} slug={seg[1] ? dec(seg[1]) : undefined} />;
 
@@ -83,7 +83,7 @@ const PAGES: Record<string, (seg: string[], at: { path: string; hash: string }) 
   // Concept ids are paths — everything after the bundle segment.
   knowledge: (seg) => <KnowledgeScreen bundle={seg[1] ? dec(seg[1]) : undefined} conceptId={seg.length > 2 ? seg.slice(2).map(dec).join("/") : undefined} />,
   skills: (seg) => <SkillsScreen name={seg[1] ? dec(seg[1]) : undefined} />,
-  settings: (seg) => (Object.hasOwn(SETTINGS, seg[1] ?? "") ? SETTINGS[seg[1]]() : <SettingsScreen />),
+  settings: (seg) => LISTS.has(seg[1] ?? "") ? <ToList view={seg[1]} /> : (Object.hasOwn(SETTINGS, seg[1] ?? "") ? SETTINGS[seg[1]]() : <SettingsScreen />),
   trash: () => <TrashScreen />,
   ui: () => <UiGallery />,
   // The signal study (signal.tsx): an experiment, not linked anywhere.

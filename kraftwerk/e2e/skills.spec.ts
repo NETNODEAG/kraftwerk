@@ -7,20 +7,21 @@ import { navButton } from "./nav.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
-/** Where #/skills leads: to the list of skills under the gear; a skill opens on its own page (full width). */
+/** Where #/skills leads: to the list of skills in the workpane; a skill has its own page (full width). */
 test.describe("skills landing", () => {
   const NAME = "landing-probe";
   test.afterAll(() => rmSync(path.join(fixture(), "skills", NAME), { recursive: true, force: true }));
 
   test("a bare #/skills is the list of skills; a skill opens on its own page", async ({ page }) => {
     await page.goto("/#/skills");
-    await expect(page).toHaveURL(/#\/settings\/skills$/);
+    await expect(page).toHaveURL(/#\/\?view=skills$/);
 
     const dir = path.join(fixture(), "skills", NAME);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "SKILL.md"), "---\nname: landing-probe\ndescription: probes the landing\n---\n# Landing probe\n");
     await page.reload();
-    await page.getByRole("link", { name: `/${NAME}` }).click();
+    await expect(page.locator(`.places-view [data-skill='${NAME}']`)).toBeVisible();
+    await page.goto(`/#/skills/${NAME}`);
     // The skill's page is it at full width: no list of skills beside it.
     await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
     await expect(page.getByRole("navigation", { name: "Full width" })).toContainText("Skill");

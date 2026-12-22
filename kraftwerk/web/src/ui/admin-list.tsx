@@ -6,8 +6,8 @@ import { Page, PageHeader, Panel } from "./layout";
 import { Table } from "./table";
 
 /**
- * An overview under Settings: every workflow, skill, app, board, routine,
- * bundle or project of the workspace as a table, with a filter and the
+ * An overview under Settings: every app, board or bundle of the
+ * workspace as a table, with a filter and the
  * button that makes a new one. The screen filters and sorts; this draws the
  * page around its rows and says so when there is nothing to show.
  */
@@ -18,7 +18,6 @@ export function AdminList({
   filterLabel,
   q,
   onQ,
-  tools,
   action,
   notice,
   loading,
@@ -37,8 +36,6 @@ export function AdminList({
   filterLabel: string;
   q: string;
   onQ: (q: string) => void;
-  /** Before the filter: another way to narrow the list ("show archived"). */
-  tools?: ReactNode;
   /** The button that makes a new one. */
   action?: ReactNode;
   /** Between the head and the table: an error. */
@@ -64,7 +61,6 @@ export function AdminList({
         sub={sub}
         actions={
           <>
-            {tools}
             {total > 0 && <SearchField aria-label={filterLabel} placeholder={t("Filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
             {action}
           </>

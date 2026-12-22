@@ -29,9 +29,9 @@ function sourceTag(source: SkillInfo["source"]) {
 }
 
 export function SkillsScreen({ name }: { name?: string }) {
-  // A skill's page is its focus mode; the list of skills is the workspace's list and the admin's, where a bare #/skills leads.
+  // A skill's page is its focus mode; the list of skills is a view of the workpane, where a bare #/skills leads.
   useEffect(() => {
-    if (!name) navigate("/settings/skills", { replace: true });
+    if (!name) navigate("/?view=skills", { replace: true, leave: true });
   }, [name]);
   if (!name) return <Loading />;
   return (

@@ -63,12 +63,12 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await page.goto("/#/settings");
     const nav = page.locator(".settings-nav");
     const fits = () => nav.evaluate((el) => el.scrollWidth <= el.clientWidth);
-    await expect(nav.getByRole("group", { name: "Work", exact: true }).locator("a", { hasText: "Agents" })).toBeVisible();
+    await expect(nav.getByRole("group", { name: "Content", exact: true }).locator("a", { hasText: "Knowledge" })).toBeVisible();
     expect(await fits()).toBe(true);
     expect((await nav.boundingBox())!.height).toBeGreaterThan((await nav.boundingBox())!.width);
     await page.setViewportSize({ width: 1000, height: 900 });
     await expect.poll(async () => (await nav.boundingBox())!.height).toBeLessThan(60);
-    await page.setViewportSize({ width: 700, height: 900 });
+    await page.setViewportSize({ width: 480, height: 900 });
     await expect.poll(fits).toBe(true);
     await expect(nav.locator("a[aria-current=page] span:not(.ms)")).toBeVisible();
     await expect(nav.locator("a[title=Workspaces] span:not(.ms)")).toBeHidden();

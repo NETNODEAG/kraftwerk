@@ -62,7 +62,7 @@ test.describe("on a phone", () => {
       [`/projects/${PROJECT}/boards/tasks/1-print-the-badges`, ".board-task"],
       [`/projects/${PROJECT}/presentations/phone-deck`, ".thing-bar"],
       ["/settings", ".settings-nav"],
-      ["/settings/agents", ".settings-nav"],
+      ["/settings/boards", ".settings-nav"],
       ["/knowledge", ".settings-nav"],
       ["/files", ".files-screen"],
       ["/git", ".space-bar"],

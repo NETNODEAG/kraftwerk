@@ -11,7 +11,7 @@ interface NavItem {
   label: string;
   icon: string;
   /** The part of the side list it stands in. */
-  group: "workspace" | "work" | "content";
+  group: "workspace" | "content";
   /** Keeps its label longest; the others are the first to show their icon only where the row is short of room (`fitLabels`). */
   main?: boolean;
 }
@@ -23,17 +23,12 @@ function useNavItems(): NavItem[] {
   const when = (on: boolean | undefined, item: NavItem): NavItem[] => (on ? [item] : []);
   return [
     { id: "settings", group: "workspace", main: true, href: "/settings", label: t("Base settings"), icon: "settings" },
-    { id: "agents", group: "work", main: true, href: "/settings/agents", label: t("Agents"), icon: "smart_toy" },
-    ...when(features.projects, { id: "projects", group: "work", main: true, href: "/settings/projects", label: t("Projects"), icon: "folder" }),
-    { id: "routines", group: "work", main: true, href: "/settings/routines", label: t("Routines"), icon: "schedule" },
-    { id: "workflows", group: "work", main: true, href: "/settings/workflows", label: t("Workflows"), icon: "account_tree" },
     { id: "knowledge", group: "content", main: true, href: "/settings/knowledge", label: t("Knowledge"), icon: "menu_book" },
     { id: "files", group: "content", main: true, href: "/files", label: t("Files"), icon: "folder_open" },
-    ...when(features.boards, { id: "boards", group: "work", main: true, href: "/settings/boards", label: t("Boards"), icon: "view_kanban" }),
+    ...when(features.boards, { id: "boards", group: "content", main: true, href: "/settings/boards", label: t("Boards"), icon: "view_kanban" }),
     ...when(features.presentations, { id: "presentations", group: "content", href: "/presentations", label: t("Presentations"), icon: "slideshow" }),
     ...when(features.whiteboards, { id: "whiteboards", group: "content", href: "/whiteboards", label: t("Whiteboards"), icon: "draw" }),
     ...when(features.vibeables, { id: "vibeables", group: "content", href: "/settings/apps", label: t("Apps"), icon: "web" }),
-    { id: "skills", group: "work", main: true, href: "/settings/skills", label: t("Skills"), icon: "extension" },
     { id: "harnesses", group: "workspace", href: "/settings/harnesses", label: t("Harnesses"), icon: "key" },
     ...when(features.repos, { id: "repos", group: "content", href: "/repos", label: t("Repositories"), icon: "source" }),
     ...when(features.contacts, { id: "contacts", group: "content", href: "/contacts", label: t("Contacts"), icon: "person" }),
@@ -47,7 +42,7 @@ function useNavItems(): NavItem[] {
 const SECTION = new Set(["settings", "workflows", "runs", "knowledge", "files", "boards", "presentations", "whiteboards", "vibeables", "skills", "repos", "contacts", "places", "events", "workspaces"]);
 
 /** The overviews under #/settings/<id>, named like their entry in the navigation. */
-const OVERVIEWS = new Set(["agents", "routines", "workflows", "knowledge", "boards", "skills", "harnesses"]);
+const OVERVIEWS = new Set(["knowledge", "boards", "harnesses"]);
 
 /** Whether `path` is a page of the settings section (and so carries its navigation). */
 export function inSettingsSection(path: string): boolean {
@@ -72,20 +67,19 @@ function fitLabels(nav: HTMLElement): void {
 /** The parts of the side list, in order. */
 const NAV_GROUPS: Array<[NavItem["group"], string]> = [
   ["workspace", t("Workspace")],
-  ["work", t("Work@@settings group")],
   ["content", t("Content@@settings group")],
 ];
 
 /**
- * The settings navigation: the base settings, then every overview the workspace has (all workflows, all knowledge,
- * …). It is the way to those pages for everyone, and stays on them, so one leads to the next without going back.
- * `side`: a list beside the page, every entry by its name, in three parts. A window with no room for that has it as
+ * The settings navigation: the base settings, then the overviews of what the sidebar has no list of its own for
+ * (knowledge, boards, the files, …; the projects, agents, workflows, routines and skills have theirs there). It is the way to those pages for everyone, and stays on them, so one leads to the next without going back.
+ * `side`: a list beside the page, every entry by its name, in two parts. A window with no room for that has it as
  * a row: under the bar, on a phone after the way Home — see `fitLabels`.
  */
 export function SettingsNav({ path, side, head }: { path: string; side?: boolean; /** Over the list: the space's name, as the sidebar has it. */ head?: ReactNode }) {
   const items = useNavItems();
   const [first = "", second = ""] = path.split("?")[0].split("/").filter(Boolean);
-  // The overviews live under the settings (#/settings/agents, …; apps are the vibeables); #/agents is the conversations.
+  // The overviews live under the settings (#/settings/knowledge, …; apps are the vibeables); #/agents is the conversations.
   const here = first === "settings" ? (OVERVIEWS.has(second) ? second : second === "apps" ? "vibeables" : "settings") : first === "runs" ? "workflows" : first;
   const active = (id: string) => here === id;
   const ref = useRef<HTMLElement>(null);

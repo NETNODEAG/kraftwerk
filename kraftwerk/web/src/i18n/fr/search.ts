@@ -78,6 +78,7 @@ const d: Record<string, string> = {
   "Git": "Git",
   "Trash": "Corbeille",
   "Workspaces": "Espaces de travail",
+  "All projects": "Tous les projets",
 };
 
 export default d;

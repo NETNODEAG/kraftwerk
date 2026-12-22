@@ -8,12 +8,12 @@ import { t } from "./i18n";
 /**
  * A workflow's page (#/workflows/<slug>) is its focus mode: its own view
  * (`WorkflowView`: the request box and the board, details, runs) with the
- * chat about it beside it. The list of workflows is the workspace's list
- * and the admin's (#/settings/workflows), where a bare #/workflows leads.
+ * chat about it beside it. The list of workflows is a view of the
+ * workpane (rail.tsx), where a bare #/workflows leads.
  */
 export function WorkflowsScreen({ slug, tab }: { slug?: string; tab: WorkflowTab }) {
   useEffect(() => {
-    if (!slug) navigate("/settings/workflows", { replace: true });
+    if (!slug) navigate("/?view=workflows", { replace: true, leave: true });
   }, [slug]);
   if (!slug) return <Loading />;
   return (
