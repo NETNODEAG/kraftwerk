@@ -215,7 +215,7 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".thing-bar")).toContainText("Workflow");
     await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
     const main = page.locator(".col-page .runs-main");
-    await expect(main.locator("h1")).toHaveText("ask");
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2 })).toHaveText("ask");
     await expect(page.locator(".run-panel").getByLabel("request")).toHaveValue("why is the sky blue");
 
     // The runs of a workflow are its "runs" tab; a run opens on its own page.

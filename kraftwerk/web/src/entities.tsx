@@ -5,7 +5,8 @@ import { api, failure, useApi } from "./api";
 
 import { linkRefs } from "./refs";
 import { fmtAgo, Icon, Link, navigate } from "./shared";
-import { FocusPage } from "./focus-page";
+import { FocusPage, useFocused } from "./focus-page";
+import { ThingTitle } from "./thing-title";
 import { PlaceCrumb } from "./place-crumb";
 import { Button, buttonClass, cn, Dot, EmptyState, Field, FieldRow, FormStack, Hint, ListRow, Notice, Page, PageHeader, PaneHead, Panel, SearchField, SideHead, SideList, SideNote, SideSearch, Tag, TextArea, TextField, Loading } from "./ui";
 import type { EntityBase, EntityDetail, EntitiesView, LinkState, SystemOfRecord } from "./types";
@@ -356,6 +357,8 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
   const spec = KINDS[kind];
   const [entity, setEntity] = useState<Entity | null>(null);
   const [loadError, setLoadError] = useState("");
+  // On its own page the name is in the head; beside the contacts, on the map, it heads the entry.
+  const focused = useFocused();
   const [title, setTitle] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [tags, setTags] = useState("");
@@ -444,15 +447,16 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
 
   return (
     <Page className={`${spec.singular}-page`}>
+      {focused && <ThingTitle value={title} label={spec.text.titleLabel} onChange={(v) => { setTitle(v); touch(); }} />}
       <PageHeader
-        icon={spec.icon}
-        title={<TextField value={title} aria-label={spec.text.titleLabel} className="h-auto border-0 bg-transparent px-0 text-sm font-semibold shadow-none" onChange={(e) => { setTitle(e.target.value); touch(); }} />}
+        icon={focused ? undefined : spec.icon}
+        title={focused ? null : <TextField value={title} aria-label={spec.text.titleLabel} className="h-auto border-0 bg-transparent px-0 text-sm font-semibold shadow-none" onChange={(e) => { setTitle(e.target.value); touch(); }} />}
         sub={
           <span className="flex flex-wrap items-center gap-2">
             <code className="font-mono text-xs">{spec.singular}:{entity.slug}</code>
             {entity.updatedAt && <span>{t("changed {ago}", { ago: fmtAgo(entity.updatedAt) })}</span>}
             {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent">
+              <a href={mapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-live">
                 <Icon name="map" className="ms-sm" /> {t("Open in Google Maps")}
               </a>
             )}

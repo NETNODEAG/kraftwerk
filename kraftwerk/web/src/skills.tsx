@@ -7,7 +7,7 @@ import { navigate } from "./shared";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
-import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Title, Loading } from "./ui";
+import { EmptyState, Fact, Facts, Panel, Pre, Tabs, Tag, Loading } from "./ui";
 import { t, tr } from "./i18n";
 
 /**
@@ -75,7 +75,6 @@ export function SkillView({ name }: { name: string }) {
   return (
     <div className="agent-view @container flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Title size="lg">/{skill.name}</Title>
         {sourceTag(skill.source)}
       </div>
       {skill.description && <p className="-mt-2 mb-0 mx-0.5 text-sm leading-[1.6] text-fg-2">{skill.description}</p>}

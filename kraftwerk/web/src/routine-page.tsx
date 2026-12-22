@@ -10,8 +10,9 @@ import { t } from "./i18n";
  */
 export function RoutineScreen({ owner, id }: { owner: string; id: string }) {
   const name = useApi("routines.list", {}, { interval: 30_000 })?.routines.find((r) => r.owner === owner && r.id === id)?.name ?? id;
-  const form = <RoutineForm key={`${owner}/${id}`} owner={owner} id={id} onOpen={(key) => navigate(key ? thingHref(key) : "/?view=routines", { replace: true, leave: true })} />;
-  if (owner === WORKSPACE_ROUTINES && id === NEW_ROUTINE)
+  const isNew = owner === WORKSPACE_ROUTINES && id === NEW_ROUTINE;
+  const form = <RoutineForm key={`${owner}/${id}`} owner={owner} id={id} inHead={!isNew} onOpen={(key) => navigate(key ? thingHref(key) : "/?view=routines", { replace: true, leave: true })} />;
+  if (isNew)
     return (
       <div className="focus-page" data-chat="closed">
         <div className="runs-main focus-main" role="region" aria-label={t("New routine")}>

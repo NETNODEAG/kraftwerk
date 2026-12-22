@@ -6,7 +6,7 @@ import { DiffView, NOTE, PANEL_EMPTY, STATUS_LABEL } from "./git";
 import { t, tn, tr } from "./i18n";
 import { fmtAgo, fmtSize, Icon, Link } from "./shared";
 import { FocusComposer, FocusPage, useFocused } from "./focus-page";
-import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Title, Loading, FileTabs, Segmented } from "./ui";
+import { Button, cn, EmptyState, Field, IconButton, Modal, Notice, Page, PageHeader, Panel, Tabs, Tag, TextArea, TextField, Loading, FileTabs, Segmented } from "./ui";
 import type { CodeHandle } from "./repo-editor";
 import type { RepoCommit, RepoDetail, RepoFileText, RepoInfo, ReposView, RepoTree } from "./types";
 
@@ -42,23 +42,6 @@ function StateWord({ label, state }: { label: string; state: RepoState }) {
 }
 
 const BRANCH = "rounded-full border border-line px-[7px] py-px font-mono text-xs text-fg-2";
-
-function BackHead({ title, children }: { title: string; children?: React.ReactNode }) {
-  // In focus mode the bar above is the way back.
-  const focused = useFocused();
-  return (
-    <header className="flex flex-wrap items-center gap-3">
-      {!focused && (
-        <Button size="sm" variant="quiet" icon="arrow_back" href="/repos" title={t("All repositories")}>
-          {t("Repositories")}
-        </Button>
-      )}
-      <Icon name="folder_data" className="text-[26px] text-fg-2" />
-      <Title>{title}</Title>
-      {children}
-    </header>
-  );
-}
 
 /** Mirrors the server's remove guard: anything it would refuse without force. */
 const needsForce = (r: RepoInfo): boolean => !!(r.error || r.dirty || r.ahead === undefined || r.ahead);
@@ -466,7 +449,6 @@ export function RepoPage({ slug }: { slug: string }) {
   if (loadError && !detail) {
     return (
       <div className="repo-page flex flex-col gap-3">
-        <BackHead title={slug} />
         <Notice tone="bad">{loadError}</Notice>
       </div>
     );
@@ -483,7 +465,7 @@ export function RepoPage({ slug }: { slug: string }) {
   return (
     // repo-page: shell.css gives it the window's height in focus mode; @container: the lists fold away where it is narrow.
     <div className="repo-page @container flex min-h-0 flex-1 flex-col gap-2.5">
-      <BackHead title={detail.slug}>
+      <header className="flex flex-wrap items-center gap-3">
         {detail.branch && <span className={BRANCH}>{detail.branch}</span>}
         {detail.upstream && <span className={NOTE} title={t("Upstream")}>→ {detail.upstream}</span>}
         <StateWord {...st} />
@@ -496,7 +478,7 @@ export function RepoPage({ slug }: { slug: string }) {
         <Button size="sm" icon="sync" busy={verb === "update"} disabled={busy} onClick={() => void update()} title={t("Git fetch, then fast-forward when clean")}>
           {verb === "update" ? t("Updating…") : t("Update")}
         </Button>
-      </BackHead>
+      </header>
       {(detail.error || actionError || loadError) && <Notice tone="bad">{detail.error || actionError || loadError}</Notice>}
       <FocusComposer>
         <RepoAsk slug={slug} where={detail.path} />

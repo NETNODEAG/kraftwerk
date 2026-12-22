@@ -18,7 +18,7 @@ import {
   useExpertMode,
   Icon,
 } from "./shared";
-import { Button, cn, Dot, EmptyState, Hint, Panel, Pre, Stat, Tabs, Tag, Title, type DotTone, Loading } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, Panel, Pre, Stat, Tabs, Tag, type DotTone, Loading } from "./ui";
 import { kept } from "./storage";
 import { t, tr } from "./i18n";
 
@@ -139,15 +139,6 @@ export function RunDetailView({ id }: { id: string }) {
     <>
       <header className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
         <Dot tone={runTone(run.status)} title={runStateWord(run.status)} />
-        <Title size="lg">
-          {run.workflow ? (
-            <Link href={`/workflows/${encodeURIComponent(run.workflow)}`} title={t("Open workflow")} className="text-inherit no-underline hover:text-accent">
-              {run.workflow}
-            </Link>
-          ) : (
-            t("Unknown workflow")
-          )}
-        </Title>
         <RunStatus status={run.status} />
         {sandboxed && (
           <Tag>
@@ -155,6 +146,11 @@ export function RunDetailView({ id }: { id: string }) {
           </Tag>
         )}
         <span className="font-mono text-xs text-fg-2">{id.replace(/^run-/, "")}</span>
+        {run.workflow && (
+          <Link href={`/workflows/${encodeURIComponent(run.workflow)}`} className="text-xs text-fg-2 hover:text-accent">
+            {t("Open workflow")}
+          </Link>
+        )}
         {live ? (
           <Button size="sm" variant="danger" icon="stop" busy={stopping} onClick={stop}>
             {stopping ? t("Stopping…") : t("Stop")}

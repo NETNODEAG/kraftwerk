@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, useApi, type ApiResult } from "./api";
 import { CloudPanel } from "./settings";
+import { CloudMark } from "./cloud-mark";
 import { Icon } from "./shared";
 import {
   Button,
@@ -359,7 +360,7 @@ function PlaceFacts({ place, trouble }: { place: Place; /** What is wrong with t
   return (
     <div className="flex flex-col gap-2.5">
       <span className={cn("flex items-center gap-2.5 font-semibold", trouble && "text-bad")}>
-        <Icon name={trouble ? "cloud_off" : p.icon} className={cn("text-[20px]", !trouble && place !== "local" && "text-accent")} />
+        {place === "local" ? <Icon name={p.icon} className="text-[20px]" /> : <CloudMark state={trouble ? "broken" : "on"} className="flex-none" />}
         {trouble ?? p.title}
       </span>
       {([[place === "hosted" ? "cloud" : "laptop_mac", p.files], ["group", p.people]] as const).map(([icon, text]) => (
@@ -406,7 +407,7 @@ function CloudActions({ sw, cloud, hosted, children }: { sw: ReturnType<typeof u
 function RunsChip() {
   return (
     <span className="runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent" title={PLACES.hosted.files}>
-      <Icon name="cloud_done" className="ms-sm" />
+      <CloudMark state="on" className="-ml-1" />
       <span className="max-[640px]:hidden">{t("Runs in the cloud")}</span>
     </span>
   );
@@ -460,10 +461,7 @@ export function ModeChip() {
             }
             onClick={toggle}
           >
-            <Icon
-              name={isCloud ? (offline ? "cloud_off" : hosted ? "cloud_done" : "cloud_sync") : "cloud_off"}
-              className="ms-sm"
-            />
+            <CloudMark state={!isCloud ? "local" : offline ? "broken" : "on"} />
             {/* The words only where something is wrong or new: while all is well the icon says it. */}
             <span className={cn(isCloud && !cloud.deleted && !offline ? "sr-only" : "max-[640px]:hidden", !isCloud && "max-[1900px]:hidden")}>
               {isCloud

@@ -304,13 +304,12 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
     <>
       <button
         type="button"
-        className="inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-transparent py-1 pr-2 pl-1.5 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg active:scale-96"
+        className="inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-transparent px-1.5 py-1 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg active:scale-96"
         onClick={() => setOpen(true)}
-        title={t("Jump to anything, or do something (⌥C new chat, ⌥T new task)")}
+        title={`${t("Jump to anything, or do something (⌥C new chat, ⌥T new task)")} · ${isMac ? "⌘K" : "Ctrl K"}`}
         aria-label={t("Search")}
       >
         <Icon name="search" />
-        <Kbd className="max-[1600px]:hidden">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
       </button>
       {palette}
     </>

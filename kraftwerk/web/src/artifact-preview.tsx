@@ -29,7 +29,13 @@ export function ArtifactPreview() {
   // Beside the contacts' list, the head there says whose place this is.
   const crumb = (mapped || dated) && <PlaceCrumb />;
   const head = item && (
-    <PaneHead before={crumb} icon={k.icon} hue={k.hue} kind={k.one} title={item.title}>
+    <PaneHead before={crumb} icon={k.icon} hue={k.hue} kind={k.one} title={
+      // The entry under it has the name in the field it is renamed in.
+      <>
+        <h2 className="sr-only">{item.title}</h2>
+        <span className="truncate text-sm font-semibold text-fg">{k.one}</span>
+      </>
+    }>
       <Button variant="quiet" size="sm" icon="forum" href={thingHref(item.key)} title={t("Its own page, with the chat about it beside it")}>
         {t("Open")}
       </Button>

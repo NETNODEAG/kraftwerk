@@ -6,7 +6,7 @@ import { RunForm } from "./run-launcher";
 import { WorkflowBoard, StepIndex, agentColour } from "./workflow-board";
 import { DecisionTag, RunStatus, STATS, TIMELINE_ROW, runStateWord, runTone } from "./runs";
 import { t, tr } from "./i18n";
-import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Pre, Stat, Tabs, Tag, Title, Loading } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Pre, Stat, Tabs, Tag, Loading } from "./ui";
 
 export type WorkflowTab = "overview" | "details" | "runs";
 
@@ -46,7 +46,6 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
   return (
     <>
       <header className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
-        <Title size="lg" >{wf.name ?? wf.slug}</Title>
         <span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere] text-fg-2">{wf.dir}</span>
         <span className="flex-1" />
         <Tabs

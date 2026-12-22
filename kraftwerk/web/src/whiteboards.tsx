@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { api, failure, useApi, withBase } from "./api";
 import { fmtAgo, Icon, navigate } from "./shared";
 import { FocusFrame, useFocusChat } from "./focus-page";
+import { ThingTitle } from "./thing-title";
 import { Button, cn, EmptyState, Field, FieldRow, FormStack, Hint, IconButton, ListRow, Loading, MenuItem, MenuSep, Notice, Page, Panel, Popover, SideHead, SideList, SideNote, TextArea, TextField, PageHeader } from "./ui";
 import type { WhiteboardDetail } from "./types";
 import { t, tr } from "./i18n";
@@ -852,10 +853,8 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
     >
       {/* wb-page: takes the window's height (shell.css); the canvas fills what the bar leaves. */}
       <div className="wb-page flex min-h-0 flex-1 flex-col gap-3">
+        <ThingTitle value={doc.title} label={t("Whiteboard title")} onChange={(title) => apply({ ...doc, title }, { record: false })} />
         <header className="flex flex-wrap items-center gap-2" aria-label={t("Whiteboard toolbar")}>
-          <div className={group}>
-            <input value={doc.title} aria-label={t("Whiteboard title")} className="h-8 w-[200px] border-0 bg-transparent px-1 text-sm font-semibold text-fg outline-none" onChange={(e) => apply({ ...doc, title: e.target.value }, { record: false })} />
-          </div>
           <div className={group} role="toolbar" aria-label={t("Tools")}>
             {TOOLS.map((tl) => (
               <IconButton key={tl.id} icon={tl.icon} label={`${tl.label} (${tl.key.toUpperCase()})`} data-tool={tl.id} aria-pressed={tool === tl.id} className={cn(tool === tl.id && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent")} onClick={() => setTool(tl.id)} />

@@ -111,8 +111,6 @@ export function VibePane({ slug }: { slug: string }) {
   return (
     <aside className={PANE} data-vibe={slug}>
       <div className={BAR}>
-        <Icon name="web" className="text-fg-2" />
-        <span className="truncate text-base font-medium" title={status?.path}>{slug}</span>
         <Mode tone={modeChip.tone} title={d?.command ? `dev: ${d.command}` : status?.dir}>{modeChip.text}</Mode>
         {flash && (
           <span className="inline-flex animate-vibe-flash items-center gap-1 text-2xs whitespace-nowrap text-accent" title={flash}>

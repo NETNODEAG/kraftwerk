@@ -5,6 +5,7 @@ import { parsePlace, placeHome } from "./place";
 import { kindOfKey, useArtifacts } from "./artifacts";
 import { chatHref } from "./dashboard";
 import { FOCUS_TOOLS } from "./focus-page";
+import { THING_TITLE } from "./thing-title";
 import { Button, PaneHead } from "./ui";
 import { t } from "./i18n";
 
@@ -76,7 +77,15 @@ export function FocusBar({ hash, columns }: { hash: string; columns: string }) {
           </span>
         ) : undefined
       }
-      title={title || thing.what}
+      title={
+        <>
+          {/* A thing that is renamed on its page has the field for it here (thing-title.tsx): the name is then for those who cannot see it. */}
+          <span id={THING_TITLE} className="peer flex min-w-0 empty:hidden" />
+          <h2 className="m-0 min-w-0 truncate text-sm font-semibold text-fg peer-[:not(:empty)]:sr-only" title={title || thing.what}>
+            {title || thing.what}
+          </h2>
+        </>
+      }
       after={<span className="flex-none text-xs text-fg-2 phone:hidden">{title ? thing.what : ""}</span>}
     >
       {/* What the page switches: its chat panel (focus-page.tsx renders into it). */}

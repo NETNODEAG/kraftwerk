@@ -4,6 +4,7 @@ import { fmtAgo, Icon, Link, navigate } from "./shared";
 import { link } from "./about";
 import { sendFirst } from "./chat-card";
 import { FocusFrame, findChatAbout, useFocusChat } from "./focus-page";
+import { ThingTitle } from "./thing-title";
 import { Button, cn, FieldRow, FormStack, Hint, IconButton, Notice, Panel, TextArea, ToolButton, toolButtonClass, Loading, MenuItem, MenuSep } from "./ui";
 import type { PresentationDetail, SlideDef } from "./types";
 import type { DeckComment } from "../../src/core/presentations/index";
@@ -493,12 +494,9 @@ export function DeckEditor({ project, name }: DeckAt) {
       placeholder={t("Say what to change on the deck")}
     >
     <div className="flex flex-col gap-3">
-      {/* The bar: the deck, what goes on a slide, how it shows, how to show it and take it away. */}
+      <ThingTitle value={draft.title} label={t("Presentation title")} onChange={(title) => update((d) => ({ ...d, title }), "title")} />
+      {/* The bar: what goes on a slide, how it shows, how to show it and take it away. */}
       <header className="flex flex-wrap items-center gap-2" aria-label={t("Presentation toolbar")}>
-        <div className={group}>
-          {/* A deck is in focus mode: the bar above leads back, and the list has the other decks. */}
-          <input value={draft.title} aria-label={t("Presentation title")} className="h-8 w-[200px] border-0 bg-transparent px-1 text-sm font-semibold text-fg outline-none" onChange={(e) => update((d) => ({ ...d, title: e.target.value }), "title")} />
-        </div>
         <div className={group}>
           <ToolButton size="md" aria-haspopup="menu" aria-expanded={menu === "slide"} onClick={() => setMenu((m) => (m === "slide" ? "none" : "slide"))}>
             <Icon name="add_to_photos" className="ms-sm" />

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, useApi } from "./api";
 import { FocusPage } from "./focus-page";
 import { fmtAgo, navigate } from "./shared";
-import { Button, Dot, EmptyState, Loading, Notice, Select, Tag, Title, type DotTone } from "./ui";
+import { Button, Dot, EmptyState, Loading, Notice, Select, Tag, type DotTone } from "./ui";
 import { VibePane, startAppChat, useAppAgent } from "./vibeables";
 import type { ChatAgentId } from "./types";
 import { t, tr } from "./i18n";
@@ -11,7 +11,7 @@ import { t, tr } from "./i18n";
  * An app's page (#/vibeables/<slug>): everything the app needs in
  * one place. The app with what runs it
  * (`VibePane`: the dev server, its log, reload, a tab of its own) and its
- * name, state, folder and "remove" above, in the one layout things have
+ * state, folder and "remove" above, in the one layout things have
  * (`FocusPage`): the chat that builds it beside it — the one the app is
  * attached to that was used last; with none yet, a composer starts one
  * right here, attached to the app (`startAppChat`). There is no other page
@@ -69,7 +69,6 @@ export function AppFocus({ slug }: { slug: string }) {
       <div className="chat-main app-focus gap-3">
         <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2">
           <Dot tone={st.tone} />
-          <Title>{a.slug}</Title>
           <Tag tone={st.tone === "bad" ? "bad" : st.tone === "ok" ? "ok" : "neutral"}>{st.label}</Tag>
           {a.updatedAt && <span className="text-xs text-fg-2" title={a.updatedAt}>{t("changed {when}", { when: fmtAgo(a.updatedAt) })}</span>}
           <span className="max-w-[40ch] truncate font-mono text-xs text-fg-2" title={a.path}>{a.path}</span>

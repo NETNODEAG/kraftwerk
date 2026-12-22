@@ -69,7 +69,7 @@ test.describe("a thing's page", () => {
     await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
     await expect(page.locator(".settings-nav")).toHaveCount(0);
     const thing = page.getByRole("region", { name: `Workflow ${WF}` });
-    await expect(thing.locator("h1")).toHaveText(WF);
+    await expect(bar.getByRole("heading", { level: 2 })).toHaveText(WF);
     await expect(thing.locator(".run-panel")).toBeVisible();
 
     // The chat beside it: a composer until there is a chat; the chat starts in place and is told what it is about.
@@ -108,7 +108,7 @@ test.describe("a thing's page", () => {
     await toggle.click();
     await expect(chat).toHaveCount(0);
     await page.reload();
-    await expect(thing.locator("h1")).toHaveText(WF);
+    await expect(bar.getByRole("heading", { level: 2 })).toHaveText(WF);
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(chat).toHaveCount(0);
     await page.goto(`/#/skills/${SKILL}`);
@@ -117,7 +117,7 @@ test.describe("a thing's page", () => {
     // Escape, like "Back": the columns as they were left.
     await page.goto("/#/?kind=workflows");
     await row.click();
-    await expect(thing.locator("h1")).toHaveText(WF);
+    await expect(bar.getByRole("heading", { level: 2 })).toHaveText(WF);
     await page.locator("body").press("Escape");
     await expect(page).toHaveURL(/#\/\?kind=workflows$/);
     await expect(bar).toHaveCount(0);
@@ -128,7 +128,7 @@ test.describe("a thing's page", () => {
     const bundle = page.getByRole("region", { name: `Knowledge bundle ${BUNDLE}` });
     const chat = page.getByRole("region", { name: "Agent chat" });
     const toggle = page.locator(".thing-bar").getByRole("button", { name: "Chat", exact: true });
-    await expect(bundle.getByRole("heading", { name: BUNDLE })).toBeVisible();
+    await expect(page.locator(".thing-bar").getByRole("heading", { name: BUNDLE })).toBeVisible();
     await expect(page.locator(".col-page .runs-side")).toHaveCount(0);
     // With the chat hidden it is in the bundle's view; with the chat panel up it is the panel's composer, and nowhere else on the page.
     await toggle.click();

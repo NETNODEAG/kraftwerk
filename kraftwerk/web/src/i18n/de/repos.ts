@@ -5,7 +5,6 @@ const d: Record<string, string> = {
   "{n} to push": "{n} zu pushen",
   "{n} behind": "{n} zurück",
   "clean": "sauber",
-  "All repositories": "Alle Repositorys",
   "Repository {name}": "Repository {name}",
   "Say what to do in this repository: “what changed since yesterday?”, “fix the failing test and commit”. The chat opens here, beside the code.": "Sag, was in diesem Repository zu tun ist: «Was hat sich seit gestern geändert?», «Behebe den fehlschlagenden Test und committe». Der Chat öffnet sich hier, neben dem Code.",
   "Work in this repository": "In diesem Repository arbeiten",

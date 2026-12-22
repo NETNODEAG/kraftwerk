@@ -4,6 +4,7 @@ import { refreshAttention } from "./attention";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { Icon, Link, fmtWhen, navigate, PROJECT_ASSISTANT, useFeatures } from "./shared";
 import { QUIET_SELECT, RALV, WhoPicker } from "./start-settings";
+import { ThingTitle } from "./thing-title";
 import { Button, EmptyState, Notice, Select, Tag, TextArea, TextField, Loading } from "./ui";
 import { t } from "./i18n";
 
@@ -98,7 +99,7 @@ function State({ r, error }: { r: ListedRoutine; error?: string }) {
   );
 }
 
-export function RoutineForm({ owner, id, onOpen }: { owner: string; id: string; onOpen: (key: string | undefined) => void }) {
+export function RoutineForm({ owner, id, inHead, onOpen }: { owner: string; id: string; /** On its own page: the name is in the head there. */ inHead?: boolean; onOpen: (key: string | undefined) => void }) {
   const features = useFeatures();
   const data = useApi("routines.list", {}, { interval: 30_000 });
   const agents = useApi("agents.list", {}, { interval: 60_000 });
@@ -202,13 +203,17 @@ export function RoutineForm({ owner, id, onOpen }: { owner: string; id: string; 
   return (
     // A routine is a message sent on a schedule: the chat window holds what is asked and of whom, the line inside it when.
     <div className="routine-form flex flex-col gap-3 p-3">
-      <input
-        value={form.name}
-        aria-label={t("Name")}
-        placeholder={t("Name the routine, e.g. Morning report")}
-        className="w-full border-0 bg-transparent p-0 font-[inherit] text-xl font-semibold text-fg shadow-none outline-none placeholder:font-normal placeholder:text-fg-2 focus:shadow-none focus:outline-none"
-        onChange={(e) => set({ name: e.target.value })}
-      />
+      {inHead ? (
+        <ThingTitle value={form.name} label={t("Name")} onChange={(name) => set({ name })} />
+      ) : (
+        <input
+          value={form.name}
+          aria-label={t("Name")}
+          placeholder={t("Name the routine, e.g. Morning report")}
+          className="w-full border-0 bg-transparent p-0 font-[inherit] text-xl font-semibold text-fg shadow-none outline-none placeholder:font-normal placeholder:text-fg-2 focus:shadow-none focus:outline-none"
+          onChange={(e) => set({ name: e.target.value })}
+        />
+      )}
       {r && <State r={r} />}
       <ChatCard
         label={t("What the routine asks")}
