@@ -30,18 +30,8 @@ const d: Record<string, string> = {
   "Copied": "Kopiert",
   "Waiting for the claim …": "Warte auf die Übernahme …",
   "This workspace": "Dieser Workspace",
-  "Local only": "Nur lokal",
   "Runs in the cloud": "Läuft in der Cloud",
-  "Workspace mode: cloud": "Workspace-Modus: Cloud",
-  "Workspace mode: local": "Workspace-Modus: lokal",
-  "Deleted in kraftwerk cloud — switch to local to keep working": "In kraftwerk cloud gelöscht – wechsle zu lokal, um weiterzuarbeiten",
-  "Cloud mode — the cloud does not answer right now": "Cloud-Modus – die Cloud antwortet gerade nicht",
-  "Cloud connected — multiplayer; the workspace itself runs on this machine": "Mit der Cloud verbunden – Mehrspieler; der Workspace selbst läuft auf dieser Maschine",
-  "Local only — connect to the cloud for multiplayer": "Nur lokal – verbinde dich mit der Cloud für Mehrspieler",
-  "Cloud · deleted": "Cloud · gelöscht",
   "Cloud not answering": "Cloud antwortet nicht",
-  "Cloud connected": "Mit der Cloud verbunden",
-  "Try cloud": "Cloud ausprobieren",
   "Open in the cloud": "In der Cloud öffnen",
   "What's the difference?": "Was ist der Unterschied?",
   "The workspace's files: kraftwerk sync keeps them in step through kraftwerk cloud, for everyone on it — set up and set under <1>git sync</1>.": "Die Dateien des Workspace: kraftwerk sync hält sie über kraftwerk cloud für alle darin abgeglichen – einzurichten und einzustellen unter <1>Git-Sync</1>.",
@@ -72,6 +62,7 @@ const d: Record<string, string> = {
   "Connect to the cloud": "Mit der Cloud verbinden",
   "Any time, with Disconnect: nobody needs to sign in any more and cloud boards disappear from view — they stay in the cloud until you connect again. Local boards are untouched either way.": "Jederzeit, mit «Trennen»: Niemand muss sich mehr anmelden, und Cloud-Boards verschwinden aus der Ansicht – sie bleiben in der Cloud, bis du dich wieder verbindest. Lokale Boards bleiben so oder so unberührt.",
   "<1/> does the same as the button, <2/> goes back; <3/> makes a cloud board.": "<1/> macht dasselbe wie der Knopf, <2/> wechselt zurück; <3/> erstellt ein Cloud-Board.",
+  "Connect": "Verbinden",
 };
 
 export default d;

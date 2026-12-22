@@ -281,6 +281,21 @@ export const machineGoodbye = (base: string, creds: Credentials, version?: strin
 export const machineUnlink = (base: string, creds: Credentials, version?: string): Promise<UnlinkResponse> =>
   cloudPost<UnlinkResponse>(base, "/api/machines/unlink", { id: creds.id, secret: creds.secret }, { version });
 
+/** A workspace of the account this machine belongs to, as the cloud lists it. */
+export interface AccountWorkspace {
+  id: string;
+  name: string;
+  /** It runs in kraftwerk cloud, not on somebody's machine. */
+  hosted: boolean;
+  /** Where its UI answers while it runs there. */
+  origin?: string;
+  /** Everyone on it; `photo` is a path on the cloud. */
+  people: { handle: string; photo?: string }[];
+}
+
+export const machineWorkspaces = (base: string, creds: Credentials, version?: string): Promise<{ workspaces: AccountWorkspace[] }> =>
+  cloudPost(base, "/api/machines/workspaces", { id: creds.id, secret: creds.secret }, { version, timeout: 4_000 });
+
 export const memberVerify = (base: string, creds: Credentials, token: string, workspaceId: string, version?: string): Promise<MemberVerdict> =>
   cloudPost<MemberVerdict>(base, "/api/members/verify", { id: creds.id, secret: creds.secret, token, workspaceId }, { version });
 

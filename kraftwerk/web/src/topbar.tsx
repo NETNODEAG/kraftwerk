@@ -5,6 +5,7 @@ import { DiagnoseButton, useAttention } from "./attention";
 import { Button, cn, Eyebrow, ListRow, Popover, Section, UNDER_BAR } from "./ui";
 import { Icon, fmtAgo, navigate, setAttentionCount } from "./shared";
 import { kept } from "./storage";
+import { Face } from "./team";
 import { t, tn } from "./i18n";
 
 /** The roles kraftwerk cloud gives a member, in words. */
@@ -111,6 +112,7 @@ export function RelaunchNote() {
  */
 export function PersonMenu() {
   const me = useApi("me.get", {}, { interval: 60_000 });
+  const photo = useApi("workspace.people", {}, { interval: 60_000 })?.people.find((p) => p.you)?.photo;
   const [busy, setBusy] = useState(false);
   if (!me || me.mode !== "cloud" || !me.signedIn) return null;
   const signOut = async () => {
@@ -131,7 +133,7 @@ export function PersonMenu() {
           onClick={toggle}
           className="grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-accent/15 text-xs font-semibold text-accent uppercase hover:bg-accent/25"
         >
-          {me.handle.slice(0, 1)}
+          {photo ? <Face handle={me.handle} photo={photo} large /> : me.handle.slice(0, 1)}
         </button>
       )}
     >

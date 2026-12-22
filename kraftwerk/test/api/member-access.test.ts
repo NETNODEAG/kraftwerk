@@ -52,6 +52,8 @@ const REFUSED = [
   "update.status",
   "workspace.cloud.get",
   "workspace.cloud.set",
+  "workspace.people",
+  "workspaces.cloud",
   "workspaces.forget",
   "workspaces.list",
   "workspaces.start",

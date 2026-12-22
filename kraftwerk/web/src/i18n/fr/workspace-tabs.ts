@@ -23,6 +23,9 @@ const d: Record<string, string> = {
   "Git": "Git",
   "Trash": "Corbeille",
   "Settings and tools": "Réglages et outils",
+  "Expert mode": "Mode expert",
+  "You see everything: every tool call, file path and setting.": "Tu vois tout : chaque appel d'outil, chaque chemin de fichier et chaque réglage.",
+  "The simplified view: what an agent is doing in plain words, each stretch of work folded into one line, without the machinery.": "La vue simplifiée : ce que fait un agent en mots simples, chaque bloc de travail replié sur une ligne, sans la mécanique.",
 };
 
 export default d;

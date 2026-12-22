@@ -208,10 +208,11 @@ test.describe("the shell", () => {
     await expect(page.locator(".place-name")).not.toHaveAttribute("aria-haspopup", "menu");
     // The workspaces — this one, the others to switch to — are under the K, with the theme.
     await expect(page.locator(".space-title .space-menu, .side-nav .space-menu")).toHaveCount(0);
-    await page.locator(".topbar .pulse-more").click();
-    const spaces = page.locator(".pulse-panel").getByRole("group", { name: "Workspaces" });
-    await expect(spaces.locator("[aria-current='true']")).toContainText("fixture");
-    await expect(spaces).toContainText("Theme");
+    await page.locator(".topbar .pulse").click();
+    const menu = page.locator(".pulse-panel");
+    await expect(menu.getByRole("group", { name: "This workspace" }).locator("[aria-current='true']")).toContainText("fixture");
+    await expect(menu.getByRole("menuitem", { name: "All workspaces" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Day / night" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".pulse-panel")).toHaveCount(0);
     await expect(context.getByRole("textbox", { name: "New session" })).toHaveAttribute("placeholder", "New chat with Ralv");

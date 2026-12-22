@@ -227,6 +227,8 @@ export const ROUTES = {
   "workflows.runner": ["GET", "/api/workflows/:slug/run"],
   "workspace.cloud.get": ["GET", "/api/workspace/cloud"],
   "workspace.cloud.set": ["POST", "/api/workspace/cloud"],
+  "workspace.people": ["GET", "/api/workspace/people"],
+  "workspaces.cloud": ["GET", "/api/workspaces/cloud"],
   "workspaces.forget": ["POST", "/api/workspaces/forget"],
   "workspaces.list": ["GET", "/api/workspaces"],
   "workspaces.start": ["POST", "/api/workspaces/start"],

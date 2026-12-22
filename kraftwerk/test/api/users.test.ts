@@ -399,6 +399,46 @@ describe("users: cloud — signing in to a workspace's UI", { timeout: 60_000 },
     assert.equal((await script("/w/team/api/boards/@ops-board?project=x")).status !== 200, true);
   });
 
+  it("the workspace's people come from the cloud, the one asking marked; the last list stands while the cloud does not answer, and local mode has none", async () => {
+    const people = async (p: string) => (await (await script(p)).json()) as { people: { handle: string; role: string; you?: boolean }[]; manageUrl: string | null };
+    const mine = await people("/w/team/api/workspace/people");
+    assert.deepEqual(mine.people.map((x) => [x.handle, x.role, !!x.you]).sort(), [["lukas", "owner", true], ["mia", "member", false]]);
+    assert.equal(mine.manageUrl, `${cloud.url}/w/${WS}`);
+    cloud.down = true;
+    try {
+      assert.equal((await people("/w/team/api/workspace/people")).people.length, 2);
+    } finally {
+      cloud.down = false;
+      (await import("../../src/server/remote-boards.js")).resetRemoteDown();
+    }
+    assert.deepEqual(await people("/w/solo/api/workspace/people"), { people: [], manageUrl: null });
+  });
+
+  it("the workspaces of the machine's account: the hosted ones with where they open, and everyone's people — for that account alone", async () => {
+    cloud.accountWorkspaces = [
+      { id: "ws_hosted0001", name: "Hosted", hosted: true, origin: "http://hosted0001.run.test", people: [{ handle: "lukas" }, { handle: "mia", photo: "/api/photos/abc" }] },
+      { id: "ws_hosted0002", name: "Asleep", hosted: true, people: [{ handle: "lukas", photo: "https://elsewhere.test/x.png" }] },
+      { id: WS, name: "Team", hosted: false, people: [{ handle: "lukas" }, { handle: "mia", photo: "/api/photos/abc" }] },
+    ];
+    const list = async (cookie?: string) => ((await (await (cookie ? browser("/w/team/api/workspaces/cloud", { cookie }) : script("/w/team/api/workspaces/cloud"))).json()) as { workspaces: { name: string; hosted: boolean; url: string; running: boolean; people: { handle: string; photo?: string }[] }[] }).workspaces;
+    assert.deepEqual((await list()).map((w) => [w.name, w.hosted, w.running, w.url, w.people.length]), [
+      ["Hosted", true, true, "http://hosted0001.run.test", 2],
+      ["Asleep", true, false, `${cloud.url}/w/ws_hosted0002`, 1],
+      ["Team", false, false, `${cloud.url}/w/${WS}`, 2],
+    ]);
+    const [hosted, asleep] = await list();
+    assert.equal(hosted.people[1].photo, `${cloud.url}/api/photos/abc`);
+    assert.equal(asleep.people[0].photo, undefined, "a photo is the cloud's own, never an address from elsewhere");
+    const mia = cookieFrom(await signIn("mia@example.com"), "kw_user");
+    assert.deepEqual(await list(mia), [], "another person signed in here is not shown them");
+  });
+
+  it("the switcher says which workspaces are connected to the cloud", async () => {
+    const switcher = async (p: string) => ((await (await script(p)).json()) as { switcher: { name: string; cloud?: boolean }[] }).switcher.map((x) => [x.name, x.cloud]);
+    assert.deepEqual(await switcher("/w/solo/api/meta"), [["Team", true]]);
+    assert.deepEqual(await switcher("/w/team/api/meta"), [["Solo", false]]);
+  });
+
   it("offline is offline: a cloud board answers 503 offline while the cloud does not", async () => {
     cloud.down = true;
     try {

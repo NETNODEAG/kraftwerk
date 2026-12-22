@@ -11,8 +11,9 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
  * The top bar (web/src/pulse.tsx, app.tsx): the K of "Kraftwerk AI" on the
  * left is the workspace's pulse — still while nothing goes on, moving for
  * work under way, its end, and something new that waits for you — and,
- * pressed, says what is at work and holds the expert switch. The
- * workspace's name stands in the middle of the bar.
+ * pressed, opens the one menu of where you are and where else you can go
+ * (space-menu.tsx): this workspace and its cloud
+ * connection, the other workspaces, kraftwerk cloud.
  */
 test.describe("the top bar: the K as the workspace's pulse", () => {
   const ids = ["2025-03-03-1000-00-pulse-probe", "2025-03-03-1100-00-pulse-probe"];
@@ -35,17 +36,14 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     if (chat) await request.delete(`/api/chats/${chat}`);
   });
 
-  test("still at rest, it moves while a run is under way and ends on a check or a cross; pressed, it lists what is at work", async ({ page }) => {
+  test("still at rest, it moves while a run is under way and ends on a check or a cross", async ({ page }) => {
     await page.setViewportSize({ width: 1728, height: 900 });
     await page.goto("/#/");
     const k = page.locator(".topbar .pulse");
     const dots = k.locator(".kw-signal");
     await expect(dots).toHaveAttribute("data-glyph", "k");
     await expect(dots).toHaveAttribute("data-state", "idle");
-    await expect(k).toHaveAttribute("aria-label", "Kraftwerk AI: all quiet");
-    // The logo leads to all workspaces: this kraftwerk's own page under a daemon (test/cli/daemon.test.ts), the list of workspaces where one is served alone, as here.
-    await expect(k).toHaveAttribute("href", "#/workspaces");
-    const more = page.locator(".topbar .pulse-more");
+    await expect(k).toHaveAttribute("aria-label", "Kraftwerk AI menu: all quiet");
 
     // The space says which one it is at the head of the sidebar. The settings name it over their own list, a page with
     // no list (the trash) in the bar, level with the K: both the way back Home.
@@ -86,28 +84,20 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
 
-    // Nothing at work: the panel says so; the expert switch is no longer in it.
-    await more.click();
+    // All workspaces are a line of it: this kraftwerk's own page under a
+    // daemon, the list of workspaces where one is served alone, as here.
+    await k.click();
     const panel = page.locator(".pulse-panel");
-    await expect(panel).toContainText("All quiet");
+    await expect(panel.getByRole("menuitem", { name: "All workspaces" })).toHaveAttribute("href", "#/workspaces");
     await expect(panel.locator(".expert-toggle")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
 
-    // A run under way: the K moves and counts it; the panel names it and leads to it.
+    // A run under way: the K moves and counts it.
     start(ids[0]);
     await expect(k).toHaveAttribute("data-at-work", "1");
-    await expect(k).toHaveAttribute("aria-label", "Kraftwerk AI: 1 at work");
+    await expect(k).toHaveAttribute("aria-label", "Kraftwerk AI menu: 1 at work");
     await expect(dots).toHaveAttribute("data-state", /^(progress|working)$/);
-    await more.click();
-    await expect(panel).toContainText("At work · 1");
-    const row = panel.getByRole("link", { name: /pulse-probe/ });
-    await expect(row.locator(".kw-signal")).toHaveAttribute("data-glyph", "runs");
-    // The run opens where every thing opens: on its own page.
-    await row.click();
-    await expect(page).toHaveURL(new RegExp(`#/runs/${ids[0]}$`));
-    await expect(page.locator(".thing-bar")).toContainText("Workflow run");
-    await expect(panel).toHaveCount(0);
 
     // It ends: a check for a moment, then the K at rest.
     end(ids[0], "ok");
@@ -121,6 +111,94 @@ test.describe("the top bar: the K as the workspace's pulse", () => {
     end(ids[1], "failed");
     await expect(dots).toHaveAttribute("data-state", "failed");
     await expect(dots).toHaveAttribute("data-state", "idle");
+  });
+
+  test("who is in the workspace stands beside its name, with the way to invite more; nobody while it is only on this machine", async ({ page }) => {
+    await page.goto("/#/");
+    await expect(page.locator(".col-list .place-name")).toBeVisible();
+    await expect(page.locator(".team-faces")).toHaveCount(0);
+    await page.routeWebSocket(/.*/, (ws) => ws.close());
+    const people = ["ada", "ben", "cleo", "dan"].map((handle) => ({ handle, email: `${handle}@example.com`, role: handle === "ada" ? "owner" : "member", ...(handle === "ada" ? { you: true } : {}), ...(handle === "ben" ? { photo: "https://cloud.test/api/photos/ben" } : handle === "cleo" ? { photo: "https://cloud.test/api/photos/gone" } : {}) }));
+    // A photo where there is one; the initial where there is none, or it does not load.
+    const dot = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    await page.route("https://cloud.test/api/photos/*", (r) => (r.request().url().endsWith("/ben") ? r.fulfill({ contentType: "image/png", body: dot }) : r.fulfill({ status: 404 })));
+    await page.route("**/api/workspace/people", (r) => r.fulfill({ json: { people, manageUrl: "https://cloud.test/w/x" } }));
+    await page.reload();
+    const faces = page.locator(".col-list .team-faces");
+    // Two faces and how many more; one's own is not among the first.
+    await expect(faces).toHaveText("C+2");
+    await expect(faces.locator("img")).toHaveAttribute("src", "https://cloud.test/api/photos/ben");
+    await faces.click();
+    const menu = page.getByRole("menu").filter({ hasText: "Team · 4" });
+    await expect(menu).toContainText("ada");
+    await expect(menu).toContainText("You");
+    await expect(menu.getByRole("menuitem", { name: "Invite people" })).toHaveAttribute("href", "https://cloud.test/w/x");
+  });
+
+  test("the K's menu: where this workspace is, the others to go to, and kraftwerk cloud", async ({ page }) => {
+    // The cloud as the server would tell of it; the page asks over HTTP where it gets no socket.
+    const cloud = { mode: "cloud", next: null, steps: { machine: true, claim: true, workspace: true, signin: true }, url: "https://api.cloud.test", webUrl: "https://cloud.test", workspaceUrl: "https://cloud.test/w/x", state: "connected", account: "a", claimCode: null, claimUrl: null };
+    const other = (name: string, live: boolean, root: string, connected: boolean) => ({ name, live, root, cloud: connected, id: `ws_${name}`, rootLabel: root, url: "http://other.localhost:1", exists: true, named: true, here: live });
+    let now: Record<string, unknown> = cloud;
+    await page.routeWebSocket(/.*/, (ws) => ws.close());
+    await page.route("**/api/workspace/cloud", (r) => r.fulfill({ json: now }));
+    await page.route(/\/api\/meta/, async (r) => {
+      const meta = await (await r.fetch()).json();
+      await r.fulfill({ json: { ...meta, cloud: { ...meta.cloud, webUrl: "https://cloud.test" }, switcher: [other("Basecamp", true, "/a/basecamp", true), other("fixture", true, "/b/fixture", false), other("Archive", false, "/c/archive", false)] } });
+    });
+    await page.route("**/api/workspaces/cloud", (r) => r.fulfill({ json: { workspaces: [
+      { id: "ws_h1", name: "Launch", hosted: true, running: true, url: "https://h1.run.test", people: ["ada", "ben", "cleo", "dan"].map((handle) => ({ handle })) },
+      { id: "ws_h2", name: "Quiet", hosted: true, running: false, url: "https://cloud.test/w/ws_h2", people: [{ handle: "ada" }] },
+      { id: "ws_Basecamp", name: "Basecamp", hosted: false, running: false, url: "https://cloud.test/w/ws_Basecamp", people: [{ handle: "ada" }, { handle: "ben" }] },
+    ] } }));
+    await page.goto("/#/");
+    const k = page.locator(".topbar .pulse");
+    await expect(page.locator(".cloud-alert")).toHaveCount(0);
+    await k.click();
+    const menu = page.locator(".space-menu");
+
+    // Where it is, in one line; opened, what that means and what can be done.
+    const line = menu.getByRole("group", { name: "This workspace" }).locator(".cloud-line");
+    await expect(line).toHaveText(/^Connected to the cloud/);
+    await expect(line.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+    await line.getByRole("button").click();
+    await expect(line.getByRole("link", { name: "Open in the cloud" })).toHaveAttribute("href", "https://cloud.test/w/x");
+    await expect(line.getByRole("button", { name: "Disconnect" })).toBeVisible();
+
+    // Kraftwerk cloud: the personal chat and the organisation.
+    const places = menu.getByRole("group", { name: "Kraftwerk Cloud" });
+    await expect(places.getByRole("menuitem", { name: "Personal chat" })).toHaveAttribute("href", "https://cloud.test/chat");
+    await expect(places.getByRole("menuitem", { name: "Organisation" })).toHaveAttribute("href", "https://cloud.test/");
+
+    // The hosted ones over the local ones: who is on each, and one asleep says so.
+    const hosted = menu.getByRole("group", { name: "Hosted workspaces" });
+    await expect(hosted.getByRole("menuitem")).toHaveCount(2);
+    await expect(hosted.getByRole("menuitem", { name: "Launch" })).toHaveAttribute("href", "https://h1.run.test");
+    await expect(hosted.getByRole("menuitem", { name: "Launch" })).toContainText("4 people");
+    await expect(hosted.getByRole("menuitem", { name: "Quiet" })).toHaveText("QuietAsleep");
+
+    // The local ones: the connected are marked; a path only where the name is not enough, the stopped ones folded away.
+    const spaces = menu.getByRole("group", { name: "Local workspaces" });
+    expect((await hosted.boundingBox())!.y).toBeLessThan((await spaces.boundingBox())!.y);
+    await expect(spaces.getByRole("menuitem", { name: "Basecamp" })).toContainText("2 people");
+    await expect(spaces.getByRole("menuitem", { name: "Basecamp" })).toContainText("Connected to the cloud");
+    await expect(spaces.getByRole("menuitem", { name: "fixture" })).not.toContainText("Connected");
+    await expect(spaces.getByRole("menuitem", { name: "fixture" })).toContainText("/b/fixture");
+    await expect(spaces.getByRole("menuitem", { name: "Archive" })).toHaveCount(0);
+    await spaces.getByRole("button", { name: "Not running · 1" }).click();
+    await expect(spaces.getByRole("menuitem", { name: "Archive" })).toContainText("Start");
+
+    // A cloud that does not answer is said on the K; a workspace on this machine alone is offered the connection.
+    now = { ...cloud, state: "error", problem: "kraftwerk cloud does not answer: timeout" };
+    await page.reload();
+    await expect(page.locator(".topbar .cloud-alert")).toHaveText(/Cloud not answering/);
+    now = { ...cloud, mode: "local", steps: { ...cloud.steps, signin: false } };
+    await page.reload();
+    await k.click();
+    await expect(page.locator(".cloud-alert")).toHaveCount(0);
+    await expect(line).toHaveText(/^Only on this machineConnect/);
+    await line.getByRole("button").click();
+    await expect(line.getByRole("button", { name: "Connect to the cloud" })).toBeVisible();
   });
 
   test("something new that waits for you: the K says so for a moment, then is still again — what waits is the next button's", async ({ page, request }) => {

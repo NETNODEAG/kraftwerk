@@ -631,8 +631,9 @@ cloud:
 In cloud mode the workspace is always reported (the cloud has to know it);
 the opt-out stays in kraftwerk.yml and holds again once you switch back.
 
-The mode sits in the top bar (`local · try cloud` or `cloud`); a click
-switches it, and Settings → *local or cloud* explains the difference. In the
+The mode is the line under the workspace's name in the K's menu, top left
+(*Only on this machine*, *Connected to the cloud*, *Runs in the cloud*);
+opened, it connects and disconnects, and Settings → *local or cloud* explains the difference. In the
 terminal:
 
 ```bash
@@ -1122,15 +1123,22 @@ anywhere in the workspace (one chat thinking shimmers, one run fills the K
 as far as it is, anything else circles it), a check for a moment when that
 ends (a cross when a run failed), and an exclamation mark for a moment when
 something new starts waiting for you. What already waits is counted on the
-"next" button, not on the K. The K is the logo and leads to this
-kraftwerk's own page with every workspace (`http://kraftwerk.localhost:<port>`
-under the daemon, which carries the same logo, moving while something
-works in any workspace; `#/workspaces` where a workspace is served alone).
-The small button beside it shows what is at work, each a link, and holds
-the expert-mode switch. The workspace's name stands in the middle
-of the bar; "runs on this machine" and "local only" are icons with a
-tooltip until the window is very wide (1900 px), and keep their words
-whenever they say something else (the cloud, a cloud that does not answer).
+"next" button, not on the K. Pressed, the K opens the one menu of where you
+are and where else you can go: **this workspace**, with its cloud connection
+(see *cloud mode*); **Kraftwerk Cloud**: your personal chat and your
+organisation; the **hosted workspaces**, which run in the cloud (one asleep
+is woken on its page there); and the **local** ones on this machine, marked
+when they are connected to the cloud, those not running folded away. Small
+faces say who is on a workspace: their photo, set on the account page in the
+cloud, or an initial. *All workspaces* is this kraftwerk's own
+page (`http://kraftwerk.localhost:<port>` under the daemon, which carries the
+same logo, moving while something works in any workspace; `#/workspaces`
+where a workspace is served alone).
+In cloud mode the faces of the workspace's people stand beside its name, at
+the head of the sidebar; pressed, they say who is in it and lead to the page
+in the cloud where people are invited. The menu's last
+line has day and night, the language and the version. A red mark on the K says
+that the cloud does not answer, or that the workspace was deleted there.
 
 **The browser tab** tells several open tabs apart: what is open comes
 first ("Ralv Vorstellung · Ralv — Basecamp", "Tasks · Ausschreibungen —

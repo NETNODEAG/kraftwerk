@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Icon, Link } from "./shared";
 import { placeNewChat, usePlace } from "./place";
 import { PLACE_HEAD, PlaceName } from "./rail";
+import { Team } from "./team";
 import { BarRow } from "./topbar";
 import { cn, IconButton } from "./ui";
 import { t } from "./i18n";
@@ -73,7 +74,7 @@ export function SpaceHead({ name }: { name: string }) {
 
 /**
  * The head of the sidebar, over its buttons: the workspace's name, wherever you are in it (`PlaceName` in
- * rail.tsx), and a new chat where you are. It is in the top bar while the sidebar is not a column. The project or
+ * rail.tsx), who is in it (`Team`), and a new chat where you are. It is in the top bar while the sidebar is not a column. The project or
  * the agent you are in is named in the workpane, where what is open carries its title (`PaneHead`, ui/layout.tsx;
  * `PlaceCrumb`). The button at its start folds the sidebar away (`fold`), which leaves what is open the whole
  * window; a sidebar that is not a column — folded, or the window has no room for it — is in the drawer the menu
@@ -102,15 +103,18 @@ export function PlaceTitle({
       {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the name starts where the buttons' icons do. */}
       <NavButtons fold={fold?.open ? undefined : fold} drawer={drawer} />
       <div className="place-head group/title relative flex min-w-0 items-center gap-1">
-        <h1 className={cn("m-0 flex-1", PLACE_HEAD)}>
-          <PlaceName title={workspace.name || t("Home")} />
-        </h1>
-        {/* What hides the sidebar is rare: it lies over the name's end, there when the row is pointed at or focused, so the name has the room. */}
-        {fold?.open && (
-          <span className={cn("absolute right-8 flex items-center rounded-full bg-bg pointer-coarse:static", QUIET, "focus-within:opacity-100")}>
-            <NavButtons fold={fold} />
-          </span>
-        )}
+        <span className="relative flex min-w-0 flex-1 items-center">
+          <h1 className={cn("m-0 flex-1", PLACE_HEAD)}>
+            <PlaceName title={workspace.name || t("Home")} />
+          </h1>
+          {/* What hides the sidebar is rare: it lies over the name's end, there when the row is pointed at or focused, so the name has the room. */}
+          {fold?.open && (
+            <span className={cn("absolute right-0 flex items-center rounded-full bg-bg pointer-coarse:static", QUIET, "focus-within:opacity-100")}>
+              <NavButtons fold={fold} />
+            </span>
+          )}
+        </span>
+        <Team />
         <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title={t("Start a new chat here")} aria-label={t("Start a new chat")}>
           <Icon name="add_comment" className="ms-sm" />
         </Link>

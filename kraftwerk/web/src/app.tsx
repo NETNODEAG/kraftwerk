@@ -13,7 +13,7 @@ import { ChatHead } from "./chat-head";
 import { PlaceTitle, SpaceHead, TitleRow } from "./place-title";
 import { chatScreenOf, routeOf } from "./routes";
 import { FocusBar } from "./focus-bar";
-import { ModeChip } from "./cloud-mode";
+import { CloudAlert } from "./cloud-mode";
 import { useRemember } from "./recent";
 import { Pulse } from "./pulse";
 import { useTab } from "./tab";
@@ -73,7 +73,6 @@ export function App() {
   const meta = useApi("meta.get", {}, { interval: 30_000 });
   const workspaceName = meta?.workspaceName ?? "";
   // What its colour is derived from where none is configured: the root, the same one other instances hash.
-  const seed = meta?.workspaceRoot || workspaceName;
   useEffect(() => {
     const d = meta;
     if (d) setFeatures({ git: !!d.git, repos: !!d.repos, vibeables: !!d.vibeables, projects: !!d.projects, contacts: !!d.contacts, places: !!d.places, events: !!d.events, boards: !!d.boards, presentations: !!d.presentations, whiteboards: !!d.whiteboards });
@@ -211,12 +210,22 @@ export function App() {
       <Topbar
         logo={
           <Pulse
-            alert={phone && <GitAlert />}
-            menu={(close) => (
+            alert={
               <>
-                {phone && <PhoneTools path={path} close={close} />}
-                {workspaceName && <SpaceMenu name={workspaceName} named={meta?.workspaceNamed !== false} root={meta?.workspaceRootLabel ?? ""} seed={seed} entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []} close={close} />}
+                <CloudAlert />
+                {phone && <GitAlert />}
               </>
+            }
+            menu={(close) => (
+              <SpaceMenu
+                name={workspaceName}
+                root={meta?.workspaceRootLabel ?? ""}
+                entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []}
+                hub={meta?.hub}
+                cloudUrl={meta?.cloud?.webUrl}
+                tools={phone && <PhoneTools path={path} close={close} />}
+                close={close}
+              />
             )}
           />
         }
@@ -225,7 +234,6 @@ export function App() {
         tools={
           <>
         <SearchPalette />
-        <ModeChip />
         <NextButton />
         <NotificationBell />
         {/* Expert mode, git, the trash and the settings: one menu. A phone has them under the K (PhoneTools). */}

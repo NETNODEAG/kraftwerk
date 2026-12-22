@@ -5,7 +5,7 @@ import { LinkedWorkspace, openWhenReady, StoppedWorkspace, type SwitcherEntry } 
 import { attentionIcon, attentionLabel } from "./attention";
 import { agoLong, ago, dayOf, digest, isNew, loadMemory, NO_NUMBERS, saveMemory, type Item, type Memory, type Need, type Only } from "./machine-activity";
 import { SearchPalette, type PaletteSource } from "./search";
-import { Icon, workspaceHref, WorkspaceTile } from "./shared";
+import { Icon, workspaceHref } from "./shared";
 import { Signal } from "./signal";
 import { Button, cn, EmptyState, Field, FormStack, Hint, IconButton, ListRow, Modal, Notice, Panel, Section, Select, Stat, Tabs, Tag, TextField } from "./ui";
 import { t } from "./i18n";
@@ -608,7 +608,6 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                             ws &&
                             (scope === x.ws ? (
                               <span className="inline-flex items-center gap-1.5 px-1 text-xs text-fg-2">
-                                <WorkspaceTile size="sm" className="size-5 text-2xs" name={ws.name} seed={ws.root ?? ws.url} />
                                 {ws.name}
                               </span>
                             ) : (
@@ -618,7 +617,6 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                                 title={t("Show only {name}", { name: ws.name })}
                                 onClick={() => narrow(x.ws)}
                               >
-                                <WorkspaceTile size="sm" className="size-5 text-2xs" name={ws.name} seed={ws.root ?? ws.url} />
                                 {ws.name}
                               </button>
                             ))

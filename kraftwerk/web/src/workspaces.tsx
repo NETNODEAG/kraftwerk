@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, failure } from "./api";
-import { fmtAgo, Icon, WorkspaceTile, workspaceHref } from "./shared";
+import { fmtAgo, Icon, workspaceHref } from "./shared";
 import { Button, buttonClass, cn, EmptyState, Notice, Page, PageHeader, Panel, Tag } from "./ui";
 import { t, tn, tr } from "./i18n";
 
@@ -46,14 +46,6 @@ const STATE_LABEL: Record<State, { label: string; note?: string }> = {
 
 /** The colour of the state's tag, and how much a workspace that is not up fades. */
 const STATE_TONE: Record<State, "ok" | "neutral" | "ask" | "bad"> = { running: "ok", stopped: "neutral", died: "ask", missing: "bad", orphaned: "bad" };
-const TILE_FADE: Record<State, string> = {
-  running: "",
-  stopped: "opacity-65 grayscale-50",
-  died: "opacity-80",
-  missing: "opacity-45 grayscale-80",
-  orphaned: "opacity-45 grayscale-80",
-};
-
 export function WorkspacesScreen() {
   const [rows, setRows] = useState<Workspace[] | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -154,11 +146,10 @@ export function WorkspacesScreen() {
             <div
               key={key}
               className={cn(
-                "grid grid-cols-[40px_minmax(0,1fr)_auto] items-start gap-3.5 px-[18px] py-3.5 [&+&]:border-t [&+&]:border-line/55",
+                "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3.5 px-[18px] py-3.5 [&+&]:border-t [&+&]:border-line/55",
                 w.state === "died" && "bg-ask-soft/30"
               )}
             >
-              <WorkspaceTile className={cn("size-10", TILE_FADE[w.state])} name={w.name} seed={w.root ?? w.url} />
               <div className="flex min-w-0 flex-col gap-[3px]">
                 <div className="flex flex-wrap items-center gap-2.5">
                   {w.live && !w.current ? (

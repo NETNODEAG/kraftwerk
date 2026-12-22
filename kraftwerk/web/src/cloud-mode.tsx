@@ -10,7 +10,6 @@ import {
   Page,
   PageHeader,
   Panel,
-  Popover,
   Tag,
 } from "./ui";
 import { t, tr } from "./i18n";
@@ -19,8 +18,8 @@ import { t, tr } from "./i18n";
  * Local or cloud — a workspace's mode as one switch (server/workspace-cloud.ts).
  *
  * Local is where everyone starts: no account, everything in files on this
- * machine. Cloud is always one click away — the chip in the top bar says
- * which mode the workspace is in and opens the switch; #/settings/cloud
+ * machine. Cloud is always one click away — the line under the workspace's
+ * name in the K's menu says where it is and opens the switch; #/settings/cloud
  * explains the difference and walks through what cloud mode needs.
  */
 
@@ -29,7 +28,7 @@ type WorkspaceCloud = ApiResult<"workspace.cloud.get">;
 export const CLOUD_PAGE = "#/settings/cloud";
 
 /**
- * The workspace's mode, one copy for the whole page: the chip, the settings
+ * The workspace's mode, one copy for the whole page: the K's menu, the settings
  * panel and the cloud page read the same state and share one poll (15 s,
  * every 2 s while a switch waits for the machine or the claim). null for a
  * caller the route refuses (a paired device, a member) or before the first
@@ -324,7 +323,7 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
 }
 
 /**
- * Where a workspace is — the top bar's icon says which one, its popover says what that means:
+ * Where a workspace is — its line in the K's menu says which one, opened it says what that means:
  *
  *   local      runs on a machine, not connected to kraftwerk cloud
  *   connected  runs on a machine, connected to kraftwerk cloud (cloud mode)
@@ -355,17 +354,19 @@ const PLACES: Record<Place, { icon: string; title: string; files: string; people
 };
 
 /** This workspace's place and what it means. Only the one it is: the others are on the page behind "What's the difference?". */
-function PlaceFacts({ place, trouble }: { place: Place; /** What is wrong with the connection, in place of the name. */ trouble?: string }) {
+function PlaceFacts({ place, trouble, bare }: { place: Place; /** What is wrong with the connection, in place of the name. */ trouble?: string; /** Without the name: the line it opens from has it. */ bare?: boolean }) {
   const p = PLACES[place];
   return (
     <div className="flex flex-col gap-2.5">
-      <span className={cn("flex items-center gap-2.5 font-semibold", trouble && "text-bad")}>
-        {place === "local" ? <Icon name={p.icon} className="text-[20px]" /> : <CloudMark state={trouble ? "broken" : "on"} className="flex-none" />}
-        {trouble ?? p.title}
-      </span>
+      {!bare && (
+        <span className={cn("flex items-center gap-2.5 font-semibold", trouble && "text-bad")}>
+          {place === "local" ? <Icon name={p.icon} className="text-[20px]" /> : <CloudMark state={trouble ? "broken" : "on"} className="flex-none" />}
+          {trouble ?? p.title}
+        </span>
+      )}
       {([[place === "hosted" ? "cloud" : "laptop_mac", p.files], ["group", p.people]] as const).map(([icon, text]) => (
         <span key={icon} className="flex items-start gap-2.5 text-sm text-fg-2">
-          <Icon name={icon} className="ms-sm mt-0.5 w-5 text-center" />
+          <Icon name={icon} className={cn("ms-sm mt-0.5 text-center", bare ? "w-6" : "w-5")} />
           <span>{text}</span>
         </span>
       ))}
@@ -377,7 +378,7 @@ function PlaceFacts({ place, trouble }: { place: Place; /** What is wrong with t
 const troubleOf = (cloud: WorkspaceCloud): string | undefined =>
   cloud.mode !== "cloud" ? undefined : cloud.deleted ? t("Deleted in the cloud") : cloud.state !== "connected" ? t("Cloud not answering") : undefined;
 
-/** What can be done about where the workspace is — connect it, open it in the cloud, disconnect it: the same buttons in the top bar's popover, in the settings and on the cloud's page. */
+/** What can be done about where the workspace is — connect it, open it in the cloud, disconnect it: the same buttons in the K's menu, in the settings and on the cloud's page. */
 function CloudActions({ sw, cloud, hosted, children }: { sw: ReturnType<typeof useWorkspaceCloud>; cloud: WorkspaceCloud; hosted: boolean; children?: ReactNode }) {
   const isCloud = cloud.mode === "cloud";
   return (
@@ -403,103 +404,69 @@ function CloudActions({ sw, cloud, hosted, children }: { sw: ReturnType<typeof u
   );
 }
 
-/** For a member, who has no mode to switch: that the workspace runs in the cloud. On a machine there is nothing to say; the mode's panel has it. */
-function RunsChip() {
-  return (
-    <span className="runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent" title={PLACES.hosted.files}>
-      <CloudMark state="on" className="-ml-1" />
-      <span className="max-[640px]:hidden">{t("Runs in the cloud")}</span>
-    </span>
-  );
-}
-
 /**
- * Where the workspace is, in the top bar: where it runs, then whether it is
- * connected to the cloud — one click from the switch. A member sees only
- * where it runs; nothing on a server without the route.
+ * Where this workspace is, as the line under its name in the K's menu
+ * (space-menu.tsx): only on this machine, connected to the cloud, or running
+ * there. It opens in place: what that means, and what can be done about it.
+ * While a connection waits for its claim it is open by itself. A member, who
+ * has no mode to switch, sees only that it runs in the cloud; nothing on a
+ * server without the route.
  */
-export function ModeChip() {
+export function CloudLine({ close }: { close: () => void }) {
   const me = useApi("me.get", {}, { interval: 60_000 });
   const sw = useWorkspaceCloud();
+  const [open, setOpen] = useState(false);
   const { cloud } = sw;
   const hosted = me?.runsIn === "cloud";
-  if (!cloud || me?.via === "member") return hosted ? <RunsChip /> : null;
-  const isCloud = cloud.mode === "cloud";
-  const place: Place = hosted ? "hosted" : isCloud ? "connected" : "local";
-  const offline = isCloud && cloud.state !== "connected";
+  const line = "flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-sm";
+  if (!cloud || me?.via === "member")
+    return hosted ? (
+      <span className={line} title={PLACES.hosted.files}>
+        <span className="grid w-6 flex-none place-items-center"><CloudMark state="on" /></span> {PLACES.hosted.title}
+      </span>
+    ) : null;
+  const place: Place = hosted ? "hosted" : cloud.mode === "cloud" ? "connected" : "local";
+  const trouble = troubleOf(cloud);
+  const shown = open || sw.waiting;
   return (
-    <span className="inline-flex flex-none items-center gap-1">
-      <Popover
-        inBar
-        align="end"
-        className="w-[min(380px,calc(100vw-24px))] p-0"
-        trigger={({ toggle, open }) => (
-          <button
-            type="button"
-            // mode-chip: the tests find it by this name.
-            className={cn(
-              "mode-chip inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-[inherit] text-xs font-semibold transition-colors",
-              isCloud && cloud.deleted
-                ? "border-bad/40 bg-bad/10 text-bad hover:bg-bad/18"
-                : isCloud && offline
-                  ? "border-line bg-surface-2 text-fg hover:bg-surface-3"
-                  : "border-transparent bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
-              open && "ring-2 ring-accent/30",
-            )}
-            aria-label={cloud.mode === "cloud" ? t("Workspace mode: cloud") : t("Workspace mode: local")}
-            data-place={place}
-            title={
-              isCloud
-                ? cloud.deleted
-                  ? t("Deleted in kraftwerk cloud — switch to local to keep working")
-                  : offline
-                  ? t("Cloud mode — the cloud does not answer right now")
-                  : hosted
-                    ? PLACES.hosted.files
-                    : t("Cloud connected — multiplayer; the workspace itself runs on this machine")
-                : t("Local only — connect to the cloud for multiplayer")
-            }
-            onClick={toggle}
-          >
-            <CloudMark state={!isCloud ? "local" : offline ? "broken" : "on"} />
-            {/* The words only where something is wrong or new: while all is well the icon says it. */}
-            <span className={cn(isCloud && !cloud.deleted && !offline ? "sr-only" : "max-[640px]:hidden", !isCloud && "max-[1900px]:hidden")}>
-              {isCloud
-                ? cloud.deleted
-                  ? t("Cloud · deleted")
-                  : hosted
-                    ? t("Runs in the cloud")
-                    : offline
-                      ? t("Cloud not answering")
-                      : t("Cloud connected")
-                : t("Local only")}
-            </span>
-            {!isCloud && (
-              <span className="rounded-full bg-accent/12 px-1.5 text-2xs text-accent max-[1900px]:hidden">
-                {t("Try cloud")}
-              </span>
-            )}
-          </button>
-        )}
-      >
-        {(close) => (
-          // One statement and one thing to do about it: the workspace is where it says, and the button changes that.
-          <div className="flex flex-col gap-3.5 p-4">
-            <PlaceFacts place={place} trouble={troubleOf(cloud)} />
-            {sw.waiting && <Steps cloud={cloud} waiting />}
-            <Problem cloud={cloud} error={sw.error} />
-            <CloudActions sw={sw} cloud={cloud} hosted={hosted} />
-            <a className="self-start text-xs text-fg-2 underline-offset-2 hover:text-accent" href={CLOUD_PAGE} onClick={close}>
-              {t("What's the difference?")}
-            </a>
-          </div>
-        )}
-      </Popover>
+    // cloud-line: the tests find it by this name.
+    <div className={cn("cloud-line rounded-control", shown && "bg-surface-2")} data-place={place}>
+      <button type="button" className={cn(line, "cursor-pointer border-0 bg-transparent font-[inherit] text-fg hover:bg-surface-2")} aria-expanded={shown} onClick={() => setOpen(!shown)}>
+        <span className="grid w-6 flex-none place-items-center"><CloudMark state={place === "local" ? "local" : trouble ? "broken" : "on"} /></span>
+        <span className={cn("min-w-0 flex-1 truncate", trouble && "font-medium text-bad")}>{trouble ?? PLACES[place].title}</span>
+        {place === "local" && !shown && <span className="flex-none text-fg-2">{t("Connect")}</span>}
+        <Icon name={shown ? "expand_less" : "expand_more"} className="ms-sm flex-none text-fg-2" />
+      </button>
+      {shown && (
+        <div className="flex flex-col gap-3.5 px-2.5 pt-1.5 pb-3">
+          <PlaceFacts bare place={place} />
+          {sw.waiting && <Steps cloud={cloud} waiting />}
+          <Problem cloud={cloud} error={sw.error} />
+          <CloudActions sw={sw} cloud={cloud} hosted={hosted} />
+          <a className="self-start text-xs text-fg-2 underline-offset-2 hover:text-accent" href={CLOUD_PAGE} onClick={close}>
+            {t("What's the difference?")}
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** On the K: the connection of this workspace needs a look — the cloud does not answer, or has it no more. Nothing while all is well. */
+export function CloudAlert() {
+  const { cloud } = useWorkspaceCloud();
+  const trouble = cloud && troubleOf(cloud);
+  if (!trouble) return null;
+  return (
+    // cloud-alert: the tests find it by this name.
+    <span className="cloud-alert pointer-events-none absolute -bottom-1 left-6 rounded-full bg-bad px-1 text-3xs leading-[14px] font-semibold text-white">
+      <span aria-hidden="true">!</span>
+      <span className="sr-only">{trouble}</span>
     </span>
   );
 }
 
-/** The settings page's panel: where the workspace is and what can be done about it, as the top bar's popover says it, and the way to the full page. */
+/** The settings page's panel: where the workspace is and what can be done about it, as the K's menu says it, and the way to the full page. */
 export function CloudModePanel() {
   const sw = useWorkspaceCloud();
   const hosted = useApi("me.get", {}, { interval: 60_000 })?.runsIn === "cloud";

@@ -105,6 +105,8 @@ export interface StubCloud {
   revokeMember(token: string): void;
   /** Calls to /api/members/verify. */
   verifies(): Hit[];
+  /** What /api/machines/workspaces lists; null: a cloud that does not know the question. */
+  accountWorkspaces: { id: string; name: string; hosted: boolean; origin?: string; people: { handle: string; photo?: string }[] }[] | null;
   /** Calls to /api/workspaces/:id/invites. */
   invites(): Hit[];
   /** Calls to the remote boards (/api/workspaces/:id/boards…, /people): for whom and as which actor. */
@@ -184,7 +186,11 @@ export async function startStubCloud(opts: { interval?: number; onHeartbeat?: (i
         const taskPub = (t: StubTask) => ({ ...t, last: t.log.length ? `${t.log.at(-1)!.entry} (${t.log.at(-1)!.actor})` : null });
         const rest = (rb[3] ?? "").split("/").filter(Boolean);
         const method = req.method ?? "GET";
-        if (rb[2] === "people") return send(res, 200, { people: [], actor, role: "owner" });
+        if (rb[2] === "people") {
+          // Everyone on the workspace, as the cloud's peopleOf tells it.
+          const on = [...people].filter(([k]) => k.startsWith(`${rb[1]} `)).map(([k, role]) => ({ email: k.slice(rb[1].length + 1), role }));
+          return send(res, 200, { people: on.map((x) => ({ id: `u-${x.email}`, handle: x.email.split("@")[0], ...x })), actor, role: "owner" });
+        }
         if (rest.length === 0 && method === "GET") return send(res, 200, { boards: list.map(pub), role: "owner", actor });
         if (rest.length === 0 && method === "POST") {
           const b: StubBoard = { slug: String(body.slug ?? body.title).toLowerCase().replace(/[^a-z0-9]+/g, "-"), title: String(body.title), columns: [{ slug: "todo", title: "To do" }, { slug: "doing", title: "In progress" }, { slug: "review", title: "Review" }, { slug: "done", title: "Done" }], createdBy: person.handle, tasks: [] };
@@ -245,6 +251,7 @@ export async function startStubCloud(opts: { interval?: number; onHeartbeat?: (i
         if (typeof stub.secrets === "number") return send(res, stub.secrets, { error: "refused" });
         return stub.secrets ? send(res, 200, { secrets: stub.secrets, unreadable: [] }) : send(res, 404, { error: "this cloud keeps no keys" });
       }
+      if (p === "/api/machines/workspaces") return stub.accountWorkspaces ? send(res, 200, { workspaces: stub.accountWorkspaces }) : send(res, 404, { error: "not found" });
       if (p === "/api/machines/events") return send(res, 200, { events });
       if (p === "/api/machines/events/ack") {
         const ack = (body.ack as number[]) ?? [];
@@ -306,6 +313,7 @@ export async function startStubCloud(opts: { interval?: number; onHeartbeat?: (i
     boardCalls,
     machines,
     secrets: null,
+    accountWorkspaces: null,
     accounts,
     people,
     authorize(email, q) {

@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useApi, workspaceInPath } from "./api";
+import { useApi } from "./api";
 import { useAttention } from "./attention";
-import { chatHref } from "./dashboard";
-import { Link, setExpertMode, useExpertMode } from "./shared";
+import { Icon } from "./shared";
 import { Signal, type SignalState } from "./signal";
-import { Eyebrow, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
+import { cn, Popover } from "./ui";
 import { t } from "./i18n";
-
-/** What a chat's agent is doing, in words. */
-const ACTIVITY: Record<string, string> = { thinking: t("thinking"), working: t("working"), writing: t("writing") };
 
 /** How long the K says that something new waits for you, or that something ended. */
 const ASKED_MS = 2600;
@@ -39,14 +35,13 @@ function useRose(n: number | undefined): boolean {
  * would never be seen. The K itself always stays readable: writing, which
  * covers a tile with lines, is "at work" here.
  *
- * The K is the logo, and a logo leads home: to this kraftwerk's own page with
- * every workspace (Lukas, 2026-12-08). The small button beside it says what
- * the movement is about — what is at work, each a link —, lists the
- * workspaces (this one and the others to switch to: the K is every
- * workspace's, the sidebar's head is this one's) and holds the product's
- * own switches, the theme and expert mode.
+ * Pressed, the K opens the one menu of where you are and where else you can
+ * go (space-menu.tsx): this workspace with its
+ * cloud connection, the other workspaces, and kraftwerk cloud. It was a link
+ * to all workspaces with a small button beside it (until 2026-12-22); that
+ * page is a line of the menu now.
  */
-export function Pulse({ menu, alert }: { /** On the small button: a mark for something in the panel that needs a look. */ alert?: ReactNode; /** In the panel, under what is at work: the workspaces — this one and the others to switch to — and the product's own lines (app.tsx). */ menu?: (close: () => void) => ReactNode }) {
+export function Pulse({ menu, alert }: { /** On the K: a mark for something in the menu that needs a look. */ alert?: ReactNode; /** The menu's content (app.tsx). */ menu: (close: () => void) => ReactNode }) {
   const chats = useApi("chats.list", {});
   const runs = useApi("runs.list", {}, { fast: true });
   const waiting = useAttention();
@@ -87,67 +82,32 @@ export function Pulse({ menu, alert }: { /** On the small button: a mark for som
           ? "progress"
           : "working";
   const says = asked ? t("something new waits for you") : n === 0 ? t("all quiet") : t("{n} at work", { n });
-  const logoTitle = asked
-    ? t("Kraftwerk AI · something new waits for you — to all workspaces")
-    : n === 0
-      ? t("Kraftwerk AI · all quiet — to all workspaces")
-      : t("Kraftwerk AI · {n} at work — to all workspaces", { n });
-
-  // Where the logo leads: this kraftwerk's own page — every workspace, and what needs you across them — where a
-  // daemon serves this one (reached the way this page was: on its path, on <name>.localhost, or as the server names
-  // it); a workspace served alone has its list of workspaces instead.
-  const meta = useApi("meta.get", {}, { interval: 30_000 });
-  const { protocol, hostname, port } = window.location;
-  const hub = workspaceInPath ? "/" : hostname.endsWith(".localhost") ? `${protocol}//kraftwerk.localhost${port ? `:${port}` : ""}/` : meta?.hub;
   const mark = <Signal glyph="k" state={state ?? "idle"} size={32} progress={loneRun?.phasesTotal ? loneRun.phasesDone / loneRun.phasesTotal : undefined} />;
-  // pulse: the tests find the logo by it.
-  const logo = { className: "pulse grid size-8 flex-none place-items-center rounded-lg no-underline outline-offset-2", title: logoTitle, "aria-label": `Kraftwerk AI: ${says}`, "data-at-work": n };
-
   return (
-    <span className="flex flex-none items-center gap-0.5">
-      {hub ? <a href={hub} {...logo}>{mark}</a> : <Link href="/workspaces" {...logo}>{mark}</Link>}
-    <span className="relative inline-flex">
-    <Popover
-      inBar
-      className="max-h-[calc(100dvh-80px)] w-[380px] max-w-[94vw] overflow-y-auto"
-      trigger={({ open, toggle }) => (
-        // pulse-more: the tests open the panel by it.
-        <IconButton size="sm" icon="expand_more" label={t("What is at work, and the workspaces")} title={n ? t("{n} at work — show what", { n }) : t("What is at work, and the other workspaces")} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
-      )}
-    >
-      {(close) => (
-        <div className="pulse-panel flex flex-col gap-1">
-          <Eyebrow className="px-2.5 pt-1.5">{n === 0 ? "Kraftwerk AI" : t("At work · {n}", { n })}</Eyebrow>
-          {n === 0 && <p className="m-0 px-2.5 pb-1.5 text-sm text-fg-2">{t("All quiet: nothing is at work in this workspace.")}</p>}
-          {busy.map((c) => (
-            <ListRow
-              key={c.id}
-              size="sm"
-              href={chatHref(c)}
-              onClick={close}
-              leading={<Signal glyph="chats" state={c.activity ?? "thinking"} size={24} />}
-              title={(c.title || t("New chat")).replace(/^(?:⏰|📋)\s*/u, "")}
-              // The glyph moves as the agent does: the word is for who cannot see it.
-              meta={<span className="sr-only">{c.activity ? (ACTIVITY[c.activity] ?? c.activity) : ACTIVITY.thinking}</span>}
-            />
-          ))}
-          {running.map((r) => (
-            <ListRow
-              key={r.id}
-              size="sm"
-              href={`/runs/${encodeURIComponent(r.id)}`}
-              onClick={close}
-              leading={<Signal glyph="runs" state={r.phasesTotal ? "progress" : "working"} progress={r.phasesTotal ? r.phasesDone / r.phasesTotal : undefined} size={24} />}
-              title={r.workflow ?? t("A run")}
-              meta={r.currentPhase ?? <span className="sr-only">{t("running")}</span>}
-            />
-          ))}
-          {menu?.(close)}
-        </div>
-      )}
-    </Popover>
-    {alert}
-    </span>
+    <span className="relative inline-flex flex-none">
+      <Popover
+        inBar
+        className="max-h-[calc(100dvh-80px)] w-[340px] max-w-[94vw] overflow-y-auto"
+        trigger={({ open, toggle }) => (
+          // pulse: the tests find the K by it.
+          <button
+            type="button"
+            className={cn("pulse flex cursor-pointer items-center gap-0.5 rounded-lg border-0 bg-transparent p-0 pr-0.5 text-fg-2 outline-offset-2 transition-colors hover:bg-surface-2 hover:text-fg", open && "bg-surface-2 text-fg")}
+            aria-label={t("Kraftwerk AI menu: {state}", { state: says })}
+            title={t("Where you are, and where else you can go")}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            data-at-work={n}
+            onClick={toggle}
+          >
+            {mark}
+            <Icon name="expand_more" className="ms-sm" />
+          </button>
+        )}
+      >
+        {(close) => <div className="pulse-panel flex flex-col">{menu(close)}</div>}
+      </Popover>
+      {alert}
     </span>
   );
 }

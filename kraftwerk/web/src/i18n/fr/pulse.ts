@@ -2,24 +2,12 @@
 const d: Record<string, string> = {
   "thinking": "réfléchit",
   "working": "en cours",
-  "writing": "écrit",
   "something new waits for you": "quelque chose de nouveau t'attend",
   "all quiet": "tout est calme",
   "{n} at work": "{n} au travail",
-  "Kraftwerk AI · something new waits for you — to all workspaces": "Kraftwerk AI · quelque chose de nouveau t'attend – vers tous les espaces de travail",
-  "Kraftwerk AI · all quiet — to all workspaces": "Kraftwerk AI · tout est calme – vers tous les espaces de travail",
-  "Kraftwerk AI · {n} at work — to all workspaces": "Kraftwerk AI · {n} au travail – vers tous les espaces de travail",
-  "What is at work, and the workspaces": "Ce qui est au travail, et les espaces de travail",
-  "{n} at work — show what": "{n} au travail – montrer quoi",
-  "What is at work, and the other workspaces": "Ce qui est au travail, et les autres espaces de travail",
-  "At work · {n}": "Au travail · {n}",
-  "All quiet: nothing is at work in this workspace.": "Tout est calme : rien n'est au travail dans cet espace de travail.",
-  "New chat": "Nouveau chat",
-  "A run": "Une exécution",
   "running": "en cours",
-  "Expert mode": "Mode expert",
-  "You see everything: every tool call, file path and setting.": "Tu vois tout : chaque appel d'outil, chaque chemin de fichier et chaque réglage.",
-  "The simplified view: what an agent is doing in plain words, each stretch of work folded into one line, without the machinery.": "La vue simplifiée : ce que fait un agent en mots simples, chaque bloc de travail replié sur une ligne, sans la mécanique.",
+  "Kraftwerk AI menu: {state}": "Menu Kraftwerk AI : {state}",
+  "Where you are, and where else you can go": "Où tu es, et où tu peux aller",
 };
 
 export default d;

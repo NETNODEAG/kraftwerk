@@ -431,49 +431,6 @@ export function useFeatures(): Features {
   );
 }
 
-/* ---------- workspace identity ---------- */
-
-/** Stable 0–359 hue for a key (a root path or url): the same workspace gets the same colour everywhere. */
-export function workspaceHue(key: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-  return (h >>> 0) % 360;
-}
-
-/** The colour of a workspace's tile: derived from the seed (its root or url), so every list shows the same one. The interface itself has one accent (tokens.css). */
-export function workspaceColor(seed: string): string {
-  return `hsl(${workspaceHue(seed)} 58% 46%)`;
-}
-
-/** "NETNODE Base Camp" → NB, "agent-playground" → AP, "Fireplace" → FI. */
-export function monogram(name: string): string {
-  const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (words.length === 0) return "?";
-  const m = words.length >= 2 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
-  return m.toUpperCase();
-}
-
-/**
- * The tile of a workspace: its initials on a tinted square in the workspace's own colour (derived from where it is,
- * `workspaceColor`), so several of them tell apart at a glance. It was an emoji and a colour picked in the settings.
- */
-export function WorkspaceTile({ name, seed, size = "md", className }: { name: string; seed: string; /** sm: the 32px home link in the top bar; md: the 40px list avatar. */ size?: "sm" | "md"; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "grid flex-none place-items-center leading-none font-sans font-semibold tracking-[0.2px] text-[var(--ws-c,var(--text))]",
-        "bg-[color-mix(in_srgb,var(--ws-c,var(--text))_18%,var(--surface-2))]",
-        size === "sm" ? "size-8 rounded-[9px] text-xs" : "size-10 rounded-[11px] text-sm",
-        className
-      )}
-      style={{ "--ws-c": workspaceColor(seed) } as CSSProperties}
-      aria-hidden
-    >
-      {monogram(name)}
-    </span>
-  );
-}
-
 /** Every project's own chat, shown as its first agent: what Ralv is to the workspace, the assistant is to one project. */
 export const PROJECT_ASSISTANT = { emoji: "🧭", name: t("Assistant") };
 

@@ -4,7 +4,7 @@ import fsSync, { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { replaceFile, replaceFileSync } from "./replace-file.js";
-import { absolutePath, isDir, resolveWorkspace, slugFromFolder, workspaceSlug } from "../config.js";
+import { absolutePath, isDir, resolveWorkspace, slugFromFolder, workspaceSlug, usersMode } from "../config.js";
 import { selfCommand } from "./self-command.js";
 import { DAEMON_PORT, daemonCall, findDaemon } from "./daemon.js";
 import { currentWorkspace } from "./workspace.js";
@@ -93,6 +93,10 @@ export interface DiscoveredInstance {
  * not) or a running instance the workspace registry doesn't know yet.
  */
 export interface WorkspaceEntry {
+  /** Its ws_ id in kraftwerk cloud, once it has one. */
+  id?: string;
+  /** Connected to kraftwerk cloud (kraftwerk.yml `users: cloud`), or only on this machine; absent where its folder is not known. */
+  cloud?: boolean;
   name: string;
   /** Where the inspector answers (live) or would answer once started. */
   url: string;
@@ -406,7 +410,7 @@ export async function forgetWorkspace(root: string): Promise<boolean> {
  */
 async function describeRoot(
   root: string
-): Promise<{ name: string; icon?: string; color?: string; named: boolean; slug: string; port: number; exists: boolean }> {
+): Promise<{ name: string; icon?: string; color?: string; named: boolean; slug: string; port: number; exists: boolean; cloud?: boolean; id?: string }> {
   const fallback = { name: path.basename(root), named: false, slug: slugFromFolder(path.basename(root)), port: 1981, exists: false };
   if (!(await isDir(root))) return fallback;
   try {
@@ -420,6 +424,8 @@ async function describeRoot(
       color: project.config.color || undefined,
       port: project.config.port ?? 1981,
       exists: true,
+      cloud: usersMode(project.config) === "cloud",
+      id: project.config.id,
     };
   } catch {
     return fallback;
@@ -449,13 +455,13 @@ export async function discoverWorkspaces(): Promise<WorkspaceEntry[]> {
         .filter((p) => p.root !== me)
         .map(async (p): Promise<WorkspaceEntry> => {
           const base = { root: p.root, rootLabel: tildify(p.root), lastStarted: p.lastStarted, lastStopped: p.lastStopped };
+          const d = await describeRoot(p.root);
           const running = liveByRoot.get(p.root);
           if (running) {
             consumed.add(running);
-            return { ...base, name: running.name, url: running.url, icon: running.icon, color: running.color, named: running.named, slug: running.slug ?? recordSlug(p), live: true, exists: true };
+            return { ...base, name: running.name, url: running.url, icon: running.icon, color: running.color, named: running.named, slug: running.slug ?? recordSlug(p), live: true, exists: true, cloud: d.cloud, id: d.id };
           }
-          const d = await describeRoot(p.root);
-          return { ...base, name: d.name, url: `http://localhost:${d.port}`, icon: d.icon, color: d.color, named: d.named, slug: d.slug, live: false, exists: d.exists };
+          return { ...base, name: d.name, url: `http://localhost:${d.port}`, icon: d.icon, color: d.color, named: d.named, slug: d.slug, live: false, exists: d.exists, cloud: d.cloud, id: d.id };
         })
     )
   ).concat(
@@ -473,6 +479,7 @@ export async function discoverWorkspaces(): Promise<WorkspaceEntry[]> {
           root: i.root,
           rootLabel: i.root ? tildify(i.root) : undefined,
           exists: i.root ? await isDir(i.root) : undefined,
+          cloud: i.root ? (await describeRoot(i.root)).cloud : undefined,
         }))
     )
   );
@@ -546,6 +553,7 @@ export async function listWorkspacesDetailed(): Promise<WorkspaceDetail[]> {
       root: me,
       rootLabel: tildify(me),
       exists: true,
+      cloud: d.cloud,
       lastStarted: rec?.lastStarted,
       lastStopped: rec?.lastStopped,
     });

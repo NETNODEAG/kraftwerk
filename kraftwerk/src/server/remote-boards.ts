@@ -80,6 +80,8 @@ export interface RemotePerson {
   handle: string;
   email: string;
   role: "owner" | "member";
+  /** Their photo's path on the cloud, if they set one (clouds before 2026-12-22 send none). */
+  photo?: string;
 }
 
 export interface RemoteCall {

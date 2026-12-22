@@ -99,7 +99,7 @@ test.describe("on a phone", () => {
     const bar = page.locator(".topbar");
     await expect(bar.getByRole("button", { name: "Search" })).toBeVisible();
     await expect(bar.getByRole("link", { name: "Settings" })).toHaveCount(0);
-    await bar.locator(".pulse-more").click();
+    await bar.locator(".pulse").click();
     const tools = page.locator(".phone-tools");
     await expect(tools.getByRole("link", { name: "Git" })).toHaveAttribute("href", "#/git");
     await expect(tools.getByRole("link", { name: "Trash" })).toHaveAttribute("href", "#/trash");
@@ -116,7 +116,7 @@ test.describe("on a phone", () => {
   test("what opens from the bar is on the screen, side to side", async ({ page }) => {
     await outdated(page);
     const bar = page.locator(".topbar");
-    for (const opener of [".pulse-more", ".mode-chip", ".next-queue", "[data-bell] button"]) {
+    for (const opener of [".pulse", ".next-queue", "[data-bell] button"]) {
       await bar.locator(opener).first().click();
       const box = (await bar.getByRole("menu").first().boundingBox())!;
       expect(box.x, opener).toBeGreaterThanOrEqual(0);

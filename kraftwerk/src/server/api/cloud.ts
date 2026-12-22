@@ -3,6 +3,7 @@ import { writeCloudFile } from "../../core/cloud.js";
 import { applyMachineCloud, cloudStatus, createWorkspaceInvite, syncMachineCloud, unlinkMachineCloud } from "../cloud.js";
 import { currentHub } from "../hub-context.js";
 import { joinWorkspace } from "../join.js";
+import { cloudWorkspaces, workspacePeople } from "../workspace-people.js";
 import { setWorkspaceCloud, workspaceCloud } from "../workspace-cloud.js";
 import { fail, route } from "./router.js";
 
@@ -74,6 +75,10 @@ export const cloudRoutes = [
   route({ name: "cloud.unlink", method: "POST", path: "/api/cloud/unlink", summary: "release the machine from its account; the cloud hands out a fresh claim code", access: "local", errors: 400 }, async () => ({
     daemon: currentHub().daemon === true,
     ...(await unlinkMachineCloud()),
+  })),
+  route({ name: "workspace.people", method: "GET", path: "/api/workspace/people", summary: "the people of this workspace in kraftwerk cloud {handle, email, role, you?}; empty in local mode" }, async (c) => workspacePeople(c.trust)),
+  route({ name: "workspaces.cloud", method: "GET", path: "/api/workspaces/cloud", summary: "the workspaces of this machine's account in kraftwerk cloud {id, name, hosted, url, running, people}; hosted ones are not on this machine" }, async (c) => ({
+    workspaces: await cloudWorkspaces(c.trust),
   })),
   // This workspace's mode — local or cloud — as one switch (server/workspace-cloud.ts).
   route({ name: "workspace.cloud.get", method: "GET", path: "/api/workspace/cloud", summary: "this workspace's mode (local | cloud) and the steps cloud mode needs: machine on, claimed, workspace id, sign-in", access: "local" }, async () =>

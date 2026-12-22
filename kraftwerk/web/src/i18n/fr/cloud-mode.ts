@@ -30,18 +30,8 @@ const d: Record<string, string> = {
   "Copied": "Copié",
   "Waiting for the claim …": "En attente de la reprise …",
   "This workspace": "Cet espace de travail",
-  "Local only": "Local seulement",
   "Runs in the cloud": "Tourne dans le cloud",
-  "Workspace mode: cloud": "Mode de l'espace de travail : cloud",
-  "Workspace mode: local": "Mode de l'espace de travail : local",
-  "Deleted in kraftwerk cloud — switch to local to keep working": "Supprimé dans kraftwerk cloud — passe en local pour continuer à travailler",
-  "Cloud mode — the cloud does not answer right now": "Mode cloud — le cloud ne répond pas en ce moment",
-  "Cloud connected — multiplayer; the workspace itself runs on this machine": "Connecté au cloud — multijoueur ; l'espace de travail lui-même tourne sur cette machine",
-  "Local only — connect to the cloud for multiplayer": "Local seulement — connecte-toi au cloud pour le multijoueur",
-  "Cloud · deleted": "Cloud · supprimé",
   "Cloud not answering": "Le cloud ne répond pas",
-  "Cloud connected": "Connecté au cloud",
-  "Try cloud": "Essayer le cloud",
   "Open in the cloud": "Ouvrir dans le cloud",
   "What's the difference?": "Quelle différence ?",
   "The workspace's files: kraftwerk sync keeps them in step through kraftwerk cloud, for everyone on it — set up and set under <1>git sync</1>.": "Les fichiers de l'espace de travail : kraftwerk sync les garde à jour via kraftwerk cloud, pour tous ceux qui y sont — à configurer sous <1>synchronisation git</1>.",
@@ -72,6 +62,7 @@ const d: Record<string, string> = {
   "Connect to the cloud": "Connecter au cloud",
   "Any time, with Disconnect: nobody needs to sign in any more and cloud boards disappear from view — they stay in the cloud until you connect again. Local boards are untouched either way.": "À tout moment, avec « Déconnecter » : plus personne n'a besoin de se connecter et les tableaux cloud disparaissent de la vue — ils restent dans le cloud jusqu'à ce que tu te reconnectes. Les tableaux locaux ne sont pas touchés.",
   "<1/> does the same as the button, <2/> goes back; <3/> makes a cloud board.": "<1/> fait la même chose que le bouton, <2/> revient en arrière ; <3/> crée un tableau cloud.",
+  "Connect": "Connecter",
 };
 
 export default d;
