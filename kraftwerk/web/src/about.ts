@@ -17,10 +17,11 @@ import { kept } from "./storage";
  *   started from, and what the user pinned beside it. The one worked on
  *   last is last.
  *
- * A chat opened by itself brings the last of them along (`aboutOf`), unless
- * the user closed what was beside it: that is remembered in this browser
- * (`kw-beside-closed`) until something is opened beside the chat again. The
- * link itself stays — closing is not unlinking (`unlink`).
+ * A chat opens alone: its things are behind the button in the title row
+ * (in-context.tsx). Once one of them is opened beside it, the chat comes
+ * back with the last of them beside it (`aboutOf`) until that panel is
+ * closed: remembered in this browser (`kw-beside-open`). The link itself
+ * stays — closing is not unlinking (`unlink`).
  *
  * A thing is named by its list key (`tasks:<project>:<board>:<slug>`); the
  * value of `?open=` (`place.tsx`) is that key, or a view of the context
@@ -61,9 +62,9 @@ export const isGiven = (c: ChatLike, key: string): boolean => key === ownApp(c) 
 /** The `?open=` value that shows a thing beside this chat: its own app is the context column's apps view. */
 export const openOf = (c: Pick<ChatMeta, "vibeable">, key: string): string => (key === ownApp(c) ? VIBE_VIEW : key);
 
-/** What shows beside a chat when it is opened by itself: the thing worked on last (as `?open=`), or nothing. */
+/** What shows beside a chat when it is opened by itself: the thing worked on last (as `?open=`) where its panel was left open, or nothing. */
 export function aboutOf(c: ChatLike): string | undefined {
-  if (closed().has(c.id)) return undefined;
+  if (!opened().has(c.id)) return undefined;
   const last = thingsOf(c).at(-1);
   return last ? openOf(c, last) : undefined;
 }
@@ -87,37 +88,37 @@ export interface Touched {
 }
 export const announceTouched = (detail: Touched): void => void window.dispatchEvent(new CustomEvent<Touched>(TOUCHED_EVENT, { detail }));
 
-/* ---------- closed beside a chat: per browser ---------- */
+/* ---------- the panel beside a chat, open or closed: per browser ---------- */
 
-const CLOSED = "kw-beside-closed";
+const OPENED = "kw-beside-open";
 const CHANGED = "kw-about-changed";
 let cached: ReadonlySet<string> | null = null;
 
-function closed(): ReadonlySet<string> {
+function opened(): ReadonlySet<string> {
   if (cached) return cached;
   try {
-    cached = new Set(kept.json(CLOSED, []) as string[]);
+    cached = new Set(kept.json(OPENED, []) as string[]);
   } catch {
     cached = new Set();
   }
   return cached;
 }
 
-function writeClosed(ids: string[]): void {
-  // The chats closed longest ago are forgotten first.
-  kept.setJson(CLOSED, ids.slice(-200));
+function writeOpened(ids: string[]): void {
+  // The chats opened longest ago are forgotten first.
+  kept.setJson(OPENED, ids.slice(-200));
   cached = null;
   window.dispatchEvent(new Event(CHANGED));
 }
 
 /** The user closed what was beside a chat: the chat opens alone from now on. */
 export function closeBeside(chatId: string): void {
-  if (!closed().has(chatId)) writeClosed([...closed(), chatId]);
+  if (opened().has(chatId)) writeOpened([...opened()].filter((id) => id !== chatId));
 }
 
-/** Something was opened beside a chat again: it brings its thing along as before. */
+/** Something was opened beside a chat: it brings its thing along from now on. */
 export function reopen(chatId: string): void {
-  if (closed().has(chatId)) writeClosed([...closed()].filter((id) => id !== chatId));
+  if (!opened().has(chatId)) writeOpened([...opened(), chatId]);
 }
 
 const subscribe = (fn: () => void): (() => void) => {
@@ -133,9 +134,9 @@ const subscribe = (fn: () => void): (() => void) => {
   };
 };
 
-/** The chats whose side the user closed in this browser; re-renders when that changes. */
-export function useClosed(): ReadonlySet<string> {
-  return useSyncExternalStore(subscribe, closed);
+/** The chats with a panel left open beside them in this browser; re-renders when that changes. */
+export function useOpened(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribe, opened);
 }
 
 /* ---------- pairs remembered per browser before the server kept the links ---------- */

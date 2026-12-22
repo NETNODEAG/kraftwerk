@@ -1,11 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * The ways around are six buttons at the top of the sidebar — Home, Projects, Agents, Workflows, Routines, Artifacts
- * (`SideNav` in web/src/rail.tsx). Home is the workspace itself; Projects, Agents, Workflows and Routines open in the
+ * The ways around are the buttons at the top of the sidebar — Home, Projects, Agents, Workflows, Routines, Artifacts,
+ * and the files of the place you are in (`SideNav` in web/src/rail.tsx). Home is the workspace itself; Projects, Agents, Workflows and Routines open in the
  * main content, a row per project, agent, workflow or routine, and a click on one enters it; Artifacts lists what was made, one list with the kinds as filters.
  */
-export const navButton = (page: Page, which: "home" | "projects" | "agents" | "workflows" | "routines" | "artifacts"): Locator => page.locator(`.side-nav [data-nav='${which}']`);
+export const navButton = (page: Page, which: "home" | "projects" | "agents" | "workflows" | "routines" | "artifacts" | "files"): Locator => page.locator(`.side-nav [data-nav='${which}']`);
 
 /** Home, by its button in the sidebar. */
 export async function goHome(page: Page): Promise<void> {
@@ -80,6 +80,18 @@ export async function showOnly(page: Page, label: string): Promise<void> {
 /** Back to the start of the place you are in — its overview, nothing open — by its name at the head of the sidebar. */
 export async function placeStart(page: Page): Promise<void> {
   await page.locator(".place-name").click();
+}
+
+/**
+ * What the open chat has in context, under the one button at the end of the title row (`InContext` in
+ * web/src/in-context.tsx). Opens the list if it is not, and answers it: a row per thing (`[data-thing]`), whose
+ * link opens the thing beside the chat — and puts the list away.
+ */
+export async function inContext(page: Page): Promise<Locator> {
+  const menu = page.locator(".space-title").getByRole("menu").filter({ hasText: "In this chat's context" });
+  if (!(await menu.isVisible())) await page.locator(".space-title .in-context").click();
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 /** The tools under the top bar's last button (`BarMenu` in web/src/workspace-tabs.tsx): the settings, git, the trash, the expert switch. Opens the menu if it is not. */

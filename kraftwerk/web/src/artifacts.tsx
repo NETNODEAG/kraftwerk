@@ -1,7 +1,7 @@
 import { useApi } from "./api";
 import { fmtAgo, useFeatures, type Features } from "./shared";
 import { isContextView, usePlace, type Place, type PlaceState } from "./place";
-import { aboutOf, thingsOf, useClosed, type ChatLike } from "./about";
+import { aboutOf, thingsOf, useOpened, type ChatLike } from "./about";
 
 import { chatHref, chatOwner } from "./dashboard";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
@@ -182,7 +182,7 @@ export const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
 /** The kind a list key names (`presentations:<project>:<name>`), if it is one the list knows. */
 export const kindOfKey = (key: string): (typeof KINDS)[number] | undefined => KINDS.find((x) => key.startsWith(`${x.id}:`));
 
-export type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string; front?: boolean }) => string;
+export type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => string;
 
 /**
  * The list's state in the location (`place.tsx`): the place it lists, the kind filtered to (`?kind=places`) and
@@ -240,8 +240,8 @@ export function useArtifacts(place: Place) {
   const events = useApi("events.list", features.events ? {} : null, { interval: 30_000 }) as EntitiesView<EntityBase> | null;
   const projects = useApi("projects.list", features.projects ? {} : null, { interval: 60_000 });
   const projectTitle = (slug?: string) => (slug ? (projects?.projects.find((p) => p.slug === slug)?.title ?? slug) : undefined);
-  // A chat whose side was closed in this browser opens alone (`aboutOf` reads it).
-  useClosed();
+  // A chat opens alone unless a panel was left open beside it in this browser (`aboutOf` reads it).
+  useOpened();
 
   // What the runs under way say about their workflows: one waits for a decision, or one is working.
   const runningOf = new Map<string, SignalState>();

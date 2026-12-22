@@ -10,8 +10,8 @@ import { keptInTab } from "./storage";
  * (`?kind=`) and what else is open (`?open=`): a thing of the list by its key
  * (`presentations:<project>:<name>`), or a view of the place's own context
  * column by its name (`files`, `overview`, a tab — no colon). The workpane
- * shows what is open and nothing else, one thing in front at a time — the
- * chat or the thing, as tabs — or both side by side (`paneOf`, `about.ts`).
+ * shows what is open and nothing else: the chat, and a thing in a panel
+ * beside it once one is opened (`paneOf`, `about.ts`, in-context.tsx).
  */
 export type Place = { kind: "workspace" } | { kind: "project" | "agent"; slug: string };
 
@@ -59,27 +59,24 @@ export interface PlaceState {
   kind?: string;
   /** What is open besides the chat: a thing's key, or what the chat brought into the context column (its app, its browser). */
   open?: string;
-  /** The place's info or its files, asked for from the title row: shown in place of the workpane, which keeps what is open in it. */
+  /** The place's info or its files (the sidebar's Files button asks for them): shown in place of the workpane. */
   view?: string;
   /** A project's app opened by itself (`?app=<vibeable>`). */
   app?: string;
-  /** The chat is in front while a thing stays open behind it (`front=chat`): the workpane's tabs (workpane-tabs.tsx). Side by side it means nothing. */
-  front?: "chat";
   /** The location as it is. */
   location: string;
   /** A link that changes the filter, the pick or the view and keeps the path; `path` moves the chat (or the place) too. A link without `view` leaves the place's views for the workpane. */
-  href: (o: { kind?: string; open?: string; path?: string; view?: string; front?: boolean }) => string;
+  href: (o: { kind?: string; open?: string; path?: string; view?: string }) => string;
 }
 
 export function parsePlace(location: string): PlaceState {
   const [path, qs] = location.split("?");
   const q = new URLSearchParams(qs ?? "");
-  const href: PlaceState["href"] = ({ kind, open, path: to, view, front }) => {
+  const href: PlaceState["href"] = ({ kind, open, path: to, view }) => {
     const out = new URLSearchParams();
     if (kind && kind !== "all") out.set("kind", kind);
     if (open) out.set("open", open);
     if (view) out.set("view", view);
-    if (front && open) out.set("front", "chat");
     const str = out.toString();
     return str ? `${to ?? path}?${str}` : (to ?? path);
   };
@@ -100,7 +97,6 @@ export function parsePlace(location: string): PlaceState {
     open: viewAsOpen ? undefined : opened,
     view: q.get("view") ?? (viewAsOpen ? opened : undefined),
     app: q.get("app") ?? undefined,
-    front: q.get("front") === "chat" ? "chat" : undefined,
     location,
     href,
   };
@@ -140,7 +136,7 @@ export const ROUTINES_KEY = "routines";
 export const ARTIFACTS_KEY = "artifacts";
 /** `view=activity` on Home: everything that happened, and how much there is of each (dashboard.tsx). */
 export const ACTIVITY_KEY = "activity";
-/** The kinds the workpane has a tab for beside Files (workpane-tabs.tsx): the list filtered to one shows its view — the contacts, the places' map, the events' calendar. */
+/** The kinds with a view of their own in the workpane: the list filtered to one shows it — the contacts, the places' map, the events' calendar. */
 export const ENTITY_KINDS = ["contacts", "places", "events"] as const;
 export const isEntityKind = (kind?: string): kind is (typeof ENTITY_KINDS)[number] => (ENTITY_KINDS as readonly string[]).includes(kind ?? "");
 
@@ -178,14 +174,13 @@ export function besideOf(s: PlaceState): "thing" | "context" | "none" {
 export const chatShows = (s: PlaceState): boolean => (s.talking || s.composing) && !placeViewOf(s) && !(s.app && !s.open);
 
 /**
- * What the workpane shows of the chat and what is open with it: one of them in front, as tabs (the thing, unless
- * the location says the chat: `front=chat`), or both side by side where the browser is set to that (`useSplit` in
- * workpane-tabs.tsx). A view of the place, or a thing with no chat, is the thing alone.
+ * What the workpane shows of the chat and what is open with it: the chat alone, or the chat with the thing in a
+ * panel beside it. A view of the place, or a thing with no chat, is the thing alone. (An older link's `front=chat`
+ * said which of the two tabs was in front: it means nothing now.)
  */
-export function paneOf(s: PlaceState, split: boolean): "chat" | "thing" | "both" {
+export function paneOf(s: PlaceState): "chat" | "thing" | "both" {
   if (!chatShows(s)) return "thing";
-  if (besideOf(s) === "none") return "chat";
-  return split ? "both" : s.front === "chat" ? "chat" : "thing";
+  return besideOf(s) === "none" ? "chat" : "both";
 }
 
 /** Where the composer of a place is while a thing stays open beside it. */

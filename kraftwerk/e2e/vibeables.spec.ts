@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { inContext } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -110,16 +111,17 @@ test.describe("vibeables", () => {
     await expect(page.getByRole("textbox", { name: "New app name" })).toBeVisible();
   });
 
-  test("an app attached to a chat is a tab of the workpane and reloads the preview on a file change", async ({ page, request }) => {
+  test("an app attached to a chat is one of its things, opens beside it and reloads the preview on a file change", async ({ page, request }) => {
     expect((await request.post("/api/vibeables", { data: { name: "demo" } })).status()).toBe(201);
     // Attaching is what "open in chat" on the vibeables page does; the chat has no picker of its own.
     expect((await request.post(`/api/chats/${chatId}/vibeable`, { data: { slug: "demo" } })).ok()).toBe(true);
     await page.goto(`/#/agents/chats/${chatId}`);
 
-    // The chat opens as the chat; its app is the tab beside its own.
+    // The chat opens as the chat; its app is behind the button in the title row, and opens beside the chat.
     const pane = page.locator(".ctx .vibeable-pane[data-vibe=demo]");
     await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
-    await page.locator(".place-views [data-thing='vibeables:demo']").getByRole("link").click();
+    await (await inContext(page)).locator("[data-thing='vibeables:demo']").getByRole("menuitem").click();
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
     await expect(pane).toBeVisible();
     await expect(pane.locator(".vibeable-mode")).toContainText("static");
     const frame = page.frameLocator(".vibeable-frame");
@@ -152,9 +154,9 @@ test.describe("vibeables", () => {
     await expect(chat.locator(".chat-thread")).toBeVisible();
     const chats = ((await (await request.get("/api/chats")).json()) as { chats: { id: string; vibeable?: string }[] }).chats.filter((c) => c.vibeable === "fresh-one");
     expect(chats).toHaveLength(1);
-    // The chat opened in its own place has the app as the tab beside its own.
+    // The chat opened in its own place has the app among its things.
     await page.goto(`/#/agents/chats/${chats[0].id}`);
-    await page.locator(".place-views [data-thing='vibeables:fresh-one']").getByRole("link").click();
+    await (await inContext(page)).locator("[data-thing='vibeables:fresh-one']").getByRole("menuitem").click();
     await expect(page.locator(".ctx .vibeable-pane[data-vibe=fresh-one]")).toBeVisible();
     await page.getByRole("button", { name: "Close preview" }).click();
     await expect(page.locator(".ctx .vibeable-pane")).toHaveCount(0);

@@ -26,7 +26,7 @@ test.describe("skills landing", () => {
     await expect(page.locator(".shell-global .runs-side")).toHaveCount(0);
   });
 
-  test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays its tab", async ({ page }) => {
+  test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays beside it", async ({ page }) => {
     await page.goto(`/#/?kind=skills&open=${encodeURIComponent(`skills:${NAME}`)}`);
     const run = page.getByRole("region", { name: "Use this skill" });
     await expect(run.locator("code")).toHaveText(`/${NAME}`);
@@ -34,11 +34,10 @@ test.describe("skills landing", () => {
     await expect(run.getByRole("button", { name: "Chat with" })).toContainText("Ralv");
     await run.getByLabel("What to do with the skill").fill("tidy this up");
     await run.getByRole("button", { name: "Send to a new chat" }).click();
-    // The chat opens in front; the skill stays open as the tab beside it, and the list stays filtered.
-    await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+\?kind=skills&open=skills%3A[^&]+&front=chat$/);
-    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
+    // The chat opens; the skill stays open beside it, and the list stays filtered.
+    await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+\?kind=skills&open=skills%3A[^&]+$/);
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText(`/${NAME} tidy this up`);
-    await page.locator(`.place-views [data-thing='skills:${NAME}']`).getByRole("link").click();
     await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Use this skill" })).toBeVisible();
     await expect(page.locator(`.artifact-row[data-key='skills:${NAME}']`)).toHaveAttribute("aria-current", "true");
     // The chat runs the skill: while it is at it (the fake agent asks before it goes on), it leads the skills' list (`startedBy` in artifacts.tsx).

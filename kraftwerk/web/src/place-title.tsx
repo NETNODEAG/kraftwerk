@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useApi } from "./api";
 import { Icon, Link } from "./shared";
 import { isPageView, placeViewOf, placeHome, placeNewChat, usePlace } from "./place";
-import { WorkpaneTabs } from "./workpane-tabs";
+import { InContext } from "./in-context";
 import { SessionCrumb } from "./sessions";
 import { PLACE_HEAD, PlaceName } from "./rail";
 import { BarRow } from "./topbar";
@@ -14,7 +14,7 @@ import { t } from "./i18n";
 /** A small round target in the place's head. */
 const HEAD_BUTTON = "inline-grid size-7 flex-none place-items-center rounded-full no-underline transition-colors hover:bg-surface-2 hover:text-accent active:scale-96 [&_.ms]:text-[18px]";
 
-/** A button of the head that is there when it is wanted: the row is pointed at, the button is focused, or there is no pointer to point with. */
+/** A button of the head that is there when it is wanted: the place's name is pointed at, the button is focused, or there is no pointer to point with. */
 const QUIET = "opacity-0 transition-opacity group-hover/title:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100";
 
 /** What folds the sidebar away and opens it as a drawer: at the start of the title row, and of a page's bar (focus-bar.tsx). */
@@ -84,9 +84,9 @@ export function SpaceHead({ name, tile }: { name: string; tile: ReactNode }) {
  * in rail.tsx; the ways to another place are the sidebar's buttons, another
  * space is under the K, pulse.tsx) —, its pencil
  * and a new chat — over the sidebar, then the open chat's name with its menu
- * over the chat. The overview and the files are the place's own views, not
- * rows of its list: they are reached from the row's end whatever the columns
- * show. The button at its start folds the sidebar away (`fold`), which leaves
+ * over the chat, and at the row's end what that chat has in context
+ * (in-context.tsx). The place's info is its name here; its files are a
+ * button of the sidebar (rail.tsx). The button at its start folds the sidebar away (`fold`), which leaves
  * what is open the whole window; a sidebar that is not a column — folded, or
  * the window has no room for it — is in the drawer the menu button opens
  * (`drawer`). `bare` is the row over something that is not the place's
@@ -132,10 +132,10 @@ export function PlaceTitle({
         ? [`${home}/info`, t("Edit the agent: profile and settings")]
         : ["/settings", t("Workspace settings")];
   return (
-    <TitleRow inline={inline} className="space-title group/title gap-2">
+    <TitleRow inline={inline} className="space-title gap-2">
       {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the head starts with the space's tile, on the list's edge. */}
       <NavButtons fold={fold?.open ? undefined : fold} drawer={drawer} />
-      <div className="place-head relative flex min-w-0 items-center gap-1">
+      <div className="place-head group/title relative flex min-w-0 items-center gap-1">
         {/* Keyed by the name: a new place fades its title in. */}
         <h1 key={title} className={cn("m-0 flex-1 animate-fade [&>span]:min-w-0", PLACE_HEAD)}>
           <PlaceName title={title} href={home} over={place.kind === "workspace" ? undefined : workspace.name || undefined} lead={workspace.tile} home={place.kind === "workspace" && (state.location || "/") === "/"} />
@@ -154,10 +154,12 @@ export function PlaceTitle({
         </Link>
       </div>
       {!bare && chatId && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? t("New session") : t("New chat")} backHref={home} />}
-      {/* What the workpane shows, as tabs (workpane-tabs.tsx). The projects, the agents and the artifacts are not views of one place's work: the row ends with the name there. */}
-      <div className={cn("order-last ml-auto flex max-w-[62%] min-w-0 flex-[0_0.3_auto] items-center gap-1 pl-2", (bare || isPageView(view)) && "hidden")}>
-        <WorkpaneTabs />
-      </div>
+      {/* What the open chat has in context, behind one button (in-context.tsx): the row's end. */}
+      {!bare && !isPageView(view) && (
+        <div className="order-last ml-auto flex flex-none items-center pl-2">
+          <InContext />
+        </div>
+      )}
     </TitleRow>
   );
 }

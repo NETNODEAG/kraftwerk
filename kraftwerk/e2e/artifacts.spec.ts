@@ -113,18 +113,13 @@ test.describe("artifacts", () => {
     await expect(page.getByRole("complementary", { name: "Context" })).toBeVisible();
   });
 
-  test("contacts are a tab of the workpane beside Files: everyone with their organisation, found by typing, the one picked beside the list with its ways out", async ({ page, request }) => {
+  test("contacts are a kind of the list's filter: everyone with their organisation, found by typing, the one picked beside the list with its ways out", async ({ page, request }) => {
     expect((await request.post("/api/contacts", { data: { title: "Tabs Probe", org: "Probe AG", role: "CTO", email: "tabs@probe.example", phone: "+41 44 555 01 01", url: "https://probe.example" } })).ok()).toBeTruthy();
-    const chat = (await (await request.post("/api/chats", { data: { scope: { kind: "general" } } })).json()) as { id: string };
     try {
       await page.goto("/#/");
-      const tab = page.locator(".place-views [data-tab='contacts']");
-      await expect(page.locator(".place-views [data-tab]")).toHaveCount(3);
-      await tab.click();
+      // The list filtered to the contacts shows them in the workpane too.
+      await showOnly(page, "contacts");
       await expect(page).toHaveURL(/#\/\?kind=contacts$/);
-      await expect(tab).toHaveAttribute("aria-current", "true");
-      await expect(page.locator(".place-views [data-tab='overview']")).not.toHaveAttribute("aria-current", "true");
-      // The list beside it shows the contacts too.
       await expect(page.locator(".kind-filter")).toContainText("Contacts");
       const all = page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Contacts" });
       await expect(all.getByRole("link", { name: "New contact" })).toHaveAttribute("href", "#/contacts/new");
@@ -142,14 +137,12 @@ test.describe("artifacts", () => {
       await all.getByRole("searchbox", { name: "Find a contact" }).fill("");
       await expect(all.locator("[data-contact='erika-muster']")).toBeVisible();
 
-      // Picked, the contact is beside the list: its fields to edit, the ways out beside them. The tab stays in front.
+      // Picked, the contact is beside the list: its fields to edit, the ways out beside them.
       await all.locator("[data-contact='tabs-probe']").click();
       await expect(page).toHaveURL(/kind=contacts&open=contacts%3Atabs-probe$/);
       const pane = page.locator(".contact-pane");
       await expect(pane.getByRole("textbox", { name: "Contact title" })).toHaveValue("Tabs Probe");
       await expect(all.locator("[data-contact='erika-muster']")).toBeVisible();
-      await expect(tab).toHaveAttribute("aria-current", "true");
-      await expect(page.locator(".place-views [data-thing]")).toHaveCount(0);
       await expect(pane.locator("[data-out='web']")).toHaveAttribute("href", "https://probe.example");
       await expect(pane.locator("[data-out='phone']")).toHaveAttribute("href", "tel:+41445550101");
       await pane.getByRole("textbox", { name: "Organisation" }).fill("Probe Group");
@@ -162,16 +155,11 @@ test.describe("artifacts", () => {
       await expect(pane).toHaveCount(0);
 
       // Files leaves the contacts: the list is everything again.
-      await page.locator(".place-views [data-tab='files']").click();
+      await navButton(page, "files").click();
       await expect(page).toHaveURL(/#\/\?view=files$/);
       await expect(page.locator(".kind-filter")).toContainText("Everything");
-      // From a chat the tab goes to the place's contacts.
-      await page.goto(`/#/agents/chats/${chat.id}`);
-      await tab.click();
-      await expect(page).toHaveURL(/#\/\?kind=contacts$/);
-      await expect(all).toBeVisible();
+      await expect(all).toHaveCount(0);
     } finally {
-      await request.delete(`/api/chats/${chat.id}`);
       await request.delete("/api/contacts/tabs-probe");
     }
   });
@@ -188,22 +176,16 @@ test.describe("artifacts", () => {
       const map = preview.getByRole("region", { name: "Map of the places" });
       await expect(map).toBeVisible();
       await expect(map.locator("path.leaflet-interactive")).toHaveCount(2);
-      // The places are a tab of the workpane too, beside Files: the same view, and away from it the list is everything again.
-      const tab = page.locator(".place-views [data-tab='places']");
-      await expect(tab).toHaveAttribute("aria-current", "true");
-      await expect(page.locator(".place-views [data-tab='events']")).toHaveCount(0);
-      await page.locator(".place-views [data-tab='overview']").click();
+      // The map is the filter's view: with the list on everything again it is gone, and the filter brings it back.
+      await showOnly(page, "everything");
       await expect(page).toHaveURL(/#\/$/);
       await expect(map).toHaveCount(0);
-      await tab.click();
+      await showOnly(page, "places");
       await expect(page).toHaveURL(/#\/\?kind=places$/);
       await expect(map).toBeVisible();
       await page.locator(".artifact-row", { hasText: "Map probe office" }).click();
       await expect(page).toHaveURL(/kind=places&open=places%3Amap-probe-office/);
       await expect(preview.getByRole("heading", { level: 2, name: "Map probe office" })).toBeVisible();
-      // The place picked is part of the Places tab: the tab stays in front, no tab of its own.
-      await expect(tab).toHaveAttribute("aria-current", "true");
-      await expect(page.locator(".place-views [data-thing]")).toHaveCount(0);
       await expect(map.locator(".leaflet-tooltip")).toHaveText("Map probe office");
       // A dot on the map selects its place.
       await map.locator("path[data-place='map-probe-depot']").dispatchEvent("click");

@@ -6,9 +6,9 @@ import { EditModal, editScreenOf } from "./edit-modal";
 import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, WorkspaceTile, setFeatures } from "./shared";
 
 import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, paneOf, parsePlace, placeHome, placeOf, placeViewOf, samePlace } from "./place";
-import { aboutOf, link, migratePairs, openOf } from "./about";
+import { aboutOf, link, migratePairs, openOf, reopen } from "./about";
 import { refKey } from "./refs";
-import { ChatWatch, bringsAlong, useSplit } from "./workpane-tabs";
+import { ChatWatch } from "./in-context";
 import { OpenHere } from "./chat-card";
 import { NavButtons, PlaceTitle, SpaceHead, TitleRow } from "./place-title";
 import { chatScreenOf, routeOf } from "./routes";
@@ -128,22 +128,21 @@ export function App() {
   const effLoc = isColumns && !editScreen ? hash : colsAt;
   const [effPath] = effLoc.split("?");
   const at = parsePlace(effLoc);
-  // The workpane shows what is open and nothing else, one in front at a time: the chat or the thing, as tabs in
-  // the title row (workpane-tabs.tsx) — or both side by side where this browser is set to that. What is behind
-  // waits as it is: the chat keeps its draft and its app, the thing its state. A place with nothing open starts
-  // on its composer and its overview. A phone shows one column at a time anyway, so there every column stays
-  // reachable from the bar.
+  // The workpane shows what is open and nothing else: the chat, and a thing in a panel beside it once one is
+  // opened — from the list, a link in the conversation, or the chat's things behind the button in the title row
+  // (in-context.tsx). A place with nothing open starts on its composer and its overview. A phone shows one column
+  // at a time anyway, so there every column stays reachable from the bar.
   const phone = useMedia(PHONE);
   const beside = besideOf(at);
   const chatIn = phone || chatShows(at);
-  const split = useSplit();
-  const pane = boardUp ? "board" : phone ? undefined : paneOf(at, split);
+  const pane = boardUp ? "board" : phone ? undefined : paneOf(at);
   // Things put beside a chat were remembered per browser before the server kept them: handed over once.
   useEffect(() => void migratePairs(), []);
-  // Side by side, a chat reached by a link that names only the chat (the bell, "next", the rail) opens with what it
-  // worked on last, once. With tabs it opens as the chat: its things are the tabs beside its own.
+  // A chat reached by a link that names only the chat (the bell, "next", the rail) opens alone — or, where a panel
+  // was left open beside it in this browser, with what it worked on last, once (`aboutOf`).
   const openChats = useApi("chats.list", at.chatId ? {} : null, { interval: 30_000 });
   const landed = useRef<string | undefined>(undefined);
+  const brought = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!at.chatId) return void (landed.current = undefined);
     if (landed.current === at.chatId) return;
@@ -152,17 +151,22 @@ export function App() {
     landed.current = at.chatId;
     const about = aboutOf(meta);
     // Appended, not rebuilt: the link's own parameters (?focus=) stay.
-    if (about && at.open === undefined && bringsAlong()) navigate(`${effLoc}${effLoc.includes("?") ? "&" : "?"}open=${encodeURIComponent(about)}`, { replace: true });
+    if (about && at.open === undefined) brought.current = about;
+    if (about && at.open === undefined) navigate(`${effLoc}${effLoc.includes("?") ? "&" : "?"}open=${encodeURIComponent(about)}`, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at.chatId, openChats]);
-  // A chat started from the composer while a thing is open works on that thing: it opens with it, linked to it — the chat in front, as its composer was.
+  // A panel opened beside a chat stays with it: the chat comes back with it until the panel is closed (`closeBeside`, about.ts).
+  useEffect(() => {
+    if (at.chatId && at.open && !at.view) reopen(at.chatId);
+  }, [at.chatId, at.open, at.view]);
+  // A chat started from the composer while a thing is open works on that thing: it opens with it beside it, linked to it.
   const openBeside = (href: string): boolean => {
     const [to] = href.split("?");
     const id = chatOfPath(to);
     const thing = at.open && !isContextView(at.open) ? at.open : undefined;
     if (!id || !thing || at.talking) return false;
     void link(id, thing);
-    navigate(samePlace(placeOf(to), at.place) ? at.href({ kind: at.kind, open: thing, path: to, front: true }) : `${to}?open=${encodeURIComponent(thing)}&front=chat`);
+    navigate(samePlace(placeOf(to), at.place) ? at.href({ kind: at.kind, open: thing, path: to }) : `${to}?open=${encodeURIComponent(thing)}`);
     return true;
   };
   // One way to open a thing: its own address, reached from the columns — a link in the top bar's panels, the
@@ -236,8 +240,14 @@ export function App() {
     if (boardUp) setFocus(boardUp.task ? "context" : "chat");
     else if (prev.chatId !== at.chatId && at.chatId) setFocus("chat");
     else if (prev.view !== at.view) setFocus(at.view ? "context" : at.talking || at.composing ? "chat" : "context");
-    else if ((prev.open !== at.open || prev.front !== at.front) && at.open) setFocus(at.front === "chat" ? "chat" : "context");
-    // The chat's tab, from a thing that was open: the conversation.
+    // A composer asked for from a thing ("Chat" on it): the conversation it starts.
+    else if (at.composing && !prev.composing) setFocus("chat");
+    // A thing picked: the column beside the chat — not what the chat brought along as it opened.
+    else if (prev.open !== at.open && at.open) {
+      if (brought.current !== at.open) setFocus("context");
+      brought.current = undefined;
+    }
+    // The panel closed: the conversation.
     else if (prev.open && !at.open && (at.talking || at.composing)) setFocus("chat");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash]);
@@ -354,7 +364,7 @@ export function App() {
           </section>
           {chatIn && (
             <section className="col-chat" aria-label={t("Conversation")} onClickCapture={openRef}>
-              {/* What the agent makes or changes in the open chat marks its tab, or shows beside the chat (workpane-tabs.tsx). */}
+              {/* What the agent makes or changes in the open chat is marked on the chat's things, or shows in the panel that is open (in-context.tsx). */}
               {at.chatId && <ChatWatch key={at.chatId} chatId={at.chatId} />}
               <OpenHere.Provider value={openBeside}>{chatScreenOf(effPath)}</OpenHere.Provider>
               <SplitHandle onResize={resizeCtx} />

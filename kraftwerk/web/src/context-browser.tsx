@@ -73,10 +73,12 @@ function normalize(input: string): string {
  * comes to the front instead of a second one. Sites that refuse to be
  * embedded show their own blank frame; "open in a window" is always there.
  */
-export function ContextBrowser({ storeKey, onTabs }: {
+export function ContextBrowser({ storeKey, onTabs, onClose }: {
   /** Tabs belong to a context (an agent, a project, the general chat): the host keys the browser by it. */
   storeKey: string;
   onTabs?: (n: number) => void;
+  /** Closes the panel the browser is in; its tabs stay. */
+  onClose?: () => void;
 }) {
   const store = `${STORE}:${storeKey}`;
   const [tabs, setTabs] = useState<Tab[]>(() => {
@@ -146,16 +148,19 @@ export function ContextBrowser({ storeKey, onTabs }: {
         onClose={close}
         items={tabs.map((x) => ({ id: x.id, label: hostOf(x.url), title: x.url, closeLabel: t("Close {name}", { name: hostOf(x.url) }) }))}
         end={
-          <IconButton
-            icon="add"
-            size="sm"
-            label={t("New tab")}
-            className="m-1 flex-none"
-            onClick={() => {
-              setActive(null);
-              setAddress("");
-            }}
-          />
+          <>
+            <IconButton
+              icon="add"
+              size="sm"
+              label={t("New tab")}
+              className="m-1 flex-none"
+              onClick={() => {
+                setActive(null);
+                setAddress("");
+              }}
+            />
+            {onClose && <IconButton icon="close" size="sm" label={t("Close the browser")} title={t("Close the panel; its tabs stay")} className="m-1 ml-0 flex-none" onClick={onClose} />}
+          </>
         }
       />
       <form

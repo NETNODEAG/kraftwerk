@@ -195,7 +195,7 @@ function Out({ as, value, name }: { as: "web" | "phone" | "mail"; value: string;
 const outOf = (f: FieldSpec): "web" | "phone" | "mail" | undefined => (f.type === "url" ? "web" : f.type === "email" ? "mail" : f.name === "phone" ? "phone" : undefined);
 
 /**
- * Everyone, in the workpane under the Contacts tab (workpane-tabs.tsx): a name with the organisation and the role
+ * Everyone, in the workpane while the list is filtered to the contacts: a name with the organisation and the role
  * under it, found by typing, and beside each the ways out — the website, the phone, the mail. A row picks the
  * contact: its details open in the pane beside the list (artifacts.tsx), to read and to edit.
  */

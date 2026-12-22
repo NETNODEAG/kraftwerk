@@ -392,14 +392,14 @@ export function ArtifactsList() {
     return KIND_TEXT[k.id].count[where](n, pressed);
   };
   // A chat that lives in another place opens there, and the list stays where it is, with its filter.
-  const to = (path: string, opens?: string, front?: boolean): string => artifactsHref({ kind: filter, open: opens, path, front });
+  const to = (path: string, opens?: string): string => artifactsHref({ kind: filter, open: opens, path });
   // The open chat: a thing opens beside it.
   const chatHere = state.chatId;
   const here = chatHere ? all.find((i) => i.key === `chats:${chatHere}`)?.chat : undefined;
-  // A chat opens with what it worked on last, or alone — the chat in front, the thing its tab (side by side: beside it); a thing
+  // A chat opens alone, or with what it worked on last where that was left open beside it (about.ts); a thing
   // with the open chat, else with the chat that worked on it last, or alone.
   const rowHref = (i: Item): string => {
-    if (i.kind === "chats" && i.href) return to(i.href, i.about, true);
+    if (i.kind === "chats" && i.href) return to(i.href, i.about);
     // A board is a place: its row goes there.
     if (i.kind === "boards" && i.href) return i.href;
     // A thing is at full width: the next one picked has the full width too.

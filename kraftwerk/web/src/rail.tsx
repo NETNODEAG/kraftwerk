@@ -3,7 +3,7 @@ import { statusLine } from "../../src/core/status-line";
 import { attentionFor, useAttention } from "./attention";
 import { api, useApi } from "./api";
 import { Icon, Link, fmtAgo, focusOf, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ARTIFACTS_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, placeHome, placeViewOf, usePlace } from "./place";
 import { NEW_ROUTINE, WORKSPACE_ROUTINES, routineWhen, routineWho } from "./routines";
 import { ROUTINE_SOON_MS, TRIGGER_KINDS } from "./artifacts";
 import { SortableProjects, freshSectionName } from "./rail-sort";
@@ -79,8 +79,9 @@ export function PlaceName({
 const keptKind = (kind?: string): string | undefined => (kind && kind !== "all" && !(TRIGGER_KINDS as readonly string[]).includes(kind) ? kind : undefined);
 
 /**
- * The sidebar's way around, above its list: Home, Projects, Agents, Workflows, Routines, Artifacts — each one click
- * from anywhere. Home is the workspace itself. The others open in the main content (`ProjectsView`, `AgentsView`,
+ * The sidebar's way around, above its list: Home, Projects, Agents, Workflows, Routines, Artifacts, Files — each one
+ * click from anywhere. Home is the workspace itself, and Files are the files of where you are (they were a tab of
+ * the title row). The others open in the main content (`ProjectsView`, `AgentsView`,
  * `WorkflowsView`, `RoutinesView`, `ArtifactsView` in artifacts-view.tsx), where
  * there is room for what each one is about, what waits there and what its agents are doing; the sidebar stays as
  * lean as its list. They were a menu under the place's name, two clicks to anywhere, and before that a column.
@@ -90,16 +91,18 @@ export function SideNav() {
   const now = usePlace();
   const waiting = useAttention() ?? [];
   const view = now.place.kind === "workspace" ? placeViewOf(now) : undefined;
+  // The files of where you are — the workspace's, or a project's own: the last button, and the one that is current while they are up.
+  const inFiles = placeViewOf(now) === FILES_KEY;
   const kind = keptKind(now.kind);
   const to = (v?: string) => now.href({ kind, view: v, path: "/" });
   // A workflow is open — beside the list, or its page or one of its runs' is up: Workflows is where you are, before the place it is open in.
   const hash = useHashPath().split("?")[0];
   const openKey = focusOf(hash)?.key ?? now.open;
-  const inWorkflows = view === WORKFLOWS_KEY || !!openKey?.startsWith("workflows:") || !!openKey?.startsWith("runs:");
+  const inWorkflows = !inFiles && (view === WORKFLOWS_KEY || !!openKey?.startsWith("workflows:") || !!openKey?.startsWith("runs:"));
   // Likewise a routine that is open: Routines is where you are.
-  const inRoutines = view === ROUTINES_KEY || !!openKey?.startsWith("routines:");
-  const inProjects = !inWorkflows && !inRoutines && (now.place.kind === "project" || view === PROJECTS_KEY);
-  const inAgents = !inWorkflows && !inRoutines && (now.place.kind === "agent" || view === AGENTS_KEY);
+  const inRoutines = !inFiles && (view === ROUTINES_KEY || !!openKey?.startsWith("routines:"));
+  const inProjects = !inFiles && !inWorkflows && !inRoutines && (now.place.kind === "project" || view === PROJECTS_KEY);
+  const inAgents = !inFiles && !inWorkflows && !inRoutines && (now.place.kind === "agent" || view === AGENTS_KEY);
   const inArtifacts = view === ARTIFACTS_KEY;
   const icon = (name: string) => <Icon name={name} className="ms-sm text-fg-2" />;
   // A button's icon and name sit where a row of the list below has its glyph and its name.
@@ -111,7 +114,7 @@ export function SideNav() {
         size="sm"
         className={row}
         href={to()}
-        active={!inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
+        active={!inFiles && !inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
         leading={icon("home")}
         title={t("Home")}
         titleExtra={<Badge tone="neutral" n={attentionFor.general(waiting).length} title={t("Waiting for you in the workspace's chats")} />}
@@ -167,6 +170,15 @@ export function SideNav() {
         leading={icon("category")}
         title={t("Artifacts")}
         innerProps={{ "data-nav": "artifacts", title: t("What was made: slides, apps, boards, knowledge") }}
+      />
+      <ListRow
+        size="sm"
+        className={row}
+        href={now.href({ view: FILES_KEY, path: placeHome(now.place) })}
+        active={inFiles}
+        leading={icon("folder_open")}
+        title={t("Files")}
+        innerProps={{ "data-nav": "files", title: now.place.kind === "project" ? t("The files of this project") : t("The files of the workspace, with every project's") }}
       />
     </nav>
   );

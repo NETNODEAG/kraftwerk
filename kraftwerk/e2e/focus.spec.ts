@@ -95,15 +95,12 @@ test.describe("full width", () => {
     // The same conversation in both layouts: "full width" in the bar lands on that chat with the workflow beside it, linked to it, and "full width" leads back to it.
     await bar.getByRole("link", { name: "Full width" }).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?open=workflows%3A${WF}$`));
-    // The workflow is in front, as it was; the chat is the tab beside its own.
+    // The workflow beside its chat: both show, and the workflow is the one thing in the chat's context.
     const talk = page.getByRole("region", { name: "Conversation" });
-    const tabs = page.locator(".space-title .place-views");
-    await expect(tabs.locator(`[data-thing='workflows:${WF}']`).getByRole("link")).toHaveAttribute("aria-current", "true");
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
     await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    await tabs.locator("[data-tab='chat']").click();
     await expect(talk).toContainText("add a review step");
-    await tabs.locator(`[data-thing='workflows:${WF}']`).getByRole("link").click();
-    await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
+    await expect(page.locator(".space-title .in-context")).toHaveAttribute("data-count", "1");
     await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}$`));
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
@@ -127,12 +124,12 @@ test.describe("full width", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`open=workflows%3A${WF}$`));
     await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    // The workflow's row (the filter shows the workflows in the list) opens it with the chat about it: the workflow in front, the chat its tab.
+    // The workflow's row (the filter shows the workflows in the list) opens it with the chat about it: the workflow beside the chat.
     await showOnly(page, "workflows");
     await page.locator(`.artifact-row[data-key='workflows:${WF}']`).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/chat-[\\w-]+\\?.*open=workflows%3A${WF}`));
     await expect(preview.getByRole("heading", { level: 2, name: WF })).toBeVisible();
-    await page.locator(".space-title .place-views [data-tab='chat']").click();
+    await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText("add a review step");
   });
 

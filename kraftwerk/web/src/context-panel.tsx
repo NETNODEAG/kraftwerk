@@ -7,7 +7,6 @@ import { ActivityView, DashboardScreen } from "./dashboard";
 import { StartPanel } from "./start";
 import { AgentsView, ProjectsView, RoutinesView, WorkflowsView } from "./rail";
 import { ArtifactsView } from "./artifacts-view";
-import { bringsAlong } from "./workpane-tabs";
 import { FileBrowser } from "./files";
 import { Overview } from "./overview";
 import { ProjectHome } from "./projects";
@@ -124,8 +123,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
       attachedRef.current = detail;
       setAttached(detail);
       if (detail) {
-        // Side by side the app shows beside its chat at once; with tabs the chat stays in front and the app is its tab.
-        if (bringsAlong()) frontTab("vibeables");
+        // The app is one of the chat's things from now on: a press away, behind the button in the title row (in-context.tsx).
         setOpen((o) => ({ ...o, vibeables: `/vibeables/${encodeURIComponent(detail.slug)}` }));
       } else setOpen((o) => (o.vibeables?.startsWith("/vibeables/") ? { ...o, vibeables: null } : o));
     };
@@ -211,7 +209,15 @@ export function ContextPanel({ chatPath, hidden, compose }: {
         {/* The chat renders its attached app in here (a portal); always in the DOM so the portal has a target. */}
         <div id={VIBE_SLOT_ID} className="ctx-body ctx-embed ctx-embed-vibe" hidden={!attachedShown} />
         <div className="ctx-body ctx-embed ctx-browser" hidden={current !== "browser"}>
-          <ContextBrowser key={key} storeKey={key} onTabs={setBrowserTabs} />
+          <ContextBrowser
+            key={key}
+            storeKey={key}
+            onTabs={setBrowserTabs}
+            onClose={() => {
+              if (at.chatId) closeBeside(at.chatId);
+              navigate(at.href({ kind: at.kind }));
+            }}
+          />
         </div>
         <div key={current} className={cn("ctx-body", current === FILES_KEY && "ctx-files")} role={tabs.length > 0 ? "tabpanel" : "region"} aria-label={VIEW_LABEL[current] ?? current} hidden={current === "browser" || appOpen}>
           {current === "overview" && (

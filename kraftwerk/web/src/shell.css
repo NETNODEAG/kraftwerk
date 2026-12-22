@@ -94,7 +94,7 @@
 .shell.cols[data-pane="chat"] .split-handle { display: none; }
 .shell.cols[data-pane="thing"] > .ctx { grid-column: chat-start / ctx-end; border-radius: var(--radius); }
 .shell.cols[data-pane="thing"] > .ctx::before { display: none; }
-/* One in front (the workpane's tabs, workpane-tabs.tsx): what is behind waits as it is, out of sight. */
+/* The chat alone, or a thing alone: the other column is out of sight. */
 .shell.cols[data-pane="chat"] > .ctx { display: none; }
 .shell.cols[data-pane="thing"] > .col-chat { display: none; }
 

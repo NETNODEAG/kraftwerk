@@ -155,7 +155,7 @@ test.describe("files", () => {
     await expect(option("plans")).toHaveAttribute("data-hot", "true");
   });
 
-  test("a project's files from the title row, in place of the chat", async ({ page, request }) => {
+  test("a project's files from the sidebar's last button, in place of the chat", async ({ page, request }) => {
     const up = await request.post("/api/files/upload?scope=project:files-probe&path=briefing", {
       headers: { "x-file-name": "brief.txt", "content-type": "text/plain" },
       data: Buffer.from("Launch in November."),
@@ -163,8 +163,8 @@ test.describe("files", () => {
     expect(up.status()).toBe(201);
     const chat = (await (await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "project", slug: "files-probe" } } })).json()) as { id: string };
     await page.goto(`/#/projects/files-probe/chat/${chat.id}`);
-    await page.locator(".space-title").getByRole("link", { name: "Files", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`#/projects/files-probe/chat/${chat.id}\\?view=files$`));
+    await page.locator(".side-nav [data-nav='files']").click();
+    await expect(page).toHaveURL(/#\/projects\/files-probe\?view=files$/);
     await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
     const ctx = page.locator(".ctx .files-browser");
     await ctx.getByRole("option", { name: "briefing" }).click();

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, utimesSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { closeMenu, kinds, showOnly } from "./nav.js";
+import { closeMenu, inContext, kinds, showOnly } from "./nav.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -397,11 +397,11 @@ test.describe("boards", () => {
     const made = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project }, task: ref } })).json()) as { id: string };
     const plain = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project } } })).json()) as { id: string };
     try {
-      // A link that names only the chat: the chat, and what it is about is a tab of the workpane.
+      // A link that names only the chat: the chat, and what it is about is behind the button in the title row — it opens beside the chat.
       await page.goto(`/#/projects/${project}/chat/${made.id}`);
       await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
-      await page.locator(`.place-views [data-thing='tasks:${project}:tasks:1-write-a-press-release']`).getByRole("link").click();
-      await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "thing");
+      await (await inContext(page)).locator(`[data-thing='tasks:${project}:tasks:1-write-a-press-release']`).getByRole("menuitem").click();
+      await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "both");
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/${made.id}\\?open=tasks%3A${project}%3Atasks%3A1-write-a-press-release$`));
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");

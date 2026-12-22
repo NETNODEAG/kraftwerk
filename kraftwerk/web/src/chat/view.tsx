@@ -63,7 +63,7 @@ export function ChatThread({
         let newest = last;
         stop = socket.subscribe(`chat.${id}`, { after: last }, (data) => {
           const ev = data as StoredChatEvent;
-          // What the agent made or changed just now marks its tab, or shows beside the chat (workpane-tabs.tsx); a replayed event is history.
+          // What the agent made or changed just now is marked on the chat's things, or shows in the panel that is open (in-context.tsx); a replayed event is history.
           if (ev.seq > newest) {
             newest = ev.seq;
             if (ev.type === "touched") announceTouched({ chatId: id, things: ev.things });

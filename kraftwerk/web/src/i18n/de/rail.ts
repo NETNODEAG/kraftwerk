@@ -55,6 +55,9 @@ const d: Record<string, string> = {
   "last run failed": "letzter Lauf fehlgeschlagen",
   "Waiting for your approval": "Wartet auf deine Freigabe",
   "Working": "Arbeitet",
+  "Files": "Dateien",
+  "The files of this project": "Die Dateien dieses Projekts",
+  "The files of the workspace, with every project's": "Die Dateien des Workspace, samt denen aller Projekte",
 };
 
 export default d;

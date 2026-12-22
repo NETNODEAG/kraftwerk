@@ -68,7 +68,7 @@ test.describe("rail folding", () => {
     // A row enters the project.
     await row.click();
     await expect(page).toHaveURL(/#\/projects\/fold-alpha$/);
-    // The title above the list is the name too, without the folder; its pencil shows when the row is pointed at.
+    // The title above the list is the name too, without the folder; its pencil shows when the name is pointed at.
     const title = page.locator(".space-title");
     await expect(title.locator(".place-name")).toContainText("fold-alpha");
     // Over it, small: the space the project is in.
@@ -79,7 +79,7 @@ test.describe("rail folding", () => {
     const pencil = title.locator(".ctx-edit");
     await page.mouse.move(0, 0);
     await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(0);
-    await title.hover();
+    await title.locator(".place-head").hover();
     await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
     await page.goto("/#/projects/fold-alpha/chat/new");
     await page.getByRole("button", { name: "Session with" }).click();

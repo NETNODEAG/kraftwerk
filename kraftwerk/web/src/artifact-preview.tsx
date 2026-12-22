@@ -53,8 +53,8 @@ function useOpenHere(): (href: string) => boolean {
     const [to] = href.split("?");
     const id = chatOfPath(to);
     if (id && open) void link(id, open);
-    // The chat is in front (what was asked is answered there); the thing keeps its tab, or shows beside it.
-    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, open, path: to, front: true }) : open ? `${to}?open=${enc(open)}&front=chat` : to);
+    // The chat opens with the thing beside it.
+    navigate(samePlace(placeOf(to), place) ? artifactsHref({ kind, open, path: to }) : open ? `${to}?open=${enc(open)}` : to);
     return true;
   };
 }
@@ -102,7 +102,7 @@ export function ArtifactPreview() {
   const pins: MapPlace[] = places.flatMap((p) => (p.lat !== undefined && p.lng !== undefined ? [{ slug: p.key.slice("places:".length), title: p.title, lat: p.lat, lng: p.lng }] : []));
   const unmapped = places.length - pins.length;
   const close = artifactsHref({ kind });
-  // Under the Contacts tab (no chat up): the list of everyone stays, the one picked is beside it.
+  // The list filtered to the contacts (no chat up): the list of everyone stays, the one picked is beside it.
   const contactsUp = kind === "contacts" && !chatShows(state) && !state.app && (!open || open.startsWith("contacts:"));
   const dated = kind === "events" || item?.kind === "events";
   const cal: CalEvent[] = items.flatMap((i) => (i.kind === "events" && i.start ? [{ slug: i.key.slice("events:".length), title: i.title, start: String(i.start), end: i.end ? String(i.end) : undefined }] : []));
@@ -146,7 +146,7 @@ export function ArtifactPreview() {
           </Button>
         ))}
       {!chatShows(state) && (
-        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place), front: true })} title={t("Start a chat about this: it stays open with the chat")}>
+        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place) })} title={t("Start a chat about this: it stays open with the chat")}>
           {t("Chat")}
         </Button>
       )}
@@ -171,7 +171,7 @@ export function ArtifactPreview() {
           {linked ? t("Linked@@this thing, to the open chat") : t("Link@@verb")}
         </Button>
       )}
-      {/* Closed, the thing stays the chat's: its tab brings it back (workpane-tabs.tsx). */}
+      {/* Closed, the thing stays the chat's: the button in the title row brings it back (in-context.tsx). */}
       <span className="contents" onClickCapture={() => state.chatId && closeBeside(state.chatId)}>
         <Button variant="quiet" size="sm" icon="close" href={close} aria-label={t("Close the preview")} />
       </span>
