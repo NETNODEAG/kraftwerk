@@ -50,6 +50,8 @@
 .topbar .place-head { flex: 0 1 auto; max-width: 260px; }
 .shell.cols > .space-title { grid-area: title; }
 .col-list { grid-area: list; display: flex; flex-direction: column; min-height: 0; margin-right: 14px; }
+/* As a column its names and icons stand under the K: the rows' own padding reaches into the window's edge. */
+.shell.cols[data-side="in"] > .col-list { margin-left: -20px; }
 .col-chat { grid-area: chat; }
 .ctx { grid-area: ctx; }
 .ctx[hidden] { display: none; }
@@ -75,7 +77,8 @@
   display: flex;
   width: 332px;
   margin: 0;
-  padding: 12px 8px 12px 12px;
+  /* Its names and icons stand under the K, as in the column. */
+  padding: 12px 8px 12px 0;
   overflow-y: auto;
   background: var(--bg);
   border-right: 1px solid var(--line);
@@ -310,7 +313,8 @@ body.kw-resizing iframe { pointer-events: none; }
     height: calc(100vh - var(--topbar-h) - 52px);
   }
   .shell.cols > .col-list, .shell.cols > .col-chat, .shell.cols > .ctx { grid-area: main; display: none; margin: 0; }
-  .shell.cols[data-focus="list"] > .col-list { display: flex; }
+  /* Under the workspace's name. */
+  .shell.cols[data-focus="list"] > .col-list { display: flex; margin-inline: -16px; }
   .shell.cols[data-focus="chat"] > .col-chat { display: flex; }
   .shell.cols[data-focus="context"] > .ctx:not([hidden]) { display: flex; }
   /* A board on a phone: its columns, or the open task, one at a time (the bar at the bottom picks). */

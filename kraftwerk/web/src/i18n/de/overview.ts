@@ -22,11 +22,6 @@ const d: Record<string, string> = {
   "last {ago}": "zuletzt {ago}",
   "Journal": "Journal",
   "_Nothing yet: the agent notes what it learns, decides and promises here, and reads it back at the start of every session._": "_Noch nichts: Der Agent notiert hier, was er lernt, entscheidet und verspricht, und liest es zu Beginn jeder Session wieder._",
-  "Projects": "Projekte",
-  "No active projects.": "Keine aktiven Projekte.",
-  "{n} waiting for you": "Wartet auf dich: {n}",
-  "No goal yet": "Noch kein Ziel",
-  "Agents": "Agenten",
   "Could not save": "Konnte nicht speichern",
   "Add a note for the agent to remember": "Notiz hinzufügen, die sich der Agent merken soll",
 };

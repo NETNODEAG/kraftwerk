@@ -14,16 +14,14 @@ import { locale, t } from "./i18n";
  * The context column's first tab: the place at a glance, in plain words.
  * What a project is for and what happened lately, what waits for you
  * there, who works on it and where it stands; for an agent its role, what it is
- * doing, its schedule and its journal; on Home
- * and with Ralv the workspace's projects and agents. Everything that had a
+ * doing, its schedule and its journal. Home has none: its projects, agents and files are the sidebar's buttons
+ * (Lukas, 2026-12-22), and what is open there is the dashboard's. Everything that had a
  * tab of its own (state, log, journal, agents, records) is a section here.
  */
 
 export type OverviewOf =
   | { kind: "project"; project: ProjectDetail }
-  | { kind: "agent"; agent: AgentDetail; journal: string }
-  /** `brief`: under the workspace's dashboard, which already says what needs you. */
-  | { kind: "workspace"; brief?: boolean };
+  | { kind: "agent"; agent: AgentDetail; journal: string };
 
 /** Your own actor here (human:<handle>, from me.get): Overview sets it before its sections render. */
 let mine = "";
@@ -74,11 +72,11 @@ function NeedsYou({ items }: { items: AttentionItem[] }) {
 }
 
 /** Agents with the line under their name (what they are doing now). */
-function Team({ slugs, agents, status, title = t("Team") }: { slugs: string[]; agents: Agent[]; status?: Record<string, AgentStatus>; title?: string }) {
+function Team({ slugs, agents, status }: { slugs: string[]; agents: Agent[]; status?: Record<string, AgentStatus> }) {
   const team = slugs.map((s) => agents.find((a) => a.slug === s)).filter((a): a is Agent => !!a);
   if (team.length === 0) return null;
   return (
-    <Section size="lg" title={title}>
+    <Section size="lg" title={t("Team")}>
       {team.map((a) => {
         const line = statusLine(status?.[a.slug], a.description);
         return (
@@ -166,9 +164,7 @@ export function Overview({ of }: { of: OverviewOf }) {
     );
   }
 
-  if (of.kind === "agent") return <AgentOverview agent={of.agent} journal={of.journal} waiting={waiting} status={status} />;
-
-  return <WorkspaceOverview waiting={waiting} agents={agents} status={status} brief={of.brief} />;
+  return <AgentOverview agent={of.agent} journal={of.journal} waiting={waiting} status={status} />;
 }
 
 function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDetail; journal: string; waiting: AttentionItem[]; status?: Record<string, AgentStatus> }) {
@@ -206,36 +202,6 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
         <JournalNote slug={a.slug} onAdded={setText} />
         <div className={MD} dangerouslySetInnerHTML={{ __html: md(plain(text) || t("_Nothing yet: the agent notes what it learns, decides and promises here, and reads it back at the start of every session._")) }} />
       </Section>
-    </div>
-  );
-}
-
-function WorkspaceOverview({ waiting, agents, status, brief }: { waiting: AttentionItem[]; agents: Agent[]; status?: Record<string, AgentStatus>; brief?: boolean }) {
-  const projects = useApi("projects.list", {}, { interval: 30_000 });
-  const active = (projects?.projects ?? []).filter((p) => p.status === "active");
-  return (
-    <div className={OV}>
-      {!brief && <NeedsYou items={waiting} />}
-      {projects?.enabled && (
-        <Section size="lg" title={t("Projects")} count={active.length}>
-          {active.length === 0 && <p className={DIM}>{t("No active projects.")}</p>}
-          {active.map((p) => {
-            const n = attentionFor.project(waiting, p.slug, p.agents).length;
-            return (
-              <ListRow
-                key={p.slug}
-                href={`/projects/${encodeURIComponent(p.slug)}`}
-                leading={<span aria-hidden>📁</span>}
-                title={p.title}
-                sub={n ? t("{n} waiting for you", { n }) : p.goal || t("No goal yet")}
-                subTone={n ? "bad" : "plain"}
-              />
-            );
-          })}
-        </Section>
-      )}
-      <Team slugs={agents.filter((a) => !a.archived).map((a) => a.slug)} agents={agents} status={status} title={t("Agents")} />
-      <RecentFiles scope="workspace" />
     </div>
   );
 }

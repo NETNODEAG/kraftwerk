@@ -687,7 +687,7 @@ export function ArtifactsList() {
           title={ctxSays(narrowed)}
           onClick={() => setNarrowedTo(narrowed ? "" : ctxKey)}
           className={cn(
-            "list-context -mb-1.5 flex min-w-0 cursor-pointer items-center gap-1.5 self-start rounded-full border-0 py-0.5 pr-2 pl-1.5 font-[inherit] text-2xs",
+            "list-context -mb-1.5 flex min-w-0 cursor-pointer items-center gap-1.5 self-start rounded-full border-0 py-0.5 pr-2 pl-2.5 font-[inherit] text-2xs",
             narrowed ? "bg-accent-soft text-on-accent-soft" : "bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
           )}
         >
@@ -718,12 +718,12 @@ export function ArtifactsList() {
 
       <section className="flex flex-col" aria-label={t("Everything")}>
         {kinds.length === 0 && (
-          <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
+          <p className="m-0 px-2.5 py-3 text-sm text-fg-2">
             {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-accent" />)}
           </p>
         )}
         {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && (
-          <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
+          <p className="m-0 px-2.5 py-3 text-sm text-fg-2">
             {needle ? (
               t("Nothing matches “{q}”.", { q: q.trim() })
             ) : (filter === "boards" || filter === "tasks") && only && !items.some((i) => i.kind === "boards") ? (
@@ -752,10 +752,10 @@ export function ArtifactsList() {
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}
-            {head && <Eyebrow plain className={cn("list-day block px-1.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
+            {head && <Eyebrow plain className={cn("list-day block px-2.5 pb-1", set ? "pt-4" : "pt-1")}>{DAY[head]}</Eyebrow>}
             {board && (
               // list-board: the tests go from a board's tasks to the board by it.
-              <Eyebrow plain className={cn("list-day block px-1.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
+              <Eyebrow plain className={cn("list-day block px-2.5 pb-1", n > 0 ? "pt-4" : "pt-1")}>
                 <Link href={board.href} className="list-board inline-flex items-center gap-1 text-inherit no-underline hover:text-accent" title={projectTitle(i.project) ? t("{title}: open the board, its columns (📁 {project})", { title: board.title, project: projectTitle(i.project)! }) : t("{title}: open the board, its columns", { title: board.title })}>
                   {board.title} <Icon name="arrow_forward" className="text-[13px]" />
                 </Link>

@@ -272,15 +272,13 @@ export function ContextPanel({ chatPath, hidden, compose }: {
                 </div>
               )}
               {ctx.kind === "general" && <DashboardScreen />}
-              {links && (
+              {(links?.project || links?.agent) && (
                 <Overview
                   key={key}
                   of={
                     links.project
                       ? { kind: "project", project: links.project }
-                      : links.agent
-                        ? { kind: "agent", agent: links.agent, journal: links.journal ?? "" }
-                        : { kind: "workspace", brief: true }
+                      : { kind: "agent", agent: links.agent!, journal: links.journal ?? "" }
                   }
                 />
               )}
