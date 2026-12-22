@@ -15,7 +15,7 @@ import { locale, t, tn, tr } from "./i18n";
 /** A guess at the device's name for the list: "iPhone · Safari". Editable before pairing. */
 function deviceGuess(): string {
   const ua = navigator.userAgent;
-  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : t("device");
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : t("Device");
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "";
   return browser ? `${os} · ${browser}` : os;
 }
@@ -31,7 +31,7 @@ function PairScreen() {
     const r = await api.request("devices.pair", { body: { code, name } }).catch(() => null);
     if (r?.ok) return location.reload();
     setBusy(false);
-    setError(r ? failure(r) : t("could not reach kraftwerk"));
+    setError(r ? failure(r) : t("Could not reach kraftwerk"));
   };
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[420px] flex-col justify-center gap-5 px-4">
@@ -53,7 +53,7 @@ function PairScreen() {
           void pair();
         }}
       >
-        <Field label={t("pairing code")}>
+        <Field label={t("Pairing code")}>
           <TextField
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -61,16 +61,16 @@ function PairScreen() {
             autoFocus
             autoComplete="one-time-code"
             autoCapitalize="characters"
-            aria-label={t("pairing code")}
+            aria-label={t("Pairing code")}
             className="font-mono tracking-widest"
           />
         </Field>
-        <Field label={t("name of this device")} hint={t("how it shows in the list of paired devices")}>
-          <TextField value={name} onChange={(e) => setName(e.target.value)} aria-label={t("device name")} />
+        <Field label={t("Name of this device")} hint={t("How it shows in the list of paired devices")}>
+          <TextField value={name} onChange={(e) => setName(e.target.value)} aria-label={t("Device name")} />
         </Field>
         {error && <Notice tone="bad">{error}</Notice>}
         <Button variant="primary" type="submit" busy={busy} disabled={!code.trim()}>
-          {t("pair")}
+          {t("Pair")}
         </Button>
       </form>
     </main>
@@ -94,7 +94,7 @@ function QrCode({ text, size = 176 }: { text: string; size?: number }) {
     return { d, n: n + 8 };
   }, [text]);
   return (
-    <svg viewBox={`0 0 ${path.n} ${path.n}`} width={size} height={size} role="img" aria-label={t("pairing QR code")} className="rounded-lg bg-white text-black" shapeRendering="crispEdges">
+    <svg viewBox={`0 0 ${path.n} ${path.n}`} width={size} height={size} role="img" aria-label={t("Pairing QR code")} className="rounded-lg bg-white text-black" shapeRendering="crispEdges">
       <path d={path.d} fill="currentColor" />
     </svg>
   );
@@ -115,25 +115,25 @@ function RemoteAccess({ onError }: { onError: (e: string) => void }) {
     if (r && !r.ok) onError(failure(r));
   };
   const state = !relay.enabled
-    ? t("off — no device can reach this machine")
+    ? t("Off — no device can reach this machine")
     : !relay.daemon
-      ? t("on — the daemon connects it (this kraftwerk is not the daemon: `kraftwerk daemon`)")
+      ? t("On — the daemon connects it (this kraftwerk is not the daemon: `kraftwerk daemon`)")
       : relay.state === "connected"
         ? relay.clients
-          ? tn(relay.clients, "connected · {n} device now", "connected · {n} devices now")
-          : t("connected")
+          ? tn(relay.clients, "Connected · {n} device now", "Connected · {n} devices now")
+          : t("Connected")
         : relay.state === "error"
-          ? t("not connected: {error}", { error: relay.error ?? t("unknown error") })
-          : t("connecting…");
+          ? t("Not connected: {error}", { error: relay.error ?? t("unknown error") })
+          : t("Connecting…");
   return (
     <PanelRows>
       <PanelRow
         icon={relay.enabled ? "public" : "public_off"}
-        title={t("reach this machine from anywhere")}
+        title={t("Reach this machine from anywhere")}
         data-relay={relay.enabled ? relay.state : "off"}
         action={
           <Button size="sm" busy={busy} variant={relay.enabled ? undefined : "primary"} onClick={() => void toggle()}>
-            {relay.enabled ? t("turn off") : t("turn on")}
+            {relay.enabled ? t("Turn off") : t("Turn on")}
           </Button>
         }
       >
@@ -159,10 +159,10 @@ export function DevicesPanel() {
   // On a paired device the panel says what this browser is, nothing more.
   if (!local) {
     return (
-      <Panel title={t("devices")}>
+      <Panel title={t("Devices")}>
         <PanelRows>
-          <PanelRow icon="phonelink_lock" title={t("this browser is paired as “{name}”", { name: self.device?.name ?? "" })}>
-            <span className="text-xs text-fg-2">{t("devices are managed on the machine kraftwerk runs on")}</span>
+          <PanelRow icon="phonelink_lock" title={t("This browser is paired as “{name}”", { name: self.device?.name ?? "" })}>
+            <span className="text-xs text-fg-2">{t("Devices are managed on the machine kraftwerk runs on")}</span>
           </PanelRow>
         </PanelRows>
       </Panel>
@@ -173,7 +173,7 @@ export function DevicesPanel() {
     setError("");
     const r = await api.request("devices.code").catch(() => null);
     if (r?.ok) setPairing(r.data);
-    else setError(r ? failure(r) : t("could not make a code"));
+    else setError(r ? failure(r) : t("Could not make a code"));
   };
   const revoke = async (id: string, name: string) => {
     if (!window.confirm(t("Unpair “{name}”? It loses access at once.", { name }))) return;
@@ -182,11 +182,11 @@ export function DevicesPanel() {
   };
 
   return (
-    <Panel title={t("devices")} actions={<Button size="sm" icon="add_link" onClick={() => void newCode()}>{t("pair a device")}</Button>}>
+    <Panel title={t("Devices")} actions={<Button size="sm" icon="add_link" onClick={() => void newCode()}>{t("Pair a device")}</Button>}>
       {pairing && (
         <FormStack className="border-b border-line">
           <div className="flex flex-wrap items-baseline gap-3">
-            <span className="font-mono text-xl font-semibold tracking-widest text-fg" aria-label={t("pairing code")}>{pairing.code}</span>
+            <span className="font-mono text-xl font-semibold tracking-widest text-fg" aria-label={t("Pairing code")}>{pairing.code}</span>
             <span className="text-xs text-fg-2">{t("once, until {time}", { time: new Date(pairing.expiresAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })}</span>
           </div>
           {pairing.remote && (
@@ -210,7 +210,7 @@ export function DevicesPanel() {
       )}
       <RemoteAccess onError={setError} />
       {error && <div className="px-[18px] pt-3"><Notice tone="bad">{error}</Notice></div>}
-      {list && list.devices.length === 0 && !pairing && <EmptyState icon="devices">{t("no paired devices — a phone or another computer can use this kraftwerk once paired")}</EmptyState>}
+      {list && list.devices.length === 0 && !pairing && <EmptyState icon="devices">{t("No paired devices — a phone or another computer can use this kraftwerk once paired")}</EmptyState>}
       {list && list.devices.length > 0 && (
         <PanelRows>
           {list.devices.map((d) => (
@@ -219,7 +219,7 @@ export function DevicesPanel() {
               icon="devices"
               title={d.name}
               data-device={d.id}
-              action={<Button size="sm" variant="danger" icon="link_off" onClick={() => void revoke(d.id, d.name)} aria-label={t("unpair {name}", { name: d.name })}>{t("unpair")}</Button>}
+              action={<Button size="sm" variant="danger" icon="link_off" onClick={() => void revoke(d.id, d.name)} aria-label={t("Unpair {name}", { name: d.name })}>{t("Unpair")}</Button>}
             >
               <span className="text-xs text-fg-2">
                 {t("paired {ago}", { ago: fmtAgo(d.createdAt) })} · {d.lastSeenAt ? t("last seen {ago}", { ago: fmtAgo(d.lastSeenAt) }) : t("not used yet")}

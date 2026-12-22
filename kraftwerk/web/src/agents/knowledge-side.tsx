@@ -141,12 +141,12 @@ export function KnowledgeSide({
       />
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
         <span className="flex min-w-0 flex-col gap-px">
-          <Eyebrow>{t("knowledge")}</Eyebrow>
-          <span className="truncate text-2xs text-fg-2">{t("read & kept current by this agent")}</span>
+          <Eyebrow>{t("Knowledge")}</Eyebrow>
+          <span className="truncate text-2xs text-fg-2">{t("Read & kept current by this agent")}</span>
         </span>
         <span className="flex-1" />
         <Button size="sm" variant="quiet" onClick={onHide} title={t("Hide knowledge sidebar")}>
-          {t("hide")} <Icon name="close" className="ms-sm" />
+          {t("Hide")} <Icon name="close" className="ms-sm" />
         </Button>
       </div>
       <div className="flex-1 divide-y divide-line overflow-y-auto p-1.5">
@@ -169,7 +169,7 @@ export function KnowledgeSide({
                 <IconButton icon="picture_as_pdf" label={t("Export this bundle as PDF")} size="sm" onClick={() => void exportBundlePdf(b)} />
                 <IconButton icon="arrow_outward" label={t("Open this bundle on the knowledge screen")} size="sm" href={`/knowledge/${encodeURIComponent(b)}`} />
               </div>
-              {!shut && detail === null && <Hint className="px-[18px] py-1.5">{t("bundle not found")}</Hint>}
+              {!shut && detail === null && <Hint className="px-[18px] py-1.5">{t("Bundle not found")}</Hint>}
               {!shut &&
                 detail?.concepts.map((c) => {
                   const key = `${b}::${c.id}`;
@@ -204,14 +204,14 @@ export function KnowledgeSide({
                           ref={(el) => el?.scrollIntoView({ block: "nearest" })}
                         >
                           {concepts[key] === undefined ? (
-                            <Hint className="px-[18px] py-3">{t("loading…")}</Hint>
+                            <Hint className="px-[18px] py-3">{t("Loading…")}</Hint>
                           ) : concepts[key] === null ? (
-                            <Hint className="px-[18px] py-3">{t("could not load concept")}</Hint>
+                            <Hint className="px-[18px] py-3">{t("Could not load concept")}</Hint>
                           ) : editKey === key ? (
                             <div className="flex flex-col gap-2 px-3 py-2.5">
                               <TextArea
                                 className={CODE_AREA}
-                                aria-label={t("concept")}
+                                aria-label={t("Concept")}
                                 value={draft}
                                 rows={Math.min(28, Math.max(10, draft.split("\n").length + 2))}
                                 onChange={(e) => setDraft(e.target.value)}
@@ -219,10 +219,10 @@ export function KnowledgeSide({
                               />
                               <div className="flex justify-end gap-2">
                                 <Button size="sm" variant="quiet" disabled={saving} onClick={() => setEditKey(null)}>
-                                  {t("cancel")}
+                                  {t("Cancel")}
                                 </Button>
                                 <Button size="sm" variant="primary" icon="check" busy={saving} onClick={() => save(b, c.id)}>
-                                  {saving ? t("saving…") : t("save")}
+                                  {saving ? t("Saving…") : t("Save")}
                                 </Button>
                               </div>
                               {saveError && <Notice tone="bad">{saveError}</Notice>}
@@ -247,13 +247,13 @@ export function KnowledgeSide({
                                     setSaveError("");
                                   }}
                                 >
-                                  {t("edit")}
+                                  {t("Edit")}
                                 </Button>
                                 <Button size="sm" variant="quiet" icon="open_in_new" href={`/knowledge/${encodeURIComponent(b)}/${c.id}`} title={t("The page in the knowledge section")}>
-                                  {t("page")}
+                                  {t("Page")}
                                 </Button>
                                 <Button size="sm" variant="quiet" href={conceptHref}>
-                                  {t("open ↗")}
+                                  {t("Open ↗")}
                                 </Button>
                               </div>
                               <div
@@ -271,7 +271,7 @@ export function KnowledgeSide({
                     </div>
                   );
                 })}
-              {!shut && detail && detail.concepts.length === 0 && <Hint className="px-[18px] py-1.5">{t("no concepts yet")}</Hint>}
+              {!shut && detail && detail.concepts.length === 0 && <Hint className="px-[18px] py-1.5">{t("No concepts yet")}</Hint>}
             </div>
           );
         })}

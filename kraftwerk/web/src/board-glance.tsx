@@ -29,24 +29,24 @@ export function BoardGlance({ project, board }: BoardAt) {
   const who = (slug: string) => (agents?.agents ?? []).find((a) => a.slug === slug);
   const n = data.tasks;
   return (
-    <section className="flex flex-col gap-2.5 pb-3" aria-label={t("board {title}", { title: data.title })}>
+    <section className="flex flex-col gap-2.5 pb-3" aria-label={t("Board {title}", { title: data.title })}>
       {adding && <NewTaskModal at={at} columns={data.columns} agents={agents?.agents ?? []} onClose={() => setAdding(false)} />}
       <ListRow
         href={boardHref(at)}
         size="sm"
         leading={<Icon name="view_kanban" className="ms-sm" />}
         title={data.title}
-        titleExtra={<Badge n={data.review} title={t("waiting for review")} />}
+        titleExtra={<Badge n={data.review} title={t("Waiting for review")} />}
         meta={n === 0 ? t("empty") : tn(n, "{n} task", "{n} tasks")}
       />
       <div className="flex items-center gap-2 px-2.5">
         <Button size="sm" icon="add" onClick={() => setAdding(true)}>
-          {t("new task")}
+          {t("New task")}
         </Button>
         {n === 0 && <span className="text-xs text-fg-2">{t("Nothing on the board yet.")}</span>}
       </div>
       {/* The board itself, small: its columns side by side, left to right, scrolling sideways. */}
-      <div className="board-glance flex gap-2 overflow-x-auto px-2.5 pb-1" aria-label={t("columns")}>
+      <div className="board-glance flex gap-2 overflow-x-auto px-2.5 pb-1" aria-label={t("Columns")}>
         {groups.map(({ col: c, tasks }) => {
           const over = c.limit !== undefined && tasks.length > c.limit;
           const max = c.done ? 3 : 8;
@@ -186,25 +186,25 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
   const n = data.tasks;
   return (
     // project-board: the tests act on a project's board on its home by it.
-    <section className="project-board flex flex-col gap-2" aria-label={t("board {title}", { title: data.title })} data-board={at.board}>
+    <section className="project-board flex flex-col gap-2" aria-label={t("Board {title}", { title: data.title })} data-board={at.board}>
       {adding && <NewTaskModal at={at} columns={columns} agents={agents} onClose={() => setAdding(false)} />}
       <header className="flex flex-wrap items-center gap-2 px-3">
-        <Link href={boardHref(at)} className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg-2 no-underline hover:text-fg" title={t("the board: its columns, with room")}>
+        <Link href={boardHref(at)} className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg-2 no-underline hover:text-fg" title={t("The board: its columns, with room")}>
           <Icon name="view_kanban" className="ms-sm" />
           <span className="truncate">{data.title}</span>
         </Link>
-        <Badge n={data.review} title={t("waiting for your review")} />
+        <Badge n={data.review} title={t("Waiting for your review")} />
         <span className="text-xs tabular-nums text-fg-2">{n === 0 ? t("empty") : tn(n, "{n} task", "{n} tasks")}</span>
         <span className="flex-1" />
         <Button size="sm" variant="quiet" icon="add" onClick={() => setAdding(true)}>
-          {t("new task")}
+          {t("New task")}
         </Button>
         <Button size="sm" variant="quiet" icon="open_in_full" href={boardHref(at)}>
-          {t("open board")}
+          {t("Open board")}
         </Button>
       </header>
       {error && <Notice tone="bad">{error}</Notice>}
-      <div className="flex gap-2 overflow-x-auto px-1 pb-1" aria-label={t("columns")}>
+      <div className="flex gap-2 overflow-x-auto px-1 pb-1" aria-label={t("Columns")}>
         {columns.map((col, i) => {
           const tasks = items.filter((t) => t.status === col.slug).sort(byOrder);
           const max = col.done ? HOME_DONE : HOME_CARDS;
@@ -273,22 +273,22 @@ function HomeBoard({ at, home }: { at: BoardAt; /** The project whose home this 
                       actions={
                           <>
                             {col.review && done && (
-                              <Button size="sm" icon="check" onClick={() => void move(task, done.slug)} title={t("approve: move to {column}", { column: done.label })}>
-                                {t("approve")}
+                              <Button size="sm" icon="check" onClick={() => void move(task, done.slug)} title={t("Approve: move to {column}", { column: done.label })}>
+                                {t("Approve")}
                               </Button>
                             )}
                             {chat ? (
-                              <Button size="sm" variant={col.review ? "quiet" : "secondary"} icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? t("an agent is working on it: open its chat") : t("open the chat that works on it")}>
-                                {chat.busy ? t("watch") : t("open chat")}
+                              <Button size="sm" variant={col.review ? "quiet" : "secondary"} icon="forum" onClick={() => open(chatHref(chat))} title={chat.busy ? t("An agent is working on it: open its chat") : t("Open the chat that works on it")}>
+                                {chat.busy ? t("Watch") : t("Open chat")}
                               </Button>
                             ) : (
                               !col.review && (
-                                <Button size="sm" icon="play_arrow" disabled={busy === task.slug} onClick={() => void start(task)} title={agent ? t("start a chat that works on it, with {name}", { name: agent.name }) : t("start a chat that works on it, with the project's assistant")}>
-                                  {t("start")}
+                                <Button size="sm" icon="play_arrow" disabled={busy === task.slug} onClick={() => void start(task)} title={agent ? t("Start a chat that works on it, with {name}", { name: agent.name }) : t("Start a chat that works on it, with the project's assistant")}>
+                                  {t("Start")}
                                 </Button>
                               )
                             )}
-                            {next && <IconButton size="sm" icon="arrow_forward" label={t("move to {column}", { column: next.label })} className="ml-auto" onClick={() => void move(task, next.slug)} />}
+                            {next && <IconButton size="sm" icon="arrow_forward" label={t("Move to {column}", { column: next.label })} className="ml-auto" onClick={() => void move(task, next.slug)} />}
                           </>
                       }
                     />

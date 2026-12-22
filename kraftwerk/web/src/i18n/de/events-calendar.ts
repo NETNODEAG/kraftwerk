@@ -7,12 +7,12 @@ const d: Record<string, string> = {
   "Fri": "Fr",
   "Sat": "Sa",
   "Sun": "So",
-  "calendar of the events": "Kalender der Anlässe",
+  "Calendar of the events": "Kalender der Anlässe",
   "{n} event": "{n} Anlass",
   "{n} events": "{n} Anlässe",
-  "today": "heute",
-  "previous month": "vorheriger Monat",
-  "next month": "nächster Monat",
+  "Today": "Heute",
+  "Previous month": "Vorheriger Monat",
+  "Next month": "Nächster Monat",
   "+{n} more": "+{n} weitere",
 };
 

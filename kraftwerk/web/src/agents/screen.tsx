@@ -220,7 +220,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
     );
   else if (mode === "info" && slug) main = <AgentView key={slug} slug={slug} />;
   else if (slug) main = <AgentHome key={slug} slug={slug} />;
-  else if (!data) main = <EmptyState>{t("loading…")}</EmptyState>;
+  else if (!data) main = <EmptyState>{t("Loading…")}</EmptyState>;
   else if (active.length) main = <AgentsLanding agents={active} />;
   else main = <AgentsHome />;
 
@@ -249,20 +249,20 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
     >
       <aside className="runs-side">
         <SideHead
-          title={t("agents")}
+          title={t("Agents")}
           action={
             <Button size="sm" variant="quiet" icon="add" href="/agents/new">
-              {t("new")}
+              {t("New")}
             </Button>
           }
         />
         <SideList>
           <div className="mb-1.5 border-b border-line pb-1.5">
-            <ListRow href="/agents/chats" active={mode === "chats"} leading={<span aria-hidden>🎩</span>} title="Ralv" sub={t("chief of staff of the workspace")} />
+            <ListRow href="/agents/chats" active={mode === "chats"} leading={<span aria-hidden>🎩</span>} title="Ralv" sub={t("Chief of staff of the workspace")} />
           </div>
           <div className={cn("rounded-xl", dragSlug && dropGroup === "" && DROP_OVER)} {...dropProps("")}>
             {ungrouped.map(memberRow)}
-            {dragSlug != null && ungrouped.length === 0 && <div className={GROUP_EMPTY}>{t("no group — drop here")}</div>}
+            {dragSlug != null && ungrouped.length === 0 && <div className={GROUP_EMPTY}>{t("No group — drop here")}</div>}
           </div>
           {groups.map((g) => {
             const its = active.filter((m) => m.group === g);
@@ -273,7 +273,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
                     <TextField
                       className="h-7 min-w-0 flex-1 text-2xs"
                       autoFocus
-                      aria-label={t("group name")}
+                      aria-label={t("Group name")}
                       value={renameDraft}
                       onChange={(e) => setRenameDraft(e.target.value)}
                       onKeyDown={(e) => {
@@ -310,7 +310,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
                   )}
                 </div>
                 {its.map(memberRow)}
-                {its.length === 0 && <div className={GROUP_EMPTY}>{t("drag agents here")}</div>}
+                {its.length === 0 && <div className={GROUP_EMPTY}>{t("Drag agents here")}</div>}
               </div>
             );
           })}
@@ -322,7 +322,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
                 aria-expanded={showArchived}
                 onClick={() => setShowArchived((v) => !v)}
               >
-                <Eyebrow className="group-hover/arch:text-fg">{t("archived")}</Eyebrow>
+                <Eyebrow className="group-hover/arch:text-fg">{t("Archived")}</Eyebrow>
                 <span className="text-3xs tabular-nums">{archivedMembers.length}</span>
                 <span className="flex-1" />
                 <Icon name={showArchived ? "expand_less" : "expand_more"} className="ms-sm" />
@@ -330,15 +330,15 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
               {showArchived && archivedMembers.map(archivedRow)}
             </div>
           )}
-          {data && agents.length === 0 && <Hint className="py-1.5 px-2.5">{t("no agents yet")}</Hint>}
+          {data && agents.length === 0 && <Hint className="py-1.5 px-2.5">{t("No agents yet")}</Hint>}
           {(addingGroup ? (
               <div className="px-2.5 pt-2.5 pb-1">
                 <TextField
                   className="h-8 text-sm"
                   autoFocus
-                  aria-label={t("new group")}
+                  aria-label={t("New group")}
                   value={groupDraft}
-                  placeholder={t("group name, e.g. Team Content")}
+                  placeholder={t("Group name, e.g. Team Content")}
                   onChange={(e) => setGroupDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") addGroup();
@@ -356,7 +356,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
                 className="mx-2.5 mt-3 mb-1 flex cursor-pointer items-center gap-1 rounded-lg border border-dashed border-line bg-transparent px-2.5 py-1 text-2xs text-fg-2 hover:text-accent"
                 onClick={() => setAddingGroup(true)}
               >
-                <Icon name="add" className="ms-sm" /> {t("group")}
+                <Icon name="add" className="ms-sm" /> {t("Group")}
               </button>
             ))}
         </SideList>
@@ -372,7 +372,7 @@ export function AgentsScreen({ seg }: { seg: string[] }) {
           onClick={() => toggleKnowledge(true)}
           title={t("Show knowledge sidebar")}
         >
-          <Icon name="menu_book" className="ms-sm" /> {t("knowledge")}
+          <Icon name="menu_book" className="ms-sm" /> {t("Knowledge")}
         </button>
       )}
     </div>

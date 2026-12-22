@@ -4,11 +4,11 @@ const d: Record<string, string> = {
   "working": "en cours",
   "writing": "écrit",
   "waiting for you": "t'attend",
-  "chat name": "nom du chat",
-  "session menu": "menu de la session",
-  "rename": "renommer",
-  "confirm delete": "confirmer la suppression",
-  "delete": "supprimer",
+  "Chat name": "Nom du chat",
+  "Session menu": "Menu de la session",
+  "Rename": "Renommer",
+  "Confirm delete": "Confirmer la suppression",
+  "Delete": "Supprimer",
 };
 
 export default d;

@@ -6,16 +6,15 @@ const d: Record<string, string> = {
   "No boards yet.": "Pas encore de tableaux.",
   "No knowledge yet.": "Pas encore de connaissances.",
   "Artifacts": "Artefacts",
-  "new": "nouveau",
-  "new artifact": "nouvel artefact",
-  "filter the artifacts": "filtrer les artefacts",
+  "New": "Nouveau",
+  "New artifact": "Nouvel artefact",
+  "Filter the artifacts": "Filtrer les artefacts",
   "All": "Tous",
   "Nothing made yet.": "Rien de créé pour l'instant.",
-  "artifacts": "artefacts",
   "cannot be read": "illisible",
-  "present the slides": "présenter les diapositives",
+  "Present the slides": "Présenter les diapositives",
   "Present": "Présenter",
-  "show all {n}": "afficher les {n}",
+  "Show all {n}": "Afficher les {n}",
 };
 
 export default d;

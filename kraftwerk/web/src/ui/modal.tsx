@@ -52,7 +52,7 @@ export function Modal({
         )}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <IconButton icon="close" label={t("close (esc)")} className="absolute top-3 right-3 z-1 rounded-full" onClick={onClose} />
+        <IconButton icon="close" label={t("Close (esc)")} className="absolute top-3 right-3 z-1 rounded-full" onClick={onClose} />
         {title && <h2 className="m-0 pr-8 text-base font-semibold text-fg">{title}</h2>}
         {children}
       </div>

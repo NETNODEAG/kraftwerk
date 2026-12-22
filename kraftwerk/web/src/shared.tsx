@@ -308,7 +308,7 @@ export async function startWorkspace(root: string): Promise<string> {
       if (hit) return workspaceHref(hit);
     } catch {}
   }
-  throw new Error(t("started, but the UI did not answer yet — see ~/.kraftwerk/logs"));
+  throw new Error(t("Started, but the UI did not answer yet — see ~/.kraftwerk/logs"));
 }
 
 /**

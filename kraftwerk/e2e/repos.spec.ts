@@ -37,10 +37,10 @@ test.describe("repositories", () => {
     await page.goto("/#/settings");
     const nav = page.locator("nav a[href='#/repos']");
     await expect(nav).toHaveCount(0);
-    await page.getByRole("checkbox", { name: /keep git repositories/ }).check();
+    await page.getByRole("checkbox", { name: /Keep git repositories/ }).check();
     await page.getByRole("textbox", { name: "repos root" }).fill("kraftwerk-data/repos");
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(yml()).toMatch(/^repos:\n  root: kraftwerk-data\/repos$/m);
     await expect(nav).toBeVisible();
   });
@@ -51,9 +51,9 @@ test.describe("repositories", () => {
     await expect(page.getByRole("heading", { name: "Repositories" })).toBeVisible();
     await expect(page.getByText("Nothing cloned yet.")).toBeVisible();
 
-    await page.getByRole("textbox", { name: "url" }).fill(upstream);
-    await page.getByRole("textbox", { name: "name" }).fill("widgets");
-    await page.getByRole("button", { name: "clone" }).click();
+    await page.getByRole("textbox", { name: "Url" }).fill(upstream);
+    await page.getByRole("textbox", { name: "Name" }).fill("widgets");
+    await page.getByRole("button", { name: "Clone" }).click();
 
     const row = page.locator(".repo-row[data-repo=widgets]");
     await expect(row).toBeVisible();
@@ -61,19 +61,19 @@ test.describe("repositories", () => {
     await expect(row).toContainText("first");
     await expect(row).toContainText("clean");
 
-    await row.getByRole("button", { name: "update" }).click();
-    await expect(row.getByRole("button", { name: "update" })).toBeEnabled();
+    await row.getByRole("button", { name: "Update" }).click();
+    await expect(row.getByRole("button", { name: "Update" })).toBeEnabled();
 
     // The clone's page: the change in the working tree against the last commit, and the commits.
     writeFileSync(path.join(fixture(), "kraftwerk-data/repos/widgets/README.md"), "# widgets\nnow with gears\n");
-    await row.getByRole("link", { name: "changes" }).click();
+    await row.getByRole("link", { name: "Changes" }).click();
     await expect(page).toHaveURL(/#\/repos\/widgets$/);
     await expect(page.getByRole("heading", { name: "widgets" })).toBeVisible();
-    const lists = page.getByRole("tablist", { name: "what the repository holds" });
+    const lists = page.getByRole("tablist", { name: "What the repository holds" });
     const file = page.locator(".repo-file[data-file='README.md']");
     await expect(file).toBeVisible();
     await expect(page.locator(".repo-code[data-mode=diff]")).toContainText("now with gears");
-    await lists.getByRole("tab", { name: "commits" }).click();
+    await lists.getByRole("tab", { name: "Commits" }).click();
     const commit = page.locator(".repo-commit").first();
     await expect(commit).toContainText("first");
     await commit.click();
@@ -85,8 +85,8 @@ test.describe("repositories", () => {
     await page.goto("/#/repos");
     await expect(page).toHaveURL(/#\/repos$/);
 
-    await row.getByRole("button", { name: "remove" }).click();
-    await row.getByRole("button", { name: "confirm remove" }).click();
+    await row.getByRole("button", { name: "Remove" }).click();
+    await row.getByRole("button", { name: "Confirm remove" }).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByText("Nothing cloned yet.")).toBeVisible();
   });
@@ -109,9 +109,9 @@ test.describe("repositories", () => {
       await page.goto("/#/repos/editor-probe");
       const repo = page.locator(".repo-page");
       const code = repo.locator(".repo-code");
-      const lists = repo.getByRole("tablist", { name: "what the repository holds" });
+      const lists = repo.getByRole("tablist", { name: "What the repository holds" });
       const tab = (p: string) => repo.locator(`.repo-tab[data-path='${p}']`);
-      const save = repo.getByRole("button", { name: "save", exact: true });
+      const save = repo.getByRole("button", { name: "Save", exact: true });
       const type = async (text: string) => {
         await code.locator(".view-lines").first().click();
         await page.keyboard.press("ControlOrMeta+a");
@@ -135,14 +135,14 @@ test.describe("repositories", () => {
       await save.click();
       await expect(tab("src/app.ts")).not.toHaveAttribute("data-dirty", "true");
       expect(onDisk("src/app.ts").trim()).toBe("export const answer = 42;");
-      await expect(lists.getByRole("tab", { name: "changes" })).toContainText("1");
+      await expect(lists.getByRole("tab", { name: "Changes" })).toContainText("1");
 
       // Against the last commit: both sides.
-      await repo.locator(".repo-mode").getByRole("button", { name: "diff" }).click();
+      await repo.locator(".repo-mode").getByRole("button", { name: "Diff" }).click();
       await expect(code).toHaveAttribute("data-mode", "diff");
       await expect(code).toContainText("export const answer = 41;");
       await expect(code).toContainText("export const answer = 42;");
-      await repo.locator(".repo-mode").getByRole("button", { name: "edit" }).click();
+      await repo.locator(".repo-mode").getByRole("button", { name: "Edit" }).click();
 
       // Somebody else (an agent) writes the file while it is being edited here: the save is not let through silently.
       await type("export const answer = 0;");
@@ -154,44 +154,44 @@ test.describe("repositories", () => {
       const alert = repo.getByRole("alert");
       await expect(alert).toContainText("changed on disk");
       expect(onDisk("src/app.ts")).toContain("by the agent");
-      await alert.getByRole("button", { name: "take the disk's" }).click();
+      await alert.getByRole("button", { name: "Take the disk's" }).click();
       await expect(code).toContainText("by the agent");
       await expect(alert).toHaveCount(0);
       await expect(tab("src/app.ts")).not.toHaveAttribute("data-dirty", "true");
 
       // The change is committed from the list of changes.
-      await lists.getByRole("tab", { name: "changes" }).click();
+      await lists.getByRole("tab", { name: "Changes" }).click();
       await expect(repo.locator(".repo-file[data-file='src/app.ts']")).toBeVisible();
-      const commitButton = repo.getByRole("button", { name: /^commit 1 file$/ });
+      const commitButton = repo.getByRole("button", { name: /^Commit 1 file$/ });
       await expect(commitButton).toBeDisabled();
       await repo.getByRole("textbox", { name: "Commit message" }).fill("the agent's answer");
       await commitButton.click();
       await expect(repo.getByText("Clean — nothing changed")).toBeVisible();
       expect(g("log", "-1", "--format=%s")).toBe("the agent's answer");
-      await lists.getByRole("tab", { name: "commits" }).click();
+      await lists.getByRole("tab", { name: "Commits" }).click();
       await expect(repo.locator(".repo-commit").first()).toContainText("the agent's answer");
 
       // A new file, by its path; taking it back moves it to the trash and closes its tab.
-      await lists.getByRole("tab", { name: "files" }).click();
-      await repo.getByRole("button", { name: "new file" }).click();
+      await lists.getByRole("tab", { name: "Files" }).click();
+      await repo.getByRole("button", { name: "New file" }).click();
       await repo.getByRole("textbox", { name: "Path of the new file" }).fill("docs/notes.md");
       await page.keyboard.press("Enter");
       await expect(tab("docs/notes.md")).toBeVisible();
       expect(onDisk("docs/notes.md")).toBe("");
-      await lists.getByRole("tab", { name: "changes" }).click();
+      await lists.getByRole("tab", { name: "Changes" }).click();
       const fresh = repo.locator(".repo-file[data-file='docs/notes.md']");
       await expect(fresh).toBeVisible();
-      await fresh.getByRole("button", { name: "discard the change of docs/notes.md" }).click();
-      await page.getByRole("dialog", { name: "Discard the change" }).getByRole("button", { name: "discard the change" }).click();
+      await fresh.getByRole("button", { name: "Discard the change of docs/notes.md" }).click();
+      await page.getByRole("dialog", { name: "Discard the change" }).getByRole("button", { name: "Discard the change" }).click();
       await expect(fresh).toHaveCount(0);
       await expect(tab("docs/notes.md")).toHaveCount(0);
       expect(existsSync(path.join(dir, "docs/notes.md"))).toBe(false);
 
       // The clone's own chat window is the panel's composer: the chat is told which repository it is about.
-      const panel = page.getByRole("region", { name: "agent chat" });
-      const ask = panel.getByRole("region", { name: "work in this repository" });
-      await ask.getByLabel("what to do in the repository").fill("what is in here?");
-      await ask.getByRole("button", { name: "send to a new chat" }).click();
+      const panel = page.getByRole("region", { name: "Agent chat" });
+      const ask = panel.getByRole("region", { name: "Work in this repository" });
+      await ask.getByLabel("What to do in the repository").fill("what is in here?");
+      await ask.getByRole("button", { name: "Send to a new chat" }).click();
       await expect(panel.locator(".chat-thread")).toContainText('This chat is about the repository "editor-probe"');
       await expect(panel.locator(".chat-thread")).toContainText("what is in here?");
       await expect(page).toHaveURL(/#\/repos\/editor-probe$/);
@@ -210,8 +210,8 @@ test.describe("repositories", () => {
     const row = page.locator(".repo-row[data-repo=broken]");
     await expect(row).toBeVisible();
     await expect(row).toContainText("unreadable");
-    await row.getByRole("button", { name: "remove" }).click();
-    await row.getByRole("button", { name: "delete anyway" }).click();
+    await row.getByRole("button", { name: "Remove" }).click();
+    await row.getByRole("button", { name: "Delete anyway" }).click();
     await expect(row).toHaveCount(0);
   });
 });

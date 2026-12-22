@@ -43,7 +43,7 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
       setView(r.data);
       setLoadError("");
     } catch (err) {
-      setLoadError((err as Error).message || t("could not load projects"));
+      setLoadError((err as Error).message || t("Could not load projects"));
     }
   }, []);
 
@@ -91,7 +91,7 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
   else if (!view) main = <Loading />;
   else if (mode === "new" || (mode === "home" && projects.length === 0)) main = <NewProject root={view.root} onCreated={reload} />;
   else if (mode === "home") main = <Loading />;
-  else if (slug && !current) main = <EmptyState icon="folder_off">{t("no project named {slug}", { slug })}</EmptyState>;
+  else if (slug && !current) main = <EmptyState icon="folder_off">{t("No project named {slug}", { slug })}</EmptyState>;
 
   else if (mode === "chat" && slug && chatId && chatId !== "new")
     main = (
@@ -108,12 +108,12 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
     <div className={`runs-screen agents-screen projects-screen ${slug && current ? "in-project" : ""}`}>
       <aside className="runs-side">
         <SideHead
-          title={t("projects")}
+          title={t("Projects")}
           count={view?.enabled ? projects.length : undefined}
           action={
             view?.enabled && (
               <Button size="sm" variant="quiet" icon="add" href="/projects/new">
-                {t("new")}
+                {t("New")}
               </Button>
             )
           }
@@ -133,7 +133,7 @@ export function ProjectsScreen({ seg }: { seg: string[] }) {
               meta={p.updatedAt && <span title={p.updatedAt}>{fmtAgo(p.updatedAt)}</span>}
             />
           ))}
-          {view && view.enabled && projects.length === 0 && <SideNote>{t("no projects yet")}</SideNote>}
+          {view && view.enabled && projects.length === 0 && <SideNote>{t("No projects yet")}</SideNote>}
           {loadError && <Notice tone="bad">{loadError}</Notice>}
         </SideList>
       </aside>
@@ -180,18 +180,18 @@ function NewProject({ root, onCreated }: { root?: string; onCreated: () => Promi
 
   return (
     <form className="new-chat mx-auto flex w-full max-w-[640px] animate-rise flex-col gap-4" onSubmit={(e) => void create(e)}>
-      <Title size="lg">{t("new project")}</Title>
+      <Title size="lg">{t("New project")}</Title>
       <Panel>
         <FormStack className="max-w-[680px]">
-          <Field label={t("title")}>
-            <TextField value={title} placeholder={t("e.g. Relaunch netnode.ch")} aria-label={t("project title")} autoFocus onChange={(e) => setTitle(e.target.value)} />
+          <Field label={t("Title")}>
+            <TextField value={title} placeholder={t("e.g. Relaunch netnode.ch")} aria-label={t("Project title")} autoFocus onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <Field label={t("goal (one line)")}>
-            <TextField value={goal} placeholder={t("e.g. Ship the new site on NodeHive by November")} aria-label={t("project goal")} onChange={(e) => setGoal(e.target.value)} />
+          <Field label={t("Goal (one line)")}>
+            <TextField value={goal} placeholder={t("e.g. Ship the new site on NodeHive by November")} aria-label={t("Project goal")} onChange={(e) => setGoal(e.target.value)} />
           </Field>
           <div>
             <Button variant="primary" type="submit" icon="add" busy={busy} disabled={!title.trim()}>
-              {busy ? t("creating…") : t("create project")}
+              {busy ? t("Creating…") : t("Create project")}
             </Button>
           </div>
           {error && <Notice tone="bad">{error}</Notice>}
@@ -225,12 +225,12 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
       placeholder={t("New session in {title}", { title })}
       byDefault={{
         ...PROJECT_ASSISTANT,
-        sub: project ? `${t("the project's assistant")} · ${runsOn(project)}` : t("the project's assistant"),
+        sub: project ? `${t("The project's assistant")} · ${runsOn(project)}` : t("The project's assistant"),
         hint: project ? runsOn(project) : "",
       }}
       // The project's agents first, then everyone else: any agent can work in the project's context.
-      firstGroup={{ label: t("agents of the project"), slugs: new Set((project?.links.agents ?? []).map((l) => l.slug)) }}
-      agentHint={t("works with the project's context")}
+      firstGroup={{ label: t("Agents of the project"), slugs: new Set((project?.links.agents ?? []).map((l) => l.slug)) }}
+      agentHint={t("Works with the project's context")}
       owner={project ? { name: project.title, harness: harness.id, model: project.model, effort: project.effort } : undefined}
       create={(agent, _project, on) => {
         const config = on.config ? { config: on.config } : {};
@@ -240,7 +240,7 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
       {/* The project's boards, to act on right here (boards.tsx). */}
       <ProjectBoards slug={slug} />
       {apps.length > 0 && (
-        <section className="flex flex-col gap-1" aria-label={t("pinned apps")}>
+        <section className="flex flex-col gap-1" aria-label={t("Pinned apps")}>
           <h2 className="m-0 px-3 pb-1 text-sm font-medium text-fg-2">{t("Apps")}</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 px-1">
             {apps.map((v) => (
@@ -248,7 +248,7 @@ export function ProjectHome({ slug, title }: { slug: string; title: string }) {
                 key={v}
                 href={`/projects/${encodeURIComponent(slug)}?app=${encodeURIComponent(v)}`}
                 className="pinned-app flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-fg no-underline hover:bg-surface-2"
-                title={t("open {app} beside the project's chat", { app: v })}
+                title={t("Open {app} beside the project's chat", { app: v })}
                 data-app={v}
               >
                 <Icon name="web" className="ms-sm text-fg-2" />
@@ -281,7 +281,7 @@ function ProjectChatMain({ chatId, title, goal }: { chatId: string; title: strin
   }, [chatId]);
   const agentSlug = scope?.kind === "agent" ? scope.slug : undefined;
   const agents = useApi("agents.list", agentSlug ? {} : null, { interval: 8000 });
-  if (gone) return <EmptyState icon="chat_error">{t("chat not found")}</EmptyState>;
+  if (gone) return <EmptyState icon="chat_error">{t("Chat not found")}</EmptyState>;
   if (!scope) return <Loading />;
   if (agentSlug) {
     const a = agents?.agents.find((x) => x.slug === agentSlug);

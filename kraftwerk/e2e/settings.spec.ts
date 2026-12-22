@@ -10,23 +10,23 @@ const yml = (): string => readFileSync(path.join(fixture(), "kraftwerk.yml"), "u
 test.describe("settings screen", () => {
   test("edits the git sync block of kraftwerk.yml", async ({ page }) => {
     await page.goto("/#/settings");
-    const sync = page.getByRole("checkbox", { name: /sync workflows/ });
+    const sync = page.getByRole("checkbox", { name: /Sync workflows/ });
     await expect(sync).toBeChecked(); // the fixture has a git block
 
-    await page.getByLabel("interval (s)").fill("120");
-    await page.getByLabel("autosync").selectOption("off");
-    await page.getByRole("textbox", { name: "remote" }).fill("upstream");
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByLabel("Interval (s)").fill("120");
+    await page.getByLabel("Autosync").selectOption("off");
+    await page.getByRole("textbox", { name: "Remote" }).fill("upstream");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(yml()).toMatch(/^git:\n  remote: upstream\n  interval: 120\n  autosync: off$/m);
     expect(yml()).toMatch(/^name: fixture$/m);
 
     // Back to the fixture's original block, so the git screen specs see it.
-    await page.getByLabel("interval (s)").fill("0");
-    await page.getByLabel("autosync").selectOption("pull");
-    await page.getByRole("textbox", { name: "remote" }).fill("");
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByLabel("Interval (s)").fill("0");
+    await page.getByLabel("Autosync").selectOption("pull");
+    await page.getByRole("textbox", { name: "Remote" }).fill("");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(yml()).toMatch(/^git:\n  interval: 0$/m);
   });
 });

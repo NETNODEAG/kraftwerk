@@ -31,7 +31,7 @@ export interface Someone {
   sub?: string;
 }
 
-export const RALV: Someone = { emoji: "🎩", name: "Ralv", sub: t("chief of staff: knows the workspace, advises, launches things") };
+export const RALV: Someone = { emoji: "🎩", name: "Ralv", sub: t("Chief of staff: knows the workspace, advises, launches things") };
 
 /** Who the chat is with: the default or one of the agents, as a menu with each one's role. */
 export function WhoPicker({
@@ -40,7 +40,7 @@ export function WhoPicker({
   agents,
   byDefault = RALV,
   firstGroup,
-  label = t("chat with"),
+  label = t("Chat with"),
 }: {
   value: string;
   onChange: (slug: string) => void;
@@ -87,7 +87,7 @@ export function WhoPicker({
           {item("", { ...byDefault, name: t("{name} (default)", { name: byDefault.name }) }, !value, () => onChange(""), close)}
           {first.length > 0 && firstGroup && <MenuHead>{firstGroup.label}</MenuHead>}
           {first.map((a) => item(a.slug, { emoji: a.emoji || "🤖", name: a.name, sub: a.description }, value === a.slug, () => onChange(a.slug), close))}
-          {others.length > 0 && (agents.length > 0 || first.length > 0) && <MenuHead>{first.length > 0 ? t("other agents") : t("agents")}</MenuHead>}
+          {others.length > 0 && (agents.length > 0 || first.length > 0) && <MenuHead>{first.length > 0 ? t("Other agents") : t("Agents")}</MenuHead>}
           {others.map((a) => item(a.slug, { emoji: a.emoji || "🤖", name: a.name, sub: a.description }, value === a.slug, () => onChange(a.slug), close))}
         </>
       )}
@@ -125,7 +125,7 @@ export function ProjectPicker({
   value,
   onChange,
   projects,
-  label = t("in project"),
+  label = t("In project"),
 }: {
   value: string;
   onChange: (slug: string) => void;
@@ -135,7 +135,7 @@ export function ProjectPicker({
   if (!projects.length) return null;
   return (
     <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={QUIET_SELECT}>
-      <option value="">📁 {t("no project")}</option>
+      <option value="">📁 {t("No project")}</option>
       {projects.map((p) => (
         <option key={p.slug} value={p.slug}>
           📁 {p.title}
@@ -228,7 +228,7 @@ export function useStartSettings(owner?: Owner): { harness: ChatAgentId; config?
 
   const own = (o: ConfigOption): string | undefined => (kindOf(o) === "model" ? owner?.model : owner?.effort);
   const line = expert ? (
-    <div className="start-settings flex min-w-0 flex-wrap items-center gap-x-0.5" role="group" aria-label={t("runs on")}>
+    <div className="start-settings flex min-w-0 flex-wrap items-center gap-x-0.5" role="group" aria-label={t("Runs on")}>
       <span aria-hidden className="mx-1 h-4 w-px bg-line phone:hidden" />
       {owner ? (
         <span className="px-2 text-xs text-fg-2" title={t("{name} runs on {harness}", { name: owner.name, harness: owner.harness })}>
@@ -236,7 +236,7 @@ export function useStartSettings(owner?: Owner): { harness: ChatAgentId; config?
         </span>
       ) : (
         <Select
-          aria-label={t("harness")}
+          aria-label={t("Harness")}
           value={free.harness}
           onChange={(e) => {
             const f = { harness: e.target.value as ChatAgentId, picks: {} };
@@ -252,7 +252,7 @@ export function useStartSettings(owner?: Owner): { harness: ChatAgentId; config?
           ))}
         </Select>
       )}
-      {loading && <span className="px-2 text-xs text-fg-2">{t("asking {harness} for its models…", { harness })}</span>}
+      {loading && <span className="px-2 text-xs text-fg-2">{t("Asking {harness} for its models…", { harness })}</span>}
       {error && (
         <span className="max-w-[260px] truncate px-2 text-xs text-fg-2" title={error}>
           {t("{harness} did not answer: its default model", { harness })}
@@ -262,19 +262,19 @@ export function useStartSettings(owner?: Owner): { harness: ChatAgentId; config?
         if (o.type !== "select") return null;
         const kind = kindOf(o);
         const mine = own(o);
-        const named = (name: string) => (kind === "model" ? t("model: {name}", { name }) : t("thinking: {name}", { name }));
+        const named = (name: string) => (kind === "model" ? t("Model: {name}", { name }) : t("Thinking: {name}", { name }));
         const base = o.value && o.value !== "default" ? (o.choices.find((c) => c.value === o.value)?.name ?? o.value) : "";
         const fallback = mine
           ? named(`${mine} (${owner!.name})`)
           : base
             ? kind === "model"
-              ? t("model: default ({name})", { name: base })
-              : t("thinking: default ({name})", { name: base })
+              ? t("Model: default ({name})", { name: base })
+              : t("Thinking: default ({name})", { name: base })
             : kind === "model"
-              ? t("model: default")
-              : t("thinking: default");
+              ? t("Model: default")
+              : t("Thinking: default");
         return (
-          <Select key={o.id} aria-label={kind === "model" ? t("model") : t("thinking@@setting")} value={picks[o.id] ?? ""} onChange={(e) => pick(o.id, e.target.value)} className={cn(LINE_SELECT, picks[o.id] && "text-fg")}>
+          <Select key={o.id} aria-label={kind === "model" ? t("Model") : t("Thinking@@setting")} value={picks[o.id] ?? ""} onChange={(e) => pick(o.id, e.target.value)} className={cn(LINE_SELECT, picks[o.id] && "text-fg")}>
             <option value="">
               {fallback}
             </option>

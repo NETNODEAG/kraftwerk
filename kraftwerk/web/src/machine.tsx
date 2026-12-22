@@ -85,7 +85,7 @@ function MachineApp() {
     if (!doctor && local && (hash === "new" || hash === "/new")) setCreating(true);
   }, [doctor, local, hash]);
   useEffect(() => {
-    document.title = doctor ? t("doctor — kraftwerk") : "kraftwerk";
+    document.title = doctor ? t("Doctor — kraftwerk") : "kraftwerk";
   }, [doctor]);
 
   // The logo is this kraftwerk's pulse: it moves while something works in any of its workspaces.
@@ -169,7 +169,7 @@ function NotRunning({ slug }: { slug: string }) {
       return to.href === location.href ? location.reload() : location.assign(to.href);
     }
     setBusy(false);
-    setError((r && failure(r)) || t("could not start it"));
+    setError((r && failure(r)) || t("Could not start it"));
   };
   if (known === undefined) return null;
   return (
@@ -180,12 +180,12 @@ function NotRunning({ slug }: { slug: string }) {
           <div className="mt-2 flex flex-col items-center gap-3">
             {known && (
               <Button variant="primary" icon="play_arrow" busy={busy} onClick={() => void start()}>
-                {busy ? t("starting…") : t("start it")}
+                {busy ? t("Starting…") : t("Start it")}
               </Button>
             )}
             {error && <Notice tone="bad">{error}</Notice>}
             <a href={home} className="text-sm text-fg-2">
-              {t("all workspaces")}
+              {t("All workspaces")}
             </a>
           </div>
         }

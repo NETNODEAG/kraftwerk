@@ -79,7 +79,7 @@ function PhaseNodeView({ data }: NodeProps<PhaseNode>) {
       <div className="flex items-center gap-2 text-2xs text-fg-2">
         <span className={cn("min-w-0 flex-1 truncate", p.kind === "agent" && "text-accent")}>{who(p)}</span>
         {p.gates.length > 0 && (
-          <span className={cn("font-mono tabular-nums", passed < p.gates.length ? "text-bad" : "text-ok")} title={t("checks passed")}>
+          <span className={cn("font-mono tabular-nums", passed < p.gates.length ? "text-bad" : "text-ok")} title={t("Checks passed")}>
             {passed}/{p.gates.length}
           </span>
         )}
@@ -145,7 +145,7 @@ export default function RunFlow({ run }: { run: RunDetail }) {
     [run.phases],
   );
 
-  if (run.phases.length === 0) return <Hint className="px-[18px] py-4">{t("no phases yet")}</Hint>;
+  if (run.phases.length === 0) return <Hint className="px-[18px] py-4">{t("No phases yet")}</Hint>;
 
   const rows = Math.ceil(run.phases.length / COLS);
   const height = Math.min(640, Math.max(260, rows * (NODE_H + GAP_Y) + 90));
@@ -180,7 +180,7 @@ export default function RunFlow({ run }: { run: RunDetail }) {
         style={{ maxHeight: height }}
         className="overflow-auto border-l border-line max-[1100px]:max-h-none! max-[1100px]:border-t max-[1100px]:border-l-0"
       >
-        {phase ? <PhaseDetail p={phase} n={run.phases.indexOf(phase) + 1} of={run.phases.length} following={!picked} /> : <Hint className="px-[18px] py-4">{t("select a phase")}</Hint>}
+        {phase ? <PhaseDetail p={phase} n={run.phases.indexOf(phase) + 1} of={run.phases.length} following={!picked} /> : <Hint className="px-[18px] py-4">{t("Select a phase")}</Hint>}
       </aside>
     </div>
   );
@@ -219,33 +219,33 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
         <Hint>{t("Not started yet.")}</Hint>
       ) : (
         <div className="flex flex-wrap gap-x-6 gap-y-3">
-          <Stat label={t("duration")}>{p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null ? fmtDuration(p.durationMs) : "–"}</Stat>
-          {p.attempts > 1 && <Stat label={t("attempts")}>{p.attempts}</Stat>}
+          <Stat label={t("Duration")}>{p.status === "running" ? <Elapsed since={p.startedAt} /> : p.durationMs != null ? fmtDuration(p.durationMs) : "–"}</Stat>
+          {p.attempts > 1 && <Stat label={t("Attempts")}>{p.attempts}</Stat>}
           {p.kind === "agent" && p.tokensIn != null && (
-            <Stat label={t("tokens in / out")}>
+            <Stat label={t("Tokens in / out")}>
               {fmtTokens(p.tokensIn)} / {fmtTokens(p.tokensOut)}
             </Stat>
           )}
-          {p.costUsd != null && p.costUsd > 0 && <Stat label={t("cost")}>{fmtCost(p.costUsd)}</Stat>}
+          {p.costUsd != null && p.costUsd > 0 && <Stat label={t("Cost")}>{fmtCost(p.costUsd)}</Stat>}
         </div>
       )}
 
       {p.status === "running" && p.lastActivity && (
         <div>
-          <Eyebrow className="mb-1 block">{t("doing now")}</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("Doing now")}</Eyebrow>
           <div className="font-mono text-xs [overflow-wrap:anywhere] text-accent">▸ {p.lastActivity}</div>
         </div>
       )}
       {p.summary && (
         <div>
-          <Eyebrow className="mb-1 block">{t("result")}</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("Result")}</Eyebrow>
           <div className="text-sm leading-normal [overflow-wrap:anywhere] text-fg">{p.summary}</div>
         </div>
       )}
 
       {p.gates.length > 0 && (
         <div>
-          <Eyebrow className="mb-1.5 block">{t("checks")}</Eyebrow>
+          <Eyebrow className="mb-1.5 block">{t("Checks")}</Eyebrow>
           <div className="flex flex-col gap-1.5">
             {p.gates.map((g) => (
               <div key={g.gate}>
@@ -266,13 +266,13 @@ function PhaseDetail({ p, n, of, following }: { p: PhaseView; n: number; of: num
 
       {p.stdout && (
         <div>
-          <Eyebrow className="mb-1 block">{t("output")}</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("Output")}</Eyebrow>
           <Pre boxed className="max-h-56">{p.stdout}</Pre>
         </div>
       )}
       {p.stderr && (
         <div>
-          <Eyebrow className="mb-1 block">{t("errors")}</Eyebrow>
+          <Eyebrow className="mb-1 block">{t("Errors")}</Eyebrow>
           <Pre boxed className="max-h-56">{p.stderr}</Pre>
         </div>
       )}

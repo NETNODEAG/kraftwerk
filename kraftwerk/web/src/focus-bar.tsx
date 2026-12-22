@@ -82,9 +82,9 @@ export function FocusBar({ path, columns, nav }: { path: string; /** Where the c
       <span id={FOCUS_TOOLS} className="flex flex-none items-center gap-1" />
       {/* On: the same button the thing has in the workpane, and the way back to it. */}
       <Button variant="secondary" size="sm" icon="close_fullscreen" href={exit} className="text-accent" title={project ? t("Full width is on. Back to {project}, with this beside its chat (Esc)", { project: projectTitle }) : t("Full width is on. Back to the workpane, with this beside its chat (Esc)")}>
-        {t("full width")}
+        {t("Full width")}
       </Button>
-      <IconButton size="sm" icon="close" label={t("close")} href={shut} />
+      <IconButton size="sm" icon="close" label={t("Close")} href={shut} />
     </TitleRow>
   );
 }

@@ -16,7 +16,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
   if (!win) return;
   const label = conceptId ? `${bundle}/${conceptId}` : bundle;
   win.document.write(
-    `<title>${escapeHtml(label)}</title><body style="font-family:system-ui;padding:40px;color:#555">${escapeHtml(t("preparing {name}…", { name: label }))}</body>`
+    `<title>${escapeHtml(label)}</title><body style="font-family:system-ui;padding:40px;color:#555">${escapeHtml(t("Preparing {name}…", { name: label }))}</body>`
   );
 
   let parts: ConceptDetail[];
@@ -34,7 +34,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
     );
     if (parts.some((c) => typeof c?.id !== "string")) throw new Error("missing concept");
   } catch {
-    win.document.body.textContent = t("could not load \"{name}\"", { name: label });
+    win.document.body.textContent = t("Could not load \"{name}\"", { name: label });
     return;
   }
 
@@ -188,7 +188,7 @@ export async function exportBundlePdf(bundle: string, conceptId?: string): Promi
 <body>
   <div class="no-print">
     <span>${escapeHtml(t("Use “Save as PDF” in the print dialog."))}</span>
-    <button id="print">${escapeHtml(t("print / save as PDF"))}</button>
+    <button id="print">${escapeHtml(t("Print / save as PDF"))}</button>
   </div>
   <table class="sheet">
     <thead><tr><td>

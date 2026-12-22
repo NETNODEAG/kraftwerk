@@ -76,17 +76,17 @@ function State({ r, error }: { r: ListedRoutine; error?: string }) {
       {r.runner === "here" ? (
         <Tag title={t("runs_on: {machine} — this machine fires it", { machine: r.runsOn ?? "" })}>{t("runs here")}</Tag>
       ) : r.runner === "unassigned" ? (
-        <Tag tone={r.enabled ? "ask" : "neutral"} title={t("no runs_on — it fires on no machine until one adopts it")}>
+        <Tag tone={r.enabled ? "ask" : "neutral"} title={t("No runs_on — it fires on no machine until one adopts it")}>
           {t("no runner")}
         </Tag>
       ) : (
-        <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? t("a retired identity of this machine — it fires nowhere until reassigned") : t("another machine fires it, not this one")}>
+        <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? t("A retired identity of this machine — it fires nowhere until reassigned") : t("Another machine fires it, not this one")}>
           {t("runs on {machine}", { machine: r.runsOn ?? "" })}
         </Tag>
       )}
       {r.lastChatId ? <Link href={runHref(r, r.lastChatId)}>{t("last run {when}", { when: fmtWhen(r.lastRunAt) })}</Link> : <span>{t("never ran")}</span>}
       {r.awaitingApproval && r.lastChatId && (
-        <Tag href={runHref(r, r.lastChatId)} tone="bad" title={t("the last run asked for a permission nobody has answered yet")}>
+        <Tag href={runHref(r, r.lastChatId)} tone="bad" title={t("The last run asked for a permission nobody has answered yet")}>
           {t("needs approval")}
         </Tag>
       )}
@@ -123,7 +123,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
     setNote("");
   }, [owner, id, !!r]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!isNew && !r) return <EmptyState className="my-auto">{data ? t("That routine is gone.") : t("loading…")}</EmptyState>;
+  if (!isNew && !r) return <EmptyState className="my-auto">{data ? t("That routine is gone.") : t("Loading…")}</EmptyState>;
 
   async function act(what: string, fn: () => Promise<void>) {
     setBusy(what);
@@ -159,7 +159,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
         ? await api.request("agents.saveRoutine", { slug: owner, body: { ...rest, ...runner } })
         : await api.request("routines.save", { body: { ...rest, project: project || null, agent: agent || null, ...runner } });
       if (!res.ok) throw new Error(failure(res));
-      setNote(t("saved"));
+      setNote(t("Saved"));
       if (isNew) onOpen(`routines:${WORKSPACE_ROUTINES}:${res.data.id}`);
     });
   const adopt = () =>
@@ -167,8 +167,8 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
       const res = agentOwn ? await api.request("agents.adoptRoutine", { slug: owner, id }) : await api.request("routines.adoptOne", { id });
       if (!res.ok) throw new Error(failure(res));
       const c = res.data.commit;
-      if (c && !c.ok) throw new Error(c.error ? t("runs on {machine} — routines.yml written, but not committed: {error}", { machine: res.data.runsOn, error: c.error }) : t("runs on {machine} — routines.yml written, but not committed: git failed", { machine: res.data.runsOn }));
-      setNote(c ? t("runs on {machine} now — committed", { machine: res.data.runsOn }) : t("runs on {machine} now", { machine: res.data.runsOn }));
+      if (c && !c.ok) throw new Error(c.error ? t("Runs on {machine} — routines.yml written, but not committed: {error}", { machine: res.data.runsOn, error: c.error }) : t("Runs on {machine} — routines.yml written, but not committed: git failed", { machine: res.data.runsOn }));
+      setNote(c ? t("Runs on {machine} now — committed", { machine: res.data.runsOn }) : t("Runs on {machine} now", { machine: res.data.runsOn }));
       set({ runsOn: res.data.runsOn });
       refreshAttention();
     });
@@ -205,14 +205,14 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
     <div className="routine-form flex flex-col gap-3 p-3">
       <input
         value={form.name}
-        aria-label={t("name")}
+        aria-label={t("Name")}
         placeholder={t("Name the routine, e.g. Morning report")}
         className="w-full border-0 bg-transparent p-0 font-[inherit] text-xl font-semibold text-fg shadow-none outline-none placeholder:font-normal placeholder:text-fg-2 focus:shadow-none focus:outline-none"
         onChange={(e) => set({ name: e.target.value })}
       />
       {r && <State r={r} />}
       <ChatCard
-        label={t("what the routine asks")}
+        label={t("What the routine asks")}
         chip={
           <>
             <Icon name="schedule" className="ms-sm" /> {scheduleWords(form.schedule)}
@@ -221,27 +221,27 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
         chipTitle={`cron: ${form.schedule}`}
         value={form.prompt}
         onChange={(prompt) => set({ prompt })}
-        inputLabel={t("prompt — what to ask on each run")}
+        inputLabel={t("Prompt — what to ask on each run")}
         placeholder={t("What to ask on each run, e.g. Check … and summarize what changed.")}
         onSend={() => void save()}
-        sendLabel={isNew ? t("add the routine") : t("save")}
+        sendLabel={isNew ? t("Add the routine") : t("Save")}
         sendIcon="check"
         busy={busy === "save"}
         disabled={!form.name.trim() || !form.prompt.trim() || !!busy}
         skills
         who={form.agent}
-        hint={form.agent ? t("in a new session each time") : form.project ? t("asks the project's assistant") : t("asks Ralv")}
+        hint={form.agent ? t("In a new session each time") : form.project ? t("Asks the project's assistant") : t("Asks Ralv")}
         controls={
           agentOwn ? (
-            <Link href={`/agents/${encodeURIComponent(owner)}/info`} className="inline-flex h-8 items-center px-2 text-sm font-medium text-fg no-underline hover:text-accent" title={t("an agent's own routine always asks its agent — it lives on the agent's profile")}>
+            <Link href={`/agents/${encodeURIComponent(owner)}/info`} className="inline-flex h-8 items-center px-2 text-sm font-medium text-fg no-underline hover:text-accent" title={t("An agent's own routine always asks its agent — it lives on the agent's profile")}>
               {r?.agent ? routineWho(r) : owner}
             </Link>
           ) : (
           <>
-            <WhoPicker label={t("who")} value={form.agent} onChange={(agent) => set({ agent })} agents={team} byDefault={form.project ? { ...PROJECT_ASSISTANT, sub: t("the project's assistant") } : RALV} />
+            <WhoPicker label={t("Who")} value={form.agent} onChange={(agent) => set({ agent })} agents={team} byDefault={form.project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />
             {features.projects && (
-              <Select aria-label={t("runs in")} value={form.project} onChange={(e) => set({ project: e.target.value })} className={QUIET} title={form.project ? t("its runs are filed under the project") : t("not tied to a project")}>
-                <option value="">{t("the whole workspace")}</option>
+              <Select aria-label={t("Runs in")} value={form.project} onChange={(e) => set({ project: e.target.value })} className={QUIET} title={form.project ? t("Its runs are filed under the project") : t("Not tied to a project")}>
+                <option value="">{t("The whole workspace")}</option>
                 {(projects?.projects ?? []).map((p) => (
                   <option key={p.slug} value={p.slug}>
                     📁 {p.title}
@@ -256,15 +256,15 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
       >
         {/* When: in words, with the cron line for what the words cannot say. */}
         <div className="routine-when flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-line px-2.5 py-1.5 text-sm text-fg-2">
-          <Select aria-label={t("repeats")} value={sched.kind} onChange={(e) => setSched({ kind: e.target.value as Sched["kind"] })} className={QUIET}>
-            <option value="weekdays">{t("every weekday")}</option>
-            <option value="daily">{t("every day")}</option>
-            <option value="weekly">{t("every week")}</option>
-            <option value="hourly">{t("every hour")}</option>
-            <option value="custom">{t("custom (cron)")}</option>
+          <Select aria-label={t("Repeats")} value={sched.kind} onChange={(e) => setSched({ kind: e.target.value as Sched["kind"] })} className={QUIET}>
+            <option value="weekdays">{t("Every weekday")}</option>
+            <option value="daily">{t("Every day")}</option>
+            <option value="weekly">{t("Every week")}</option>
+            <option value="hourly">{t("Every hour")}</option>
+            <option value="custom">{t("Custom (cron)")}</option>
           </Select>
           {sched.kind === "weekly" && (
-            <Select aria-label={t("weekday")} value={sched.day} onChange={(e) => setSched({ day: e.target.value })} className={QUIET}>
+            <Select aria-label={t("Weekday")} value={sched.day} onChange={(e) => setSched({ day: e.target.value })} className={QUIET}>
               {DAYS.map((d, i) => (
                 <option key={d} value={String(i)}>
                   {ON_DAY[i]}
@@ -274,52 +274,52 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
           )}
           {(sched.kind === "weekdays" || sched.kind === "daily" || sched.kind === "weekly") && (
             <label className="inline-flex items-center gap-1.5 px-1">
-              {t("at")}
-              <input type="time" aria-label={t("time")} value={sched.time} className="h-8 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => e.target.value && setSched({ time: e.target.value })} />
+              {t("At")}
+              <input type="time" aria-label={t("Time")} value={sched.time} className="h-8 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => e.target.value && setSched({ time: e.target.value })} />
             </label>
           )}
           {sched.kind === "hourly" && (
             <label className="inline-flex items-center gap-1.5 px-1">
-              {t("at minute")}
-              <input type="number" min={0} max={59} aria-label={t("minute")} value={sched.minute} className="h-8 w-16 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => setSched({ minute: String(Math.min(59, Math.max(0, Number(e.target.value) || 0))) })} />
+              {t("At minute")}
+              <input type="number" min={0} max={59} aria-label={t("Minute")} value={sched.minute} className="h-8 w-16 rounded-control border border-line bg-surface px-2 font-[inherit] text-sm text-fg" onChange={(e) => setSched({ minute: String(Math.min(59, Math.max(0, Number(e.target.value) || 0))) })} />
             </label>
           )}
           {sched.kind === "custom" && (
-            <TextField className="h-8 w-[180px] font-mono text-sm" aria-label={t("schedule (cron)")} value={form.schedule} placeholder="0 9 * * 1-5" title={t("minute hour day month weekday, this machine's time")} onChange={(e) => set({ schedule: e.target.value })} />
+            <TextField className="h-8 w-[180px] font-mono text-sm" aria-label={t("Schedule (cron)")} value={form.schedule} placeholder="0 9 * * 1-5" title={t("Minute hour day month weekday, this machine's time")} onChange={(e) => set({ schedule: e.target.value })} />
           )}
           <span className="flex-1" />
-          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title={t("a paused routine keeps its schedule and fires nowhere")}>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title={t("A paused routine keeps its schedule and fires nowhere")}>
             <input type="checkbox" className="accent-accent" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-            {t("enabled")}
+            {t("Enabled")}
           </label>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title={t("its runs stay off what remote members and paired devices see")}>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 px-1 text-fg" title={t("Its runs stay off what remote members and paired devices see")}>
             <input type="checkbox" className="accent-accent" checked={form.private} onChange={(e) => set({ private: e.target.checked })} />
-            {t("private")}
+            {t("Private")}
           </label>
         </div>
       </ChatCard>
       {note && <p className="routine-note m-0 px-3 text-xs text-fg-2" role="status">{note}</p>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-fg-2">
-        <label className="inline-flex min-w-0 items-center gap-1.5" title={identity ? t("the one machine that fires it — this machine is {machine}; empty: no runner, it fires nowhere", { machine: identity.identity }) : t("the one machine that fires it; empty: no runner, it fires nowhere")}>
-          {t("runs on")}
-          <TextField className="h-7 w-[200px] font-mono text-xs" aria-label={t("runs on")} value={form.runsOn ?? identity?.identity ?? ""} placeholder="<handle>@<machine>" onChange={(e) => set({ runsOn: e.target.value })} />
+        <label className="inline-flex min-w-0 items-center gap-1.5" title={identity ? t("The one machine that fires it — this machine is {machine}; empty: no runner, it fires nowhere", { machine: identity.identity }) : t("The one machine that fires it; empty: no runner, it fires nowhere")}>
+          {t("Runs on")}
+          <TextField className="h-7 w-[200px] font-mono text-xs" aria-label={t("Runs on")} value={form.runsOn ?? identity?.identity ?? ""} placeholder="<handle>@<machine>" onChange={(e) => set({ runsOn: e.target.value })} />
         </label>
         <span className="flex-1" />
         {r && (
           <>
             {r.runner !== "here" && (
-              <Button size="sm" variant="quiet" busy={busy === "adopt"} disabled={!!busy} onClick={() => void adopt()} title={identity ? t("make {machine} its runner and commit routines.yml", { machine: identity.identity }) : t("make this machine its runner and commit routines.yml")}>
-                {t("run here")}
+              <Button size="sm" variant="quiet" busy={busy === "adopt"} disabled={!!busy} onClick={() => void adopt()} title={identity ? t("Make {machine} its runner and commit routines.yml", { machine: identity.identity }) : t("Make this machine its runner and commit routines.yml")}>
+                {t("Run here")}
               </Button>
             )}
-            <Button size="sm" variant="quiet" icon="forum" disabled={!!busy} onClick={() => setAsk(ask === null ? "" : null)} title={agentOwn ? t("describe the change; {name} makes it in a new chat", { name: routineWho(r) }) : t("describe the change; an assistant makes it in a new chat")}>
-              {t("change in a chat")}
+            <Button size="sm" variant="quiet" icon="forum" disabled={!!busy} onClick={() => setAsk(ask === null ? "" : null)} title={agentOwn ? t("Describe the change; {name} makes it in a new chat", { name: routineWho(r) }) : t("Describe the change; an assistant makes it in a new chat")}>
+              {t("Change in a chat")}
             </Button>
-            <Button size="sm" icon="play_arrow" busy={busy === "run"} disabled={!!busy} onClick={() => void runNow()} title={t("start a run with the saved prompt, now")}>
-              {busy === "run" ? t("starting…") : t("run now")}
+            <Button size="sm" icon="play_arrow" busy={busy === "run"} disabled={!!busy} onClick={() => void runNow()} title={t("Start a run with the saved prompt, now")}>
+              {busy === "run" ? t("Starting…") : t("Run now")}
             </Button>
             <Button size="sm" variant="quiet" icon="delete" disabled={!!busy} onClick={remove}>
-              {t("delete")}
+              {t("Delete")}
             </Button>
           </>
         )}
@@ -329,7 +329,7 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
           <TextArea
             autoFocus
             rows={2}
-            aria-label={t("what should change")}
+            aria-label={t("What should change")}
             placeholder={agentOwn ? t("What should change? {name} updates the routine in a new chat, e.g. \"run it at 7:00 and add Avia to the providers\"", { name: routineWho(r) }) : t("What should change? The assistant updates the routine in a new chat, e.g. \"run it at 7:00 and add Avia to the providers\"")}
             value={ask}
             onChange={(e) => setAsk(e.target.value)}
@@ -341,10 +341,10 @@ export function RoutinePreview({ owner, id, onOpen }: { owner: string; id: strin
           />
           <div className="flex items-center justify-end gap-2">
             <Button size="sm" variant="quiet" onClick={() => setAsk(null)}>
-              {t("cancel")}
+              {t("Cancel")}
             </Button>
             <Button size="sm" variant="primary" icon="send" busy={busy === "chat"} disabled={!ask.trim() || !!busy} onClick={() => void changeInChat()}>
-              {t("open the chat")}
+              {t("Open the chat")}
             </Button>
           </div>
         </div>

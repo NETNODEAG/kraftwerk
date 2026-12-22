@@ -20,24 +20,24 @@ interface NavItem {
 function useNavItems(): NavItem[] {
   const features = useFeatures();
   return [
-    { id: "settings", group: "workspace", main: true, href: "/settings", label: t("base settings"), icon: "settings" },
-    { id: "agents", group: "work", main: true, href: "/settings/agents", label: t("agents"), icon: "smart_toy" },
-    ...(features.projects ? [{ id: "projects", group: "work", main: true, href: "/settings/projects", label: t("projects"), icon: "folder_special" }] : []),
-    { id: "routines", group: "work", main: true, href: "/settings/routines", label: t("routines"), icon: "schedule" },
-    { id: "workflows", group: "work", main: true, href: "/settings/workflows", label: t("workflows"), icon: "account_tree" },
-    { id: "knowledge", group: "content", main: true, href: "/settings/knowledge", label: t("knowledge"), icon: "menu_book" },
-    { id: "files", group: "content", main: true, href: "/files", label: t("files"), icon: "folder_open" },
-    ...(features.boards ? [{ id: "boards", group: "work", main: true, href: "/settings/boards", label: t("boards"), icon: "view_kanban" }] : []),
-    ...(features.presentations ? [{ id: "presentations", group: "content", href: "/presentations", label: t("presentations"), icon: "slideshow" }] : []),
-    ...(features.whiteboards ? [{ id: "whiteboards", group: "content", href: "/whiteboards", label: t("whiteboards"), icon: "draw" }] : []),
-    ...(features.vibeables ? [{ id: "vibeables", group: "content", href: "/settings/apps", label: t("apps"), icon: "web" }] : []),
-    { id: "skills", group: "work", main: true, href: "/settings/skills", label: t("skills"), icon: "extension" },
-    { id: "harnesses", group: "workspace", href: "/settings/harnesses", label: t("harnesses"), icon: "key" },
-    ...(features.repos ? [{ id: "repos", group: "content", href: "/repos", label: t("repositories"), icon: "source" }] : []),
-    ...(features.contacts ? [{ id: "contacts", group: "content", href: "/contacts", label: t("contacts"), icon: "person" }] : []),
-    ...(features.places ? [{ id: "places", group: "content", href: "/places", label: t("places"), icon: "location_on" }] : []),
-    ...(features.events ? [{ id: "events", group: "content", href: "/events", label: t("events"), icon: "event" }] : []),
-    { id: "workspaces", group: "workspace", href: "/workspaces", label: t("workspaces"), icon: "grid_view" },
+    { id: "settings", group: "workspace", main: true, href: "/settings", label: t("Base settings"), icon: "settings" },
+    { id: "agents", group: "work", main: true, href: "/settings/agents", label: t("Agents"), icon: "smart_toy" },
+    ...(features.projects ? [{ id: "projects", group: "work", main: true, href: "/settings/projects", label: t("Projects"), icon: "folder_special" }] : []),
+    { id: "routines", group: "work", main: true, href: "/settings/routines", label: t("Routines"), icon: "schedule" },
+    { id: "workflows", group: "work", main: true, href: "/settings/workflows", label: t("Workflows"), icon: "account_tree" },
+    { id: "knowledge", group: "content", main: true, href: "/settings/knowledge", label: t("Knowledge"), icon: "menu_book" },
+    { id: "files", group: "content", main: true, href: "/files", label: t("Files"), icon: "folder_open" },
+    ...(features.boards ? [{ id: "boards", group: "work", main: true, href: "/settings/boards", label: t("Boards"), icon: "view_kanban" }] : []),
+    ...(features.presentations ? [{ id: "presentations", group: "content", href: "/presentations", label: t("Presentations"), icon: "slideshow" }] : []),
+    ...(features.whiteboards ? [{ id: "whiteboards", group: "content", href: "/whiteboards", label: t("Whiteboards"), icon: "draw" }] : []),
+    ...(features.vibeables ? [{ id: "vibeables", group: "content", href: "/settings/apps", label: t("Apps"), icon: "web" }] : []),
+    { id: "skills", group: "work", main: true, href: "/settings/skills", label: t("Skills"), icon: "extension" },
+    { id: "harnesses", group: "workspace", href: "/settings/harnesses", label: t("Harnesses"), icon: "key" },
+    ...(features.repos ? [{ id: "repos", group: "content", href: "/repos", label: t("Repositories"), icon: "source" }] : []),
+    ...(features.contacts ? [{ id: "contacts", group: "content", href: "/contacts", label: t("Contacts"), icon: "person" }] : []),
+    ...(features.places ? [{ id: "places", group: "content", href: "/places", label: t("Places"), icon: "location_on" }] : []),
+    ...(features.events ? [{ id: "events", group: "content", href: "/events", label: t("Events"), icon: "event" }] : []),
+    { id: "workspaces", group: "workspace", href: "/workspaces", label: t("Workspaces"), icon: "grid_view" },
   ];
 }
 
@@ -153,9 +153,9 @@ function ToolLines({ path, close }: { path: string; close: () => void }) {
   const first = path.split("?")[0].split("/").filter(Boolean)[0] ?? "";
   return (
     <>
-      <ListRow size="sm" leading={<Icon name="settings" />} title={t("settings")} href="/settings" active={first === "settings"} onClick={close} />
-      {features.git && <ListRow size="sm" leading={<Icon name="cloud_sync" />} title={t("git")} meta={<GitBadge inline />} href="/git" active={first === "git"} onClick={close} />}
-      <ListRow size="sm" leading={<Icon name="delete" />} title={t("trash")} href="/trash" active={first === "trash"} onClick={close} />
+      <ListRow size="sm" leading={<Icon name="settings" />} title={t("Settings")} href="/settings" active={first === "settings"} onClick={close} />
+      {features.git && <ListRow size="sm" leading={<Icon name="cloud_sync" />} title={t("Git")} meta={<GitBadge inline />} href="/git" active={first === "git"} onClick={close} />}
+      <ListRow size="sm" leading={<Icon name="delete" />} title={t("Trash")} href="/trash" active={first === "trash"} onClick={close} />
       {/* expert-toggle: the tests flip the mode by it. The menu stays open: the switch is seen to move. */}
       <ListRow
         size="sm"
@@ -182,7 +182,7 @@ export function BarMenu({ path }: { path: string }) {
         align="end"
         // bar-menu: the tests find the lines by it, bar-more the button.
         className="bar-menu flex flex-col gap-0.5"
-        trigger={({ open, toggle }) => <IconButton icon="more_horiz" label={t("settings and tools")} aria-haspopup="menu" aria-expanded={open} className="bar-more" onClick={toggle} />}
+        trigger={({ open, toggle }) => <IconButton icon="more_horiz" label={t("Settings and tools")} aria-haspopup="menu" aria-expanded={open} className="bar-more" onClick={toggle} />}
       >
         {(close) => <ToolLines path={path} close={close} />}
       </Popover>

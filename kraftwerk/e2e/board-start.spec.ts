@@ -33,10 +33,10 @@ test.describe("start on a project's board", () => {
     const board = page.locator(".project-board[data-board='tasks']");
     const card = board.locator("[data-column='todo'] [data-task='1-book-the-stage']");
     const other = board.locator("[data-task='2-print-the-posters']");
-    await expect(card.getByRole("button", { name: "start" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Start" })).toBeVisible();
     expect(await working()).toHaveLength(0);
 
-    await card.getByRole("button", { name: "start" }).click();
+    await card.getByRole("button", { name: "Start" }).click();
 
     // The chat is up, told which task it is, and the agent got the message: it asks for its approval.
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/chat-[\\w-]+`));
@@ -51,18 +51,18 @@ test.describe("start on a project's board", () => {
 
     // On the board the card says an agent is at it and no longer offers to start; the other card still does.
     await page.goto(`/#/projects/${project}`);
-    await expect(card.getByRole("button", { name: "watch" })).toBeVisible();
-    await expect(card.getByRole("button", { name: "start" })).toHaveCount(0);
-    await expect(other.getByRole("button", { name: "start" })).toBeVisible();
-    await card.getByRole("button", { name: "watch" }).click();
+    await expect(card.getByRole("button", { name: "Watch" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Start" })).toHaveCount(0);
+    await expect(other.getByRole("button", { name: "Start" })).toBeVisible();
+    await card.getByRole("button", { name: "Watch" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/${id}`));
 
     // Answered, the agent finishes its turn: the card leads to the same chat, nobody at work in it.
     await perm.getByRole("button", { name: "Allow", exact: true }).click();
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText("you chose allow");
     await page.goto(`/#/projects/${project}`);
-    await expect(card.getByRole("button", { name: "open chat" })).toBeVisible();
-    await expect(card.getByRole("button", { name: "start" })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Open chat" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Start" })).toHaveCount(0);
     expect(await working()).toHaveLength(1);
   });
 });

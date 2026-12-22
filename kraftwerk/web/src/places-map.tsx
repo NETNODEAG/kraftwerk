@@ -66,5 +66,5 @@ export function PlacesMap({ places, selected, onPick }: { places: MapPlace[]; se
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, selected]);
 
-  return <div ref={box} className="places-map size-full min-h-[240px] overflow-hidden rounded-lg border border-line" role="region" aria-label={t("map of the places")} />;
+  return <div ref={box} className="places-map size-full min-h-[240px] overflow-hidden rounded-lg border border-line" role="region" aria-label={t("Map of the places")} />;
 }

@@ -16,7 +16,8 @@ test.describe("socket", () => {
     await page.goto("/#/agents/chats");
     const ws = await opened;
     await ws.waitForEvent("framereceived", (f) => String(f.payload).includes('"watch"'));
-    await expect((await agents(page)).locator("[aria-label='Agents']")).toBeVisible();
+    // The view, not its rows: run on its own, this fixture has no agent yet.
+    await expect((await agents(page)).getByRole("heading", { name: "Agents" })).toBeVisible();
 
     expect((await request.put("/api/agents/sock-new", { data: { name: "Socket Newcomer", harness: "claude" } })).ok()).toBeTruthy();
     // The agents' list polls every 15 s; the push makes it near-instant.

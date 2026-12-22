@@ -115,7 +115,7 @@ export function SlideCanvas({ view, theme, width, thumb, number, editor, childre
               ) : s.embed ? (
                 thumb ? (
                   <div className="deck-content" style={{ background: "#eee", color: "#999", fontSize: 24 }}>
-                    {t("embed")}
+                    {t("Embed")}
                   </div>
                 ) : (
                   <div className="deck-content">
@@ -220,7 +220,7 @@ export const QUICK_ASKS: { icon: string; label: string; text: string }[] = [
 ];
 
 /** The alignment buttons' names, by the side. */
-const ALIGN: Record<"left" | "center" | "right" | "top" | "middle" | "bottom", string> = { left: t("align left"), center: t("align center"), right: t("align right"), top: t("align top"), middle: t("align middle"), bottom: t("align bottom") };
+const ALIGN: Record<"left" | "center" | "right" | "top" | "middle" | "bottom", string> = { left: t("Align left"), center: t("Align center"), right: t("Align right"), top: t("Align top"), middle: t("Align middle"), bottom: t("Align bottom") };
 
 export function Menu({ label, onClose, className, style, children }: { label: string; onClose: () => void; className?: string; style?: CSSProperties; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -595,7 +595,7 @@ export function Stage(p: StageProps) {
         }
       }}
     >
-      <div className="relative mx-auto my-6 rounded-md shadow-[0_2px_18px_rgb(0_0_0/0.22)]" style={{ width }} role="group" aria-label={t("slide")} data-stage>
+      <div className="relative mx-auto my-6 rounded-md shadow-[0_2px_18px_rgb(0_0_0/0.22)]" style={{ width }} role="group" aria-label={t("Slide")} data-stage>
         {width > 0 && (
           <SlideCanvas
             view={view}
@@ -682,7 +682,7 @@ export function Stage(p: StageProps) {
                 <span
                   role="presentation"
                   aria-label={`rotate ${one.name}`}
-                  title={t("rotate (snaps to 15°; ⌥ for free)")}
+                  title={t("Rotate (snaps to 15°; ⌥ for free)")}
                   className="absolute grid size-4 cursor-grab place-items-center rounded-full border-2 border-accent bg-white"
                   style={{ left: (outer.x + outer.w / 2) * perInch - 8, top: (outer.y + outer.h) * perInch + 10 }}
                   onPointerDown={(e) => startDrag(e, one, "rotate")}
@@ -709,7 +709,7 @@ export function Stage(p: StageProps) {
           />
         )}
         {sel.length > 1 && groupBox && !Object.keys(live).length && !menu && (
-          <div role="toolbar" aria-label={t("selection")} className="absolute z-30 flex items-center gap-0.5 rounded-lg border border-line bg-surface px-1 py-0.5 text-xs shadow-[var(--elev-pop)]" style={{ left: Math.max(0, groupBox.x * perInch), top: groupBox.y * perInch - 42 }} onPointerDown={(e) => e.stopPropagation()}>
+          <div role="toolbar" aria-label={t("Selection")} className="absolute z-30 flex items-center gap-0.5 rounded-lg border border-line bg-surface px-1 py-0.5 text-xs shadow-[var(--elev-pop)]" style={{ left: Math.max(0, groupBox.x * perInch), top: groupBox.y * perInch - 42 }} onPointerDown={(e) => e.stopPropagation()}>
             <span className="px-1.5 font-semibold">{tn(sel.length, "{n} box", "{n} boxes")}</span>
             {(["left", "center", "right", "top", "middle", "bottom"] as const).map((a) => (
               <ToolButton key={a} aria-label={ALIGN[a]} title={ALIGN[a]} onClick={() => alignAll(a)}>
@@ -717,16 +717,16 @@ export function Stage(p: StageProps) {
               </ToolButton>
             ))}
             <span className="mx-0.5 h-4 w-px bg-line" />
-            <ToolButton aria-label={t("duplicate")} title={t("duplicate (⌘D)")} onClick={() => p.onDuplicate(sel.map((s) => s.name))}>
+            <ToolButton aria-label={t("Duplicate")} title={t("Duplicate (⌘D)")} onClick={() => p.onDuplicate(sel.map((s) => s.name))}>
               <Icon name="content_copy" className="ms-sm" />
             </ToolButton>
-            <ToolButton aria-label={t("remove boxes")} title={t("remove (Delete)")} onClick={() => p.onRemove(sel.map((s) => s.name))}>
+            <ToolButton aria-label={t("Remove boxes")} title={t("Remove (Delete)")} onClick={() => p.onRemove(sel.map((s) => s.name))}>
               <Icon name="delete" className="ms-sm" />
             </ToolButton>
           </div>
         )}
         {menu && (
-          <Menu label={t("box")} onClose={() => setMenu(null)} className="absolute w-[240px]" style={{ left: Math.min(menu.x, width - 240), top: Math.max(0, Math.min(menu.y, width * (h / STAGE_W) - 360)) }}>
+          <Menu label={t("Box")} onClose={() => setMenu(null)} className="absolute w-[240px]" style={{ left: Math.min(menu.x, width - 240), top: Math.max(0, Math.min(menu.y, width * (h / STAGE_W) - 360)) }}>
             {(() => {
               const names = sel.map((s) => s.name);
               const run = (f: () => void) => () => {
@@ -772,13 +772,13 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
   return (
     <div role="toolbar" aria-label={t("{name} format", { name: s.name })} className="absolute z-30 flex items-center gap-0.5 whitespace-nowrap rounded-lg border border-line bg-surface px-1 py-0.5 text-xs text-fg shadow-[var(--elev-pop)]" style={style} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => editing && e.preventDefault()}>
       <span className="relative">
-        <button type="button" className="flex h-7 items-center gap-1 rounded-md px-1.5 text-fg-2 hover:bg-surface-2 hover:text-fg" title={t("ask an agent to change this box")} aria-label={t("ask an agent about this box")} aria-haspopup="menu" aria-expanded={asking} onClick={() => setAsking((v) => !v)}>
+        <button type="button" className="flex h-7 items-center gap-1 rounded-md px-1.5 text-fg-2 hover:bg-surface-2 hover:text-fg" title={t("Ask an agent to change this box")} aria-label={t("Ask an agent about this box")} aria-haspopup="menu" aria-expanded={asking} onClick={() => setAsking((v) => !v)}>
           <Icon name="auto_awesome" className="ms-sm" />
-          <span>{t("ask")}</span>
+          <span>{t("Ask")}</span>
           <Icon name="expand_more" className="ms-sm" />
         </button>
         {asking && (
-          <Menu label={t("ask an agent")} onClose={() => setAsking(false)} className="absolute left-0 top-[calc(100%+4px)] w-[240px]">
+          <Menu label={t("Ask an agent")} onClose={() => setAsking(false)} className="absolute left-0 top-[calc(100%+4px)] w-[240px]">
             {QUICK_ASKS.map((q) => (
               <MenuItem key={q.label} icon={q.icon} title={q.label} onClick={() => (setAsking(false), onAsk(q.text))} />
             ))}
@@ -790,18 +790,18 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
       <span className="mx-0.5 h-4 w-px bg-line" />
       {editing ? (
         <>
-          <ToolButton aria-label={t("bold")} title={t("bold (⌘B)")} onMouseDown={exec("bold")}>
+          <ToolButton aria-label={t("Bold")} title={t("Bold (⌘B)")} onMouseDown={exec("bold")}>
             <Icon name="format_bold" className="ms-sm" />
           </ToolButton>
-          <ToolButton aria-label={t("italic")} title={t("italic (⌘I)")} onMouseDown={exec("italic")}>
+          <ToolButton aria-label={t("Italic")} title={t("Italic (⌘I)")} onMouseDown={exec("italic")}>
             <Icon name="format_italic" className="ms-sm" />
           </ToolButton>
           {s.kind !== "text" && (
             <>
-              <ToolButton aria-label={t("bulleted list")} title={t("bulleted list")} onMouseDown={exec("insertUnorderedList")}>
+              <ToolButton aria-label={t("Bulleted list")} title={t("Bulleted list")} onMouseDown={exec("insertUnorderedList")}>
                 <Icon name="format_list_bulleted" className="ms-sm" />
               </ToolButton>
-              <ToolButton aria-label={t("numbered list")} title={t("numbered list")} onMouseDown={exec("insertOrderedList")}>
+              <ToolButton aria-label={t("Numbered list")} title={t("Numbered list")} onMouseDown={exec("insertOrderedList")}>
                 <Icon name="format_list_numbered" className="ms-sm" />
               </ToolButton>
             </>
@@ -810,13 +810,13 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
         </>
       ) : (
         <>
-          <ToolButton title={s.kind === "image" ? t("choose a picture") : sourceKind(s) ? t("edit the source") : t("edit the text (double click)")} aria-label={t("edit")} onClick={onEdit}>
+          <ToolButton title={s.kind === "image" ? t("Choose a picture") : sourceKind(s) ? t("Edit the source") : t("Edit the text (double click)")} aria-label={t("Edit")} onClick={onEdit}>
             <Icon name={s.kind === "image" ? "image" : sourceKind(s) ? "code" : "edit"} className="ms-sm" />
           </ToolButton>
           {textual && (
             <>
               <select
-                aria-label={t("font")}
+                aria-label={t("Font")}
                 className="h-7 max-w-[118px] cursor-pointer rounded-md border-0 bg-transparent px-1 text-xs text-fg outline-none hover:bg-surface-2"
                 value={s.font ?? "body"}
                 onChange={(e) => onPatch({ font: e.target.value === "body" ? undefined : e.target.value })}
@@ -829,19 +829,19 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
                   </option>
                 ))}
               </select>
-              <ToolButton aria-label={t("smaller")} title={t("smaller")} onClick={() => onPatch({ size: Math.max(6, size - (size > 24 ? 4 : 1)) })}>
+              <ToolButton aria-label={t("Smaller")} title={t("Smaller")} onClick={() => onPatch({ size: Math.max(6, size - (size > 24 ? 4 : 1)) })}>
                 <Icon name="text_decrease" className="ms-sm" />
               </ToolButton>
-              <span className="min-w-[2.6rem] text-center tabular-nums" aria-label={t("font size")}>
+              <span className="min-w-[2.6rem] text-center tabular-nums" aria-label={t("Font size")}>
                 {t("{n} pt", { n: size })}
               </span>
-              <ToolButton aria-label={t("larger")} title={t("larger")} onClick={() => onPatch({ size: Math.min(160, size + (size >= 24 ? 4 : 1)) })}>
+              <ToolButton aria-label={t("Larger")} title={t("Larger")} onClick={() => onPatch({ size: Math.min(160, size + (size >= 24 ? 4 : 1)) })}>
                 <Icon name="text_increase" className="ms-sm" />
               </ToolButton>
-              <ToolButton pressed={!!(s.bold)} aria-label={t("bold")} title={t("bold")} onClick={() => onPatch({ bold: !s.bold })}>
+              <ToolButton pressed={!!(s.bold)} aria-label={t("Bold")} title={t("Bold")} onClick={() => onPatch({ bold: !s.bold })}>
                 <Icon name="format_bold" className="ms-sm" />
               </ToolButton>
-              <ToolButton pressed={!!(s.italic)} aria-label={t("italic")} title={t("italic")} onClick={() => onPatch({ italic: !s.italic })}>
+              <ToolButton pressed={!!(s.italic)} aria-label={t("Italic")} title={t("Italic")} onClick={() => onPatch({ italic: !s.italic })}>
                 <Icon name="format_italic" className="ms-sm" />
               </ToolButton>
               {(["left", "center", "right"] as const).map((a) => (
@@ -851,23 +851,23 @@ function FormatBar({ s, editing, theme, style, onPatch, onReset, onEdit, onRemov
               ))}
               <span className="mx-0.5 h-4 w-px bg-line" />
               {swatches.slice(0, 5).map(([n, hex]) => (
-                <button key={n} type="button" aria-label={t("color {name}", { name: n })} title={n} aria-pressed={(s.color ?? "text") === n} className={cn("mx-0.5 size-4 rounded-full border", (s.color ?? "text") === n ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} style={{ background: hex }} onClick={() => onPatch({ color: n })} />
+                <button key={n} type="button" aria-label={t("Color {name}", { name: n })} title={n} aria-pressed={(s.color ?? "text") === n} className={cn("mx-0.5 size-4 rounded-full border", (s.color ?? "text") === n ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} style={{ background: hex }} onClick={() => onPatch({ color: n })} />
               ))}
             </>
           )}
           <span className="mx-0.5 h-4 w-px bg-line" />
-          <ToolButton aria-label={t("format")} title={t("everything about this box")} onClick={onFormat}>
+          <ToolButton aria-label={t("Format")} title={t("Everything about this box")} onClick={onFormat}>
             <Icon name="tune" className="ms-sm" />
           </ToolButton>
-          <ToolButton aria-label={t("duplicate")} title={t("duplicate (⌘D)")} onClick={onDuplicate}>
+          <ToolButton aria-label={t("Duplicate")} title={t("Duplicate (⌘D)")} onClick={onDuplicate}>
             <Icon name="content_copy" className="ms-sm" />
           </ToolButton>
           {onReset && (
-            <ToolButton aria-label={t("back to the layout")} title={t("back to the layout's position and look")} onClick={onReset}>
+            <ToolButton aria-label={t("Back to the layout")} title={t("Back to the layout's position and look")} onClick={onReset}>
               <Icon name="restart_alt" className="ms-sm" />
             </ToolButton>
           )}
-          <ToolButton aria-label={s.own ? t("remove box") : t("clear")} title={s.own ? t("remove this box (Delete)") : t("clear this slot (Delete)")} onClick={onRemove}>
+          <ToolButton aria-label={s.own ? t("Remove box") : t("Clear")} title={s.own ? t("Remove this box (Delete)") : t("Clear this slot (Delete)")} onClick={onRemove}>
             <Icon name="delete" className="ms-sm" />
           </ToolButton>
         </>

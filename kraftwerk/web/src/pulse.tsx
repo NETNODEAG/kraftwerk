@@ -112,7 +112,7 @@ export function Pulse({ menu, alert }: { /** On the small button: a mark for som
       className="max-h-[calc(100dvh-80px)] w-[380px] max-w-[94vw] overflow-y-auto"
       trigger={({ open, toggle }) => (
         // pulse-more: the tests open the panel by it.
-        <IconButton size="sm" icon="expand_more" label={t("what is at work, and the workspaces")} title={n ? t("{n} at work — show what", { n }) : t("what is at work, and the other workspaces")} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
+        <IconButton size="sm" icon="expand_more" label={t("What is at work, and the workspaces")} title={n ? t("{n} at work — show what", { n }) : t("What is at work, and the other workspaces")} aria-expanded={open} className="pulse-more text-fg-2" onClick={toggle} />
       )}
     >
       {(close) => (
@@ -137,7 +137,7 @@ export function Pulse({ menu, alert }: { /** On the small button: a mark for som
               href={`/runs/${encodeURIComponent(r.id)}`}
               onClick={close}
               leading={<Signal glyph="runs" state={r.phasesTotal ? "progress" : "working"} progress={r.phasesTotal ? r.phasesDone / r.phasesTotal : undefined} size={24} />}
-              title={r.workflow ?? t("a run")}
+              title={r.workflow ?? t("A run")}
               meta={r.currentPhase ?? t("running")}
             />
           ))}

@@ -82,7 +82,7 @@ test.describe("rail folding", () => {
     await title.hover();
     await expect.poll(async () => Number(await pencil.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
     await page.goto("/#/projects/fold-alpha/chat/new");
-    await page.getByRole("button", { name: "session with" }).click();
+    await page.getByRole("button", { name: "Session with" }).click();
     await expect(page.getByRole("menuitemradio", { name: /Fold Helper/ })).toBeVisible();
   });
 });

@@ -48,7 +48,7 @@ test.describe("a page older than its server", () => {
     // The first connection is the real server; every later one says it is a newer version.
     const w = await wire(page, (n, real) => (n === 1 ? real : { ...real, version: "999.0.0" }));
     await page.goto("/#/agents/chats");
-    await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "New session" })).toBeVisible();
     await expect.poll(() => w.count).toBe(1);
     // The page has met its server before the restart: a drop before the first hello leaves it nothing to compare with.
     await expect.poll(() => w.hellos).toBe(1);
@@ -56,12 +56,12 @@ test.describe("a page older than its server", () => {
 
     await w.drop();
     await expect(note(page)).toBeVisible();
-    await expect(note(page)).toHaveText(/updated — reload/);
+    await expect(note(page)).toHaveText(/Updated — reload/);
     await expect(note(page)).toHaveAttribute("title", /v999\.0\.0/);
 
     // The reload loads the page anew: what it hears first is what it was loaded with.
     await note(page).click();
-    await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "New session" })).toBeVisible();
     await expect.poll(() => w.count).toBeGreaterThanOrEqual(3);
     await expect(note(page)).toHaveCount(0);
   });
@@ -69,7 +69,7 @@ test.describe("a page older than its server", () => {
   test("a restart of the same version says nothing", async ({ page }) => {
     const w = await wire(page, (_n, real) => real);
     await page.goto("/#/agents/chats");
-    await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "New session" })).toBeVisible();
     await expect.poll(() => w.count).toBe(1);
     await expect.poll(() => w.hellos).toBe(1);
     await w.drop();

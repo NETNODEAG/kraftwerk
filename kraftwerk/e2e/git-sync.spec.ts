@@ -14,7 +14,7 @@ test.describe("git sync screen", () => {
   test("lists workspace changes and keeps secrets out of reach", async ({ page }) => {
     await page.goto("/#/git");
     // The top bar's menu leads here.
-    await expect((await barMenu(page)).getByRole("link", { name: "git" })).toHaveAttribute("aria-current", "page");
+    await expect((await barMenu(page)).getByRole("link", { name: "Git" })).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Git sync" })).toBeVisible();
 
@@ -37,9 +37,9 @@ test.describe("git sync screen", () => {
     await expect(page.getByText("1 of 2 selected")).toBeVisible();
 
     await page.getByPlaceholder("Commit message").fill("add notes from the browser");
-    await page.getByRole("button", { name: /^commit/ }).click();
+    await page.getByRole("button", { name: /^Commit/ }).click();
 
-    await expect(page.getByText("committed 1 file")).toBeVisible();
+    await expect(page.getByText("Committed 1 file")).toBeVisible();
     await expect(notes).toHaveCount(0);
     await expect(page.locator(".git-row", { hasText: "kraftwerk.yml" })).toBeVisible();
     expect(git(root, "log", "--format=%s", "-1")).toBe("add notes from the browser");

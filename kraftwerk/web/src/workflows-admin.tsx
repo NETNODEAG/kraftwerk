@@ -33,17 +33,17 @@ export function WorkflowsAdmin() {
       icon="account_tree"
       title={t("Workflows")}
       sub={data ? `${tn(all.length, "{n} workflow", "{n} workflows")}${broken ? ` · ${t("{n} unreadable", { n: broken })}` : ""}` : undefined}
-      filterLabel={t("filter workflows")}
+      filterLabel={t("Filter workflows")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("ask Ralv to make a workflow")}>{t("new workflow")}</Button>}
+      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("Ask Ralv to make a workflow")}>{t("New workflow")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
       empty={t("No workflows yet. Ask Ralv to make the first one with \"new workflow\".")}
       noMatch={t("No workflow matches \"{q}\".", { q })}
       name="workflows-admin"
-      columns={[t("workflow"), t("steps"), t("request"), t("runs"), t("last run")]}
+      columns={[t("Workflow"), t("Steps"), t("Request"), t("Runs"), t("Last run")]}
     >
       {shown.map((w) => (
         <Row key={w.slug} w={w} runs={runs ? runsOf(w) : undefined} />
@@ -62,7 +62,7 @@ function Row({ w, runs }: { w: Workflow; runs?: Run[] }) {
         {tn(w.steps, "{n} step", "{n} steps")}
         <div className="text-xs text-fg-2">{tn(w.agents, "{n} agent", "{n} agents")}</div>
       </td>
-      <td className="whitespace-nowrap text-fg-2" title={w.usesRequest ? t("a step reads the request: it asks for one before it runs") : t("no step reads a request: it runs straight away")}>
+      <td className="whitespace-nowrap text-fg-2" title={w.usesRequest ? t("A step reads the request: it asks for one before it runs") : t("No step reads a request: it runs straight away")}>
         {w.usesRequest ? t("yes") : t("no")}
       </td>
       <td className="whitespace-nowrap text-fg-2 tabular-nums">{runs ? runs.length || "—" : ""}</td>

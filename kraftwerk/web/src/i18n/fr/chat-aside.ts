@@ -2,9 +2,9 @@
 const d: Record<string, string> = {
   "Chat started here": "Chat lancé ici",
   "Chat": "Chat",
-  "open the chat in its own place": "ouvrir le chat à sa propre place",
-  "open": "ouvrir",
-  "close the chat panel": "fermer le panneau du chat",
+  "Open the chat in its own place": "Ouvrir le chat à sa propre place",
+  "Open": "Ouvrir",
+  "Close the chat panel": "Fermer le panneau du chat",
 };
 
 export default d;

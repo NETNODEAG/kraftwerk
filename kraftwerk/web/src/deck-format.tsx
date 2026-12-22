@@ -38,10 +38,10 @@ function NumberField({ label, value, step = 0.05, min, max, onChange }: { label:
 
 /** A row of swatches' names for a screen reader: the row, "none", a theme color, a color of your own. */
 const SWATCHES = {
-  background: { label: t("background"), none: t("background none"), color: (color: string) => t("background {color}", { color }), custom: t("background custom") },
-  text: { label: t("text color"), none: t("text color none"), color: (color: string) => t("text color {color}", { color }), custom: t("text color custom") },
-  fill: { label: t("fill"), none: t("fill none"), color: (color: string) => t("fill {color}", { color }), custom: t("fill custom") },
-  border: { label: t("border color"), none: t("border color none"), color: (color: string) => t("border color {color}", { color }), custom: t("border color custom") },
+  background: { label: t("Background"), none: t("Background none"), color: (color: string) => t("Background {color}", { color }), custom: t("Background custom") },
+  text: { label: t("Text color"), none: t("Text color none"), color: (color: string) => t("Text color {color}", { color }), custom: t("Text color custom") },
+  fill: { label: t("Fill"), none: t("Fill none"), color: (color: string) => t("Fill {color}", { color }), custom: t("Fill custom") },
+  border: { label: t("Border color"), none: t("Border color none"), color: (color: string) => t("Border color {color}", { color }), custom: t("Border color custom") },
 };
 
 function Swatches({ of, theme, value, allowNone, onChange }: { of: keyof typeof SWATCHES; theme: StageTemplate; value?: string; allowNone?: boolean; onChange: (v: string | undefined) => void }) {
@@ -50,14 +50,14 @@ function Swatches({ of, theme, value, allowNone, onChange }: { of: keyof typeof 
   return (
     <div className="flex flex-wrap items-center gap-1" role="group" aria-label={label.label}>
       {allowNone && (
-        <button type="button" aria-label={label.none} title={t("none")} aria-pressed={!value} className={cn("grid size-5 place-items-center rounded-full border text-fg-2", !value ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} onClick={() => onChange(undefined)}>
+        <button type="button" aria-label={label.none} title={t("None")} aria-pressed={!value} className={cn("grid size-5 place-items-center rounded-full border text-fg-2", !value ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} onClick={() => onChange(undefined)}>
           <Icon name="block" className="text-[13px]" />
         </button>
       )}
       {Object.entries(theme.colors).map(([n, hex]) => (
         <button key={n} type="button" aria-label={label.color(n)} title={n} aria-pressed={value === n} className={cn("size-5 rounded-full border", value === n ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} style={{ background: hex }} onClick={() => onChange(n)} />
       ))}
-      <label className={cn("relative grid size-5 cursor-pointer place-items-center overflow-hidden rounded-full border", custom ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} title={t("custom color")} style={{ background: custom ?? "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}>
+      <label className={cn("relative grid size-5 cursor-pointer place-items-center overflow-hidden rounded-full border", custom ? "border-accent ring-2 ring-accent/40" : "border-line-strong")} title={t("Custom color")} style={{ background: custom ?? "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)" }}>
         <input type="color" aria-label={label.custom} className="absolute inset-0 cursor-pointer opacity-0" value={custom ?? "#888888"} onChange={(e) => onChange(e.target.value.toUpperCase())} />
       </label>
     </div>
@@ -111,12 +111,12 @@ export function FormatPanel({
   const pick = useRef<HTMLInputElement>(null);
   const bgIsPicture = !!slide.background && /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(slide.background);
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("format")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Format")}>
       <div className="flex items-center gap-2">
         <Icon name="tune" className="ms-sm text-fg-2" />
         <span className="font-semibold">{one ? one.name : sel.length > 1 ? tn(sel.length, "{n} box", "{n} boxes") : t("Slide")}</span>
         <span className="flex-1" />
-        <ToolButton aria-label={t("close format")} onClick={onClose}>
+        <ToolButton aria-label={t("Close format")} onClick={onClose}>
           <Icon name="close" className="ms-sm" />
         </ToolButton>
       </div>
@@ -125,15 +125,15 @@ export function FormatPanel({
           <Section title={t("Background")}>
             <Swatches of="background" theme={theme} value={bgIsPicture ? undefined : slide.background} allowNone onChange={(v) => onSlide({ background: v })} />
             <div className="flex flex-wrap items-center gap-1.5">
-              <select aria-label={t("background picture")} className="h-7 min-w-0 flex-1 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={bgIsPicture ? slide.background : ""} onChange={(e) => onSlide({ background: e.target.value || undefined })}>
-                <option value="">{t("no picture")}</option>
+              <select aria-label={t("Background picture")} className="h-7 min-w-0 flex-1 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={bgIsPicture ? slide.background : ""} onChange={(e) => onSlide({ background: e.target.value || undefined })}>
+                <option value="">{t("No picture")}</option>
                 {assets.map((a) => (
                   <option key={a} value={a}>
                     {a.replace(/^assets\//, "")}
                   </option>
                 ))}
               </select>
-              <ToolButton framed title={t("upload a picture as background")} onClick={() => pick.current?.click()}>
+              <ToolButton framed title={t("Upload a picture as background")} onClick={() => pick.current?.click()}>
                 <Icon name="upload" className="ms-sm" />
               </ToolButton>
               <input
@@ -141,7 +141,7 @@ export function FormatPanel({
                 type="file"
                 accept="image/png,image/jpeg,image/gif"
                 className="hidden"
-                aria-label={t("background picture file")}
+                aria-label={t("Background picture file")}
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
@@ -156,7 +156,7 @@ export function FormatPanel({
             <label className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
-                aria-label={t("hide slide")}
+                aria-label={t("Hide slide")}
                 checked={slide.extra?.hidden === true}
                 onChange={(e) => {
                   const extra = { ...slide.extra };
@@ -165,17 +165,17 @@ export function FormatPanel({
                   onSlide({ extra });
                 }}
               />
-              {t("hidden — kept in the deck, left out of present mode and the exports")}
+              {t("Hidden — kept in the deck, left out of present mode and the exports")}
             </label>
             {/* Slide numbers like an Insert › slide numbers dialog: the deck's switch, then this slide's. The theme draws them (title and section slides usually go without). */}
             <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" aria-label={t("slide numbers")} checked={numbers} onChange={(e) => onNumbers(e.target.checked)} />
-              {t("slide numbers — on every slide of the deck")}
+              <input type="checkbox" aria-label={t("Slide numbers")} checked={numbers} onChange={(e) => onNumbers(e.target.checked)} />
+              {t("Slide numbers — on every slide of the deck")}
             </label>
             <label className={cn("flex items-center gap-2 text-xs", !numbers && "opacity-50")}>
               <input
                 type="checkbox"
-                aria-label={t("number on this slide")}
+                aria-label={t("Number on this slide")}
                 disabled={!numbers}
                 checked={numbers && slide.extra?.number !== false}
                 onChange={(e) => {
@@ -185,15 +185,15 @@ export function FormatPanel({
                   onSlide({ extra });
                 }}
               />
-              {t("number on this slide")}
+              {t("Number on this slide")}
             </label>
             <label className="flex items-center gap-2 text-xs">
-              <span className="w-[70px] text-fg-2">{t("transition")}</span>
-              <select aria-label={t("transition")} className="h-7 min-w-0 flex-1 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={slide.transition ?? ""} onChange={(e) => onSlide({ transition: e.target.value || undefined })}>
-                <option value="">{t("fade (default)")}</option>
-                <option value="slide">{t("slide in")}</option>
-                <option value="zoom">{t("zoom in")}</option>
-                <option value="none">{t("none (cut)")}</option>
+              <span className="w-[70px] text-fg-2">{t("Transition")}</span>
+              <select aria-label={t("Transition")} className="h-7 min-w-0 flex-1 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={slide.transition ?? ""} onChange={(e) => onSlide({ transition: e.target.value || undefined })}>
+                <option value="">{t("Fade (default)")}</option>
+                <option value="slide">{t("Slide in")}</option>
+                <option value="zoom">{t("Zoom in")}</option>
+                <option value="none">{t("None (cut)")}</option>
               </select>
             </label>
           </Section>
@@ -212,15 +212,15 @@ export function FormatPanel({
                 <NumberField label="h" value={one.h} min={0.1} onChange={(v) => v && set({ h: v }, "pos")} />
                 <NumberField label="°" value={one.rotate ?? 0} step={1} onChange={(v) => set({ rotate: v || undefined }, "rot")} />
               </div>
-              <div className="flex gap-1" role="group" aria-label={t("align to slide")}>
+              <div className="flex gap-1" role="group" aria-label={t("Align to slide")}>
                 {(
                   [
-                    ["left", "align_horizontal_left", { x: 0 }, t("to slide left"), t("to the slide's left")],
-                    ["center", "align_horizontal_center", { x: round(canvasW / 2 - one.w / 2) }, t("to slide center"), t("to the slide's center")],
-                    ["right", "align_horizontal_right", { x: round(canvasW - one.w) }, t("to slide right"), t("to the slide's right")],
-                    ["top", "align_vertical_top", { y: 0 }, t("to slide top"), t("to the slide's top")],
-                    ["middle", "align_vertical_center", { y: round(canvasH / 2 - one.h / 2) }, t("to slide middle"), t("to the slide's middle")],
-                    ["bottom", "align_vertical_bottom", { y: round(canvasH - one.h) }, t("to slide bottom"), t("to the slide's bottom")],
+                    ["left", "align_horizontal_left", { x: 0 }, t("To slide left"), t("To the slide's left")],
+                    ["center", "align_horizontal_center", { x: round(canvasW / 2 - one.w / 2) }, t("To slide center"), t("To the slide's center")],
+                    ["right", "align_horizontal_right", { x: round(canvasW - one.w) }, t("To slide right"), t("To the slide's right")],
+                    ["top", "align_vertical_top", { y: 0 }, t("To slide top"), t("To the slide's top")],
+                    ["middle", "align_vertical_center", { y: round(canvasH / 2 - one.h / 2) }, t("To slide middle"), t("To the slide's middle")],
+                    ["bottom", "align_vertical_bottom", { y: round(canvasH - one.h) }, t("To slide bottom"), t("To the slide's bottom")],
                   ] as const
                 ).map(([n, icon, patch, label, title]) => (
                   <ToolButton key={n} framed aria-label={label} title={title} onClick={() => set(patch)}>
@@ -232,7 +232,7 @@ export function FormatPanel({
           )}
           {sel.some((s) => s.kind !== "image" && s.kind !== "embed") && (
             <Section title={t("Type")}>
-              <select aria-label={t("font family")} className="h-7 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={one?.font ?? "body"} onChange={(e) => set({ font: e.target.value === "body" ? undefined : e.target.value })}>
+              <select aria-label={t("Font family")} className="h-7 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={one?.font ?? "body"} onChange={(e) => set({ font: e.target.value === "body" ? undefined : e.target.value })}>
                 <option value="body">{t("{font} (body)", { font: theme.fonts.body })}</option>
                 <option value="heading">{t("{font} (heading)", { font: theme.fonts.heading })}</option>
                 {FONT_CHOICES.filter((f) => f !== theme.fonts.body && f !== theme.fonts.heading).map((f) => (
@@ -243,16 +243,16 @@ export function FormatPanel({
               </select>
               <div className="flex flex-wrap items-center gap-1">
                 <NumberField label="pt" value={one?.size ?? 18} step={1} min={4} onChange={(v) => v && set({ size: v }, "size")} />
-                <ToolButton framed pressed={!!(one?.bold)} aria-label={t("bold")} onClick={() => set({ bold: !one?.bold || undefined })}>
+                <ToolButton framed pressed={!!(one?.bold)} aria-label={t("Bold")} onClick={() => set({ bold: !one?.bold || undefined })}>
                   <Icon name="format_bold" className="ms-sm" />
                 </ToolButton>
-                <ToolButton framed pressed={!!(one?.italic)} aria-label={t("italic")} onClick={() => set({ italic: !one?.italic || undefined })}>
+                <ToolButton framed pressed={!!(one?.italic)} aria-label={t("Italic")} onClick={() => set({ italic: !one?.italic || undefined })}>
                   <Icon name="format_italic" className="ms-sm" />
                 </ToolButton>
-                <ToolButton framed pressed={!!(one?.underline)} aria-label={t("underline")} onClick={() => set({ underline: !one?.underline || undefined })}>
+                <ToolButton framed pressed={!!(one?.underline)} aria-label={t("Underline")} onClick={() => set({ underline: !one?.underline || undefined })}>
                   <Icon name="format_underlined" className="ms-sm" />
                 </ToolButton>
-                <ToolButton framed pressed={!!(one?.strike)} aria-label={t("strikethrough")} onClick={() => set({ strike: !one?.strike || undefined })}>
+                <ToolButton framed pressed={!!(one?.strike)} aria-label={t("Strikethrough")} onClick={() => set({ strike: !one?.strike || undefined })}>
                   <Icon name="strikethrough_s" className="ms-sm" />
                 </ToolButton>
               </div>
@@ -277,8 +277,8 @@ export function FormatPanel({
             <span className="text-xs text-fg-2">{t("Fill")}</span>
             <Swatches of="fill" theme={theme} value={one?.fill} allowNone onChange={(v) => set({ fill: v })} />
             <div className="flex gap-1">
-              <NumberField label={t("corners")} value={one?.radius} step={1} min={0} onChange={(v) => set({ radius: v || undefined }, "radius")} />
-              <NumberField label={t("border")} value={one?.border} step={0.5} min={0} onChange={(v) => set({ border: v || undefined }, "border")} />
+              <NumberField label={t("Corners")} value={one?.radius} step={1} min={0} onChange={(v) => set({ radius: v || undefined }, "radius")} />
+              <NumberField label={t("Border")} value={one?.border} step={0.5} min={0} onChange={(v) => set({ border: v || undefined }, "border")} />
             </div>
             {!!one?.border && (
               <>
@@ -287,20 +287,20 @@ export function FormatPanel({
               </>
             )}
             <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" aria-label={t("shadow")} checked={!!one?.shadow} onChange={(e) => set({ shadow: e.target.checked || undefined })} />
-              {t("shadow")}
+              <input type="checkbox" aria-label={t("Shadow")} checked={!!one?.shadow} onChange={(e) => set({ shadow: e.target.checked || undefined })} />
+              {t("Shadow")}
             </label>
             <label className="flex items-center gap-2 text-xs">
-              <span className="text-fg-2">{t("opacity")}</span>
-              <input type="range" aria-label={t("opacity")} min={0.1} max={1} step={0.05} value={one?.opacity ?? 1} className="flex-1" onChange={(e) => set({ opacity: Number(e.target.value) >= 1 ? undefined : Number(e.target.value) }, "opacity")} />
+              <span className="text-fg-2">{t("Opacity")}</span>
+              <input type="range" aria-label={t("Opacity")} min={0.1} max={1} step={0.05} value={one?.opacity ?? 1} className="flex-1" onChange={(e) => set({ opacity: Number(e.target.value) >= 1 ? undefined : Number(e.target.value) }, "opacity")} />
               <span className="w-9 text-right tabular-nums">{Math.round((one?.opacity ?? 1) * 100)}%</span>
             </label>
             {sel.some((s) => s.kind === "image") && (
               <label className="flex items-center gap-2 text-xs">
-                <span className="text-fg-2">{t("picture")}</span>
-                <select aria-label={t("picture fit")} className="h-7 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={one?.fit ?? "contain"} onChange={(e) => set({ fit: e.target.value === "cover" ? "cover" : undefined })}>
-                  <option value="contain">{t("fits inside the box")}</option>
-                  <option value="cover">{t("fills the box (cropped)")}</option>
+                <span className="text-fg-2">{t("Picture")}</span>
+                <select aria-label={t("Picture fit")} className="h-7 rounded-md border border-line bg-bg px-1 text-xs text-fg" value={one?.fit ?? "contain"} onChange={(e) => set({ fit: e.target.value === "cover" ? "cover" : undefined })}>
+                  <option value="contain">{t("Fits inside the box")}</option>
+                  <option value="cover">{t("Fills the box (cropped)")}</option>
                 </select>
               </label>
             )}
@@ -330,14 +330,14 @@ function ChartGrid({ data, fenced, onChange }: { data: ChartData; fenced: boolea
     put({ ...c, series: c.series.map((x, k) => (k === j ? { ...x, values: x.values.map((y, n) => (n === i ? v : y)) } : x)) });
   };
   return (
-    <div className="flex flex-col gap-2" role="group" aria-label={t("chart data")}>
+    <div className="flex flex-col gap-2" role="group" aria-label={t("Chart data")}>
       <div className="flex gap-2">
-        <select value={c.kind} aria-label={t("chart kind")} className="h-8 rounded-md border border-line bg-bg px-1.5 text-xs text-fg" onChange={(e) => put({ ...c, kind: e.target.value as ChartData["kind"] })}>
+        <select value={c.kind} aria-label={t("Chart kind")} className="h-8 rounded-md border border-line bg-bg px-1.5 text-xs text-fg" onChange={(e) => put({ ...c, kind: e.target.value as ChartData["kind"] })}>
           {CHART_KINDS.map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>
-        <input value={c.title ?? ""} aria-label={t("chart title")} placeholder={t("title")} className="h-8 min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-xs text-fg outline-none focus:border-accent" onChange={(e) => put({ ...c, title: e.target.value || undefined })} />
+        <input value={c.title ?? ""} aria-label={t("Chart title")} placeholder={t("Title")} className="h-8 min-w-0 flex-1 rounded-md border border-line bg-bg px-2 text-xs text-fg outline-none focus:border-accent" onChange={(e) => put({ ...c, title: e.target.value || undefined })} />
       </div>
       <div className="max-h-[360px] overflow-auto rounded-md border border-line">
         <table className="w-full border-collapse text-xs">
@@ -347,9 +347,9 @@ function ChartGrid({ data, fenced, onChange }: { data: ChartData; fenced: boolea
               {c.series.map((x, j) => (
                 <th key={j} className="p-0.5">
                   <div className="flex items-center">
-                    <input value={x.name} aria-label={t("series {n} name", { n: j + 1 })} className={cn(cell, "font-semibold")} onChange={(e) => put({ ...c, series: c.series.map((y, k) => (k === j ? { ...y, name: e.target.value } : y)) })} />
+                    <input value={x.name} aria-label={t("Series {n} name", { n: j + 1 })} className={cn(cell, "font-semibold")} onChange={(e) => put({ ...c, series: c.series.map((y, k) => (k === j ? { ...y, name: e.target.value } : y)) })} />
                     {c.series.length > 1 && (
-                      <button type="button" className="text-fg-2 hover:text-bad" aria-label={t("remove series {n}", { n: j + 1 })} onClick={() => put({ ...c, series: c.series.filter((_, k) => k !== j) })}>
+                      <button type="button" className="text-fg-2 hover:text-bad" aria-label={t("Remove series {n}", { n: j + 1 })} onClick={() => put({ ...c, series: c.series.filter((_, k) => k !== j) })}>
                         <Icon name="close" className="ms-sm" />
                       </button>
                     )}
@@ -357,7 +357,7 @@ function ChartGrid({ data, fenced, onChange }: { data: ChartData; fenced: boolea
                 </th>
               ))}
               <th className="w-7 p-0.5">
-                <button type="button" className="text-fg-2 hover:text-fg" aria-label={t("add series")} onClick={() => put({ ...c, series: [...c.series, { name: `Series ${c.series.length + 1}`, values: c.categories.map(() => 0) }] })}>
+                <button type="button" className="text-fg-2 hover:text-fg" aria-label={t("Add series")} onClick={() => put({ ...c, series: [...c.series, { name: `Series ${c.series.length + 1}`, values: c.categories.map(() => 0) }] })}>
                   <Icon name="add" className="ms-sm" />
                 </button>
               </th>
@@ -367,16 +367,16 @@ function ChartGrid({ data, fenced, onChange }: { data: ChartData; fenced: boolea
             {c.categories.map((cat, i) => (
               <tr key={i} className="border-t border-line">
                 <td className="p-0.5">
-                  <input value={cat} aria-label={t("category {n}", { n: i + 1 })} className={cell} onChange={(e) => put({ ...c, categories: c.categories.map((y, n) => (n === i ? e.target.value : y)) })} />
+                  <input value={cat} aria-label={t("Category {n}", { n: i + 1 })} className={cell} onChange={(e) => put({ ...c, categories: c.categories.map((y, n) => (n === i ? e.target.value : y)) })} />
                 </td>
                 {c.series.map((x, j) => (
                   <td key={j} className="p-0.5">
-                    <input defaultValue={String(x.values[i])} inputMode="decimal" aria-label={`${x.name || t("series {n}", { n: j + 1 })} · ${cat || t("row {n}", { n: i + 1 })}`} className={cn(cell, "text-right tabular-nums")} onChange={(e) => setValue(j, i, e.target.value)} />
+                    <input defaultValue={String(x.values[i])} inputMode="decimal" aria-label={`${x.name || t("Series {n}", { n: j + 1 })} · ${cat || t("row {n}", { n: i + 1 })}`} className={cn(cell, "text-right tabular-nums")} onChange={(e) => setValue(j, i, e.target.value)} />
                   </td>
                 ))}
                 <td className="p-0.5 text-center">
                   {c.categories.length > 1 && (
-                    <button type="button" className="text-fg-2 hover:text-bad" aria-label={t("remove row {n}", { n: i + 1 })} onClick={() => put({ ...c, categories: c.categories.filter((_, n) => n !== i), series: c.series.map((x) => ({ ...x, values: x.values.filter((_, n) => n !== i) })) })}>
+                    <button type="button" className="text-fg-2 hover:text-bad" aria-label={t("Remove row {n}", { n: i + 1 })} onClick={() => put({ ...c, categories: c.categories.filter((_, n) => n !== i), series: c.series.map((x) => ({ ...x, values: x.values.filter((_, n) => n !== i) })) })}>
                       <Icon name="close" className="ms-sm" />
                     </button>
                   )}
@@ -386,9 +386,9 @@ function ChartGrid({ data, fenced, onChange }: { data: ChartData; fenced: boolea
           </tbody>
         </table>
       </div>
-      <button type="button" className="flex w-fit items-center gap-1 text-xs text-fg-2 hover:text-fg" aria-label={t("add row")} onClick={() => put({ ...c, categories: [...c.categories, `Item ${c.categories.length + 1}`], series: c.series.map((x) => ({ ...x, values: [...x.values, 0] })) })}>
+      <button type="button" className="flex w-fit items-center gap-1 text-xs text-fg-2 hover:text-fg" aria-label={t("Add row")} onClick={() => put({ ...c, categories: [...c.categories, `Item ${c.categories.length + 1}`], series: c.series.map((x) => ({ ...x, values: [...x.values, 0] })) })}>
         <Icon name="add" className="ms-sm" />
-        {t("row")}
+        {t("Row")}
       </button>
     </div>
   );
@@ -407,7 +407,7 @@ export function SourcePanel({ s, onChange, onClose }: { s: SlotView; onChange: (
   const [mode, setMode] = useState<"data" | "source">(() => (parse() ? "data" : "source"));
   // Read again on each switch to "data": the source may have changed meanwhile (a source that does not parse stays in source).
   const chart = useMemo(parse, [s.kind, mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const what = s.kind === "chart" ? t("chart data (YAML)") : s.kind === "embed" ? t("embed: a URL, or a whole page (scripts run, sandboxed)") : s.kind === "html" ? "HTML" : t("markdown (with HTML)");
+  const what = s.kind === "chart" ? t("Chart data (YAML)") : s.kind === "embed" ? t("Embed: a URL, or a whole page (scripts run, sandboxed)") : s.kind === "html" ? "HTML" : t("Markdown (with HTML)");
   return (
     <div className="sticky top-3 flex flex-col gap-2 rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("{name} source", { name: s.name })}>
       <div className="flex items-center gap-2">
@@ -416,9 +416,9 @@ export function SourcePanel({ s, onChange, onClose }: { s: SlotView; onChange: (
         <span className="text-xs text-fg-2">{what}</span>
         <span className="flex-1" />
         {s.kind === "chart" && (
-          <Segmented label={t("chart editor")} value={mode} items={[{ id: "data", label: t("data") }, { id: "source", label: t("source") }]} onChange={(m) => (m === "source" && setText(s.md ?? ""), setMode(m))} />
+          <Segmented label={t("Chart editor")} value={mode} items={[{ id: "data", label: t("Data") }, { id: "source", label: t("Source") }]} onChange={(m) => (m === "source" && setText(s.md ?? ""), setMode(m))} />
         )}
-        <ToolButton aria-label={t("close source")} onClick={onClose}>
+        <ToolButton aria-label={t("Close source")} onClick={onClose}>
           <Icon name="close" className="ms-sm" />
         </ToolButton>
       </div>
@@ -450,7 +450,7 @@ export function SourcePanel({ s, onChange, onClose }: { s: SlotView; onChange: (
       />
       )}
       {s.error && <span className="text-xs text-bad">{s.error}</span>}
-      <span className="text-xs text-fg-2">{s.kind === "chart" ? t("kind: column, bar, line, area, pie or doughnut · categories · series with name and values") : s.kind === "html" ? t("Use the theme's classes (cards, kpis, flow, timeline, callout, compare, cols) or inline styles; SVG works.") : s.kind === "embed" ? t("A page of your own runs in a sandbox: no access to kraftwerk.") : t("Markdown and HTML mixed.")}</span>
+      <span className="text-xs text-fg-2">{s.kind === "chart" ? t("Kind: column, bar, line, area, pie or doughnut · categories · series with name and values") : s.kind === "html" ? t("Use the theme's classes (cards, kpis, flow, timeline, callout, compare, cols) or inline styles; SVG works.") : s.kind === "embed" ? t("A page of your own runs in a sandbox: no access to kraftwerk.") : t("Markdown and HTML mixed.")}</span>
     </div>
   );
 }

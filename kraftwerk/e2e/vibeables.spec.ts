@@ -30,14 +30,14 @@ test.describe("vibeables", () => {
   test("the chat offers no vibeable until settings turn the feature on", async ({ page }) => {
     await page.goto(`/#/agents/chats/${chatId}`);
     // The chat is named next to Ralv: the sign it loaded.
-    await expect(page.locator(".space-title .session-crumb")).toContainText("new chat");
+    await expect(page.locator(".space-title .session-crumb")).toContainText("New chat");
 
     await page.goto("/#/settings");
     await expect(page.locator(".settings-nav a[href='#/settings/apps']")).toHaveCount(0);
-    await page.getByRole("checkbox", { name: /build small apps live/ }).check();
+    await page.getByRole("checkbox", { name: /Build small apps live/ }).check();
     // Leaving the root empty takes the default, kraftwerk-data/vibeables.
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^vibeables: \{\}$/m);
 
     // The settings navigation links to the apps once the feature is on.
@@ -72,9 +72,9 @@ test.describe("vibeables", () => {
     await expect(frame.getByRole("heading", { name: "older, edited" })).toBeVisible({ timeout: 10_000 });
 
     // The chat beside it: a composer until there is one; started, it stays on the page, attached to the app.
-    const chat = page.getByRole("region", { name: "agent chat" });
-    await expect(chat.getByRole("textbox", { name: "what to change in the app" })).toBeVisible();
-    await chat.getByRole("button", { name: "start chat" }).click();
+    const chat = page.getByRole("region", { name: "Agent chat" });
+    await expect(chat.getByRole("textbox", { name: "What to change in the app" })).toBeVisible();
+    await chat.getByRole("button", { name: "Start chat" }).click();
     await expect(chat.locator(".chat-thread")).toBeVisible();
     await expect(page).toHaveURL(/#\/vibeables\/older$/);
     await expect.poll(async () => (await appChats("older")).length).toBe(1);
@@ -83,31 +83,31 @@ test.describe("vibeables", () => {
     // Coming back, the app's chat is there again; "new chat" starts over.
     await page.reload();
     await expect(chat.locator(".chat-thread")).toBeVisible();
-    await chat.getByRole("button", { name: "new chat" }).click();
-    await expect(chat.getByRole("textbox", { name: "what to change in the app" })).toBeVisible();
+    await chat.getByRole("button", { name: "New chat" }).click();
+    await expect(chat.getByRole("textbox", { name: "What to change in the app" })).toBeVisible();
     // Hidden, the app takes the width.
-    await page.getByRole("button", { name: "chat", exact: true }).click();
+    await page.getByRole("button", { name: "Chat", exact: true }).click();
     await expect(chat).toHaveCount(0);
     for (const c of await appChats("older")) await request.delete(`/api/chats/${c.id}`);
 
     // Exit leads to the columns with the app in the workpane.
-    await bar.getByRole("link", { name: "full width" }).click();
+    await bar.getByRole("link", { name: "Full width" }).click();
     await expect(page).toHaveURL(/open=vibeables%3Aolder$/);
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.locator(".vibeable-pane[data-vibe=older]")).toBeVisible();
-    await preview.getByRole("link", { name: "full width", exact: true }).click();
+    await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(/#\/vibeables\/older$/);
 
     // Removed, the admin's list is what is left.
-    await page.getByRole("button", { name: "remove" }).click();
-    await page.getByRole("button", { name: "confirm remove" }).click();
+    await page.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("button", { name: "Confirm remove" }).click();
     await expect(page).toHaveURL(/#\/settings\/apps$/);
     await expect(page.locator("[data-app]")).toHaveCount(1);
     await request.delete("/api/vibeables/newer");
 
     // Nothing left: the screen is the create form.
     await page.goto("/#/vibeables");
-    await expect(page.getByRole("textbox", { name: "new app name" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "New app name" })).toBeVisible();
   });
 
   test("an app attached to a chat is a tab of the workpane and reloads the preview on a file change", async ({ page, request }) => {
@@ -132,23 +132,23 @@ test.describe("vibeables", () => {
     await page.reload();
     await expect(page.locator(".ctx .vibeable-pane[data-vibe=demo]")).toBeVisible();
 
-    await page.getByRole("button", { name: "close preview" }).click();
+    await page.getByRole("button", { name: "Close preview" }).click();
     await expect(page.locator(".ctx .vibeable-pane")).toHaveCount(0);
     await expect(page.locator(".chat-thread .rid")).not.toContainText("vibeables/demo");
   });
 
   test("a new app opens at full width, ready to be built in the chat beside it", async ({ page, request }) => {
     await page.goto("/#/vibeables/new");
-    await page.getByRole("textbox", { name: "new app name" }).fill("fresh-one");
-    await page.getByRole("button", { name: "new app" }).click();
+    await page.getByRole("textbox", { name: "New app name" }).fill("fresh-one");
+    await page.getByRole("button", { name: "New app" }).click();
     await expect(page).toHaveURL(/#\/vibeables\/fresh-one$/);
     await expect(page.getByRole("navigation", { name: "Full width" })).toBeVisible();
     await expect(page.frameLocator(".shell-global .vibeable-frame").getByRole("heading", { name: "fresh-one" })).toBeVisible();
     const view = (await (await page.request.get("/api/vibeables")).json()) as { vibeables: { slug: string }[] };
     expect(view.vibeables.map((v) => v.slug)).toContain("fresh-one");
 
-    const chat = page.getByRole("region", { name: "agent chat" });
-    await chat.getByRole("button", { name: "start chat" }).click();
+    const chat = page.getByRole("region", { name: "Agent chat" });
+    await chat.getByRole("button", { name: "Start chat" }).click();
     await expect(chat.locator(".chat-thread")).toBeVisible();
     const chats = ((await (await request.get("/api/chats")).json()) as { chats: { id: string; vibeable?: string }[] }).chats.filter((c) => c.vibeable === "fresh-one");
     expect(chats).toHaveLength(1);
@@ -156,7 +156,7 @@ test.describe("vibeables", () => {
     await page.goto(`/#/agents/chats/${chats[0].id}`);
     await page.locator(".place-views [data-thing='vibeables:fresh-one']").getByRole("link").click();
     await expect(page.locator(".ctx .vibeable-pane[data-vibe=fresh-one]")).toBeVisible();
-    await page.getByRole("button", { name: "close preview" }).click();
+    await page.getByRole("button", { name: "Close preview" }).click();
     await expect(page.locator(".ctx .vibeable-pane")).toHaveCount(0);
     await request.delete(`/api/chats/${chats[0].id}`);
   });

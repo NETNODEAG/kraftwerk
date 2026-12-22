@@ -14,8 +14,8 @@ test.describe("trash", () => {
   test("delete a bundle, find it in the trash, restore it", async ({ page, request }) => {
     expect((await request.post("/api/knowledge", { data: { name: NAME } })).ok()).toBeTruthy();
     await page.goto(`/#/knowledge/${NAME}`);
-    await page.getByRole("button", { name: /^delete/ }).click();
-    await page.getByRole("button", { name: /move to trash/ }).click();
+    await page.getByRole("button", { name: /^Delete/ }).click();
+    await page.getByRole("button", { name: /Move to trash/ }).click();
     await expect(page).not.toHaveURL(new RegExp(`#/knowledge/${NAME}`));
     expect(existsSync(path.join(fixture(), "knowledge", NAME))).toBe(false);
 
@@ -23,7 +23,7 @@ test.describe("trash", () => {
     await expect(page.getByRole("heading", { name: "Trash" })).toBeVisible();
     const row = page.locator(".trash-row", { hasText: NAME });
     await expect(row).toContainText(`knowledge/${NAME}`);
-    await row.getByRole("button", { name: /restore/ }).click();
+    await row.getByRole("button", { name: /Restore/ }).click();
     await expect(row).toHaveCount(0);
     expect(existsSync(path.join(fixture(), "knowledge", NAME, "index.md"))).toBe(true);
   });

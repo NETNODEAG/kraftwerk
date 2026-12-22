@@ -95,7 +95,7 @@ test.describe("the signal", () => {
       await expect(page.locator(`.artifact-row[data-key='workflows:${FLOW}']`)).toHaveCount(0);
       // The list ends after yesterday; the rest is one press away.
       const older = page.locator(".list-older");
-      await expect(older).toHaveText(/^show \d+ older$/);
+      await expect(older).toHaveText(/^Show \d+ older$/);
       const shown = await page.locator(".artifact-row[data-key*='stray-probe']").count();
       expect(shown).toBeLessThan(13);
       await older.click();
@@ -105,7 +105,7 @@ test.describe("the signal", () => {
 
       // The filter's menu names each kind beside the glyph its rows carry, and counts it; filtered to runs, every run has its row again.
       const strip = await kinds(page);
-      const runs = strip.getByRole("button", { name: "show only workflow runs" });
+      const runs = strip.getByRole("button", { name: "Show only workflow runs" });
       await expect(runs.locator(".kw-signal")).toHaveAttribute("data-glyph", "runs");
       await expect(runs).toContainText("Workflow runs");
       await expect(runs.locator(".section-count")).toHaveText(/^\d+$/);
@@ -143,7 +143,7 @@ test.describe("the signal", () => {
       await expect.poll(async () => Number(await first.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
       await expect(first.locator(".section-count")).toHaveText("");
       // The one kind it has something of is not grey, and counts it.
-      const chats = strip.getByRole("button", { name: "show only chats" });
+      const chats = strip.getByRole("button", { name: "Show only chats" });
       await expect(chats).not.toHaveAttribute("data-empty", "");
       await expect(chats.locator(".section-count")).toHaveText("1");
       await expect(chats).toHaveAttribute("title", "1 chat in this project — click to show only it");

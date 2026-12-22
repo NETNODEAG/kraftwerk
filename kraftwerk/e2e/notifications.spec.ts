@@ -46,7 +46,7 @@ test.describe("notifications bell", () => {
     await expect(row).toContainText("morning digest could not start");
     await expect(row).toContainText("not found");
     // A failure offers a diagnosis chat (not clicked here: it would start a coding agent).
-    await expect(row.getByRole("button", { name: "diagnose" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Diagnose" })).toBeVisible();
     await page.screenshot({ path: "test-results/notifications-bell.png" });
 
     await row.click();
@@ -56,9 +56,9 @@ test.describe("notifications bell", () => {
     await expect(page).not.toHaveTitle(/^\(\d+\) /);
 
     await bell.click();
-    await page.getByRole("button", { name: "clear" }).click();
+    await page.getByRole("button", { name: "Clear" }).click();
     await expect(page.locator(".notif-row")).toHaveCount(0);
-    await expect(page.getByText("no updates")).toBeVisible();
+    await expect(page.getByText("No updates")).toBeVisible();
   });
 
   test("a failure that repeats is one row on Home that says how often", async ({ page, request }) => {

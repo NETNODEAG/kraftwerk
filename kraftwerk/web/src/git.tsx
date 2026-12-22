@@ -84,15 +84,15 @@ export function DiffView({ source, refresh }: { source: DiffSource; refresh?: un
         setTruncated(!!r.data.truncated);
         setError(r.data.error ?? "");
       })
-      .catch(() => alive && setError(t("could not load the diff")));
+      .catch(() => alive && setError(t("Could not load the diff")));
     return () => {
       alive = false;
     };
   }, [key, refresh]);
 
   if (error) return <div className={cn(DIFF, "text-bad")}>{error}</div>;
-  if (text === null) return <div className={DIFF}>{t("loading…")}</div>;
-  if (!text.trim()) return <div className={DIFF}>{t("no textual diff (binary or empty)")}</div>;
+  if (text === null) return <div className={DIFF}>{t("Loading…")}</div>;
+  if (!text.trim()) return <div className={DIFF}>{t("No textual diff (binary or empty)")}</div>;
 
   return (
     <pre className={DIFF}>
@@ -203,7 +203,7 @@ export function GitScreen() {
     try {
       const r = await api.request("git.resolve", { body: {} });
       if (r.ok) location.hash = `#${r.data.href}`;
-      else setError(failure(r) ?? t("could not start the chat"));
+      else setError(failure(r) ?? t("Could not start the chat"));
     } finally {
       setBusy("");
     }
@@ -215,7 +215,7 @@ export function GitScreen() {
     setNote("");
     try {
       const r = await api.request(`git.${verb}`, { body: body ?? {} });
-      if (r.ok && r.data.ok) setNote(verb === "push" ? t("pushed") : verb === "pull" ? t("pulled") : t("fetched"));
+      if (r.ok && r.data.ok) setNote(verb === "push" ? t("Pushed") : verb === "pull" ? t("Pulled") : t("Fetched"));
       else setError(failure(r) || FAILED[verb]);
     } catch (err) {
       setError((err as Error).message || FAILED[verb]);
@@ -232,8 +232,8 @@ export function GitScreen() {
     setNote("");
     try {
       const r = await api.request("git.ignore", { body: { path: file } });
-      if (r.ok && r.data.ok) setNote(t("added {entry} to .gitignore", { entry: String(r.data.entry) }));
-      else setError(failure(r) || t("could not add it to .gitignore"));
+      if (r.ok && r.data.ok) setNote(t("Added {entry} to .gitignore", { entry: String(r.data.entry) }));
+      else setError(failure(r) || t("Could not add it to .gitignore"));
     } finally {
       setBusy("");
     }
@@ -247,14 +247,14 @@ export function GitScreen() {
     try {
       const r = await api.request("git.commit", { body: { paths: [...selected], message } });
       if (r.ok && r.data.ok) {
-        setNote(tn(selected.size, "committed {n} file", "committed {n} files"));
+        setNote(tn(selected.size, "Committed {n} file", "Committed {n} files"));
         setSelected(new Set());
         setMessage("");
       } else {
-        setError(failure(r) || t("commit failed"));
+        setError(failure(r) || t("Commit failed"));
       }
     } catch (err) {
-      setError((err as Error).message || t("commit failed"));
+      setError((err as Error).message || t("Commit failed"));
     } finally {
       setBusy("");
     }
@@ -308,7 +308,7 @@ export function GitScreen() {
       {!st.error && <Repository st={st} />}
 
       <Panel
-        title={t("branch")}
+        title={t("Branch")}
         actions={
           <>
             {st.lastFetch && (
@@ -325,13 +325,13 @@ export function GitScreen() {
             <div className="flex items-center gap-2 text-base">
               <Icon name="account_tree" className="ms-sm" />
               <strong className="font-mono">{st.branch}</strong>
-              <span className={NOTE}>{st.upstream ? t("tracking {upstream}", { upstream: st.upstream }) : t("no upstream yet, push sets one")}</span>
+              <span className={NOTE}>{st.upstream ? t("tracking {upstream}", { upstream: st.upstream }) : t("No upstream yet, push sets one")}</span>
             </div>
             <div className="flex items-center gap-2.5 text-sm font-semibold">
               {st.diverged && <span className="text-bad">{t("diverged")}</span>}
               {!!st.behind && <span className="text-accent">{t("{n} behind", { n: st.behind })}</span>}
               {!!st.ahead && <span className="text-ok">{t("{n} ahead", { n: st.ahead })}</span>}
-              {!st.ahead && !st.behind && <span className={cn(NOTE, "font-normal")}>{t("up to date")}</span>}
+              {!st.ahead && !st.behind && <span className={cn(NOTE, "font-normal")}>{t("Up to date")}</span>}
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {(st.diverged || unmerged) && (
@@ -344,11 +344,11 @@ export function GitScreen() {
                   title={st.diverged ? t("Start a chat that brings your commits and the remote's together, then pushes") : t("Start a chat that finishes the merge")}
                   onClick={() => void resolve()}
                 >
-                  {t("fix with an agent")}
+                  {t("Fix with an agent")}
                 </Button>
               )}
               <Button size="sm" icon="refresh" busy={busy === "fetch"} disabled={!!busy} onClick={() => void act("fetch")}>
-                {t("fetch")}
+                {t("Fetch")}
               </Button>
               <Button
                 size="sm"
@@ -358,7 +358,7 @@ export function GitScreen() {
                 title={st.diverged ? t("Diverged: your commits and the remote's have to be brought together first.") : t("Fast-forward to the remote")}
                 onClick={() => void act("pull")}
               >
-                {t("pull")}
+                {t("Pull")}
               </Button>
               <Button
                 size="sm"
@@ -369,7 +369,7 @@ export function GitScreen() {
                 title={st.upstream ? t("Push to the upstream") : t("Push and set the upstream")}
                 onClick={() => void act("push")}
               >
-                {t("push")}
+                {t("Push")}
               </Button>
             </div>
           </div>
@@ -378,12 +378,12 @@ export function GitScreen() {
 
       {!!st.conflicts?.length && (
         <Panel
-          title={t("conflicts kept beside")}
+          title={t("Conflicts kept beside")}
           actions={
             <>
-              <span className={NOTE}>{t("two people changed these at once — the version that reached the cloud first stays, the other is next to it")}</span>
+              <span className={NOTE}>{t("Two people changed these at once — the version that reached the cloud first stays, the other is next to it")}</span>
               <Button size="sm" icon="smart_toy" busy={busy === "resolve"} disabled={!!busy} title={t("Start a chat that compares the two versions, merges them and deletes the copies")} onClick={() => void resolve()}>
-                {t("fix with an agent")}
+                {t("Fix with an agent")}
               </Button>
             </>
           }
@@ -402,8 +402,8 @@ export function GitScreen() {
       )}
 
       <Panel
-        title={t("changes")}
-        actions={<span className={NOTE}>{syncable.length === 0 ? t("workspace clean") : t("{n} of {total} selected", { n: selected.size, total: syncable.length })}</span>}
+        title={t("Changes")}
+        actions={<span className={NOTE}>{syncable.length === 0 ? t("Workspace clean") : t("{n} of {total} selected", { n: selected.size, total: syncable.length })}</span>}
       >
         {syncable.length === 0 && blocked.length === 0 && held.length === 0 && toStore.length === 0 && <p className={PANEL_EMPTY}>{t("Nothing changed under the workspace paths.")}</p>}
 
@@ -412,7 +412,7 @@ export function GitScreen() {
             <input
               type="checkbox"
               className="accent-accent"
-              aria-label={t("select {path}", { path: f.path })}
+              aria-label={t("Select {path}", { path: f.path })}
               checked={selected.has(f.path)}
               onChange={(e) => toggle(f.path, e.target.checked)}
             />
@@ -441,7 +441,7 @@ export function GitScreen() {
             <TextField
               className="min-w-[220px] flex-1 text-sm"
               placeholder={t("Commit message")}
-              aria-label={t("commit message")}
+              aria-label={t("Commit message")}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={(e) => {
@@ -449,10 +449,10 @@ export function GitScreen() {
               }}
             />
             <Button size="sm" disabled={selected.size === syncable.length} onClick={() => setSelected(new Set(syncable.map((f) => f.path)))}>
-              {t("select all")}
+              {t("Select all")}
             </Button>
             <Button size="sm" variant="primary" icon="check" busy={busy === "commit"} disabled={!!busy || selected.size === 0 || !message.trim()} onClick={() => void commit()}>
-              {selected.size ? t("commit {n}", { n: selected.size }) : t("commit")}
+              {selected.size ? t("Commit {n}", { n: selected.size }) : t("Commit")}
             </Button>
           </div>
         )}
@@ -482,7 +482,7 @@ export function GitScreen() {
                 <span className={cn(NOTE, "font-semibold")}>{f.size ? fmtBytes(f.size) : ""}</span>
                 {f.code === "??" && (
                   <Button size="sm" icon="visibility_off" className="ml-auto" busy={busy === `ignore:${f.path}`} disabled={!!busy} onClick={() => void ignore(f.path)}>
-                    {t("add to .gitignore")}
+                    {t("Add to .gitignore")}
                   </Button>
                 )}
               </div>
@@ -587,7 +587,7 @@ function SyncHealth({ st, busy, onPush, onResolve }: { st: GitStatus; busy: stri
           {p && <span className="text-sm">{p.hint}</span>}
           <span className={NOTE}>
             {[
-              p && st.failingSince ? `${t("failing since {ago}", { ago: fmtAgo(st.failingSince) })}${st.failures && st.failures > 1 ? ` · ${t("{n} attempts", { n: st.failures })}` : ""}` : "",
+              p && st.failingSince ? `${t("Failing since {ago}", { ago: fmtAgo(st.failingSince) })}${st.failures && st.failures > 1 ? ` · ${t("{n} attempts", { n: st.failures })}` : ""}` : "",
               waiting,
               !ahead && st.lastPush ? t("last push {ago}", { ago: fmtAgo(st.lastPush) }) : "",
               st.lastFetch ? t("fetched {ago}", { ago: fmtAgo(st.lastFetch) }) : "",
@@ -602,24 +602,24 @@ function SyncHealth({ st, busy, onPush, onResolve }: { st: GitStatus; busy: stri
         <div className="flex flex-wrap items-center gap-2">
           {p?.action === "resolve" && (
             <Button size="sm" variant="primary" icon="smart_toy" busy={busy === "resolve"} disabled={!!busy} onClick={onResolve}>
-              {t("fix with an agent")}
+              {t("Fix with an agent")}
             </Button>
           )}
           {p?.action === "cloud-settings" && (
             <a className="text-sm font-semibold" href="#/settings/cloud">
-              {t("settings → cloud")}
+              {t("Settings → cloud")}
             </a>
           )}
           {(p || late) && !!ahead && !st.diverged && (
             <Button size="sm" icon="upload" busy={busy === "push"} disabled={!!busy} onClick={onPush}>
-              {t("try again")}
+              {t("Try again")}
             </Button>
           )}
         </div>
       </div>
       {p && st.lastError && (
         <details className="mt-2">
-          <summary className={cn(NOTE, "cursor-pointer")}>{t("what git said")}</summary>
+          <summary className={cn(NOTE, "cursor-pointer")}>{t("What git said")}</summary>
           <pre className="git-error m-0 mt-1.5 max-h-48 overflow-auto rounded-lg bg-surface-2 px-2.5 py-2 font-mono text-xs whitespace-pre-wrap">{st.lastError.trim()}</pre>
         </details>
       )}
@@ -640,17 +640,17 @@ function SyncHealth({ st, busy, onPush, onResolve }: { st: GitStatus; busy: stri
 const HOSTING: Record<NonNullable<GitStatus["hosting"]>, { icon: string; label: string; text: string }> = {
   kraftwerk: {
     icon: "cloud_done",
-    label: t("managed by kraftwerk"),
+    label: t("Managed by kraftwerk"),
     text: t("kraftwerk sync: this workspace's own repository in kraftwerk cloud. Everyone on the workspace pulls and pushes here, with their cloud account — access follows the workspace's members, no git provider to set up."),
   },
   custom: {
     icon: "construction",
-    label: t("own git provider · expert mode"),
+    label: t("Own git provider · expert mode"),
     text: t("This workspace syncs through a git server of your own (GitHub, GitLab, Bitbucket, a server in-house). Hosting, access and credentials are yours to manage there; kraftwerk only fetches, pulls and pushes."),
   },
   none: {
     icon: "cloud_off",
-    label: t("no remote yet"),
+    label: t("No remote yet"),
     text: t("History stays on this machine. In cloud mode, kraftwerk sync gives the workspace a repository in kraftwerk cloud and keeps it in step with everyone's; or add a remote of your own with `git remote add`."),
   },
 };
@@ -669,7 +669,7 @@ function Repository({ st }: { st: GitStatus }) {
   }
   return (
     <Panel
-      title={t("repository")}
+      title={t("Repository")}
       actions={
         <span className={cn("git-hosting inline-flex items-center gap-1 text-xs font-semibold", hosting === "kraftwerk" ? "text-ok" : hosting === "custom" ? "text-accent" : "text-fg-2")}>
           <Icon name={h.icon} className="ms-sm" /> {h.label}
@@ -693,7 +693,7 @@ function Repository({ st }: { st: GitStatus }) {
                 });
               }}
             >
-              {copied ? t("copied") : t("copy")}
+              {copied ? t("Copied") : t("Copy")}
             </Button>
           </div>
         ) : null}
@@ -706,12 +706,12 @@ function Repository({ st }: { st: GitStatus }) {
           )}
           {hosting === "kraftwerk" && cloud?.workspaceUrl && (
             <a href={cloud.workspaceUrl} target="_blank" rel="noreferrer">
-              {t("the workspace in kraftwerk cloud ↗")}
+              {t("The workspace in kraftwerk cloud ↗")}
             </a>
           )}
           {hosting === "custom" && host && <span>{tr("Provider: <1/>.", null, <strong>{host}</strong>)}</span>}
-          {hosting === "none" && <a href="#/settings">{t("set up kraftwerk sync in settings → git sync")}</a>}
-          {hosting === "custom" && <a href="#/settings/cloud">{t("what kraftwerk sync is")}</a>}
+          {hosting === "none" && <a href="#/settings">{t("Set up kraftwerk sync in settings → git sync")}</a>}
+          {hosting === "custom" && <a href="#/settings/cloud">{t("What kraftwerk sync is")}</a>}
         </div>
       </div>
     </Panel>
@@ -739,7 +739,7 @@ function History({ refresh }: { refresh: string }) {
   if (!commits) return null;
   const unpushed = commits.filter((c) => c.local).length;
   return (
-    <Panel title={t("history · newest first")} actions={<span className={NOTE}>{unpushed ? t("{n} not pushed", { n: unpushed }) : commits.length ? t("all pushed") : ""}</span>}>
+    <Panel title={t("History · newest first")} actions={<span className={NOTE}>{unpushed ? t("{n} not pushed", { n: unpushed }) : commits.length ? t("All pushed") : ""}</span>}>
       {commits.length === 0 && <p className={cn(NOTE, "m-0 px-[18px] py-3.5")}>{t("No commits under the workspace paths yet.")}</p>}
       {commits.map((c) => (
         <div key={c.hash} className="git-commit border-line px-[18px] py-2 [&+&]:border-t" data-commit={c.short}>
@@ -752,7 +752,7 @@ function History({ refresh }: { refresh: string }) {
             <Icon name={open === c.hash ? "expand_more" : "chevron_right"} className="ms-sm" />
             <code className="text-xs">{c.short}</code>
             <span className="min-w-0 truncate text-sm group-hover/item:underline">{c.subject}</span>
-            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-2xs font-semibold tracking-wide text-accent uppercase">{t("not pushed")}</span>}
+            {c.local && <span className="flex-none rounded-md border border-accent px-1.5 text-2xs font-semibold tracking-wide text-accent uppercase">{t("Not pushed")}</span>}
             <span className={cn(NOTE, "ml-auto flex-none")}>
               {c.author} · {fmtAgo(c.committedAt)}
             </span>
@@ -769,7 +769,7 @@ function Ignored({ st }: { st: GitStatus }) {
   const files = st.ignores ?? [];
   const count = files.reduce((n, f) => n + f.rules.length + (f.more ?? 0), 0);
   return (
-    <Panel title={t("ignored")} actions={<span className={NOTE}>{files.length ? (count === 1 ? tn(files.length, "{count} rule in {n} file", "{count} rule in {n} files", { count }) : tn(files.length, "{count} rules in {n} file", "{count} rules in {n} files", { count })) : t("no .gitignore")}</span>}>
+    <Panel title={t("Ignored")} actions={<span className={NOTE}>{files.length ? (count === 1 ? tn(files.length, "{count} rule in {n} file", "{count} rule in {n} files", { count }) : tn(files.length, "{count} rules in {n} file", "{count} rules in {n} files", { count })) : t("No .gitignore")}</span>}>
       <div className="git-ignored flex flex-col gap-2 px-[18px] py-3.5">
         <div className={NOTE}>{tr("Files matching these rules never reach git: they are not listed above, not committed and not synced. Edit a <1>.gitignore</1> to change that.", null, <code />)}</div>
         {files.map((f, i) => (
@@ -852,11 +852,11 @@ export function SyncSetup({ onDone }: { onDone: () => void }) {
         onDone();
       } else {
         if (r.data && typeof r.data === "object" && "done" in r.data && Array.isArray(r.data.done)) setDone(r.data.done);
-        setError(failure(r) || t("setting up kraftwerk sync failed"));
+        setError(failure(r) || t("Setting up kraftwerk sync failed"));
         onDone();
       }
     } catch (err) {
-      setError((err as Error).message || t("setting up kraftwerk sync failed"));
+      setError((err as Error).message || t("Setting up kraftwerk sync failed"));
     } finally {
       setBusy(false);
     }
@@ -874,11 +874,11 @@ export function SyncSetup({ onDone }: { onDone: () => void }) {
         </div>
         {ready ? (
           <Button size="sm" variant="primary" icon="cloud_upload" busy={busy} disabled={busy} onClick={() => void run()}>
-            {t("set up kraftwerk sync")}
+            {t("Set up kraftwerk sync")}
           </Button>
         ) : (
           <a className="text-sm font-semibold" href="#/settings/cloud">
-            {t("what cloud mode is →")}
+            {t("What cloud mode is →")}
           </a>
         )}
       </div>
@@ -897,7 +897,7 @@ export function SyncSetup({ onDone }: { onDone: () => void }) {
 }
 
 /** A fetch, pull or push that failed without saying why. */
-const FAILED: Record<"fetch" | "pull" | "push", string> = { fetch: t("fetch failed"), pull: t("pull failed"), push: t("push failed") };
+const FAILED: Record<"fetch" | "pull" | "push", string> = { fetch: t("fetch failed"), pull: t("Pull failed"), push: t("Push failed") };
 
 /** One file line in a panel; hairlines between them. */
 const ROW = "flex flex-wrap items-center gap-2.5 py-2 [&+&]:border-t [&+&]:border-line";

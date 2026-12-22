@@ -67,7 +67,7 @@ test.describe("the things a chat works on", () => {
     await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect(chat).toContainText(`make workflow ${ONE}`);
     await tab(ONE).getByRole("link").click();
-    await preview.getByRole("link", { name: "close the preview" }).click();
+    await preview.getByRole("link", { name: "Close the preview" }).click();
     await expect(shell).toHaveAttribute("data-pane", "chat");
     await expect(tab(ONE)).toBeVisible();
 

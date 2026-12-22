@@ -17,11 +17,11 @@ test.describe("chat rename", () => {
   test("the session menu next to Ralv renames the chat; Escape keeps the name", async ({ page, request }) => {
     await page.goto(`/#/agents/chats/${chatId}`);
     const crumb = page.locator(".space-title .session-crumb");
-    await expect(crumb).toContainText("new chat");
+    await expect(crumb).toContainText("New chat");
 
     await crumb.click();
-    await page.getByRole("menuitem", { name: "rename" }).click();
-    const field = page.getByRole("textbox", { name: "chat name" });
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    const field = page.getByRole("textbox", { name: "Chat name" });
     await expect(field).toBeFocused();
     await field.fill("Repo setup");
     await field.press("Enter");
@@ -29,7 +29,7 @@ test.describe("chat rename", () => {
     await expect.poll(async () => ((await (await request.get(`/api/chats/${chatId}`)).json()) as { meta: { title: string } }).meta.title).toBe("Repo setup");
 
     await crumb.click();
-    await page.getByRole("menuitem", { name: "rename" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
     await field.fill("something else");
     await field.press("Escape");
     await expect(crumb).toContainText("Repo setup");

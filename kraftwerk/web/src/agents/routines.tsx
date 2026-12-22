@@ -33,7 +33,7 @@ function adoptOutcome(r: AdoptResult): { note: string; error: string } {
   const name = r.adopted[0].name;
   const on = r.runsOn;
   if (r.commit && !r.commit.ok) {
-    const why = r.commit.error ?? t("git failed");
+    const why = r.commit.error ?? t("Git failed");
     return {
       note: "",
       error:
@@ -57,7 +57,7 @@ function RunnerTag({ r }: { r: RoutineStatus }) {
   if (r.runner === "here") return <Tag title={t("runs_on: {runsOn} — this machine fires it", { runsOn: r.runsOn ?? "" })}>{t("runs here")}</Tag>;
   if (r.runner === "unassigned")
     return (
-      <Tag tone={r.enabled ? "ask" : "neutral"} title={t("no runs_on — it fires on no machine until one adopts it")}>
+      <Tag tone={r.enabled ? "ask" : "neutral"} title={t("No runs_on — it fires on no machine until one adopts it")}>
         {t("no runner")}
       </Tag>
     );
@@ -67,7 +67,7 @@ function RunnerTag({ r }: { r: RoutineStatus }) {
         {t("runs on {runsOn} · retired", { runsOn: r.runsOn ?? "" })}
       </Tag>
     );
-  return <Tag title={t("another machine fires it, not this one")}>{t("runs on {runsOn}", { runsOn: r.runsOn ?? "" })}</Tag>;
+  return <Tag title={t("Another machine fires it, not this one")}>{t("runs on {runsOn}", { runsOn: r.runsOn ?? "" })}</Tag>;
 }
 
 export function RoutinesPanel({ slug }: { slug: string }) {
@@ -141,18 +141,18 @@ export function RoutinesPanel({ slug }: { slug: string }) {
 
   return (
     <Panel
-      title={t("schedule — prompts that run on their own")}
+      title={t("Schedule — prompts that run on their own")}
       actions={
         !form && (
           <Button size="sm" icon="add" onClick={() => setForm({ name: "", schedule: "0 9 * * 1-5", prompt: "", enabled: true })}>
-            {t("schedule a prompt")}
+            {t("Schedule a prompt")}
           </Button>
         )
       }
     >
       {routines.length === 0 && !form && (
         <Hint className="px-[18px] py-3 text-xs">
-          {t("none — a routine messages this agent on a schedule (cron, server local time) and each run opens a new session with the result.")}
+          {t("None — a routine messages this agent on a schedule (cron, server local time) and each run opens a new session with the result.")}
         </Hint>
       )}
       {orphanedHere > 0 && (
@@ -161,18 +161,18 @@ export function RoutinesPanel({ slug }: { slug: string }) {
           title={tn(orphanedHere, "{n} routine fires nowhere", "{n} routines fire nowhere")}
           action={
             <Button size="sm" icon="download_done" busy={adopting === "*"} onClick={() => void adoptAll()}>
-              {adopting === "*" ? t("adopting…") : t("run these here")}
+              {adopting === "*" ? t("Adopting…") : t("Run these here")}
             </Button>
           }
         >
           <span className={SUB}>
             {otherAgents > 0
               ? hasRetired
-                ? tr("no runner, or a retired identity — makes <1/> the runner of these and {n} on other agents and commits routines.yml", { n: otherAgents }, <code>{identity?.identity ?? t("this machine")}</code>)
-                : tr("no runner — makes <1/> the runner of these and {n} on other agents and commits routines.yml", { n: otherAgents }, <code>{identity?.identity ?? t("this machine")}</code>)
+                ? tr("No runner, or a retired identity — makes <1/> the runner of these and {n} on other agents and commits routines.yml", { n: otherAgents }, <code>{identity?.identity ?? t("this machine")}</code>)
+                : tr("No runner — makes <1/> the runner of these and {n} on other agents and commits routines.yml", { n: otherAgents }, <code>{identity?.identity ?? t("this machine")}</code>)
               : hasRetired
-                ? tr("no runner, or a retired identity — makes <1/> the runner and commits routines.yml", null, <code>{identity?.identity ?? t("this machine")}</code>)
-                : tr("no runner — makes <1/> the runner and commits routines.yml", null, <code>{identity?.identity ?? t("this machine")}</code>)}
+                ? tr("No runner, or a retired identity — makes <1/> the runner and commits routines.yml", null, <code>{identity?.identity ?? t("this machine")}</code>)
+                : tr("No runner — makes <1/> the runner and commits routines.yml", null, <code>{identity?.identity ?? t("this machine")}</code>)}
           </span>
         </PanelRow>
       )}
@@ -195,7 +195,7 @@ export function RoutinesPanel({ slug }: { slug: string }) {
                     <Tag
                       href={`/agents/${encodeURIComponent(slug)}/chat/${r.lastChatId}`}
                       tone="bad"
-                      title={t("the last run asked for a permission nobody has answered yet")}
+                      title={t("The last run asked for a permission nobody has answered yet")}
                     >
                       {t("needs approval")}
                     </Tag>
@@ -209,14 +209,14 @@ export function RoutinesPanel({ slug }: { slug: string }) {
                       size="sm"
                       variant="quiet"
                       busy={adopting === r.id}
-                      title={identity ? t("make {identity} its runner and commit routines.yml", { identity: identity.identity }) : t("make this machine its runner and commit routines.yml")}
+                      title={identity ? t("Make {identity} its runner and commit routines.yml", { identity: identity.identity }) : t("Make this machine its runner and commit routines.yml")}
                       onClick={() => void adoptOne(r.id)}
                     >
-                      {adopting === r.id ? t("adopting…") : t("run here")}
+                      {adopting === r.id ? t("Adopting…") : t("Run here")}
                     </Button>
                   )}
                   <Button size="sm" icon="play_arrow" busy={busyId === r.id} onClick={() => runNow(r.id)}>
-                    {busyId === r.id ? t("starting…") : t("run@@verb")}
+                    {busyId === r.id ? t("Starting…") : t("Run@@verb")}
                   </Button>
                   <Button
                     size="sm"
@@ -233,12 +233,12 @@ export function RoutinesPanel({ slug }: { slug: string }) {
                       })
                     }
                   >
-                    {t("edit")}
+                    {t("Edit")}
                   </Button>
                   <Button size="sm" variant="danger" onClick={() => void remove(r.id)}>
-                    {t("delete")}
+                    {t("Delete")}
                   </Button>
-                  <Switch checked={r.enabled} label={r.enabled ? t("enabled — click to pause") : t("paused — click to enable")} onChange={() =>
+                  <Switch checked={r.enabled} label={r.enabled ? t("Enabled — click to pause") : t("Paused — click to enable")} onChange={() =>
                       void post({
                         id: r.id,
                         name: r.name,
@@ -273,22 +273,22 @@ export function RoutinesPanel({ slug }: { slug: string }) {
       {form && (
         <FormStack className="max-w-[680px]">
           <FieldRow>
-            <Field label={t("name")} className="flex-1">
+            <Field label={t("Name")} className="flex-1">
               <TextField value={form.name} placeholder={t("e.g. Morning report")} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
-            <Field label={t("schedule (cron)")} className="w-[200px] max-[900px]:w-auto">
+            <Field label={t("Schedule (cron)")} className="w-[200px] max-[900px]:w-auto">
               <TextField className="font-mono" value={form.schedule} placeholder="0 9 * * 1-5" onChange={(e) => setForm({ ...form, schedule: e.target.value })} />
             </Field>
             <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-fg">
               <input type="checkbox" className="accent-accent" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
-              {t("enabled")}
+              {t("Enabled")}
             </label>
           </FieldRow>
-          <Field label={t("prompt — what to ask this agent on each run")}>
+          <Field label={t("Prompt — what to ask this agent on each run")}>
             <TextArea rows={5} value={form.prompt} placeholder={t("Check ... and summarize what changed.")} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
           </Field>
           <FieldRow>
-            <Field label={t("runs on — the one machine that fires it")} className="flex-1">
+            <Field label={t("Runs on — the one machine that fires it")} className="flex-1">
               <TextField
                 className="font-mono"
                 value={form.runsOn ?? identity?.identity ?? ""}
@@ -296,9 +296,9 @@ export function RoutinesPanel({ slug }: { slug: string }) {
                 onChange={(e) => setForm({ ...form, runsOn: e.target.value })}
               />
             </Field>
-            <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-fg" title={t("stored in routines.yml; nothing reads it yet")}>
+            <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-fg" title={t("Stored in routines.yml; nothing reads it yet")}>
               <input type="checkbox" className="accent-accent" checked={form.private ?? false} onChange={(e) => setForm({ ...form, private: e.target.checked })} />
-              {t("private")}
+              {t("Private")}
             </label>
           </FieldRow>
           {identity && (
@@ -317,10 +317,10 @@ export function RoutinesPanel({ slug }: { slug: string }) {
                 if (await post(body)) setForm(null);
               }}
             >
-              {form.id ? t("save") : t("add to the schedule")}
+              {form.id ? t("Save") : t("Add to the schedule")}
             </Button>
             <Button variant="quiet" onClick={() => (setForm(null), setError(""))}>
-              {t("cancel")}
+              {t("Cancel")}
             </Button>
           </div>
         </FormStack>

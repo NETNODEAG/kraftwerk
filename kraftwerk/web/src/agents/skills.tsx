@@ -28,8 +28,8 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
   async function edit(name: string): Promise<void> {
     setError("");
     const r = await api.request("agents.skill", { slug, name }).catch(() => null);
-    if (!r) return void setError(t("could not load skill"));
-    if (!r.ok || !r.data || typeof r.data !== "object") return void setError(r.error ?? t("could not load skill"));
+    if (!r) return void setError(t("Could not load skill"));
+    if (!r.ok || !r.data || typeof r.data !== "object") return void setError(r.error ?? t("Could not load skill"));
     setForm({ name, content: r.data.content ?? "", isNew: false });
   }
 
@@ -39,7 +39,7 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
     setError("");
     const res = await api.request("agents.saveSkill", { slug, body: { name: form.name, content: form.content } });
     setSaving(false);
-    if (!res.ok || !res.data || typeof res.data !== "object") setError(res.error ?? t("save failed"));
+    if (!res.ok || !res.data || typeof res.data !== "object") setError(res.error ?? t("Save failed"));
     else setForm(null);
   }
 
@@ -51,7 +51,7 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
 
   return (
     <Panel
-      title={t("own skills — only this agent")}
+      title={t("Own skills — only this agent")}
       actions={
         !form && (
           <Button
@@ -62,14 +62,14 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
               setError("");
             }}
           >
-            {t("new skill")}
+            {t("New skill")}
           </Button>
         )
       }
     >
       {skills.length === 0 && !form && (
         <Hint className="px-[18px] py-3 text-xs">
-          {tr("none — skills in <1>agents/{slug}/skills/</1> are private to this agent; skills for every agent live in the workspace skills folder.", { slug }, <code />)}
+          {tr("None — skills in <1>agents/{slug}/skills/</1> are private to this agent; skills for every agent live in the workspace skills folder.", { slug }, <code />)}
         </Hint>
       )}
       {skills.length > 0 && !form && (
@@ -82,9 +82,9 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
               action={
                 <>
                   <Button size="sm" icon="edit" onClick={() => void edit(s.name)}>
-                    {t("edit")}
+                    {t("Edit")}
                   </Button>
-                  <IconButton icon="delete" label={t("delete /{name}", { name: s.name })} variant="danger" size="sm" onClick={() => void remove(s.name)} />
+                  <IconButton icon="delete" label={t("Delete /{name}", { name: s.name })} variant="danger" size="sm" onClick={() => void remove(s.name)} />
                 </>
               }
             >
@@ -95,7 +95,7 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
       )}
       {form && (
         <FormStack className="max-w-[680px]">
-          <Field label={t("name — invoked as /<name>")}>
+          <Field label={t("Name — invoked as /<name>")}>
             <TextField
               className="font-mono"
               value={form.name}
@@ -115,10 +115,10 @@ export function AgentSkillsPanel({ slug }: { slug: string }) {
           </Field>
           <div className="flex items-center gap-2.5">
             <Button variant="primary" busy={saving} disabled={!form.name.trim()} onClick={() => void save()}>
-              {saving ? t("saving…") : t("save")}
+              {saving ? t("Saving…") : t("Save")}
             </Button>
             <Button variant="quiet" disabled={saving} onClick={() => setForm(null)}>
-              {t("cancel")}
+              {t("Cancel")}
             </Button>
           </div>
         </FormStack>

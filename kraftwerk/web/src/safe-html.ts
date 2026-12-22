@@ -120,7 +120,7 @@ function holdBack(html: string): string {
       button.title = src;
       const alt = el.getAttribute("alt")?.trim();
       const host = new URL(src).host;
-      button.textContent = alt ? t("{alt} — load picture from {host}", { alt, host }) : t("load picture from {host}", { host });
+      button.textContent = alt ? t("{alt} — load picture from {host}", { alt, host }) : t("Load picture from {host}", { host });
       el.replaceWith(button);
       continue;
     }

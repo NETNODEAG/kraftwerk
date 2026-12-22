@@ -59,7 +59,7 @@ function recentEntries(log: string, n: number): { day: string; text: string }[] 
 function NeedsYou({ items }: { items: AttentionItem[] }) {
   if (items.length === 0) return null;
   return (
-    <Section size="lg" title={t("needs you")} count={items.length}>
+    <Section size="lg" title={t("Needs you")} count={items.length}>
       {items.map((i) => (
         <ListRow
           key={i.id}
@@ -74,7 +74,7 @@ function NeedsYou({ items }: { items: AttentionItem[] }) {
 }
 
 /** Agents with the line under their name (what they are doing now). */
-function Team({ slugs, agents, status, title = t("team") }: { slugs: string[]; agents: Agent[]; status?: Record<string, AgentStatus>; title?: string }) {
+function Team({ slugs, agents, status, title = t("Team") }: { slugs: string[]; agents: Agent[]; status?: Record<string, AgentStatus>; title?: string }) {
   const team = slugs.map((s) => agents.find((a) => a.slug === s)).filter((a): a is Agent => !!a);
   if (team.length === 0) return null;
   return (
@@ -100,7 +100,7 @@ function RecentFiles({ scope }: { scope: string }) {
   const data = useApi("files.recent", { query: { scope } }, { interval: 20_000 });
   if (!data || data.count === 0) return null;
   return (
-    <Section size="lg" title={t("files")} count={data.count} action={<Button variant="quiet" size="sm" href={filesHref(scope)}>{t("all")} <Icon name="arrow_forward" className="ms-sm" /></Button>}>
+    <Section size="lg" title={t("Files")} count={data.count} action={<Button variant="quiet" size="sm" href={filesHref(scope)}>{t("All")} <Icon name="arrow_forward" className="ms-sm" /></Button>}>
       {data.recent.map((f) => {
         const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
         return (
@@ -130,11 +130,11 @@ export function Overview({ of }: { of: OverviewOf }) {
     const log = recentEntries(p.log, 5);
     return (
       <div className={OV}>
-        <Section size="lg" title={t("goal")}>
+        <Section size="lg" title={t("Goal")}>
           <p className={GOAL}>{p.goal || <span className="text-fg-2">{t("No goal written yet.")}</span>}{p.status !== "active" && <span className="text-fg-2"> · {PROJECT_STATUS[p.status] ?? p.status}</span>}</p>
         </Section>
         {log.length > 0 && (
-          <Section size="lg" title={t("lately")}>
+          <Section size="lg" title={t("Lately")}>
             {log.map((e, i) => (
               <div key={i} className="grid grid-cols-[74px_minmax(0,1fr)] gap-2 px-2.5 py-1 text-sm">
                 <span className="pt-px text-xs tabular-nums text-fg-2">{e.day}</span>
@@ -145,12 +145,12 @@ export function Overview({ of }: { of: OverviewOf }) {
         )}
         <NeedsYou items={attentionFor.project(waiting, p.slug, team)} />
         <Team slugs={team} agents={agents} status={status} />
-        <Section size="lg" title={t("where it stands")}>
+        <Section size="lg" title={t("Where it stands")}>
           {p.state.trim() ? <div className={MD} dangerouslySetInnerHTML={{ __html: md(p.state) }} /> : <p className={DIM}>{t("Nothing recorded yet: the project's chat writes this down at the end of a session that changed something.")}</p>}
         </Section>
         <RecentFiles scope={`project:${p.slug}`} />
         {p.records.length > 0 && (
-          <Section size="lg" title={t("systems of record")}>
+          <Section size="lg" title={t("Systems of record")}>
             {p.records.map((r, i) => (
               <ListRow
                 key={i}
@@ -184,14 +184,14 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
       {line && line.text !== a.description && <p className={`m-0 px-2.5 text-sm ${line.tone === "waiting" ? "text-bad" : line.tone === "working" ? "text-accent" : "text-fg-2"}`}>{line.text}</p>}
       <NeedsYou items={attentionFor.agent(waiting, a.slug)} />
       {mine.length > 0 && (
-        <Section size="lg" title={t("works on")}>
+        <Section size="lg" title={t("Works on")}>
           {mine.map((p) => (
             <ListRow key={p.slug} href={`/projects/${encodeURIComponent(p.slug)}`} leading={<span aria-hidden>📁</span>} title={p.title} sub={p.goal || undefined} />
           ))}
         </Section>
       )}
       {routines.length > 0 && (
-        <Section size="lg" title={t("schedule")}>
+        <Section size="lg" title={t("Schedule")}>
           {routines.map((r) => (
             <ListRow
               key={r.id}
@@ -202,7 +202,7 @@ function AgentOverview({ agent: a, journal, waiting, status }: { agent: AgentDet
           ))}
         </Section>
       )}
-      <Section size="lg" title={t("journal")}>
+      <Section size="lg" title={t("Journal")}>
         <JournalNote slug={a.slug} onAdded={setText} />
         <div className={MD} dangerouslySetInnerHTML={{ __html: md(plain(text) || t("_Nothing yet: the agent notes what it learns, decides and promises here, and reads it back at the start of every session._")) }} />
       </Section>
@@ -217,7 +217,7 @@ function WorkspaceOverview({ waiting, agents, status, brief }: { waiting: Attent
     <div className={OV}>
       {!brief && <NeedsYou items={waiting} />}
       {projects?.enabled && (
-        <Section size="lg" title={t("projects")} count={active.length}>
+        <Section size="lg" title={t("Projects")} count={active.length}>
           {active.length === 0 && <p className={DIM}>{t("No active projects.")}</p>}
           {active.map((p) => {
             const n = attentionFor.project(waiting, p.slug, p.agents).length;
@@ -227,14 +227,14 @@ function WorkspaceOverview({ waiting, agents, status, brief }: { waiting: Attent
                 href={`/projects/${encodeURIComponent(p.slug)}`}
                 leading={<span aria-hidden>📁</span>}
                 title={p.title}
-                sub={n ? t("{n} waiting for you", { n }) : p.goal || t("no goal yet")}
+                sub={n ? t("{n} waiting for you", { n }) : p.goal || t("No goal yet")}
                 subTone={n ? "bad" : "plain"}
               />
             );
           })}
         </Section>
       )}
-      <Team slugs={agents.filter((a) => !a.archived).map((a) => a.slug)} agents={agents} status={status} title={t("agents")} />
+      <Team slugs={agents.filter((a) => !a.archived).map((a) => a.slug)} agents={agents} status={status} title={t("Agents")} />
       <RecentFiles scope="workspace" />
     </div>
   );
@@ -254,7 +254,7 @@ export function JournalNote({ slug, onAdded }: { slug: string; onAdded: (journal
       .then((r) => (r.ok ? { error: undefined, journal: r.data?.journal } : { error: failure(r), journal: undefined }))
       .catch((err: Error) => ({ error: err.message, journal: undefined }));
     setBusy(false);
-    if (d.error || d.journal === undefined) return setError(d.error ?? t("could not save"));
+    if (d.error || d.journal === undefined) return setError(d.error ?? t("Could not save"));
     setText("");
     onAdded(d.journal);
   };
@@ -263,7 +263,7 @@ export function JournalNote({ slug, onAdded }: { slug: string; onAdded: (journal
       <TextField
         className="h-8 text-sm"
         value={text}
-        placeholder={t("add a note for the agent to remember")}
+        placeholder={t("Add a note for the agent to remember")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && void add()}
         disabled={busy}

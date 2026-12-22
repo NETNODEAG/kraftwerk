@@ -220,7 +220,7 @@ export function ChatCard({
                 <button
                   type="button"
                   className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-inherit hover:text-fg"
-                  aria-label={t("remove {name}", { name: f.file.name })}
+                  aria-label={t("Remove {name}", { name: f.file.name })}
                   onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
                 >
                   <Icon name="close" className="ms-sm" />
@@ -243,8 +243,8 @@ export function ChatCard({
             <>
               <button
                 type="button"
-                aria-label={t("attach files")}
-                title={t("attach files (or drop / paste them)")}
+                aria-label={t("Attach files")}
+                title={t("Attach files (or drop / paste them)")}
                 className="inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg"
                 onClick={() => fileRef.current?.click()}
               >

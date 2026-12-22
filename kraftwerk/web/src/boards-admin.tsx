@@ -38,17 +38,17 @@ export function BoardsAdmin() {
       icon="view_kanban"
       title={t("Boards")}
       sub={data ? `${tn(all.length, "{n} board", "{n} boards")} · ${tn(total, "{n} task", "{n} tasks")}` : undefined}
-      filterLabel={t("filter boards")}
+      filterLabel={t("Filter boards")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/boards/new">{t("new board")}</Button>}
+      action={<Button variant="primary" icon="add" href="/boards/new">{t("New board")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
       empty={t("No boards yet. Create the first one with \"new board\".")}
       noMatch={t("No board matches \"{q}\".", { q })}
       name="boards-admin"
-      columns={[t("board"), t("project"), t("tasks"), t("open@@tasks still open"), t("changed")]}
+      columns={[t("Board"), t("Project"), t("Tasks"), t("Open@@tasks still open"), t("Changed")]}
     >
       {shown.map((b) => (
         <Row key={keyOf(b)} b={b} tasks={tasks ? (byBoard.get(keyOf(b)) ?? []) : undefined} projectTitle={b.project ? title(b.project) : undefined} />
@@ -79,8 +79,8 @@ function Row({ b, tasks, projectTitle }: { b: Board; tasks?: Task[]; projectTitl
         ) : (
           <>
             {t("{n} open", { n: open.length })}
-            {inReview > 0 && <div><Tag tone="ask" title={t("tasks in a review column: they wait for a human")}>{t("{n} in review", { n: inReview })}</Tag></div>}
-            {stale > 0 && <div title={t("assigned, in a work column, and nothing logged for a while")}>{t("{n} stale", { n: stale })}</div>}
+            {inReview > 0 && <div><Tag tone="ask" title={t("Tasks in a review column: they wait for a human")}>{t("{n} in review", { n: inReview })}</Tag></div>}
+            {stale > 0 && <div title={t("Assigned, in a work column, and nothing logged for a while")}>{t("{n} stale", { n: stale })}</div>}
           </>
         )}
       </td>

@@ -13,13 +13,13 @@ const KIND: Record<Kind, string> = { api_key: t("API key"), subscription_token: 
 /** The stored credential in one line: what it is, how it ends, and where it applies (each a whole sentence). */
 function storedLine(kind: Kind, scope: Scope, ending: string): string {
   if (kind === "api_key") return scope === "machine" ? t("API key ending in {ending}, for every workspace on this machine", { ending }) : t("API key ending in {ending}, for this workspace", { ending });
-  return scope === "machine" ? t("subscription token ending in {ending}, for every workspace on this machine", { ending }) : t("subscription token ending in {ending}, for this workspace", { ending });
+  return scope === "machine" ? t("Subscription token ending in {ending}, for every workspace on this machine", { ending }) : t("Subscription token ending in {ending}, for this workspace", { ending });
 }
 
 /** The remove button's tooltip, by what is stored and where. */
 function forgetTitle(kind: Kind, scope: Scope): string {
-  if (kind === "api_key") return scope === "machine" ? t("forget the API key stored for every workspace on this machine") : t("forget the API key stored for this workspace");
-  return scope === "machine" ? t("forget the subscription token stored for every workspace on this machine") : t("forget the subscription token stored for this workspace");
+  if (kind === "api_key") return scope === "machine" ? t("Forget the API key stored for every workspace on this machine") : t("Forget the API key stored for this workspace");
+  return scope === "machine" ? t("Forget the subscription token stored for every workspace on this machine") : t("Forget the subscription token stored for this workspace");
 }
 
 /** What a harness will sign in with, in one line — and whether that is a problem. */
@@ -27,9 +27,9 @@ function signIn(h: Harness): { tone: "ok" | "neutral" | "bad"; text: string } {
   if (h.cloudKey) return { tone: "ok", text: t("{name}, kept in Kraftwerk Cloud", { name: h.cloudKey }) };
   if (h.credential) return { tone: "ok", text: storedLine(h.credential.kind, h.credential.scope, h.credential.ending) };
   if (h.env.length) return { tone: "ok", text: t("{vars} from the shell or the workspace's .env", { vars: h.env.join(", ") }) };
-  if (h.login === "present") return { tone: "ok", text: t("its own login on this machine") };
-  if (h.login === "absent") return { tone: "bad", text: t("nothing: no key, no token, and its CLI is not logged in here") };
-  return { tone: "neutral", text: t("its own login on this machine, if there is one — a chat on it says who") };
+  if (h.login === "present") return { tone: "ok", text: t("Its own login on this machine") };
+  if (h.login === "absent") return { tone: "bad", text: t("Nothing: no key, no token, and its CLI is not logged in here") };
+  return { tone: "neutral", text: t("Its own login on this machine, if there is one — a chat on it says who") };
 }
 
 /**
@@ -74,7 +74,7 @@ function HarnessCard({ h, inCloud, onChanged }: { h: Harness; inCloud: boolean; 
       title={h.label}
       actions={
         <>
-          {h.adapter && <Tag title={t("its adapter comes with kraftwerk: chats and agents with protocol: acp")}>{t("bundled {version}", { version: h.adapter.version })}</Tag>}
+          {h.adapter && <Tag title={t("Its adapter comes with kraftwerk: chats and agents with protocol: acp")}>{t("bundled {version}", { version: h.adapter.version })}</Tag>}
           {h.cli && <Tag title={h.cli.path}>{t("{command} on the PATH", { command: h.cli.command })}</Tag>}
           {!h.available && <Tag tone="bad">{t("not installed")}</Tag>}
         </>
@@ -87,7 +87,7 @@ function HarnessCard({ h, inCloud, onChanged }: { h: Harness; inCloud: boolean; 
           </Notice>
         )}
         <div className="flex flex-col gap-1">
-          <span className="text-2xs tracking-[0.5px] text-fg-2 uppercase">{t("signs in with")}</span>
+          <span className="text-2xs tracking-[0.5px] text-fg-2 uppercase">{t("Signs in with")}</span>
           <span className="flex flex-wrap items-center gap-2 text-sm">
             <Tag tone={s.tone}>{h.cloudKey ? "Kraftwerk Cloud" : h.credential ? KIND[h.credential.kind] : h.env.length ? t("environment") : h.login === "absent" ? t("not signed in") : t("CLI login")}</Tag>
             <span>{s.text}</span>
@@ -113,7 +113,7 @@ function CloudKeysHint({ h, onChanged }: { h: Harness; onChanged: () => void }) 
   const [error, setError] = useState("");
   const forget = (scope: Scope): void => {
     setError("");
-    api.call("harnesses.removeCredential", { id: h.id, query: { scope } }).then(onChanged, () => setError(t("could not save")));
+    api.call("harnesses.removeCredential", { id: h.id, query: { scope } }).then(onChanged, () => setError(t("Could not save")));
   };
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
@@ -121,7 +121,7 @@ function CloudKeysHint({ h, onChanged }: { h: Harness; onChanged: () => void }) 
       {h.credential && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>{t("A key from before is still stored unencrypted on this machine.")}</span>
-          <Button type="button" onClick={() => forget(h.credential!.scope)} title={forgetTitle(h.credential.kind, h.credential.scope)}>{t("remove")}</Button>
+          <Button type="button" onClick={() => forget(h.credential!.scope)} title={forgetTitle(h.credential.kind, h.credential.scope)}>{t("Remove")}</Button>
         </div>
       )}
       {error && <Notice tone="bad">{error}</Notice>}
@@ -145,7 +145,7 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
       setValue("");
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiRequestError ? err.message : t("could not save"));
+      setError(err instanceof ApiRequestError ? err.message : t("Could not save"));
     } finally {
       setBusy(false);
     }
@@ -161,7 +161,7 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
     >
       <div className="flex flex-wrap items-center gap-2">
         {h.accepts.length > 1 && (
-          <Select aria-label={t("what to store")} value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="w-auto">
+          <Select aria-label={t("What to store")} value={kind} onChange={(e) => setKind(e.target.value as Kind)} className="w-auto">
             {h.accepts.map((a) => (
               <option key={a.kind} value={a.kind}>{a.label}</option>
             ))}
@@ -172,16 +172,16 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
           autoComplete="off"
           spellCheck={false}
           aria-label={t("{what} for {harness}", { what: spec.label, harness: h.label })}
-          placeholder={h.credential ? t("paste a new one") : t("paste the {what}", { what: spec.label })}
+          placeholder={h.credential ? t("Paste a new one") : t("Paste the {what}", { what: spec.label })}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           className="min-w-[220px] flex-1 font-mono"
         />
-        <Select aria-label={t("where it applies")} value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="w-auto">
-          <option value="workspace">{t("this workspace")}</option>
-          <option value="machine">{t("every workspace here")}</option>
+        <Select aria-label={t("Where it applies")} value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="w-auto">
+          <option value="workspace">{t("This workspace")}</option>
+          <option value="machine">{t("Every workspace here")}</option>
         </Select>
-        <Button variant="primary" type="submit" disabled={busy || !value.trim()}>{h.credential ? t("replace") : t("save")}</Button>
+        <Button variant="primary" type="submit" disabled={busy || !value.trim()}>{h.credential ? t("Replace") : t("Save")}</Button>
         {h.credential && (
           <Button
             type="button"
@@ -189,7 +189,7 @@ function CredentialForm({ h, onChanged }: { h: Harness; onChanged: () => void })
             onClick={() => void run(() => api.call("harnesses.removeCredential", { id: h.id, query: { scope: h.credential!.scope } }))}
             title={forgetTitle(h.credential.kind, h.credential.scope)}
           >
-            {t("remove")}
+            {t("Remove")}
           </Button>
         )}
       </div>

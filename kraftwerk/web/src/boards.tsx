@@ -226,51 +226,51 @@ export function BoardPlace({ project, board, task }: BoardUp) {
       <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2">
         <Icon name="view_kanban" className="text-[26px] text-fg-2" />
         <Title>{data.title}</Title>
-        <Tag title={t("tasks on the board")}>{tn(data.tasks, "{n} task", "{n} tasks")}</Tag>
-        <Badge n={data.review} title={t("waiting for review")} />
-        {data.agent && <Tag tone="accent" title={t("tasks entering todo without an assignee go to this agent")}>→ {data.agent}</Tag>}
+        <Tag title={t("Tasks on the board")}>{tn(data.tasks, "{n} task", "{n} tasks")}</Tag>
+        <Badge n={data.review} title={t("Waiting for review")} />
+        {data.agent && <Tag tone="accent" title={t("Tasks entering todo without an assignee go to this agent")}>→ {data.agent}</Tag>}
         <span className="flex-1" />
         {data.notes.trim() && (
           <Button size="sm" variant="quiet" icon={rules ? "expand_less" : "gavel"} aria-expanded={rules} onClick={() => setRules((v) => !v)}>
-            {t("rules")}
+            {t("Rules")}
           </Button>
         )}
         {/* Not on a phone, where the panel is the open task's. */}
-        <Button size="sm" variant={talking && !task ? "secondary" : "quiet"} icon="forum" aria-pressed={talking && !task} className="phone:hidden" title={talking && !task ? t("hide the chat: the columns take the width") : t("a chat about this board, beside its columns")} onClick={() => (task ? (setTalking(true), navigate(boardHref(at))) : setTalking((v) => !v))}>
-          {t("chat")}
+        <Button size="sm" variant={talking && !task ? "secondary" : "quiet"} icon="forum" aria-pressed={talking && !task} className="phone:hidden" title={talking && !task ? t("Hide the chat: the columns take the width") : t("A chat about this board, beside its columns")} onClick={() => (task ? (setTalking(true), navigate(boardHref(at))) : setTalking((v) => !v))}>
+          {t("Chat")}
         </Button>
-        <IconButton size="sm" icon="settings" label={t("board settings: columns, default agent, rules")} href={`${boardHref(at)}/settings`} />
+        <IconButton size="sm" icon="settings" label={t("Board settings: columns, default agent, rules")} href={`${boardHref(at)}/settings`} />
         {!project &&
           (confirmRemove ? (
             <>
-              <Button size="sm" variant="danger" onClick={() => void remove()}>{t("move to trash")}</Button>
-              <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("cancel")}</Button>
+              <Button size="sm" variant="danger" onClick={() => void remove()}>{t("Move to trash")}</Button>
+              <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(false)}>{t("Cancel")}</Button>
             </>
           ) : (
-            <IconButton size="sm" icon="delete" label={t("move the board, tasks and all, to the trash")} onClick={() => setConfirmRemove(true)} />
+            <IconButton size="sm" icon="delete" label={t("Move the board, tasks and all, to the trash")} onClick={() => setConfirmRemove(true)} />
           ))}
       </div>
       {data.configError && <Notice tone="bad">{t("board.md: {error} — the columns show defaults; fix the file by hand.", { error: data.configError })}</Notice>}
       {error && <Notice tone="bad">{error}</Notice>}
       {rules && (
-        <Panel title={t("rules")} className="flex-none">
-          {notes ? <div className="md-body px-[18px] py-3 text-sm" dangerouslySetInnerHTML={{ __html: notes }} /> : <Hint className="px-[18px] py-3">{t("no rules yet — the body of board.md")}</Hint>}
+        <Panel title={t("Rules")} className="flex-none">
+          {notes ? <div className="md-body px-[18px] py-3 text-sm" dangerouslySetInnerHTML={{ __html: notes }} /> : <Hint className="px-[18px] py-3">{t("No rules yet — the body of board.md")}</Hint>}
         </Panel>
       )}
 
       <div className="flex flex-none flex-wrap items-center gap-2">
-        <TextField value={q} className="h-8 w-auto min-w-[180px] text-sm" placeholder={t("filter tasks…")} aria-label={t("filter tasks")} onChange={(e) => setQ(e.target.value)} />
+        <TextField value={q} className="h-8 w-auto min-w-[180px] text-sm" placeholder={t("Filter tasks…")} aria-label={t("Filter tasks")} onChange={(e) => setQ(e.target.value)} />
         {assignees.length > 0 && (
-          <Select className="h-8 w-auto text-sm" value={assignee} aria-label={t("assignee")} onChange={(e) => setAssignee(e.target.value)}>
-            <option value="">{t("anyone")}</option>
+          <Select className="h-8 w-auto text-sm" value={assignee} aria-label={t("Assignee")} onChange={(e) => setAssignee(e.target.value)}>
+            <option value="">{t("Anyone")}</option>
             {assignees.map((a) => (
               <option key={a} value={a}>{assigneeLabel(a)}</option>
             ))}
           </Select>
         )}
         {tags.length > 0 && (
-          <Select className="h-8 w-auto text-sm" value={tag} aria-label={t("tag")} onChange={(e) => setTag(e.target.value)}>
-            <option value="">{t("any tag")}</option>
+          <Select className="h-8 w-auto text-sm" value={tag} aria-label={t("Tag")} onChange={(e) => setTag(e.target.value)}>
+            <option value="">{t("Any tag")}</option>
             {tags.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
@@ -278,12 +278,12 @@ export function BoardPlace({ project, board, task }: BoardUp) {
         )}
         {filtering && (
           <Button size="sm" variant="quiet" icon="close" onClick={() => { setQ(""); setAssignee(""); setTag(""); }}>
-            {t("clear")}
+            {t("Clear")}
           </Button>
         )}
         <span className="flex-1" />
         {lanes.some((l) => l.col.done && l.tasks.length > 0) && (
-          <Checkbox checked={doneShown} onChange={setShowDone} className="text-xs">{t("show finished")}</Checkbox>
+          <Checkbox checked={doneShown} onChange={setShowDone} className="text-xs">{t("Show finished")}</Checkbox>
         )}
       </div>
 
@@ -340,7 +340,7 @@ function BoardChat({ at, title, onClose }: { at: BoardAt; title: string; onClose
   const thing = `boards:${at.project ?? ""}:${at.board}`;
   const chat = useFocusChat(thing);
   return (
-    <aside className="board-task" role="region" aria-label={t("agent chat")} data-chat={chat.id}>
+    <aside className="board-task" role="region" aria-label={t("Agent chat")} data-chat={chat.id}>
       <AgentChat
         bare
         thing={thing}
@@ -385,13 +385,13 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
   return (
     <>
       <div className="flex flex-none items-center gap-1 border-b border-line px-2 py-1.5 text-sm">
-        <IconButton size="sm" icon="keyboard_arrow_up" label={t("previous task in the column")} title={t("previous task in the column (K)")} disabled={!onPrev} onClick={() => onPrev?.()} />
-        <IconButton size="sm" icon="keyboard_arrow_down" label={t("next task in the column")} title={t("next task in the column (J)")} disabled={!onNext} onClick={() => onNext?.()} />
+        <IconButton size="sm" icon="keyboard_arrow_up" label={t("Previous task in the column")} title={t("Previous task in the column (K)")} disabled={!onPrev} onClick={() => onPrev?.()} />
+        <IconButton size="sm" icon="keyboard_arrow_down" label={t("Next task in the column")} title={t("Next task in the column (J)")} disabled={!onNext} onClick={() => onNext?.()} />
         {/* task-where: the tests read where the task is in its column by it. */}
         {where && <span className="task-where min-w-0 truncate px-1 text-xs tabular-nums text-fg-2">{where}</span>}
         <span className="flex-1" />
         {chat.id && (
-          <span className="flex flex-none items-center gap-0.5 rounded-control bg-surface-2 p-0.5" role="group" aria-label={t("task or its chat")}>
+          <span className="flex flex-none items-center gap-0.5 rounded-control bg-surface-2 p-0.5" role="group" aria-label={t("Task or its chat")}>
             {(["task", "chat"] as const).map((v) => (
               <button
                 key={v}
@@ -400,12 +400,12 @@ function TaskPanel({ at, task, where, onPrev, onNext, view, setView }: { at: Boa
                 className={cn("flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-2 py-1 text-xs", (v === "chat") === talking ? "bg-surface font-medium text-fg shadow-sm" : "bg-transparent text-fg-2 hover:text-fg")}
                 onClick={() => setView(v)}
               >
-                <Icon name={v === "task" ? "task_alt" : "forum"} className="ms-sm" /> {v === "task" ? t("task") : t("chat")}
+                <Icon name={v === "task" ? "task_alt" : "forum"} className="ms-sm" /> {v === "task" ? t("Task") : t("Chat")}
               </button>
             ))}
           </span>
         )}
-        <IconButton size="sm" icon="close" label={t("close the task")} title={t("close the task: the board alone (Esc)")} href={boardHref(at)} />
+        <IconButton size="sm" icon="close" label={t("Close the task")} title={t("Close the task: the board alone (Esc)")} href={boardHref(at)} />
       </div>
       {talking ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-3">
@@ -440,29 +440,29 @@ export function TaskCard({ at, task, agent, dragging, current, actions, ...drag 
         </Link>
         <span className="flex-none font-mono text-2xs text-fg-2">#{task.number}</span>
       </div>
-      {task.configError && <span className="text-2xs text-bad">{t("unreadable frontmatter")}</span>}
+      {task.configError && <span className="text-2xs text-bad">{t("Unreadable frontmatter")}</span>}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-fg-2">
         {task.assignee ? (
-          <span className="inline-flex h-5 max-w-full items-center gap-1 rounded-full bg-surface-2 px-1.5 font-medium text-fg" title={agent ? t("assigned to {name} ({id})", { name: agent.name, id: task.assignee }) : t("assigned to {id}", { id: task.assignee })}>
+          <span className="inline-flex h-5 max-w-full items-center gap-1 rounded-full bg-surface-2 px-1.5 font-medium text-fg" title={agent ? t("Assigned to {name} ({id})", { name: agent.name, id: task.assignee }) : t("Assigned to {id}", { id: task.assignee })}>
             {agent?.emoji ? <span aria-hidden>{agent.emoji}</span> : <Icon name="person" className="ms-sm text-[13px]" />}
             <span className="truncate">{agent ? shortName(agent.name) : assigneeLabel(task.assignee)}</span>
           </span>
         ) : (
-          <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-fg-2 ring-1 ring-inset ring-line" title={t("nobody is assigned")}>
-            <Icon name="person_off" className="ms-sm text-[13px]" /> {t("unassigned")}
+          <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-fg-2 ring-1 ring-inset ring-line" title={t("Nobody is assigned")}>
+            <Icon name="person_off" className="ms-sm text-[13px]" /> {t("Unassigned")}
           </span>
         )}
         {task.due && (
-          <span className={cn("inline-flex items-center gap-0.5", overdue && "text-bad")} title={overdue ? t("overdue") : t("due")}>
+          <span className={cn("inline-flex items-center gap-0.5", overdue && "text-bad")} title={overdue ? t("Overdue") : t("Due")}>
             <Icon name="event" className="ms-sm text-[13px]" /> {task.due}
           </span>
         )}
         {task.files > 0 && (
-          <span className="inline-flex items-center gap-0.5" title={t("files in the task folder")}>
+          <span className="inline-flex items-center gap-0.5" title={t("Files in the task folder")}>
             <Icon name="attach_file" className="ms-sm text-[13px]" /> {task.files}
           </span>
         )}
-        {task.stale && <Tag tone="ask" title={t("assigned, in a work column, and nothing logged for a while")}>{t("stale@@task")}</Tag>}
+        {task.stale && <Tag tone="ask" title={t("Assigned, in a work column, and nothing logged for a while")}>{t("stale@@task")}</Tag>}
         {task.tags.map((x) => (
           <Tag key={x}>{x}</Tag>
         ))}
@@ -496,7 +496,7 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
   if (!open)
     return (
       <Button size="sm" variant="quiet" icon="add" className="m-1 justify-start" onClick={() => setOpen(true)}>
-        {t("task")}
+        {t("Task")}
       </Button>
     );
   return (
@@ -505,8 +505,8 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
         autoFocus
         value={title}
         className="h-8 text-sm"
-        placeholder={t("task title — Enter adds")}
-        aria-label={t("new task in {column}", { column: status })}
+        placeholder={t("Task title — Enter adds")}
+        aria-label={t("New task in {column}", { column: status })}
         disabled={busy}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e: KeyboardEvent) => {
@@ -521,7 +521,7 @@ export function AddTask({ at, status, onError }: { at: BoardAt; status: string; 
         }}
         onBlur={() => !title.trim() && setOpen(false)}
       />
-      <IconButton size="sm" icon="close" label={t("close")} onClick={() => { setOpen(false); setTitle(""); }} />
+      <IconButton size="sm" icon="close" label={t("Close")} onClick={() => { setOpen(false); setTitle(""); }} />
     </div>
   );
 }
@@ -549,7 +549,7 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
     onClose();
   };
   return (
-    <Modal label={t("new task")} title={t("New task")} width={520} onClose={onClose}>
+    <Modal label={t("New task")} title={t("New task")} width={520} onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -557,12 +557,12 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
         }}
       >
         <FormStack>
-          <Field label={t("title")}>
-            <TextField autoFocus value={title} aria-label={t("new task title")} placeholder={t("what is to be done")} disabled={busy} onChange={(e) => setTitle(e.target.value)} />
+          <Field label={t("Title")}>
+            <TextField autoFocus value={title} aria-label={t("New task title")} placeholder={t("What is to be done")} disabled={busy} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <FieldRow>
-            <Field label={t("column")}>
-              <Select value={status} aria-label={t("new task column")} disabled={busy} onChange={(e) => setStatus(e.target.value)}>
+            <Field label={t("Column")}>
+              <Select value={status} aria-label={t("New task column")} disabled={busy} onChange={(e) => setStatus(e.target.value)}>
                 {columns.map((c) => (
                   <option key={c.slug} value={c.slug}>
                     {c.label}
@@ -570,9 +570,9 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
                 ))}
               </Select>
             </Field>
-            <Field label={t("assignee")}>
-              <Select value={assignee} aria-label={t("new task assignee")} disabled={busy} onChange={(e) => setAssignee(e.target.value)}>
-                <option value="">{t("unassigned")}</option>
+            <Field label={t("Assignee")}>
+              <Select value={assignee} aria-label={t("New task assignee")} disabled={busy} onChange={(e) => setAssignee(e.target.value)}>
+                <option value="">{t("Unassigned")}</option>
                 {me && <option value={me.actor}>👤 {t("{handle} (me)", { handle: me.handle })}</option>}
                 {agents.map((a) => (
                   <option key={a.slug} value={a.slug}>
@@ -583,16 +583,16 @@ export function NewTaskModal({ at, columns, agents, onClose }: { at: BoardAt; co
               </Select>
             </Field>
           </FieldRow>
-          <Field label={t("notes")} hint={t("what the task is about; an assigned agent in a work column starts on it right away")}>
-            <TextArea value={notes} aria-label={t("new task notes")} rows={4} disabled={busy} onChange={(e) => setNotes(e.target.value)} />
+          <Field label={t("Notes")} hint={t("What the task is about; an assigned agent in a work column starts on it right away")}>
+            <TextArea value={notes} aria-label={t("New task notes")} rows={4} disabled={busy} onChange={(e) => setNotes(e.target.value)} />
           </Field>
           {error && <Notice tone="bad">{error}</Notice>}
           <div className="flex justify-end gap-2">
             <Button variant="quiet" onClick={onClose}>
-              {t("cancel")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" variant="primary" icon="add" disabled={busy || !title.trim()}>
-              {t("add task")}
+              {t("Add task")}
             </Button>
           </div>
         </FormStack>

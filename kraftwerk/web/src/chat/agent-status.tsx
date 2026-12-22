@@ -17,7 +17,7 @@ export function AgentStatus({ id, live }: { id: string; live: ReturnType<typeof 
     setBusyId(o.id);
     const r = await api.request("chats.config", { id, body: { configId: o.id, value } }).catch(() => null);
     setBusyId(null);
-    if (r && !r.ok) alert(r.error ?? t("setting refused ({status})", { status: r.status }));
+    if (r && !r.ok) alert(r.error ?? t("Setting refused ({status})", { status: r.status }));
   }
   return (
     <>

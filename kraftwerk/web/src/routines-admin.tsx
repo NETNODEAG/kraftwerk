@@ -37,24 +37,24 @@ export function RoutinesAdmin() {
         icon="schedule"
         title={t("Routines")}
         sub={data ? `${tn(all.length, "{n} routine", "{n} routines")} · ${t("{n} scheduled on this machine", { n: firing })}` : undefined}
-        filterLabel={t("filter routines")}
+        filterLabel={t("Filter routines")}
         q={q}
         onQ={setQ}
-        action={<Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>{t("new routine")}</Button>}
+        action={<Button variant="primary" icon="add" href={openHref(WORKSPACE_ROUTINES, NEW_ROUTINE)}>{t("New routine")}</Button>}
         loading={!data}
         total={all.length}
         shown={shown.length}
         empty={t("No routines yet. Create the first one with \"new routine\".")}
         noMatch={t("No routine matches \"{q}\".", { q })}
         name="routines-admin"
-        columns={[t("routine"), t("who"), t("project"), t("schedule"), t("runs on"), t("last run")]}
+        columns={[t("Routine"), t("Who"), t("Project"), t("Schedule"), t("Runs on"), t("Last run")]}
       >
         {shown.map((r) => (
           <Row key={`${r.owner}:${r.id}`} r={r} projectTitle={r.project ? title(r.project) : undefined} />
         ))}
       </AdminList>
       {owner && id && (
-        <Modal label={t("routine")} title={id === NEW_ROUTINE && owner === WORKSPACE_ROUTINES ? t("New routine") : (all.find((r) => r.owner === owner && r.id === id)?.name ?? t("Routine"))} onClose={() => navigate(HERE)}>
+        <Modal label={t("Routine")} title={id === NEW_ROUTINE && owner === WORKSPACE_ROUTINES ? t("New routine") : (all.find((r) => r.owner === owner && r.id === id)?.name ?? t("Routine"))} onClose={() => navigate(HERE)}>
           <div className="-m-3">
             <RoutinePreview
               owner={owner}
@@ -77,7 +77,7 @@ function Row({ r, projectTitle }: { r: ListedRoutine; projectTitle?: string }) {
       <TitleCell href={openHref(r.owner, r.id)} title={r.name} tags={<>{!r.enabled && <Tag>{t("paused")}</Tag>} {r.private && <Tag>{t("private")}</Tag>}</>} sub={r.prompt} />
       <td className="whitespace-nowrap">
         {routineWho(r)}
-        {r.owner !== WORKSPACE_ROUTINES && <div className="text-xs text-fg-2">{t("the agent's own")}</div>}
+        {r.owner !== WORKSPACE_ROUTINES && <div className="text-xs text-fg-2">{t("The agent's own")}</div>}
       </td>
       <td className="whitespace-nowrap text-fg-2">
         {r.project ? <Link href={`/projects/${encodeURIComponent(r.project)}`}>{projectTitle}</Link> : "—"}
@@ -90,9 +90,9 @@ function Row({ r, projectTitle }: { r: ListedRoutine; projectTitle?: string }) {
         {r.runner === "here" ? (
           <Tag title={t("runs_on: {machine} — this machine fires it", { machine: r.runsOn ?? "" })}>{t("here")}</Tag>
         ) : r.runner === "unassigned" ? (
-          <Tag tone={r.enabled ? "ask" : "neutral"} title={t("no runs_on — it fires on no machine until one adopts it")}>{t("no runner")}</Tag>
+          <Tag tone={r.enabled ? "ask" : "neutral"} title={t("No runs_on — it fires on no machine until one adopts it")}>{t("no runner")}</Tag>
         ) : (
-          <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? t("a retired identity of this machine — it fires nowhere until reassigned") : t("another machine fires it, not this one")}>{r.runsOn}</Tag>
+          <Tag tone={r.retired ? "ask" : "neutral"} title={r.retired ? t("A retired identity of this machine — it fires nowhere until reassigned") : t("Another machine fires it, not this one")}>{r.runsOn}</Tag>
         )}
       </td>
       <td className="whitespace-nowrap text-xs text-fg-2">

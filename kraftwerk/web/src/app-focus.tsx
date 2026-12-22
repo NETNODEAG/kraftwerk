@@ -28,7 +28,7 @@ export function AppFocus({ slug }: { slug: string }) {
   if (view && !view.enabled) return <Shell><EmptyState>{tr("Apps are off. Turn them on in <1>settings</1>.", null, <a href="#/settings" />)}</EmptyState></Shell>;
   if (!view) return <Shell><Loading /></Shell>;
   const a = view.vibeables.find((x) => x.slug === slug);
-  if (!a) return <Shell><EmptyState>{t("no app named {slug}", { slug })}</EmptyState></Shell>;
+  if (!a) return <Shell><EmptyState>{t("No app named {slug}", { slug })}</EmptyState></Shell>;
 
   const st: { label: string; tone: DotTone } = a.configError
     ? { label: t("config error"), tone: "bad" }
@@ -41,7 +41,7 @@ export function AppFocus({ slug }: { slug: string }) {
     setConfirmRemove(false);
     const r = await api.request("vibeables.delete", { slug }).catch((err: Error) => ({ ok: false as const, error: err.message }));
     setBusy(false);
-    if (!r.ok) return setError(r.error || t("could not remove the app"));
+    if (!r.ok) return setError(r.error || t("Could not remove the app"));
     navigate("/settings/apps", { replace: true });
   };
 
@@ -52,14 +52,14 @@ export function AppFocus({ slug }: { slug: string }) {
       // The chat is the app's by its own record (`meta.vibeable`): a pair would take it out of the context column's apps view.
       linked
       start={(text, files) => startAppChat(slug, agent, text, files)}
-      hint={t("works in the app's folder; the app follows")}
+      hint={t("Works in the app's folder; the app follows")}
       empty={t("Say what to build or change: “add a filter by month”, “make it work on a phone”. The agent edits the app's files and the app beside it reloads.")}
       placeholder={t("Say what to build or change (optional)")}
-      inputLabel={t("what to change in the app")}
+      inputLabel={t("What to change in the app")}
       // The app is up beside it already: the chat brings no pane of its own.
       wrap={(thread) => <VibeHosted.Provider value={true}>{thread}</VibeHosted.Provider>}
       controls={
-        <Select className="h-8 w-auto rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2" value={agent} onChange={(e) => setAgent(e.target.value as ChatAgentId)} aria-label={t("agent")}>
+        <Select className="h-8 w-auto rounded-full border-0 bg-transparent text-sm font-medium hover:bg-surface-2" value={agent} onChange={(e) => setAgent(e.target.value as ChatAgentId)} aria-label={t("Agent")}>
           <option value="claude">claude</option>
           <option value="codex">codex</option>
           <option value="pi">pi</option>
@@ -78,14 +78,14 @@ export function AppFocus({ slug }: { slug: string }) {
           <span className="flex-1" />
           {!confirmRemove ? (
             <Button variant="danger" size="sm" icon="delete" disabled={busy} onClick={() => setConfirmRemove(true)} title={t("Move the folder to the trash")}>
-              {t("remove")}
+              {t("Remove")}
             </Button>
           ) : (
             <>
               <Button variant="danger" size="sm" icon="delete" onClick={() => void remove()}>
-                {t("confirm remove")}
+                {t("Confirm remove")}
               </Button>
-              <Button variant="quiet" size="sm" onClick={() => setConfirmRemove(false)}>{t("cancel")}</Button>
+              <Button variant="quiet" size="sm" onClick={() => setConfirmRemove(false)}>{t("Cancel")}</Button>
             </>
           )}
         </div>

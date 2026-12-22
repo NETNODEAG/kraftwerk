@@ -114,7 +114,7 @@ export function SideNav() {
         active={!inProjects && !inAgents && !inWorkflows && !inRoutines && !inArtifacts}
         leading={icon("home")}
         title={t("Home")}
-        titleExtra={<Badge tone="neutral" n={attentionFor.general(waiting).length} title={t("waiting for you in the workspace's chats")} />}
+        titleExtra={<Badge tone="neutral" n={attentionFor.general(waiting).length} title={t("Waiting for you in the workspace's chats")} />}
         innerProps={{ "data-nav": "home", title: t("The workspace: what needs you, what happened, and everything in it") }}
       />
       {features.projects && (
@@ -125,7 +125,7 @@ export function SideNav() {
           active={inProjects}
           leading={icon("folder")}
           title={t("Projects")}
-          titleExtra={<Badge tone="neutral" n={waiting.filter((i) => i.owner.project).length} title={t("waiting for you in the projects")} />}
+          titleExtra={<Badge tone="neutral" n={waiting.filter((i) => i.owner.project).length} title={t("Waiting for you in the projects")} />}
           innerProps={{ "data-nav": "projects", title: t("Every project: what it is about, what waits there, who works on it") }}
         />
       )}
@@ -136,7 +136,7 @@ export function SideNav() {
         active={inAgents}
         leading={icon("smart_toy")}
         title={t("Agents")}
-        titleExtra={<Badge tone="neutral" n={waiting.filter((i) => i.owner.agent).length} title={t("waiting for you with an agent")} />}
+        titleExtra={<Badge tone="neutral" n={waiting.filter((i) => i.owner.agent).length} title={t("Waiting for you with an agent")} />}
         innerProps={{ "data-nav": "agents", title: t("Every agent: what it does, and what it is doing now") }}
       />
       <ListRow
@@ -235,16 +235,16 @@ export function ProjectsView() {
                 {p.status === "done" ? "✅" : "⏸️"}
               </span>
             )}
-            <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title={t("waiting for you")} />
+            <Badge n={attentionFor.project(waiting, p.slug, p.agents).length} title={t("Waiting for you")} />
             {/* An agent of the project is at work: the signal, and a check for a moment when it is through. */}
-            <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title={t("an agent is working")} label={working ? t("an agent is working") : undefined} />
+            <LiveSignal glyph="chats" state={working ? "working" : undefined} size={18} title={t("An agent is working")} label={working ? t("An agent is working") : undefined} />
           </>
         }
         sub={p.goal || undefined}
         meta={
           <span className="flex items-center gap-2">
             {team.length > 0 && (
-              <span className="project-team" title={team.map((a) => a.name).join(", ")} aria-label={t("agents: {names}", { names: team.map((a) => a.name).join(", ") })}>
+              <span className="project-team" title={team.map((a) => a.name).join(", ")} aria-label={t("Agents: {names}", { names: team.map((a) => a.name).join(", ") })}>
                 {team.map((a) => a.emoji || "🤖").join(" ")}
               </span>
             )}
@@ -261,13 +261,13 @@ export function ProjectsView() {
     <div data-view="projects" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title={t("Projects")} count={projects?.enabled ? projectList.length : undefined}>
         {projects?.layout && projectList.length > 0 && (
-          <Button variant="quiet" size="sm" icon="create_new_folder" title={t("new section: drag projects into it")} onClick={() => void addSection()}>
-            {t("new section")}
+          <Button variant="quiet" size="sm" icon="create_new_folder" title={t("New section: drag projects into it")} onClick={() => void addSection()}>
+            {t("New section")}
           </Button>
         )}
         {projects?.enabled && (
           <Button variant="primary" size="sm" icon="add" href="/projects/new">
-            {t("new project")}
+            {t("New project")}
           </Button>
         )}
       </ViewHead>
@@ -314,7 +314,7 @@ export function AgentsView() {
     <div data-view="agents" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title={t("Agents")} count={agents ? list.length : undefined}>
         <Button variant="primary" size="sm" icon="add" href="/agents/new">
-          {t("new agent")}
+          {t("New agent")}
         </Button>
       </ViewHead>
       {!agents ? (
@@ -348,7 +348,7 @@ export function AgentsView() {
 function WorkflowsBadge() {
   const runs = useApi("runs.list", {}, { fast: true });
   const n = (runs?.runs ?? []).filter((r) => r.status === "running" && r.awaitingDecision).length;
-  return <Badge tone="neutral" n={n} title={t("runs waiting for a decision")} />;
+  return <Badge tone="neutral" n={n} title={t("Runs waiting for a decision")} />;
 }
 
 /**
@@ -368,8 +368,8 @@ export function WorkflowsView() {
   return (
     <div data-view="workflows" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title={t("Workflows")} count={wfs ? list.length : undefined}>
-        <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("describe a workflow and Ralv makes it")}>
-          {t("new workflow")}
+        <Button variant="primary" size="sm" icon="add" href="/agents/chats" title={t("Describe a workflow and Ralv makes it")}>
+          {t("New workflow")}
         </Button>
       </ViewHead>
       {!wfs ? (
@@ -394,7 +394,7 @@ export function WorkflowsView() {
                 titleExtra={
                   <>
                     {w.error && <Tag tone="bad" title={w.error}>{t("error")}</Tag>}
-                    <Badge n={asks} title={t("waiting for a decision")} />
+                    <Badge n={asks} title={t("Waiting for a decision")} />
                     <LiveSignal glyph="workflows" state={state} size={18} title={says} label={state ? says : undefined} />
                   </>
                 }
@@ -420,7 +420,7 @@ export function WorkflowsView() {
 function RoutinesBadge() {
   const list = useApi("routines.list", {}, { interval: 30_000 });
   const n = (list?.routines ?? []).filter((r) => r.awaitingApproval).length;
-  return <Badge tone="neutral" n={n} title={t("routines waiting for your approval")} />;
+  return <Badge tone="neutral" n={n} title={t("Routines waiting for your approval")} />;
 }
 
 /**
@@ -439,8 +439,8 @@ export function RoutinesView() {
   return (
     <div data-view="routines" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
       <ViewHead title={t("Routines")} count={list ? rows.length : undefined}>
-        <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("a prompt that runs by itself, on a schedule")}>
-          {t("new routine")}
+        <Button variant="primary" size="sm" icon="add" href={now.href({ kind, open: `routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`, path: "/" })} title={t("A prompt that runs by itself, on a schedule")}>
+          {t("New routine")}
         </Button>
       </ViewHead>
       {!list ? (
@@ -464,7 +464,7 @@ export function RoutinesView() {
                 titleExtra={
                   <>
                     {r.lastError && <Tag tone="bad" title={r.lastError}>{t("last run failed")}</Tag>}
-                    <Badge n={r.awaitingApproval ? 1 : 0} title={t("waiting for your approval")} />
+                    <Badge n={r.awaitingApproval ? 1 : 0} title={t("Waiting for your approval")} />
                     <LiveSignal glyph="routines" state={state} size={18} title={says} label={state ? says : undefined} />
                   </>
                 }
@@ -488,8 +488,8 @@ export function RoutinesView() {
 function AgentMarks({ n, st }: { n: number; st?: AgentStatus }) {
   return (
     <>
-      <Badge n={n} title={t("waiting for you")} />
-      <LiveSignal glyph="chats" state={!n && st?.working.length && !st.waiting.length ? "working" : undefined} size={18} title={t("working")} label={!n && st?.working.length && !st.waiting.length ? t("working") : undefined} />
+      <Badge n={n} title={t("Waiting for you")} />
+      <LiveSignal glyph="chats" state={!n && st?.working.length && !st.waiting.length ? "working" : undefined} size={18} title={t("Working")} label={!n && st?.working.length && !st.waiting.length ? t("Working") : undefined} />
     </>
   );
 }

@@ -42,7 +42,7 @@ test.describe("next: what needs you", () => {
     await expect(rows.nth(0)).toContainText("needs approval");
     // Only what is open has a card: what got done is in the activity below.
     await expect(today).not.toContainText(/done today/i);
-    await today.locator(".today-section").first().getByRole("button", { name: /^start/ }).click();
+    await today.locator(".today-section").first().getByRole("button", { name: /^Start/ }).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/nx-lisa/chat/${agentChat}\\?focus=`));
   });
 
@@ -72,14 +72,14 @@ test.describe("next: what needs you", () => {
     await expect(needRows).toHaveCount(0);
     // It is the one list of what waits: the bell beside it keeps the updates.
     await page.getByRole("button", { name: "Notifications" }).click();
-    await expect(page.locator(".notif-pop")).toContainText("updates");
+    await expect(page.locator(".notif-pop")).toContainText("Updates");
     await expect(page.locator(".notif-pop .notif-row.need")).toHaveCount(0);
     await expect(page.locator(".notif-pop")).not.toContainText("needs you");
     await page.mouse.click(5, 300);
     await page.goto("/#/agents/chats");
 
     // next: the oldest first — the approval, in the agent's chat, its card in view and lit.
-    const go = next.getByRole("button", { name: "next", exact: true });
+    const go = next.getByRole("button", { name: "Next", exact: true });
     await go.click();
     await expect(page).toHaveURL(new RegExp(`#/agents/nx-lisa/chat/${agentChat}\\?focus=`));
     const perm = page.locator(".perm-card.pending", { hasText: "Run npm install" });

@@ -14,9 +14,9 @@ test.describe("knowledge landing", () => {
   test("a bare #/knowledge is the list of bundles; \"new bundle\" is the create form, a bundle opens on its own page", async ({ page, request }) => {
     await page.goto("/#/knowledge");
     await expect(page).toHaveURL(/#\/settings\/knowledge$/);
-    await page.getByRole("link", { name: "new bundle" }).click();
+    await page.getByRole("link", { name: "New bundle" }).click();
     await expect(page).toHaveURL(/#\/knowledge\/new$/);
-    await expect(page.locator(".empty-action").getByPlaceholder("bundle name, e.g. customer-support")).toBeVisible();
+    await expect(page.locator(".empty-action").getByPlaceholder("Bundle name, e.g. customer-support")).toBeVisible();
 
     const created = await request.post("/api/knowledge", { data: { name: NAME } });
     expect(created.ok()).toBeTruthy();
@@ -63,9 +63,9 @@ test.describe("knowledge page tree and editor", () => {
     expect(errors).toEqual([]);
 
     // The raw file (frontmatter included) is one click away and one click back.
-    await page.getByRole("button", { name: "edit markdown" }).click();
+    await page.getByRole("button", { name: "Edit markdown" }).click();
     await expect(page.locator("textarea.concept-edit")).toBeVisible();
-    await page.getByRole("button", { name: "cancel" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.locator(".concept-doc .editor-content")).toBeVisible();
     await expect(page.locator(".wiki-page.active")).toHaveText("Frontend stack");
   });

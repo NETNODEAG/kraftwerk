@@ -22,10 +22,10 @@ test.describe("settings overviews", () => {
   test("the agents overview lists every agent with what it runs on, filters, and leads to the agent", async ({ page }) => {
     await page.goto("/#/settings");
     const nav = page.locator(".settings-nav");
-    await nav.locator("a", { hasText: "agents" }).click();
+    await nav.locator("a", { hasText: "Agents" }).click();
     await expect(page).toHaveURL(/#\/settings\/agents$/);
-    await expect(nav.locator("a", { hasText: "agents" })).toHaveAttribute("aria-current", "page");
-    await expect(nav.locator("a", { hasText: "base settings" })).not.toHaveAttribute("aria-current", "page");
+    await expect(nav.locator("a", { hasText: "Agents" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator("a", { hasText: "Base settings" })).not.toHaveAttribute("aria-current", "page");
 
     const row = page.locator(".agents-admin tr[data-agent='overview-otter']");
     await expect(row).toContainText("Overview Otter");
@@ -33,9 +33,9 @@ test.describe("settings overviews", () => {
     await expect(row).toContainText("claude");
     await expect(row).toContainText("Overview check");
 
-    await page.getByLabel("filter agents").fill("no such agent");
+    await page.getByLabel("Filter agents").fill("no such agent");
     await expect(page.locator(".agents-admin")).toHaveCount(0);
-    await page.getByLabel("filter agents").fill("otter");
+    await page.getByLabel("Filter agents").fill("otter");
     await expect(page.locator(".agents-admin tbody tr")).toHaveCount(1);
 
     await row.locator("a", { hasText: "keeps the lists" }).click();
@@ -45,9 +45,9 @@ test.describe("settings overviews", () => {
   test("the routines overview lists every routine with who runs it and when, and opens it in a window over the list", async ({ page }) => {
     await page.goto("/#/settings");
     const nav = page.locator(".settings-nav");
-    await nav.locator("a", { hasText: "routines" }).click();
+    await nav.locator("a", { hasText: "Routines" }).click();
     await expect(page).toHaveURL(/#\/settings\/routines$/);
-    await expect(nav.locator("a", { hasText: "routines" })).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator("a", { hasText: "Routines" })).toHaveAttribute("aria-current", "page");
 
     const row = page.locator(".routines-admin tr[data-routine='_:overview-check']");
     await expect(row).toContainText("Overview check");
@@ -57,12 +57,12 @@ test.describe("settings overviews", () => {
 
     await row.getByRole("link", { name: /Overview check/ }).click();
     await expect(page).toHaveURL(/#\/settings\/routines\?open=_%3Aoverview-check/);
-    const dialog = page.getByRole("dialog", { name: "routine" });
-    await expect(dialog.getByRole("textbox", { name: "name" })).toHaveValue("Overview check");
+    const dialog = page.getByRole("dialog", { name: "Routine" });
+    await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue("Overview check");
     // The schedule reads in words where it can; this one (1 January, 03:00) stays a cron line.
-    await expect(dialog.getByRole("combobox", { name: "repeats" })).toHaveValue("custom");
-    await expect(dialog.getByRole("textbox", { name: "schedule (cron)" })).toHaveValue("0 3 1 1 *");
-    await dialog.getByRole("button", { name: "close (esc)" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Repeats" })).toHaveValue("custom");
+    await expect(dialog.getByRole("textbox", { name: "Schedule (cron)" })).toHaveValue("0 3 1 1 *");
+    await dialog.getByRole("button", { name: "Close (esc)" }).click();
     await expect(page).toHaveURL(/#\/settings\/routines$/);
     await expect(row).toBeVisible();
   });
@@ -77,9 +77,9 @@ test.describe("settings overviews", () => {
       await expect(nav.locator("a", { hasText: "knowledge" })).toHaveAttribute("aria-current", "page");
       const bundle = page.locator(".knowledge-admin tr[data-bundle='overview-notes']");
       await expect(bundle).toBeVisible();
-      await page.getByRole("textbox", { name: "filter knowledge" }).fill("no such bundle");
+      await page.getByRole("textbox", { name: "Filter knowledge" }).fill("no such bundle");
       await expect(bundle).toHaveCount(0);
-      await page.getByRole("textbox", { name: "filter knowledge" }).fill("overview");
+      await page.getByRole("textbox", { name: "Filter knowledge" }).fill("overview");
       await bundle.getByRole("link", { name: /overview-notes/ }).click();
       await expect(page).toHaveURL(/#\/knowledge\/overview-notes$/);
       // The bundle's own page is it at full width: its bar above it, not the settings navigation.
@@ -87,9 +87,9 @@ test.describe("settings overviews", () => {
       await expect(nav).toHaveCount(0);
 
       await page.goto("/#/settings/knowledge");
-      await nav.locator("a", { hasText: "workflows" }).click();
+      await nav.locator("a", { hasText: "Workflows" }).click();
       await expect(page).toHaveURL(/#\/settings\/workflows$/);
-      await expect(nav.locator("a", { hasText: "workflows" })).toHaveAttribute("aria-current", "page");
+      await expect(nav.locator("a", { hasText: "Workflows" })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", { level: 1, name: "Workflows" })).toBeVisible();
     } finally {
       await request.delete("/api/knowledge/overview-notes");
@@ -102,24 +102,24 @@ test.describe("settings overviews", () => {
     expect((await request.post("/api/projects", { data: { title: "Overview Owl", goal: "be listed" } })).ok()).toBeTruthy();
     try {
       await page.goto("/#/settings");
-      await page.locator(".settings-nav").locator("a", { hasText: "projects" }).click();
+      await page.locator(".settings-nav").locator("a", { hasText: "Projects" }).click();
       await expect(page).toHaveURL(/#\/settings\/projects$/);
       const row = page.locator(".projects-admin tr[data-project='overview-owl']");
       await expect(row).toContainText("Overview Owl");
       await expect(row).toContainText("be listed");
-      await expect(row.getByRole("combobox", { name: "status of Overview Owl" })).toHaveValue("active");
+      await expect(row.getByRole("combobox", { name: "Status of Overview Owl" })).toHaveValue("active");
 
       // Archived: off the places (back on Home, under its name), still listed here.
-      await row.getByRole("button", { name: "archive" }).click();
-      await expect(row.getByRole("combobox", { name: "status of Overview Owl" })).toHaveValue("archived");
+      await row.getByRole("button", { name: "Archive" }).click();
+      await expect(row.getByRole("combobox", { name: "Status of Overview Owl" })).toHaveValue("archived");
       expect(((await (await request.get("/api/projects/overview-owl")).json()) as { status: string }).status).toBe("archived");
       await page.goto("/#/");
       await expect((await projects(page)).locator("[data-project='overview-owl']")).toHaveCount(0);
 
       // Active again through the status select: back among the projects.
       await page.goto("/#/settings/projects");
-      await page.locator(".projects-admin tr[data-project='overview-owl']").getByRole("combobox", { name: "status of Overview Owl" }).selectOption("active");
-      await expect(page.locator(".projects-admin tr[data-project='overview-owl']").getByRole("button", { name: "archive" })).toBeVisible();
+      await page.locator(".projects-admin tr[data-project='overview-owl']").getByRole("combobox", { name: "Status of Overview Owl" }).selectOption("active");
+      await expect(page.locator(".projects-admin tr[data-project='overview-owl']").getByRole("button", { name: "Archive" })).toBeVisible();
       await page.goto("/#/");
       await expect((await projects(page)).locator("[data-project='overview-owl']")).toBeVisible();
     } finally {

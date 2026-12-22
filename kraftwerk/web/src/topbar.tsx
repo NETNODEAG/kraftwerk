@@ -87,7 +87,7 @@ export function RelaunchNote() {
         title={outdated ? t("kraftwerk was updated to v{version} while this page was open. Click to reload it.", { version: outdated }) : t("kraftwerk was updated while this page was open. Click to reload it.")}
         onClick={() => location.reload()}
       >
-        <Icon name="refresh" className="ms-sm" /> <span className="phone:sr-only">{t("updated — reload")}</span>
+        <Icon name="refresh" className="ms-sm" /> <span className="phone:sr-only">{t("Updated — reload")}</span>
       </button>
     );
   }
@@ -100,7 +100,7 @@ export function RelaunchNote() {
       title={t("v{target} is installed on disk, the server still runs v{version}. Click to relaunch with the new version.", { target: target ?? "", version: meta?.version ?? "" })}
       onClick={() => void relaunch()}
     >
-      {restarting ? t("relaunching…") : <><Icon name="restart_alt" className="ms-sm" /> <span className="phone:sr-only">{t("v{target} ready — relaunch", { target: target ?? "" })}</span></>}
+      {restarting ? t("Relaunching…") : <><Icon name="restart_alt" className="ms-sm" /> <span className="phone:sr-only">{t("v{target} ready — relaunch", { target: target ?? "" })}</span></>}
     </button>
   );
 }
@@ -127,7 +127,7 @@ export function PersonMenu() {
       trigger={({ toggle }) => (
         <button
           type="button"
-          aria-label={t("signed in as {handle}", { handle: me.handle })}
+          aria-label={t("Signed in as {handle}", { handle: me.handle })}
           title={`${me.handle} · ${me.email ?? ""}`}
           onClick={toggle}
           className="grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-accent/15 text-xs font-semibold text-accent uppercase hover:bg-accent/25"
@@ -142,7 +142,7 @@ export function PersonMenu() {
           {me.email && <span className="text-xs text-fg-2">{me.email}</span>}
           <span className="text-xs text-fg-2">{t("{role} · signed in with kraftwerk cloud", { role: (me.role && ROLE[me.role]) || (me.role ?? "") })}</span>
           <Button size="sm" variant="quiet" icon="logout" busy={busy} onClick={() => void signOut()} className="mt-2 self-start">
-            {t("sign out")}
+            {t("Sign out")}
           </Button>
         </div>
       )}
@@ -290,16 +290,16 @@ export function NotificationBell() {
       {open && (
         <div className={cn("notif-pop absolute right-0 top-[calc(100%+8px)] z-popover flex max-h-[min(80dvh,640px)] w-[min(460px,92vw)] flex-col overflow-hidden rounded-card border border-line bg-surface shadow-pop", UNDER_BAR)} role="menu">
           <div className="flex items-center gap-1 border-b border-line px-4 py-2">
-            <Eyebrow className="text-fg">{t("notifications")}</Eyebrow>
+            <Eyebrow className="text-fg">{t("Notifications")}</Eyebrow>
             <span className="flex-1" />
             {unreadUpdates > 0 && (
               <Button variant="quiet" size="sm" onClick={() => void markRead(updates.filter((n) => !n.readAt).map((n) => n.id))}>
-                {t("mark updates read")}
+                {t("Mark updates read")}
               </Button>
             )}
             {items.length > 0 && (
               <Button variant="quiet" size="sm" onClick={() => void clearAll()}>
-                {t("clear")}
+                {t("Clear")}
               </Button>
             )}
           </div>
@@ -308,8 +308,8 @@ export function NotificationBell() {
               <div className="m-2 flex flex-col gap-2 rounded-control bg-surface-2 p-3 text-sm">
                 <span>{t("Get a system notification when something needs you, even with this tab in the background.")}</span>
                 <span className="flex gap-2">
-                  <Button variant="primary" size="sm" onClick={() => void enableToasts()}>{t("enable")}</Button>
-                  <Button variant="quiet" size="sm" onClick={dismissToastHint}>{t("not now")}</Button>
+                  <Button variant="primary" size="sm" onClick={() => void enableToasts()}>{t("Enable")}</Button>
+                  <Button variant="quiet" size="sm" onClick={dismissToastHint}>{t("Not now")}</Button>
                 </span>
               </div>
             )}
@@ -317,9 +317,9 @@ export function NotificationBell() {
               <p className="m-0 px-4 pt-2 text-xs text-fg-2">{t("Browser notifications are blocked for this site — allow them in the address bar to get system alerts.")}</p>
             )}
             {/* What waits for you is the queue beside the bell ("next", attention.tsx): here are the updates. */}
-            <Section title={t("updates")} className="px-1.5 pt-1.5">
+            <Section title={t("Updates")} className="px-1.5 pt-1.5">
               {updates.length === 0 ? (
-                <p className="m-0 px-2.5 py-2 text-sm text-fg-2">{t("no updates")}</p>
+                <p className="m-0 px-2.5 py-2 text-sm text-fg-2">{t("No updates")}</p>
               ) : (
                 updates.slice(0, 50).map((n) => (
                   <ListRow

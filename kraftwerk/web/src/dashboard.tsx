@@ -92,11 +92,11 @@ export function ActivityView() {
   const bundles: BundleInfo[] = knowData?.bundles ?? [];
   const workspaceSkills = (skillsData?.skills ?? []).filter((s) => s.source === "workspace");
   const mini: Array<[count: number | undefined, label: string, href: string]> = [
-    [wfData?.workflows.length, t("workflows"), "/settings/workflows"],
-    [runsData ? runs.length : undefined, t("runs"), "/?kind=runs"],
-    [knowData ? bundles.length : undefined, t("bundles"), "/settings/knowledge"],
-    [skillsData ? workspaceSkills.length : undefined, t("skills"), "/settings/skills"],
-    [chatsData ? chats.length : undefined, t("chats"), "/agents/chats"],
+    [wfData?.workflows.length, t("Workflows"), "/settings/workflows"],
+    [runsData ? runs.length : undefined, t("Runs"), "/?kind=runs"],
+    [knowData ? bundles.length : undefined, t("Bundles"), "/settings/knowledge"],
+    [skillsData ? workspaceSkills.length : undefined, t("Skills"), "/settings/skills"],
+    [chatsData ? chats.length : undefined, t("Chats"), "/agents/chats"],
   ];
 
   // Recent failures deserve a visible flag, not a scroll position.
@@ -170,13 +170,13 @@ function dayBucket(f: FeedItem): string {
 }
 
 /** A day bucket, in words. */
-const BUCKET: Record<string, string> = { now: t("now"), today: t("today"), yesterday: t("yesterday"), earlier: t("earlier") };
+const BUCKET: Record<string, string> = { now: t("now"), today: t("Today"), yesterday: t("Yesterday"), earlier: t("Earlier") };
 
 const FILTERS: Array<[FeedFilter, string]> = [
-  ["all", t("all")],
-  ["run", t("runs")],
-  ["session", t("chats")],
-  ["knowledge", t("knowledge")],
+  ["all", t("All")],
+  ["run", t("Runs")],
+  ["session", t("Chats")],
+  ["knowledge", t("Knowledge")],
 ];
 
 function ActivityFeed({
@@ -229,9 +229,9 @@ function ActivityFeed({
         at: c.updatedAt,
         kind: "session",
         emoji: agent ? agent.emoji || "🤖" : "💬",
-        title: agent ? agent.name : c.title || t("new chat"),
+        title: agent ? agent.name : c.title || t("New chat"),
         sub: agent
-          ? c.title || t("new chat")
+          ? c.title || t("New chat")
           : chatOwner(c, agents, projectTitle),
         href: chatHref(c),
         lamp: c.awaitingApproval ? "blocked" : c.busy ? "running" : "ok",
@@ -288,7 +288,7 @@ function ActivityFeed({
           ))}
           {filter === "failed" && (
             <button type="button" className={chip(true, true)} onClick={() => setFilter("all")}>
-              {t("failed")} <Icon name="close" className="ms-sm" />
+              {t("Failed")} <Icon name="close" className="ms-sm" />
             </button>
           )}
         </span>
@@ -297,8 +297,8 @@ function ActivityFeed({
       {feed.length === 0 ? (
         <div className="px-[18px] py-4 text-sm text-fg-2">
           {filter === "all"
-            ? t("nothing yet — run a workflow or start a chat")
-            : t("nothing here for this filter")}
+            ? t("Nothing yet — run a workflow or start a chat")
+            : t("Nothing here for this filter")}
         </div>
       ) : (
         <div className="flex flex-col p-1.5">
@@ -344,7 +344,7 @@ function ActivityFeed({
 }
 
 const KIND_TONE: Record<FeedItem["kind"], "accent" | "ask" | "ok"> = { run: "accent", session: "ask", knowledge: "ok" };
-const KIND_LABEL: Record<FeedItem["kind"], string> = { run: t("run"), session: t("chat"), knowledge: t("knowledge") };
+const KIND_LABEL: Record<FeedItem["kind"], string> = { run: t("run"), session: t("chat"), knowledge: t("Knowledge") };
 const STATUS_TONE: Record<string, "ok" | "bad" | "accent" | "neutral"> = { ok: "ok", failed: "bad", blocked: "bad", running: "accent", aborted: "neutral" };
 
 /* ---------- today ---------- */
@@ -404,7 +404,7 @@ function Today({
       .map((c) => ({
         key: `c:${c.id}`,
         owner: chatOwner(c, agents, projectTitle),
-        title: trimTitle(c.title || t("new chat")),
+        title: trimTitle(c.title || t("New chat")),
         meta: `${t("working")}${startedAt.get(c.id) ? ` · ${since(startedAt.get(c.id))}` : ""}`,
         href: chatHref(c),
         tone: "working" as const,
@@ -441,12 +441,12 @@ function Today({
       {waiting.length > 0 && (
         <Panel
           className="today-section"
-          title={t("needs you")}
+          title={t("Needs you")}
           count={waiting.length}
           actions={
             next && (
               <Button size="sm" onClick={() => openAttention(next)}>
-                {t("start")} <Icon name="arrow_forward" className="ms-sm" />
+                {t("Start")} <Icon name="arrow_forward" className="ms-sm" />
               </Button>
             )
           }
@@ -460,13 +460,13 @@ function Today({
                 leading={<Icon name={attentionIcon(i.kind)} className={cn("ms-sm", i.kind === "failed" && "text-bad")} />}
                 over={ownerText(i.owner)}
                 title={i.title}
-                titleExtra={times > 1 && <span className="flex-none text-xs tabular-nums text-fg-2" title={t("the same, {n} times", { n: times })}>×{times}</span>}
+                titleExtra={times > 1 && <span className="flex-none text-xs tabular-nums text-fg-2" title={t("The same, {n} times", { n: times })}>×{times}</span>}
                 meta={`${attentionLabel(i.kind)} · ${fmtAgo(i.since)}`}
               />
             ))}
             {groups.length > shown.length && (
               <Button variant="quiet" size="sm" className="mt-1 ml-1" onClick={() => setAll(true)}>
-                {t("show {n} more", { n: groups.length - shown.length })}
+                {t("Show {n} more", { n: groups.length - shown.length })}
               </Button>
             )}
           </div>
@@ -474,7 +474,7 @@ function Today({
       )}
 
       {progress.length > 0 && (
-        <Panel className="today-section" title={t("in progress")}>
+        <Panel className="today-section" title={t("In progress")}>
           <div className="p-1.5">{progress.map((r) => <Row key={r.key} r={r} />)}</div>
         </Panel>
       )}

@@ -213,13 +213,13 @@ test.describe("the inspector's page under its policy", () => {
       await page.goto(`/#/knowledge/${NAME}/page`);
       await expect(page.locator(".concept-doc .editor-content").first()).toBeVisible();
       const opened = page.waitForEvent("popup");
-      await page.getByRole("button", { name: "export PDF" }).last().click();
+      await page.getByRole("button", { name: "Export PDF" }).last().click();
       const sheet = await opened;
       await expect(sheet.locator("article, .sheet").first()).toContainText("Text to print.");
       await expect(sheet.locator("script")).toHaveCount(0);
       const printed = () => sheet.evaluate(() => (window as unknown as { __printed: number }).__printed);
       await expect.poll(printed).toBe(1);
-      await sheet.getByRole("button", { name: "print / save as PDF" }).click();
+      await sheet.getByRole("button", { name: "Print / save as PDF" }).click();
       await expect.poll(printed).toBe(2);
       await sheet.close();
     } finally {

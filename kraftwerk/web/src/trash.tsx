@@ -20,19 +20,19 @@ interface TrashEntry {
 }
 
 const KINDS: Record<string, { label: string; icon: string }> = {
-  agents: { label: t("agents"), icon: "smart_toy" },
-  "agent-skills": { label: t("agent skills"), icon: "extension" },
-  projects: { label: t("projects"), icon: "folder" },
-  boards: { label: t("boards"), icon: "view_kanban" },
-  tasks: { label: t("tasks"), icon: "task" },
-  presentations: { label: t("presentations"), icon: "slideshow" },
-  whiteboards: { label: t("whiteboards"), icon: "draw" },
-  workflows: { label: t("workflows"), icon: "account_tree" },
-  knowledge: { label: t("knowledge bundles"), icon: "menu_book" },
-  vibeables: { label: t("apps"), icon: "web" },
-  repos: { label: t("repositories"), icon: "source" },
-  chats: { label: t("chats"), icon: "chat" },
-  runs: { label: t("runs"), icon: "play_circle" },
+  agents: { label: t("Agents"), icon: "smart_toy" },
+  "agent-skills": { label: t("Agent skills"), icon: "extension" },
+  projects: { label: t("Projects"), icon: "folder" },
+  boards: { label: t("Boards"), icon: "view_kanban" },
+  tasks: { label: t("Tasks"), icon: "task" },
+  presentations: { label: t("Presentations"), icon: "slideshow" },
+  whiteboards: { label: t("Whiteboards"), icon: "draw" },
+  workflows: { label: t("Workflows"), icon: "account_tree" },
+  knowledge: { label: t("Knowledge bundles"), icon: "menu_book" },
+  vibeables: { label: t("Apps"), icon: "web" },
+  repos: { label: t("Repositories"), icon: "source" },
+  chats: { label: t("Chats"), icon: "chat" },
+  runs: { label: t("Runs"), icon: "play_circle" },
 };
 
 export function TrashScreen() {
@@ -44,7 +44,7 @@ export function TrashScreen() {
   const reload = useCallback(async () => {
     const r = await api.request("trash.list").catch(() => null);
     if (r?.ok) setData(r.data);
-    else setError(r?.status === 404 ? t("this server has no trash yet — restart it after updating") : t("could not load the trash"));
+    else setError(r?.status === 404 ? t("This server has no trash yet — restart it after updating") : t("Could not load the trash"));
   }, []);
   useEffect(() => {
     void reload();
@@ -84,14 +84,14 @@ export function TrashScreen() {
           entries.length > 0 &&
           (confirm !== "*" ? (
             <Button variant="danger" icon="delete_forever" disabled={!!busy} onClick={() => setConfirm("*")}>
-              {t("empty trash")}
+              {t("Empty trash")}
             </Button>
           ) : (
             <>
               <Button variant="danger" icon="delete_forever" onClick={() => void act("empty", "*")}>
-                {t("delete all {n} for good", { n: entries.length })}
+                {t("Delete all {n} for good", { n: entries.length })}
               </Button>
-              <Button variant="quiet" onClick={() => setConfirm(null)}>{t("cancel")}</Button>
+              <Button variant="quiet" onClick={() => setConfirm(null)}>{t("Cancel")}</Button>
             </>
           ))
         }
@@ -116,18 +116,18 @@ export function TrashScreen() {
                 meta={
                   <span className="flex items-center gap-1">
                     <Button size="sm" variant="secondary" icon="restore_from_trash" busy={busy === e.id} disabled={!!busy} onClick={() => void act("restore", e.id)} title={t("Put it back at {path}", { path: e.from })}>
-                      {t("restore")}
+                      {t("Restore")}
                     </Button>
                     {confirm !== e.id ? (
                       <Button size="sm" variant="danger" icon="delete_forever" disabled={!!busy} onClick={() => setConfirm(e.id)}>
-                        {t("delete")}
+                        {t("Delete")}
                       </Button>
                     ) : (
                       <>
                         <Button size="sm" variant="danger" icon="delete_forever" onClick={() => void act("purge", e.id)}>
-                          {t("delete for good")}
+                          {t("Delete for good")}
                         </Button>
-                        <Button size="sm" variant="quiet" onClick={() => setConfirm(null)}>{t("cancel")}</Button>
+                        <Button size="sm" variant="quiet" onClick={() => setConfirm(null)}>{t("Cancel")}</Button>
                       </>
                     )}
                   </span>

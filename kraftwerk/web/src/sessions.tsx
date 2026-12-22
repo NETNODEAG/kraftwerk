@@ -46,7 +46,7 @@ export function ChatNameInput({ name, className, onDone }: { name: string; class
     <input
       autoFocus
       value={value}
-      aria-label={t("chat name")}
+      aria-label={t("Chat name")}
       maxLength={80}
       className={cn("min-w-0 rounded-control border border-accent bg-surface px-2 py-1 font-[inherit] text-fg outline-none", className)}
       onFocus={(e) => e.currentTarget.select()}
@@ -96,7 +96,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               type="button"
               aria-haspopup="menu"
               aria-expanded={open}
-              aria-label={t("session menu")}
+              aria-label={t("Session menu")}
               className="session-crumb inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-title font-semibold not-phone:text-md text-fg transition-colors hover:bg-surface-2"
               title={title}
               onClick={() => {
@@ -115,7 +115,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
             <>
               <MenuItem
                 icon="edit"
-                title={t("rename")}
+                title={t("Rename")}
                 onClick={() => {
                   close();
                   setRenaming(true);
@@ -123,7 +123,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               />
               <MenuItem
                 icon="delete"
-                title={confirming ? t("confirm delete") : t("delete")}
+                title={confirming ? t("Confirm delete") : t("Delete")}
                 danger
                 onClick={async () => {
                   if (!confirming) return setConfirming(true);

@@ -26,8 +26,8 @@ export const sandboxReady = (d: DockerStatus | null): boolean => !!d?.available 
 export function sandboxHint(d: DockerStatus | null): string {
   if (!d) return "";
   if (!d.available) return t("Docker is not running");
-  if (!d.image) return t("image missing — run `kraftwerk runner build`");
-  return t("isolated container per run");
+  if (!d.image) return t("Image missing — run `kraftwerk runner build`");
+  return t("Isolated container per run");
 }
 
 export async function launchRun(
@@ -110,17 +110,17 @@ export function RunForm({
   const hint = sandboxHint(l.docker);
   return (
     <ChatCard
-      label={t("run {workflow}", { workflow: slug })}
+      label={t("Run {workflow}", { workflow: slug })}
       className="run-form"
       chip={
         <>
           <Icon name="account_tree" className="ms-sm" /> {slug}
         </>
       }
-      chipTitle={t("the workflow this starts")}
+      chipTitle={t("The workflow this starts")}
       value={l.request}
       onChange={l.setRequest}
-      inputLabel={t("request")}
+      inputLabel={t("Request")}
       placeholder={t("Request")}
       noInput={usesRequest ? undefined : t("This workflow takes no request.")}
       onSend={() => void l.launch()}
@@ -133,10 +133,10 @@ export function RunForm({
       controls={
         <>
           <Where label={t("Docker sandbox")} hint={hint} checked={l.sandbox} onChange={l.setSandbox} />
-          {l.sandbox && <Where label={t("Forward SSH agent")} hint={t("keys and known hosts from this machine")} checked={l.ssh} onChange={l.setSsh} />}
+          {l.sandbox && <Where label={t("Forward SSH agent")} hint={t("Keys and known hosts from this machine")} checked={l.ssh} onChange={l.setSsh} />}
         </>
       }
-      hint={l.sandbox ? hint : t("runs on this machine")}
+      hint={l.sandbox ? hint : t("Runs on this machine")}
     />
   );
 }

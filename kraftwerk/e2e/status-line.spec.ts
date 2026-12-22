@@ -68,7 +68,7 @@ test.describe("agent status line", () => {
     await expect(writer.locator(".rail-status")).toHaveClass(/\bworking\b/);
     // The signal next to the name: something runs.
     await expect(writer.locator(".kw-signal")).toHaveAttribute("data-state", "working");
-    await expect(writer.locator(".kw-signal")).toHaveAttribute("aria-label", "working");
+    await expect(writer.locator(".kw-signal")).toHaveAttribute("aria-label", "Working");
 
     const fresh = row(page, "Fresh");
     await expect(fresh.locator(".rail-status")).toHaveText("Fresh description");

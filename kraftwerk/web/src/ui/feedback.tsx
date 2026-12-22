@@ -108,7 +108,7 @@ export function EmptyState({ icon, children, action, className }: { icon?: strin
 
 /** What a screen or a panel shows until its data is there. */
 export function Loading({ className }: { className?: string }) {
-  return <EmptyState className={className}>{t("loading…")}</EmptyState>;
+  return <EmptyState className={className}>{t("Loading…")}</EmptyState>;
 }
 
 /** An error or a note in a line. */

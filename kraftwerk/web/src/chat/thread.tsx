@@ -108,7 +108,7 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
       }}
     >
       {blocks.length === 0 && (
-        <EmptyState className="m-auto">{t("say something — the agent starts on your first message")}</EmptyState>
+        <EmptyState className="m-auto">{t("Say something — the agent starts on your first message")}</EmptyState>
       )}
       {blocks.map((b, i) => (
         <div key={b.key} className="contents">
@@ -182,9 +182,9 @@ function stepRow(b: Block, live: boolean): { tone: DotTone; kind?: StepKind; tex
       return { tone: b.status === "completed" ? "ok" : b.status === "failed" ? "bad" : running ? "working" : "idle", kind: stepKind(b.toolKind), text: b.status === "failed" ? `${text} · ${t("did not work")}` : text };
     }
     case "subagent":
-      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "helper", text: `${t("a helper, {name}: {task}", { name: b.name, task: b.task })}${b.state && b.state !== "completed" ? ` · ${stateWord(b.state)}` : ""}` };
+      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "helper", text: `${t("A helper, {name}: {task}", { name: b.name, task: b.task })}${b.state && b.state !== "completed" ? ` · ${stateWord(b.state)}` : ""}` };
     case "task":
-      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "background", text: `${t("in the background, {name}: {what}", { name: b.name, what: b.summary ?? b.description })}${b.state && b.state !== "running" && b.state !== "completed" ? ` · ${stateWord(b.state)}` : ""}` };
+      return { tone: stateTone(b.state, live ? "working" : "idle"), kind: "background", text: `${t("In the background, {name}: {what}", { name: b.name, what: b.summary ?? b.description })}${b.state && b.state !== "running" && b.state !== "completed" ? ` · ${stateWord(b.state)}` : ""}` };
     case "files": {
       const names = b.paths.map(fileName);
       const shown = names.slice(0, 6).join(", ");
@@ -289,7 +289,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
             b.steered && "border-l-[3px] border-ask"
           )}
         >
-          {b.steered && <Eyebrow className="mb-0.5 block text-3xs opacity-70">{t("steered in")}</Eyebrow>}
+          {b.steered && <Eyebrow className="mb-0.5 block text-3xs opacity-70">{t("Steered in")}</Eyebrow>}
           {/* A remote member's message says who sent it; this machine's own stay as they were. */}
           {b.by?.email && (
             <Eyebrow className="mb-0.5 block text-3xs normal-case opacity-70">
@@ -320,7 +320,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
     case "thought":
       return (
         <details className="self-stretch">
-          <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none">{t("thinking")}</summary>
+          <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none">{t("Thinking")}</summary>
           <div className="mt-1 border-l-2 border-line px-3 py-2 text-xs break-words whitespace-pre-wrap text-fg-2">{b.text}</div>
         </details>
       );
@@ -340,7 +340,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
             </Activity>
           </summary>
           <div className="mt-1.5 mb-1 ml-[3px] flex flex-col gap-2.5 border-l-2 border-line py-1.5 pl-3.5">
-            {b.children.length === 0 && <div className="font-mono text-2xs text-fg-2 opacity-70">{t("working…")}</div>}
+            {b.children.length === 0 && <div className="font-mono text-2xs text-fg-2 opacity-70">{t("Working…")}</div>}
             {b.children.map((c) => (
               <BlockView key={c.key} b={c} chatId={chatId} nested />
             ))}
@@ -359,12 +359,12 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
               <button
                 type="button"
                 className="ml-2 cursor-pointer rounded-lg border border-line bg-transparent px-1.5 py-px font-[inherit] text-3xs tracking-[0.5px] text-inherit uppercase hover:border-bad hover:text-bad"
-                title={t("stop this background task (the turn goes on)")}
+                title={t("Stop this background task (the turn goes on)")}
                 onClick={() =>
                   api.request("chats.stopTask", { id: chatId, body: { taskId: b.taskId } }).catch(() => {})
                 }
               >
-                {t("stop")}
+                {t("Stop")}
               </button>
             )
           }
@@ -377,7 +377,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       return (
         <div className={cn("max-w-[76ch] self-start rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-fg-2", b.removed && "opacity-55")}>
           <div className="mb-1 flex items-baseline gap-2">
-            <Eyebrow>{t("plan")}</Eyebrow>
+            <Eyebrow>{t("Plan")}</Eyebrow>
             <span className="font-mono text-2xs">
               {b.entries.filter((e) => e.status === "completed").length}/{b.entries.length}
             </span>
@@ -423,7 +423,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
       return <FailureCard b={b} chatId={chatId} />;
     case "switch":
       return (
-        <div className="flex items-center gap-2 self-stretch text-2xs text-fg-2" title={t("the chat went on with {agent} instead of {from}", { agent: b.agent, from: b.from })}>
+        <div className="flex items-center gap-2 self-stretch text-2xs text-fg-2" title={t("The chat went on with {agent} instead of {from}", { agent: b.agent, from: b.from })}>
           <span className="h-px flex-1 bg-line" />
           <Icon name="swap_horiz" className="ms-sm" /> {t("now on {agent} · it reads the conversation so far", { agent: b.agent })}
           <span className="h-px flex-1 bg-line" />
@@ -433,9 +433,9 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
 }
 
 const FAILURE_ACTION_LABEL: Record<SessionFailure["actions"][number], string> = {
-  retry: t("try again"),
-  login: t("sign in again"),
-  new_session: t("start a fresh session"),
+  retry: t("Try again"),
+  login: t("Sign in again"),
+  new_session: t("Start a fresh session"),
 };
 
 /**
@@ -457,11 +457,11 @@ function FailureCard({ b, chatId }: { b: Extract<Block, { kind: "failure" }>; ch
     setSending(true);
     try {
       if (action === "retry") {
-        if (!b.retryText) return setNote(t("nothing to retry — send a message"));
+        if (!b.retryText) return setNote(t("Nothing to retry — send a message"));
         await api.request("chats.message", { id: chatId, body: { text: b.retryText } });
       } else {
         const r = await api.request("chats.resetSession", { id: chatId });
-        if (!r.ok) setNote(r.error ?? t("reset failed ({status})", { status: r.status }));
+        if (!r.ok) setNote(r.error ?? t("Reset failed ({status})", { status: r.status }));
       }
     } catch {
       /* offline: the buttons stay */
@@ -500,7 +500,7 @@ function FailureCard({ b, chatId }: { b: Extract<Block, { kind: "failure" }>; ch
 /** "Compact conversation · 142k → 31k tokens · automatic" */
 function compactionLabel(c: Compaction, status?: string): string {
   const k = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : String(n));
-  const parts = [status === "completed" ? t("context compacted") : status === "failed" ? t("compaction failed") : t("compacting context")];
+  const parts = [status === "completed" ? t("Context compacted") : status === "failed" ? t("Compaction failed") : t("Compacting context")];
   if (c.preTokens != null && c.postTokens != null) parts.push(t("{pre} → {post} tokens", { pre: k(c.preTokens), post: k(c.postTokens) }));
   else if (c.preTokens != null) parts.push(t("{n} tokens", { n: k(c.preTokens) }));
   if (c.trigger) parts.push(c.trigger === "manual" ? t("manual") : c.trigger === "automatic" ? t("automatic") : c.trigger);

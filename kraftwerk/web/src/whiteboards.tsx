@@ -74,7 +74,7 @@ export function WhiteboardsScreen({ seg, project }: { seg: string[]; project?: s
   useEffect(() => {
     if (elsewhere?.project) navigate(whiteboardHref({ project: elsewhere.project, name: elsewhere.name }), { replace: true });
   }, [elsewhere?.project, elsewhere?.name]);
-  if (elsewhere) return <EmptyState icon="draw">{t("opening the whiteboard…")}</EmptyState>;
+  if (elsewhere) return <EmptyState icon="draw">{t("Opening the whiteboard…")}</EmptyState>;
 
   // An open board is in focus mode: the canvas with its chat beside it, the list of boards one step back.
   if (name && data?.enabled && !data.error) return <WhiteboardEditor key={`${project ?? ""}/${name}`} {...at(name)} />;
@@ -104,7 +104,7 @@ export function WhiteboardsScreen({ seg, project }: { seg: string[]; project?: s
         icon="draw"
         action={
           <Button variant="primary" icon="add" href={`${base}/new`}>
-            {t("new whiteboard")}
+            {t("New whiteboard")}
           </Button>
         }
       >
@@ -116,17 +116,17 @@ export function WhiteboardsScreen({ seg, project }: { seg: string[]; project?: s
     <div className="runs-screen">
       <aside className="runs-side">
         <SideHead
-          title={project ? `${project} · ${t("whiteboards")}` : t("whiteboards")}
+          title={project ? `${project} · ${t("whiteboards")}` : t("Whiteboards")}
           count={data?.enabled ? boards.length : undefined}
           action={
             data?.enabled && (
               <Button size="sm" variant="quiet" icon="add" href={`${base}/new`}>
-                {t("new")}
+                {t("New")}
               </Button>
             )
           }
         />
-        <SideList label={t("whiteboards")}>
+        <SideList label={t("Whiteboards")}>
           {boards.map((d) => (
             <ListRow
               key={d.name}
@@ -135,13 +135,13 @@ export function WhiteboardsScreen({ seg, project }: { seg: string[]; project?: s
               size="sm"
               leading={<Icon name="draw" className="ms-sm" />}
               title={d.title}
-              sub={d.error ? t("unreadable whiteboard.json") : d.holds}
+              sub={d.error ? t("Unreadable whiteboard.json") : d.holds}
               subTone={d.error ? "bad" : "plain"}
               meta={d.updatedAt && <span title={d.updatedAt}>{fmtAgo(d.updatedAt)}</span>}
             />
           ))}
           {data && !data.enabled && <SideNote>{data.error}</SideNote>}
-          {data?.enabled && boards.length === 0 && <SideNote>{project ? t("no whiteboards yet") : t("no workspace whiteboards yet")}</SideNote>}
+          {data?.enabled && boards.length === 0 && <SideNote>{project ? t("No whiteboards yet") : t("No workspace whiteboards yet")}</SideNote>}
         </SideList>
       </aside>
       <div className="runs-main">{main}</div>
@@ -167,7 +167,7 @@ function NewWhiteboard({ root, project }: { root?: string; project?: string }) {
     <Page>
       <div className="flex items-center gap-3">
         <Icon name="draw" className="text-[26px] text-fg-2" />
-        <Title>{t("new whiteboard")}</Title>
+        <Title>{t("New whiteboard")}</Title>
       </div>
       <Panel>
         <form
@@ -177,15 +177,15 @@ function NewWhiteboard({ root, project }: { root?: string; project?: string }) {
           }}
         >
           <FormStack className="max-w-[680px]">
-            <Field label={t("title")}>
-              <TextField value={title} aria-label={t("whiteboard title")} autoFocus placeholder={t("e.g. Launch plan")} onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t("Title")}>
+              <TextField value={title} aria-label={t("Whiteboard title")} autoFocus placeholder={t("e.g. Launch plan")} onChange={(e) => setTitle(e.target.value)} />
             </Field>
             <FieldRow>
               <Button variant="primary" type="submit" icon="add" busy={busy} disabled={!title.trim() || busy}>
-                {t("create whiteboard")}
+                {t("Create whiteboard")}
               </Button>
               <Button variant="quiet" href={project ? `/projects/${enc(project)}/whiteboards` : "/whiteboards"}>
-                {t("cancel")}
+                {t("Cancel")}
               </Button>
               {error && <span className="text-sm text-bad">{error}</span>}
             </FieldRow>
@@ -206,17 +206,17 @@ function NewWhiteboard({ root, project }: { root?: string; project?: string }) {
 type Tool = "select" | "hand" | BoxType | "text" | ConnectorType | "pen";
 
 const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
-  { id: "select", icon: "arrow_selector_tool", label: t("select and move"), key: "v" },
-  { id: "hand", icon: "pan_tool", label: t("move the canvas"), key: "h" },
-  { id: "note", icon: "sticky_note_2", label: t("sticky note"), key: "n" },
-  { id: "text", icon: "title", label: t("text"), key: "t" },
-  { id: "rect", icon: "rectangle", label: t("rectangle"), key: "r" },
-  { id: "ellipse", icon: "circle", label: t("ellipse"), key: "o" },
-  { id: "diamond", icon: "diamond", label: t("diamond"), key: "d" },
-  { id: "frame", icon: "crop_free", label: t("frame: a named area"), key: "f" },
-  { id: "arrow", icon: "arrow_right_alt", label: t("arrow"), key: "a" },
-  { id: "line", icon: "horizontal_rule", label: t("line"), key: "l" },
-  { id: "pen", icon: "draw", label: t("pen"), key: "p" },
+  { id: "select", icon: "arrow_selector_tool", label: t("Select and move"), key: "v" },
+  { id: "hand", icon: "pan_tool", label: t("Move the canvas"), key: "h" },
+  { id: "note", icon: "sticky_note_2", label: t("Sticky note"), key: "n" },
+  { id: "text", icon: "title", label: t("Text"), key: "t" },
+  { id: "rect", icon: "rectangle", label: t("Rectangle"), key: "r" },
+  { id: "ellipse", icon: "circle", label: t("Ellipse"), key: "o" },
+  { id: "diamond", icon: "diamond", label: t("Diamond"), key: "d" },
+  { id: "frame", icon: "crop_free", label: t("Frame: a named area"), key: "f" },
+  { id: "arrow", icon: "arrow_right_alt", label: t("Arrow"), key: "a" },
+  { id: "line", icon: "horizontal_rule", label: t("Line"), key: "l" },
+  { id: "pen", icon: "draw", label: t("Pen"), key: "p" },
 ];
 
 interface View {
@@ -366,7 +366,7 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
     savingRef.current = false;
     setSaving(false);
     if (!r.ok) {
-      setError(r.status === 409 ? t("the whiteboard changed elsewhere while saving; it is saved with your next change") : failure(r));
+      setError(r.status === 409 ? t("The whiteboard changed elsewhere while saving; it is saved with your next change") : failure(r));
       return;
     }
     seen.current = r.data.updatedAt;
@@ -815,7 +815,7 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
   };
   const copyRef = async () => {
     await navigator.clipboard?.writeText(`whiteboard:${name}`).catch(() => {});
-    setNotice(t("copied {ref} — paste it into a message or a task to link this board", { ref: `whiteboard:${name}` }));
+    setNotice(t("Copied {ref} — paste it into a message or a task to link this board", { ref: `whiteboard:${name}` }));
     setTimeout(() => setNotice(""), 4000);
   };
 
@@ -849,64 +849,64 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
         `Read the file again right before you write it (I may have moved things meanwhile) and keep the ids of what is there. \`npx kraftwerk whiteboards guide\` has the format and the layout rules; ` +
         `\`npx kraftwerk whiteboards check ${name}${flag}\` says what overlaps, and look at the picture \`npx kraftwerk whiteboards render ${name} --png${flag}\` writes before you answer.`
       }
-      hint={t("edits whiteboard.json; the canvas follows")}
+      hint={t("Edits whiteboard.json; the canvas follows")}
       empty={t("Ask here: “cluster these notes by theme”, “turn the notes into a flow with arrows”, “add a frame per quarter and sort everything into them”. The agent edits the board and you watch it change.")}
       placeholder={t("Say what to put on the board or how to arrange it")}
     >
       {/* wb-page: takes the window's height (shell.css); the canvas fills what the bar leaves. */}
       <div className="wb-page flex min-h-0 flex-1 flex-col gap-3">
-        <header className="flex flex-wrap items-center gap-2" aria-label={t("whiteboard toolbar")}>
+        <header className="flex flex-wrap items-center gap-2" aria-label={t("Whiteboard toolbar")}>
           <div className={group}>
-            <input value={doc.title} aria-label={t("whiteboard title")} className="h-8 w-[200px] border-0 bg-transparent px-1 text-sm font-semibold text-fg outline-none" onChange={(e) => apply({ ...doc, title: e.target.value }, { record: false })} />
+            <input value={doc.title} aria-label={t("Whiteboard title")} className="h-8 w-[200px] border-0 bg-transparent px-1 text-sm font-semibold text-fg outline-none" onChange={(e) => apply({ ...doc, title: e.target.value }, { record: false })} />
           </div>
-          <div className={group} role="toolbar" aria-label={t("tools")}>
+          <div className={group} role="toolbar" aria-label={t("Tools")}>
             {TOOLS.map((tl) => (
               <IconButton key={tl.id} icon={tl.icon} label={`${tl.label} (${tl.key.toUpperCase()})`} data-tool={tl.id} aria-pressed={tool === tl.id} className={cn(tool === tl.id && "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent")} onClick={() => setTool(tl.id)} />
             ))}
           </div>
           <div className={group}>
-            <IconButton icon="undo" label={t("undo (⌘Z)")} disabled={past.current.length === 0} onClick={undo} />
-            <IconButton icon="redo" label={t("redo (⇧⌘Z)")} disabled={future.current.length === 0} onClick={redo} />
+            <IconButton icon="undo" label={t("Undo (⌘Z)")} disabled={past.current.length === 0} onClick={undo} />
+            <IconButton icon="redo" label={t("Redo (⇧⌘Z)")} disabled={future.current.length === 0} onClick={redo} />
           </div>
           <div className={group}>
-            <IconButton icon="remove" label={t("zoom out")} onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)} />
-            <button type="button" className="h-8 min-w-[48px] rounded-control px-1 text-sm text-fg-2 tabular-nums hover:bg-surface-2 hover:text-fg" title={t("show the whole board")} aria-label={t("zoom: show the whole board")} onClick={fit}>
+            <IconButton icon="remove" label={t("Zoom out")} onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)} />
+            <button type="button" className="h-8 min-w-[48px] rounded-control px-1 text-sm text-fg-2 tabular-nums hover:bg-surface-2 hover:text-fg" title={t("Show the whole board")} aria-label={t("Zoom: show the whole board")} onClick={fit}>
               {Math.round(view.k * 100)}%
             </button>
-            <IconButton icon="add" label={t("zoom in")} onClick={() => zoomAt(size.w / 2, size.h / 2, 1.25)} />
+            <IconButton icon="add" label={t("Zoom in")} onClick={() => zoomAt(size.w / 2, size.h / 2, 1.25)} />
           </div>
-          <span className="text-xs text-fg-2" role="status" aria-label={t("save state")} data-state={saving || dirty ? "saving" : "saved"}>
-            {saving || dirty ? t("saving…") : t("saved")}
+          <span className="text-xs text-fg-2" role="status" aria-label={t("Save state")} data-state={saving || dirty ? "saving" : "saved"}>
+            {saving || dirty ? t("Saving…") : t("Saved")}
           </span>
           <div className="ml-auto flex items-center gap-1">
             <Popover
               align="end"
               trigger={({ open, toggle }) => (
                 <Button variant="quiet" size="sm" icon="ios_share" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-                  {t("share")}
+                  {t("Share")}
                 </Button>
               )}
             >
               {(close) => (
-                <div role="menu" aria-label={t("share the whiteboard")} className="min-w-[250px] p-1">
-                  <MenuItem icon="link" title={t("copy its reference")} sub={`whiteboard:${name}`} onClick={() => (close(), void copyRef())} />
+                <div role="menu" aria-label={t("Share the whiteboard")} className="min-w-[250px] p-1">
+                  <MenuItem icon="link" title={t("Copy its reference")} sub={`whiteboard:${name}`} onClick={() => (close(), void copyRef())} />
                   <MenuSep />
-                  <MenuItem icon="download" title={t("download as SVG")} sub={t("the vector picture")} onClick={() => (close(), download("svg"))} />
-                  <MenuItem icon="image" title={t("download as PNG")} sub={t("drawn by a browser on this machine")} onClick={() => (close(), download("png"))} />
+                  <MenuItem icon="download" title={t("Download as SVG")} sub={t("The vector picture")} onClick={() => (close(), download("svg"))} />
+                  <MenuItem icon="image" title={t("Download as PNG")} sub={t("Drawn by a browser on this machine")} onClick={() => (close(), download("png"))} />
                 </div>
               )}
             </Popover>
             {confirmRemove ? (
               <>
                 <Button variant="danger" size="sm" onClick={() => void removeBoard()}>
-                  {t("move to trash")}
+                  {t("Move to trash")}
                 </Button>
                 <Button variant="quiet" size="sm" onClick={() => setConfirmRemove(false)}>
-                  {t("keep")}
+                  {t("Keep")}
                 </Button>
               </>
             ) : (
-              <IconButton icon="delete" label={t("move the whiteboard to the trash")} variant="danger" onClick={() => setConfirmRemove(true)} />
+              <IconButton icon="delete" label={t("Move the whiteboard to the trash")} variant="danger" onClick={() => setConfirmRemove(true)} />
             )}
           </div>
         </header>
@@ -922,7 +922,7 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
           ref={wrap}
           tabIndex={0}
           role="application"
-          aria-label={t("whiteboard canvas")}
+          aria-label={t("Whiteboard canvas")}
           data-tool={tool}
           data-elements={els.length}
           data-ready={ready}
@@ -991,13 +991,13 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
 
           {/* What the selection can be: its colour, its place in the stack, a copy, gone. */}
           {selected.length > 0 && !editing && !drag && (
-            <div className="absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 shadow-md" role="toolbar" aria-label={t("selection")}>
+            <div className="absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 shadow-md" role="toolbar" aria-label={t("Selection")}>
               {COLOR_NAMES.map((c) => (
                 <button
                   key={c}
                   type="button"
                   title={c}
-                  aria-label={t("color {name}", { name: c })}
+                  aria-label={t("Color {name}", { name: c })}
                   aria-pressed={selected.every((el) => (el.color ?? DEFAULT_COLOR[el.type]) === c)}
                   className="size-5 cursor-pointer rounded-full border border-line-strong aria-pressed:ring-2 aria-pressed:ring-accent"
                   style={{ background: SWATCH[c] }}
@@ -1007,21 +1007,21 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
               <span className="mx-1 h-5 w-px bg-line" />
               {selected.some((el) => !isConnector(el) && el.type !== "pen") && (
                 <>
-                  <IconButton size="sm" icon="text_decrease" label={t("smaller text")} onClick={() => resizeFont(-2)} />
-                  <IconButton size="sm" icon="text_increase" label={t("larger text")} onClick={() => resizeFont(2)} />
+                  <IconButton size="sm" icon="text_decrease" label={t("Smaller text")} onClick={() => resizeFont(-2)} />
+                  <IconButton size="sm" icon="text_increase" label={t("Larger text")} onClick={() => resizeFont(2)} />
                 </>
               )}
               {only && isConnector(only) && (
                 <>
-                  <IconButton size="sm" icon={only.type === "arrow" ? "horizontal_rule" : "arrow_right_alt"} label={only.type === "arrow" ? t("make it a line") : t("make it an arrow")} onClick={() => patch(only.id, { type: only.type === "arrow" ? "line" : "arrow" } as Partial<WbElement>)} />
-                  <IconButton size="sm" icon="line_style" label={only.dashed ? t("solid") : t("dashed")} aria-pressed={!!only.dashed} onClick={() => patch(only.id, { dashed: only.dashed ? undefined : true } as Partial<WbElement>)} />
-                  <IconButton size="sm" icon="swap_horiz" label={t("turn it around")} onClick={() => patch(only.id, { from: only.to, to: only.from } as Partial<WbElement>)} />
+                  <IconButton size="sm" icon={only.type === "arrow" ? "horizontal_rule" : "arrow_right_alt"} label={only.type === "arrow" ? t("Make it a line") : t("Make it an arrow")} onClick={() => patch(only.id, { type: only.type === "arrow" ? "line" : "arrow" } as Partial<WbElement>)} />
+                  <IconButton size="sm" icon="line_style" label={only.dashed ? t("Solid") : t("Dashed")} aria-pressed={!!only.dashed} onClick={() => patch(only.id, { dashed: only.dashed ? undefined : true } as Partial<WbElement>)} />
+                  <IconButton size="sm" icon="swap_horiz" label={t("Turn it around")} onClick={() => patch(only.id, { from: only.to, to: only.from } as Partial<WbElement>)} />
                 </>
               )}
-              <IconButton size="sm" icon="flip_to_front" label={t("bring to the front")} onClick={() => restack(true)} />
-              <IconButton size="sm" icon="flip_to_back" label={t("send to the back")} onClick={() => restack(false)} />
-              <IconButton size="sm" icon="content_copy" label={t("duplicate (⌘D)")} onClick={() => paste(selected)} />
-              <IconButton size="sm" icon="delete" label={t("delete (⌫)")} variant="danger" onClick={() => remove(sel)} />
+              <IconButton size="sm" icon="flip_to_front" label={t("Bring to the front")} onClick={() => restack(true)} />
+              <IconButton size="sm" icon="flip_to_back" label={t("Send to the back")} onClick={() => restack(false)} />
+              <IconButton size="sm" icon="content_copy" label={t("Duplicate (⌘D)")} onClick={() => paste(selected)} />
+              <IconButton size="sm" icon="delete" label={t("Delete (⌫)")} variant="danger" onClick={() => remove(sel)} />
             </div>
           )}
 
@@ -1115,7 +1115,7 @@ function TextEdit({ el, byId, view, onText, onStart, onDone }: { el: WbElement; 
     <textarea
       ref={ref}
       value={text}
-      aria-label={t("text of the element")}
+      aria-label={t("Text of the element")}
       spellCheck={false}
       rows={1}
       wrap={oneLine ? "off" : "soft"}
@@ -1158,7 +1158,7 @@ function BrokenBoard({ at, detail, source, onSource }: { at: WhiteboardAt; detai
           <TextArea value={source} aria-label="whiteboard.json" spellCheck={false} className="min-h-[360px] font-mono text-[13px] leading-5" onChange={(e) => onSource(e.target.value)} />
           <FieldRow>
             <Button variant="primary" icon="save" busy={busy} onClick={() => void save()}>
-              {t("save the file")}
+              {t("Save the file")}
             </Button>
             {error && <span className="text-sm text-bad">{error}</span>}
           </FieldRow>
@@ -1181,9 +1181,9 @@ export function WhiteboardGlance({ project, name }: WhiteboardAt) {
   if (!detail) return <Loading />;
   if (detail.error) return <EmptyState icon="draw"><span className="text-bad">{t("whiteboard.json cannot be read: {error}", { error: detail.error })}</span></EmptyState>;
   return (
-    <div className="flex flex-col gap-2 p-3" aria-label={t("whiteboard")}>
+    <div className="flex flex-col gap-2 p-3" aria-label={t("Whiteboard")}>
       {/* wb-glance: the picture takes the column's width (shell.css). */}
-      <Link href={whiteboardHref({ project, name })} className="wb-glance block overflow-hidden rounded-lg border border-line no-underline shadow-sm transition-shadow hover:shadow-md" title={t("open the whiteboard")}>
+      <Link href={whiteboardHref({ project, name })} className="wb-glance block overflow-hidden rounded-lg border border-line no-underline shadow-sm transition-shadow hover:shadow-md" title={t("Open the whiteboard")}>
         <span className="block" data-elements={detail.elements} dangerouslySetInnerHTML={{ __html: html }} />
       </Link>
       <span className="text-xs text-fg-2">{detail.elements === 0 ? t("An empty board: open it to put the first note on it.") : detail.holds}</span>

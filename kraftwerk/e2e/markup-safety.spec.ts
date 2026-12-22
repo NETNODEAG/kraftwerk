@@ -75,7 +75,7 @@ test.describe("markup from a file never runs in the inspector", () => {
     await expect(live.locator("a[href^='javascript']")).toHaveCount(0);
     // Nothing from the page covers the app.
     await live.getByText("click me").click();
-    await live.getByText("in a cell").click();
+    await live.getByText("In a cell").click();
     expect(await probe(page)).toBeUndefined();
 
     // The file itself is left as it was: opening a page never rewrites it.
@@ -98,9 +98,9 @@ test.describe("markup from a file never runs in the inspector", () => {
     await page.goto(`/#/knowledge/${NAME}/notes`);
     // Two of them once the page is open: the bundle's, then the page's own.
     await expect(page.locator(".concept-doc .editor-content").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "export PDF" })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Export PDF" })).toHaveCount(2);
     const opened = page.waitForEvent("popup");
-    await page.getByRole("button", { name: "export PDF" }).last().click();
+    await page.getByRole("button", { name: "Export PDF" }).last().click();
     const sheet = await opened;
     const note = sheet.locator("ol.notes li");
     await expect(note).toHaveText("where it comes from");
@@ -265,7 +265,7 @@ test.describe("markup from a file never runs in the inspector", () => {
       for (const id of ["pictures", "one-picture"]) {
         await page.goto(`/#/knowledge/${NAME}/${id}`);
         await expect(page.getByRole("heading", { level: 1, name: id === "pictures" ? "Pictures" : "One picture" }).first()).toBeVisible();
-        await expect(page.getByRole("button", { name: "verify (human)" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Verify (human)" })).toBeVisible();
         await settled(page);
         await page.waitForTimeout(400);
         expect(hits, `knowledge page ${id}`).toEqual([]);
@@ -410,7 +410,7 @@ test.describe("markup from a file never runs in the inspector", () => {
     const { slug } = (await made.json()) as { slug: string };
     try {
       await page.goto(`/#/?kind=places&open=${encodeURIComponent(`places:${slug}`)}`);
-      const map = page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "map of the places" });
+      const map = page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Map of the places" });
       // The open place's name stands on the map.
       await expect(map.locator(".leaflet-tooltip")).toHaveText(title);
       await expect(map.locator(".leaflet-tooltip img")).toHaveCount(0);

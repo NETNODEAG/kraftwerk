@@ -14,11 +14,11 @@ import { DeckAt, queryOf } from "./deck-shared";
 export function DesignPanel({ themes, current, css, slide, asset, onTemplate, onCss }: { themes: StageTemplate[]; current: string; css: string; slide?: SlideDef; asset: (s: string) => string; onTemplate: (t: string) => void; onCss: (css: string) => void }) {
   const [text, setText] = useState(css);
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("design")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-3 overflow-auto rounded-xl border border-line bg-surface p-3" role="region" aria-label={t("Design")}>
       <div className="text-sm font-semibold">{t("Theme")}</div>
       <div className="grid grid-cols-2 gap-2">
         {themes.map((th) => (
-          <button key={th.slug} type="button" aria-pressed={th.slug === current} aria-label={t("theme {name}", { name: th.name })} className={cn("flex flex-col gap-1 rounded-md border-2 p-1 text-left", th.slug === current ? "border-accent" : "border-transparent hover:border-line-strong")} onClick={() => onTemplate(th.slug)}>
+          <button key={th.slug} type="button" aria-pressed={th.slug === current} aria-label={t("Theme {name}", { name: th.name })} className={cn("flex flex-col gap-1 rounded-md border-2 p-1 text-left", th.slug === current ? "border-accent" : "border-transparent hover:border-line-strong")} onClick={() => onTemplate(th.slug)}>
             {slide && <Thumb slide={slide} theme={th} asset={asset} width={150} />}
             <span className="text-xs text-fg">{th.name}</span>
           </button>
@@ -36,7 +36,7 @@ export function DesignPanel({ themes, current, css, slide, asset, onTemplate, on
       <div className="text-sm font-semibold">{t("This deck's CSS")}</div>
       <textarea
         value={text}
-        aria-label={t("deck css")}
+        aria-label={t("Deck css")}
         spellCheck={false}
         placeholder={".layout-title { background: linear-gradient(135deg, #0284c7, #312e81); }\n.slot-title { letter-spacing: -0.03em; }"}
         className="min-h-[180px] resize-y rounded-md border border-line bg-bg p-2 font-mono text-xs leading-5 text-fg outline-none focus:border-accent"
@@ -105,16 +105,16 @@ export function HistoryPanel({ at, theme, asset, onRestore, onClose }: { at: Dec
   const version = useApi("presentations.version", open ? { name: at.name, id: open, query } : null, { interval: 600_000 });
   const shown = version && version.id === open ? version : null;
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("version history")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Version history")}>
       <div className="flex items-center gap-2">
         <Icon name="history" className="ms-sm text-fg-2" />
         <span className="font-semibold">{t("Version history")}</span>
         <span className="flex-1" />
-        <IconButton icon="close" label={t("close history")} size="sm" onClick={onClose} />
+        <IconButton icon="close" label={t("Close history")} size="sm" onClick={onClose} />
       </div>
       <span className="text-xs text-fg-2">{t("Kept before saves (once a minute while you edit) and whenever an agent or a tool changes deck.md. The newest 50 stay.")}</span>
       {list && list.versions.length === 0 && <span className="text-xs text-fg-2">{t("No earlier versions yet.")}</span>}
-      <ul className="flex flex-col gap-1" aria-label={t("versions")}>
+      <ul className="flex flex-col gap-1" aria-label={t("Versions")}>
         {(list?.versions ?? []).map((v) => (
           <li key={v.id}>
             <button type="button" aria-current={open === v.id} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface-2", open === v.id && "bg-surface-2")} onClick={() => setOpen(open === v.id ? null : v.id)}>
@@ -128,7 +128,7 @@ export function HistoryPanel({ at, theme, asset, onRestore, onClose }: { at: Dec
             </button>
             {open === v.id && shown && (
               <div className="mt-1 flex flex-col gap-2 rounded-md border border-line p-2">
-                <div className="grid grid-cols-2 gap-1.5" aria-label={t("slides of this version")}>
+                <div className="grid grid-cols-2 gap-1.5" aria-label={t("Slides of this version")}>
                   {shown.deck.slides.map((s, i) => (
                     <div key={i} className="overflow-hidden rounded border border-line">
                       <Thumb slide={s} theme={theme} asset={asset} width={128} number={shown.deck.numbers === false ? undefined : { n: i + 1, of: shown.deck.slides.length }} />
@@ -136,7 +136,7 @@ export function HistoryPanel({ at, theme, asset, onRestore, onClose }: { at: Dec
                   ))}
                 </div>
                 <Button size="sm" variant="primary" icon="restore" onClick={() => onRestore(shown)}>
-                  {t("restore this version")}
+                  {t("Restore this version")}
                 </Button>
               </div>
             )}
@@ -177,16 +177,16 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
   };
   const shown = comments.filter((c) => showResolved || !c.resolved).sort((a, b) => (a.n === slide ? -1 : 0) - (b.n === slide ? -1 : 0) || (a.n ?? 999) - (b.n ?? 999) || a.at.localeCompare(b.at));
   return (
-    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("comments")}>
+    <div className="sticky top-3 flex max-h-[calc(100vh-130px)] flex-col gap-2 overflow-auto rounded-xl border border-line bg-surface p-3 text-sm" role="region" aria-label={t("Comments")}>
       <div className="flex items-center gap-2">
         <Icon name="comment" className="ms-sm text-fg-2" />
         <span className="font-semibold">{t("Comments")}</span>
         <span className="flex-1" />
         <label className="flex items-center gap-1 text-xs text-fg-2">
-          <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} aria-label={t("show resolved")} />
-          {t("resolved")}
+          <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} aria-label={t("Show resolved")} />
+          {t("Resolved")}
         </label>
-        <IconButton icon="close" label={t("close comments")} size="sm" onClick={onClose} />
+        <IconButton icon="close" label={t("Close comments")} size="sm" onClick={onClose} />
       </div>
       <form
         className="flex flex-col gap-1.5 rounded-lg border border-line bg-bg p-2"
@@ -200,28 +200,28 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
             ? tr("on slide {n} · box <1>{slot}</1> <2>(the whole slide)</2>", { n: slide, slot }, <b />, <button type="button" className="text-accent" onClick={() => onSlot(undefined)} />)
             : t("on slide {n} (select a box to comment on it)", { n: slide })}
         </span>
-        <textarea value={text} aria-label={t("new comment")} rows={2} placeholder={t("What should change here?")} className="resize-y rounded-md border border-line bg-surface p-1.5 text-sm text-fg outline-none focus:border-accent" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && (e.preventDefault(), void add())} />
+        <textarea value={text} aria-label={t("New comment")} rows={2} placeholder={t("What should change here?")} className="resize-y rounded-md border border-line bg-surface p-1.5 text-sm text-fg outline-none focus:border-accent" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && (e.preventDefault(), void add())} />
         <div className="flex justify-end">
           <Button size="sm" variant="primary" type="submit" disabled={!text.trim()}>
-            {t("comment")}
+            {t("Comment")}
           </Button>
         </div>
       </form>
       {error && <span className="text-xs text-bad">{error}</span>}
       {shown.length === 0 && <span className="text-xs text-fg-2">{showResolved ? t("No comments. Agents see them too: `kraftwerk presentations comments`.") : t("No open comments. Agents see them too: `kraftwerk presentations comments`.")}</span>}
-      <ul className="flex flex-col gap-2" aria-label={t("comment list")}>
+      <ul className="flex flex-col gap-2" aria-label={t("Comment list")}>
         {shown.map((c) => (
-          <li key={c.id} className={cn("flex flex-col gap-1 rounded-lg border p-2", c.n === slide ? "border-accent/50" : "border-line", c.resolved && "opacity-60")} aria-label={t("comment by {author}", { author: c.author })}>
+          <li key={c.id} className={cn("flex flex-col gap-1 rounded-lg border p-2", c.n === slide ? "border-accent/50" : "border-line", c.resolved && "opacity-60")} aria-label={t("Comment by {author}", { author: c.author })}>
             <div className="flex items-center gap-1.5 text-xs text-fg-2">
               <button type="button" className="font-semibold text-fg hover:text-accent" onClick={() => c.n && onGo(c.n, c.slot)}>
-                {t("slide {n}", { n: c.n ?? "?" })}
+                {t("Slide {n}", { n: c.n ?? "?" })}
                 {c.slot ? ` · ${c.slot}` : ""}
               </button>
               <span>· {c.author}</span>
               <span>· {fmtAgo(c.at)}</span>
               <span className="flex-1" />
-              <IconButton icon={c.resolved ? "replay" : "check_circle"} label={c.resolved ? t("reopen") : t("resolve")} size="sm" onClick={() => void act(c.id, { resolved: !c.resolved })} />
-              <IconButton icon="delete" label={t("delete comment")} size="sm" onClick={() => void remove(c.id)} />
+              <IconButton icon={c.resolved ? "replay" : "check_circle"} label={c.resolved ? t("Reopen") : t("Resolve")} size="sm" onClick={() => void act(c.id, { resolved: !c.resolved })} />
+              <IconButton icon="delete" label={t("Delete comment")} size="sm" onClick={() => void remove(c.id)} />
             </div>
             <p className="whitespace-pre-wrap">{c.text}</p>
             {c.replies.map((r, i) => (
@@ -239,7 +239,7 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
                   if (reply[c.id]?.trim()) void act(c.id, { reply: reply[c.id] });
                 }}
               >
-                <input value={reply[c.id] ?? ""} aria-label={t("reply to {id}", { id: c.id })} placeholder={t("reply…")} className="h-7 min-w-0 flex-1 rounded-md border border-line bg-bg px-1.5 text-xs text-fg outline-none focus:border-accent" onChange={(e) => setReply((m) => ({ ...m, [c.id]: e.target.value }))} />
+                <input value={reply[c.id] ?? ""} aria-label={t("Reply to {id}", { id: c.id })} placeholder={t("Reply…")} className="h-7 min-w-0 flex-1 rounded-md border border-line bg-bg px-1.5 text-xs text-fg outline-none focus:border-accent" onChange={(e) => setReply((m) => ({ ...m, [c.id]: e.target.value }))} />
               </form>
             )}
           </li>
@@ -251,12 +251,12 @@ export function CommentsPanel({ at, comments, slide, slot, onSlot, onGo, onClose
 
 export function Warnings({ items }: { items: RenderWarning[] }) {
   return (
-    <ul className="flex flex-col gap-1 text-xs" aria-label={t("warnings")}>
+    <ul className="flex flex-col gap-1 text-xs" aria-label={t("Warnings")}>
       {items.map((w, i) => (
         <li key={i} className={cn("flex items-start gap-1.5", w.level === "error" ? "text-bad" : "text-fg-2")}>
           <Icon name={w.level === "error" ? "error" : "warning"} className="ms-sm mt-px" />
           <span>
-            {w.slide ? t("slide {n}", { n: w.slide }) : t("deck")}
+            {w.slide ? t("slide {n}", { n: w.slide }) : t("Deck")}
             {w.slot ? ` · ${w.slot}` : ""}: {w.message}
           </span>
         </li>

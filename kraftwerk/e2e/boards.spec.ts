@@ -33,22 +33,22 @@ test.describe("boards", () => {
   test("there are no boards and no tasks until settings turn the feature on; then the filter has both", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
     let strip = await kinds(page);
-    await expect(strip.getByRole("button", { name: "show only chats" })).toBeVisible();
-    await expect(strip.getByRole("button", { name: "show only tasks" })).toHaveCount(0);
-    await expect(strip.getByRole("button", { name: "show only boards" })).toHaveCount(0);
+    await expect(strip.getByRole("button", { name: "Show only chats" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Show only tasks" })).toHaveCount(0);
+    await expect(strip.getByRole("button", { name: "Show only boards" })).toHaveCount(0);
 
     await page.goto("/#/settings");
-    await page.getByRole("checkbox", { name: /keep the work as boards of tasks/ }).check();
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByRole("checkbox", { name: /Keep the work as boards of tasks/ }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^boards: \{\}$/m);
 
     await page.goto(`/#/projects/${project}`);
     // The boards and their tasks are kinds of the list's filter, with a way to the first board.
     strip = await kinds(page);
-    await expect(strip.getByRole("button", { name: "show only boards" })).toBeVisible();
-    await expect(strip.getByRole("button", { name: "new board" })).toBeVisible();
-    await expect(strip.getByRole("button", { name: "show only tasks" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Show only boards" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "New board" })).toBeVisible();
+    await expect(strip.getByRole("button", { name: "Show only tasks" })).toBeVisible();
     await closeMenu(page);
     await expect(page.locator(".artifact-row[data-artifact='boards']")).toHaveCount(0);
   });
@@ -69,8 +69,8 @@ test.describe("boards", () => {
     for (const col of ["Draft", "Todo", "In progress", "Review", "Done"]) await expect(page.getByRole("region", { name: col })).toBeVisible();
 
     const todo = page.getByRole("region", { name: "Todo" });
-    await todo.getByRole("button", { name: /task/ }).click();
-    await page.getByRole("textbox", { name: "new task in todo" }).fill("Write a press release");
+    await todo.getByRole("button", { name: /Task/ }).click();
+    await page.getByRole("textbox", { name: "New task in todo" }).fill("Write a press release");
     await page.keyboard.press("Enter");
     await expect(todo.getByText("Write a press release")).toBeVisible();
     const dir = path.join(boardDir(), "tasks", "1-write-a-press-release");
@@ -96,25 +96,25 @@ test.describe("boards", () => {
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks/1-write-a-press-release$`));
       // The task is beside the columns, which stay.
       const task = page.getByRole("complementary", { name: "Task" });
-      await expect(task.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
+      await expect(task.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");
       await expect(todo).toBeVisible();
       await expect(todo.locator("[data-task='1-write-a-press-release']")).toHaveAttribute("aria-current", "true");
       await expect(task.locator(".task-where")).toHaveText("1 of 3 · Todo");
       await expect(page).toHaveTitle(/^(\(\d+\) )?#1 Write a press release · Tasks — /);
 
       await page.keyboard.press("j");
-      await expect(task.getByRole("textbox", { name: "task title" })).toHaveValue("Book the hall");
+      await expect(task.getByRole("textbox", { name: "Task title" })).toHaveValue("Book the hall");
       await expect(task.locator(".task-where")).toHaveText("2 of 3 · Todo");
-      await task.getByRole("button", { name: "next task in the column" }).click();
-      await expect(task.getByRole("textbox", { name: "task title" })).toHaveValue("Print the badges");
-      await expect(task.getByRole("button", { name: "next task in the column" })).toBeDisabled();
+      await task.getByRole("button", { name: "Next task in the column" }).click();
+      await expect(task.getByRole("textbox", { name: "Task title" })).toHaveValue("Print the badges");
+      await expect(task.getByRole("button", { name: "Next task in the column" })).toBeDisabled();
       await page.keyboard.press("k");
-      await expect(task.getByRole("textbox", { name: "task title" })).toHaveValue("Book the hall");
+      await expect(task.getByRole("textbox", { name: "Task title" })).toHaveValue("Book the hall");
       // A j typed into a field is typing, not going on.
-      await task.getByRole("textbox", { name: "log entry" }).pressSequentially("jk");
+      await task.getByRole("textbox", { name: "Log entry" }).pressSequentially("jk");
       await expect(task.locator(".task-where")).toHaveText("2 of 3 · Todo");
-      await task.getByRole("textbox", { name: "log entry" }).fill("");
-      await task.getByRole("link", { name: "close the task" }).click();
+      await task.getByRole("textbox", { name: "Log entry" }).fill("");
+      await task.getByRole("link", { name: "Close the task" }).click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks$`));
       await expect(task).toHaveCount(0);
       // Going up and down replaced one another: Back is the task the column was entered at, not the last one read.
@@ -129,16 +129,16 @@ test.describe("boards", () => {
 
   test("the task says where it stands, logs a comment and a status change; the list of boards leads to the board, the task a card in its column", async ({ page, request }) => {
     await page.goto(`/#/projects/${project}/boards/tasks/1-write-a-press-release`);
-    await expect(page.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
-    await page.getByRole("textbox", { name: "log entry" }).fill("draft is on its way");
+    await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");
+    await page.getByRole("textbox", { name: "Log entry" }).fill("draft is on its way");
     await page.keyboard.press("Enter");
     // In the task's activity (and, as its last line, on its card).
-    await expect(page.getByRole("region", { name: "activity" }).getByText("draft is on its way")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Activity" }).getByText("draft is on its way")).toBeVisible();
     const log = () => readFileSync(path.join(boardDir(), "tasks", "1-write-a-press-release", "log.md"), "utf8");
     await expect.poll(log).toMatch(/draft is on its way \(human:[a-z0-9._-]+\)/);
 
     // Where it stands, read from the task's own text: its way through the board, whose move it is, what was done.
-    const stands = page.getByRole("region", { name: "where it stands" });
+    const stands = page.getByRole("region", { name: "Where it stands" });
     await expect(stands.getByRole("radio", { name: "Todo" })).toHaveAttribute("aria-checked", "true");
     await expect(stands).toContainText("Nobody has it yet");
     await expect(stands).toContainText("2 entries");
@@ -148,11 +148,11 @@ test.describe("boards", () => {
     await expect(stands).toContainText("0 of 2 steps done");
     await expect(stands.getByText("Next open step")).toBeVisible();
     await expect(stands).toContainText("Draft the text");
-    await stands.getByRole("checkbox", { name: "tick off the next step" }).click();
+    await stands.getByRole("checkbox", { name: "Tick off the next step" }).click();
     await expect.poll(taskMd).toMatch(/^- \[x\] Draft the \*\*text\*\*$/m);
     await expect(stands).toContainText("1 of 2 steps done");
     await expect(stands).toContainText("Send it out");
-    const description = page.getByRole("region", { name: "description" });
+    const description = page.getByRole("region", { name: "Description" });
     await expect(description.getByRole("heading", { name: "Steps" })).toBeVisible();
     await expect(description.getByRole("checkbox").first()).toBeChecked();
     await description.getByRole("checkbox").nth(1).click();
@@ -161,9 +161,9 @@ test.describe("boards", () => {
     await expect(stands.getByText("Next open step")).toHaveCount(0);
     // Asked for, the description is the editor.
     await expect(description.locator(".task-doc")).toHaveCount(0);
-    await description.getByRole("button", { name: "edit", exact: true }).click();
+    await description.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(description.locator(".task-doc")).toBeVisible();
-    await description.getByRole("button", { name: "done", exact: true }).click();
+    await description.getByRole("button", { name: "Done", exact: true }).click();
     await expect(description.locator(".task-doc")).toHaveCount(0);
     expect(taskMd()).toMatch(/^- \[x\] Send it out$/m);
 
@@ -173,11 +173,11 @@ test.describe("boards", () => {
     await expect.poll(log).toMatch(/Moved Todo → Review \(human:[a-z0-9._-]+\)/);
     await expect(stands.getByRole("radio", { name: "Review" })).toHaveAttribute("aria-checked", "true");
     await expect(stands).toContainText("It waits for your review");
-    await expect(stands.getByRole("button", { name: "approve · mark done" })).toBeVisible();
+    await expect(stands.getByRole("button", { name: "Approve · mark done" })).toBeVisible();
     // The history tells a move from what somebody wrote down; "milestones" leaves only the moves.
-    const history = page.getByRole("region", { name: "activity" });
+    const history = page.getByRole("region", { name: "Activity" });
     await expect(history).toContainText("Todo → Review");
-    await history.getByRole("button", { name: "milestones" }).click();
+    await history.getByRole("button", { name: "Milestones" }).click();
     await expect(history.getByText("draft is on its way")).toHaveCount(0);
     await expect(history).toContainText("Created in Todo");
     // The board is a row of the project's stream; every board is the list filtered to boards, and a row there goes to the board.
@@ -207,32 +207,32 @@ test.describe("boards", () => {
     await expect(row).toContainText("#1 · Tasks · Review");
     await row.click();
     const preview = page.getByRole("complementary", { name: "Preview" });
-    await expect(preview.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
+    await expect(preview.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");
     // More room for a task is its board, with the task open on it.
-    await expect(preview.getByRole("link", { name: "board", exact: true })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/1-write-a-press-release`);
+    await expect(preview.getByRole("link", { name: "Board", exact: true })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/1-write-a-press-release`);
 
     // The board's glance (beside a chat): its columns, a card opening the task in the same column.
     await page.goto(`/#/?open=boards:${project}:tasks`);
     // "new task" on the board's preview opens a modal; the task lands in the column picked, without leaving Home.
-    await preview.getByRole("button", { name: "new task" }).click();
-    const dialog = page.getByRole("dialog", { name: "new task" });
-    await expect(dialog.getByRole("combobox", { name: "new task column" })).toHaveValue("todo");
-    await expect(dialog.getByRole("button", { name: "add task" })).toBeDisabled();
-    await dialog.getByRole("textbox", { name: "new task title" }).fill("Book the venue");
-    await dialog.getByRole("textbox", { name: "new task notes" }).fill("Somewhere with a stage.");
-    await dialog.getByRole("button", { name: "add task" }).click();
+    await preview.getByRole("button", { name: "New task" }).click();
+    const dialog = page.getByRole("dialog", { name: "New task" });
+    await expect(dialog.getByRole("combobox", { name: "New task column" })).toHaveValue("todo");
+    await expect(dialog.getByRole("button", { name: "Add task" })).toBeDisabled();
+    await dialog.getByRole("textbox", { name: "New task title" }).fill("Book the venue");
+    await dialog.getByRole("textbox", { name: "New task notes" }).fill("Somewhere with a stage.");
+    await dialog.getByRole("button", { name: "Add task" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(preview.locator(".board-glance").getByRole("group", { name: "Todo" })).toContainText("Book the venue");
     await expect.poll(() => existsSync(path.join(boardDir(), "tasks", "2-book-the-venue", "task.md"))).toBe(true);
     expect(readFileSync(path.join(boardDir(), "tasks", "2-book-the-venue", "task.md"), "utf8")).toMatch(/Somewhere with a stage/);
     // Escape closes it without making anything.
-    await preview.getByRole("button", { name: "new task" }).click();
+    await preview.getByRole("button", { name: "New task" }).click();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
     await preview.locator(".board-glance").getByRole("link", { name: /Write a press release/ }).click();
     await expect(page).toHaveURL(/open=tasks/);
-    await expect(preview.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
+    await expect(preview.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");
   });
 
   test("Home leads with the board and, under it, the tasks worked on in the last hours; its fold puts them away; a board whose tasks all rest is not listed", async ({ page }) => {
@@ -253,7 +253,7 @@ test.describe("boards", () => {
       // A task's row has its number before its title.
       await expect(under.filter({ hasText: "Write a press release" }).locator(".task-no")).toHaveText("#1");
       await expect(under.filter({ hasText: "Book the venue" }).locator(".task-no")).toHaveText("#2");
-      await expect(list.getByRole("region", { name: "everything" }).locator(".artifact-row[data-artifact='tasks'], .artifact-row[data-artifact='boards']")).toHaveCount(0);
+      await expect(list.getByRole("region", { name: "Everything" }).locator(".artifact-row[data-artifact='tasks'], .artifact-row[data-artifact='boards']")).toHaveCount(0);
 
       // The fold puts the tasks away: the board says how many, and stays folded in this browser.
       const fold = board.locator(".board-fold");
@@ -276,7 +276,7 @@ test.describe("boards", () => {
       // All of them rest: the board is not listed either. Filtered to tasks, they are all there.
       age("1-write-a-press-release", 7);
       await page.reload();
-      await expect(list.getByRole("region", { name: "everything" })).toBeVisible();
+      await expect(list.getByRole("region", { name: "Everything" })).toBeVisible();
       await expect(list.locator(".list-boards")).toHaveCount(0);
       await expect(list.locator(".artifact-row[data-artifact='tasks'], .artifact-row[data-artifact='boards']")).toHaveCount(0);
       await showOnly(page, "tasks");
@@ -319,10 +319,10 @@ test.describe("boards", () => {
   test("the palette finds the task and opens it", async ({ page }) => {
     await page.goto("/#/");
     // The app starts after its language loaded: the keys work once the top bar is there.
-    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
-    const dialog = page.getByRole("dialog", { name: /jump to/ });
-    await page.getByRole("textbox", { name: "search" }).fill("press release");
+    const dialog = page.getByRole("dialog", { name: /Jump to/ });
+    await page.getByRole("textbox", { name: "Search" }).fill("press release");
     await expect(dialog.getByRole("option")).toHaveCount(1);
     await expect(dialog.getByRole("option")).toContainText("task");
     await page.keyboard.press("Enter");
@@ -335,7 +335,7 @@ test.describe("boards", () => {
     try {
       // Under the form for a board of the project's own: a workspace board to link instead. Linked, it opens.
       await page.goto(`/#/projects/${project}/boards/new`);
-      await page.getByRole("combobox", { name: "link a workspace board" }).selectOption("ops-desk");
+      await page.getByRole("combobox", { name: "Link a workspace board" }).selectOption("ops-desk");
       await expect(page).toHaveURL(/#\/boards\/ops-desk$/);
       await expect(page.getByRole("region", { name: "Board Ops desk" })).toBeVisible();
       expect(readFileSync(path.join(fixture(), "kraftwerk-data", "boards", "ops-desk", "board.md"), "utf8")).toMatch(new RegExp(`^projects:\\n  - ${project}$`, "m"));
@@ -343,15 +343,15 @@ test.describe("boards", () => {
 
       // Nothing is left to link.
       await page.goto(`/#/projects/${project}/boards/new`);
-      await expect(page.getByRole("textbox", { name: "board title" })).toBeVisible();
-      await expect(page.getByRole("combobox", { name: "link a workspace board" })).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Board title" })).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Link a workspace board" })).toHaveCount(0);
 
       // A board's settings are a page with its own way back to the board.
       await page.goto("/#/boards/ops-desk/settings");
       await expect(page.locator(".thing-bar")).toHaveCount(0);
       await page.getByRole("checkbox", { name: "Relaunch site" }).uncheck();
-      await page.getByRole("button", { name: "save", exact: true }).click();
-      await expect(page.getByText("saved", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByText("Saved", { exact: true })).toBeVisible();
       expect(await linked()).not.toContain("ops-desk");
       await page.getByRole("link", { name: "Ops desk" }).click();
       await expect(page).toHaveURL(/#\/boards\/ops-desk$/);
@@ -368,10 +368,10 @@ test.describe("boards", () => {
       for (const p of [project, "second-site"]) {
         await page.goto(`/#/projects/${p}/info`);
         const row = page.locator('[data-link-kind="boards"]');
-        await expect(row).toContainText("none linked");
-        await row.getByRole("button", { name: "link" }).click();
-        await row.getByRole("combobox", { name: "link boards" }).selectOption("ops-desk");
-        await row.getByRole("button", { name: "link", exact: true }).click();
+        await expect(row).toContainText("None linked");
+        await row.getByRole("button", { name: "Link" }).click();
+        await row.getByRole("combobox", { name: "Link boards" }).selectOption("ops-desk");
+        await row.getByRole("button", { name: "Link", exact: true }).click();
         await expect(row.getByRole("link", { name: "ops-desk" })).toBeVisible();
       }
       expect(boardMd()).toMatch(new RegExp(`^projects:\\n  - ${project}\\n  - second-site$`, "m"));
@@ -382,8 +382,8 @@ test.describe("boards", () => {
 
       // Unlinked from one project, it stays linked to the other.
       const row = page.locator('[data-link-kind="boards"]');
-      await row.getByRole("button", { name: "unlink ops-desk" }).click();
-      await expect(row).toContainText("none linked");
+      await row.getByRole("button", { name: "Unlink ops-desk" }).click();
+      await expect(row).toContainText("None linked");
       expect(boardMd()).toMatch(new RegExp(`^projects:\\n  - ${project}$`, "m"));
       expect(boardMd()).not.toContain("second-site");
     } finally {
@@ -404,10 +404,10 @@ test.describe("boards", () => {
       await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "thing");
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/${made.id}\\?open=tasks%3A${project}%3Atasks%3A1-write-a-press-release$`));
       const preview = page.getByRole("complementary", { name: "Preview" });
-      await expect(preview.getByRole("textbox", { name: "task title" })).toHaveValue("Write a press release");
+      await expect(preview.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");
       // With its chat the task has no "work on this" window: the chat is that.
-      await expect(preview.getByRole("textbox", { name: "what to do on the task" })).toHaveCount(0);
-      await expect(preview.getByRole("link", { name: "board", exact: true })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/1-write-a-press-release`);
+      await expect(preview.getByRole("textbox", { name: "What to do on the task" })).toHaveCount(0);
+      await expect(preview.getByRole("link", { name: "Board", exact: true })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/1-write-a-press-release`);
       // The task's row leads to the same pair.
       const row = page.locator(".artifact-row[data-artifact='tasks']", { hasText: "Write a press release" });
       await expect(row).toHaveAttribute("aria-current", "true");
@@ -435,30 +435,30 @@ test.describe("boards", () => {
       const board = page.locator(".project-board[data-board='tasks']");
       await expect(board).toBeVisible();
       await expect(page.locator(".project-board[data-board='ops-desk']")).toContainText("Ops desk");
-      await expect(board.getByRole("link", { name: "open board" })).toHaveAttribute("href", `#/projects/${project}/boards/tasks`);
-      await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+      await expect(board.getByRole("link", { name: "Open board" })).toHaveAttribute("href", `#/projects/${project}/boards/tasks`);
+      await expect(page.getByRole("textbox", { name: "New session" })).toBeVisible();
 
       // What waits for review says so and is approved here; what nobody works on can be started or stepped on.
       const review = board.locator("[data-column='review']");
       const press = review.locator("[data-task='1-write-a-press-release']");
-      await expect(press.getByRole("button", { name: "approve" })).toBeVisible();
-      await expect(press.getByRole("button", { name: "start" })).toHaveCount(0);
+      await expect(press.getByRole("button", { name: "Approve" })).toBeVisible();
+      await expect(press.getByRole("button", { name: "Start" })).toHaveCount(0);
       const venue = board.locator("[data-task='2-book-the-venue']");
       await expect(board.locator("[data-column='todo'] [data-task='2-book-the-venue']")).toBeVisible();
-      await expect(venue.getByRole("button", { name: "start" })).toBeVisible();
+      await expect(venue.getByRole("button", { name: "Start" })).toBeVisible();
       // The card's title opens the task on its board.
       await expect(venue.getByRole("link", { name: "Book the venue" })).toHaveAttribute("href", `#/projects/${project}/boards/tasks/2-book-the-venue`);
 
       // One step on, without leaving the home.
-      await venue.getByRole("button", { name: /^move to / }).click();
+      await venue.getByRole("button", { name: /^Move to / }).click();
       await expect(board.locator("[data-column='todo'] [data-task='2-book-the-venue']")).toHaveCount(0);
       await expect.poll(() => md("2-book-the-venue")).not.toMatch(/^status: todo$/m);
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}$`));
 
       // A task is added in the first column: a title and Enter.
       const first = board.locator("[data-column]").first();
-      await first.getByRole("button", { name: "task" }).click();
-      await first.getByRole("textbox", { name: /new task in/ }).fill("Call the printer");
+      await first.getByRole("button", { name: "Task" }).click();
+      await first.getByRole("textbox", { name: /New task in/ }).fill("Call the printer");
       await page.keyboard.press("Enter");
       await expect(first.locator("[data-task='3-call-the-printer']")).toBeVisible();
       await expect.poll(() => existsSync(path.join(boardDir(), "tasks", "3-call-the-printer", "task.md"))).toBe(true);
@@ -466,14 +466,14 @@ test.describe("boards", () => {
       // A task a chat works on leads to that chat instead of starting another.
       chat = (await (await request.post("/api/chats", { data: { scope: { kind: "project", slug: project }, task: ref } })).json()) as { id: string };
       await page.reload();
-      await expect(venue.getByRole("button", { name: "open chat" })).toBeVisible();
-      await expect(venue.getByRole("button", { name: "start" })).toHaveCount(0);
-      await venue.getByRole("button", { name: "open chat" }).click();
+      await expect(venue.getByRole("button", { name: "Open chat" })).toBeVisible();
+      await expect(venue.getByRole("button", { name: "Start" })).toHaveCount(0);
+      await venue.getByRole("button", { name: "Open chat" }).click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/chat/${chat.id}`));
 
       // Approved, it is finished: a line in the last column, nothing left to do on it.
       await page.goto(`/#/projects/${project}`);
-      await press.getByRole("button", { name: "approve" }).click();
+      await press.getByRole("button", { name: "Approve" }).click();
       await expect(board.locator("[data-column='done'] [data-task='1-write-a-press-release']")).toBeVisible();
       await expect(board.locator("[data-column='done']").getByRole("button")).toHaveCount(0);
       await expect.poll(() => md("1-write-a-press-release")).toMatch(/^status: done$/m);
@@ -490,8 +490,8 @@ test.describe("boards", () => {
 
   test("remove moves the task folder to the trash", async ({ page }) => {
     await page.goto(`/#/projects/${project}/boards/tasks/1-write-a-press-release`);
-    await page.getByRole("button", { name: "remove" }).click();
-    await page.getByRole("button", { name: "move to trash" }).click();
+    await page.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("button", { name: "Move to trash" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks$`));
     await expect.poll(() => existsSync(path.join(boardDir(), "tasks", "1-write-a-press-release"))).toBe(false);
     expect(existsSync(path.join(fixture(), "kraftwerk-data", "trash", "tasks", project, "tasks", "1-write-a-press-release", "log.md"))).toBe(true);

@@ -41,19 +41,19 @@ test.describe("artifacts", () => {
     // Home is the workspace: its name heads the sidebar, its overview takes the workpane; Ralv's composer is one click off.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/fixture/);
     await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
-    await expect(page.locator(".space-title").getByRole("link", { name: "start a new chat" })).toHaveAttribute("href", "#/agents/chats");
+    await expect(page.locator(".space-title").getByRole("link", { name: "Start a new chat" })).toHaveAttribute("href", "#/agents/chats");
 
     // The filter's menu: a row per enabled kind, with a + to make a new one; apps are missing while vibeables are off.
     const tiles = await kinds(page);
-    await expect(tiles.getByRole("link", { name: "new slides" })).toHaveAttribute("href", "#/presentations/new");
+    await expect(tiles.getByRole("link", { name: "New slides" })).toHaveAttribute("href", "#/presentations/new");
     // Most kinds are made in a window over Home: the + is a button; closing it leaves Home as it was.
-    await tiles.getByRole("button", { name: "new contact" }).click();
-    const making = page.getByRole("dialog", { name: "new contact" });
-    await expect(making.getByRole("textbox", { name: "contact title" })).toBeFocused();
+    await tiles.getByRole("button", { name: "New contact" }).click();
+    const making = page.getByRole("dialog", { name: "New contact" });
+    await expect(making.getByRole("textbox", { name: "Contact title" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(making).toHaveCount(0);
     await expect(page).toHaveURL(/#\/$/);
-    await expect((await kinds(page)).getByRole("button", { name: "show only apps" })).toHaveCount(0);
+    await expect((await kinds(page)).getByRole("button", { name: "Show only apps" })).toHaveCount(0);
     await closeMenu(page);
 
     const rows = page.locator(".artifact-row");
@@ -65,26 +65,26 @@ test.describe("artifacts", () => {
     await expect(page.locator(".kind-filter")).toContainText("Contacts");
     await expect(rows.filter({ hasText: "Quarterly review" })).toHaveCount(0);
     await expect(rows.filter({ hasText: "Erika Muster" })).toBeVisible();
-    await expect((await kinds(page)).getByRole("button", { name: "show only contacts" })).toHaveAttribute("aria-pressed", "true");
+    await expect((await kinds(page)).getByRole("button", { name: "Show only contacts" })).toHaveAttribute("aria-pressed", "true");
     await showOnly(page, "contacts");
     await expect(page.locator(".kind-filter")).toContainText("Everything");
     await expect(rows.filter({ hasText: "Quarterly review" })).toHaveCount(1);
 
-    await page.getByRole("button", { name: "filter the list" }).click();
-    await page.getByRole("searchbox", { name: "filter the list" }).fill("quarterly");
+    await page.getByRole("button", { name: "Filter the list" }).click();
+    await page.getByRole("searchbox", { name: "Filter the list" }).fill("quarterly");
     await expect(rows).toHaveCount(1);
 
     // Nothing picked: the workspace's own context is beside the chat.
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview).toHaveCount(0);
-    await expect(page.getByRole("complementary", { name: "Context" }).getByRole("region", { name: "overview" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Context" }).getByRole("region", { name: "Overview" })).toBeVisible();
     // A row selects: the deck shows in the workpane, its slides drawn; "full width" gives it the room, on its own page.
     await rows.first().click();
     await expect(page).toHaveURL(/#\/\?open=presentations/);
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     await expect(preview.getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
     await expect(preview.locator("[data-slide]")).toHaveCount(2);
-    await preview.getByRole("link", { name: "full width", exact: true }).click();
+    await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/presentations/quarterly-review$`));
     await expect(page.getByRole("navigation", { name: "Full width" })).toBeVisible();
   });
@@ -107,7 +107,7 @@ test.describe("artifacts", () => {
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByRole("heading", { level: 2, name: "Erika Muster" })).toBeVisible();
     await expect(preview.locator("input").first()).toBeVisible();
-    await preview.getByRole("link", { name: "close the preview" }).click();
+    await preview.getByRole("link", { name: "Close the preview" }).click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(preview).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: "Context" })).toBeVisible();
@@ -126,8 +126,8 @@ test.describe("artifacts", () => {
       await expect(page.locator(".place-views [data-tab='overview']")).not.toHaveAttribute("aria-current", "true");
       // The list beside it shows the contacts too.
       await expect(page.locator(".kind-filter")).toContainText("Contacts");
-      const all = page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "contacts" });
-      await expect(all.getByRole("link", { name: "new contact" })).toHaveAttribute("href", "#/contacts/new");
+      const all = page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Contacts" });
+      await expect(all.getByRole("link", { name: "New contact" })).toHaveAttribute("href", "#/contacts/new");
 
       // A row says who somebody is with, and has the ways out: the website in a new tab, the phone, the mail.
       const row = all.locator("li, div").filter({ has: page.locator("[data-contact='tabs-probe']") }).last();
@@ -137,27 +137,27 @@ test.describe("artifacts", () => {
       await expect(row.locator("[data-out='phone']")).toHaveAttribute("href", "tel:+41445550101");
       await expect(row.locator("[data-out='mail']")).toHaveAttribute("href", "mailto:tabs@probe.example");
       // Found by typing: the name, the organisation, the role.
-      await all.getByRole("searchbox", { name: "find a contact" }).fill("probe ag");
+      await all.getByRole("searchbox", { name: "Find a contact" }).fill("probe ag");
       await expect(all.locator("[data-contact]")).toHaveCount(1);
-      await all.getByRole("searchbox", { name: "find a contact" }).fill("");
+      await all.getByRole("searchbox", { name: "Find a contact" }).fill("");
       await expect(all.locator("[data-contact='erika-muster']")).toBeVisible();
 
       // Picked, the contact is beside the list: its fields to edit, the ways out beside them. The tab stays in front.
       await all.locator("[data-contact='tabs-probe']").click();
       await expect(page).toHaveURL(/kind=contacts&open=contacts%3Atabs-probe$/);
       const pane = page.locator(".contact-pane");
-      await expect(pane.getByRole("textbox", { name: "contact title" })).toHaveValue("Tabs Probe");
+      await expect(pane.getByRole("textbox", { name: "Contact title" })).toHaveValue("Tabs Probe");
       await expect(all.locator("[data-contact='erika-muster']")).toBeVisible();
       await expect(tab).toHaveAttribute("aria-current", "true");
       await expect(page.locator(".place-views [data-thing]")).toHaveCount(0);
       await expect(pane.locator("[data-out='web']")).toHaveAttribute("href", "https://probe.example");
       await expect(pane.locator("[data-out='phone']")).toHaveAttribute("href", "tel:+41445550101");
-      await pane.getByRole("textbox", { name: "organisation" }).fill("Probe Group");
-      await pane.getByRole("button", { name: "save" }).click();
-      await expect(pane.getByText("saved", { exact: true })).toBeVisible();
+      await pane.getByRole("textbox", { name: "Organisation" }).fill("Probe Group");
+      await pane.getByRole("button", { name: "Save" }).click();
+      await expect(pane.getByText("Saved", { exact: true })).toBeVisible();
       await expect(all.locator("[data-contact='tabs-probe']")).toContainText("Probe Group · CTO");
       // Closed, the list has the width again.
-      await pane.getByRole("link", { name: "close the preview" }).click();
+      await pane.getByRole("link", { name: "Close the preview" }).click();
       await expect(page).toHaveURL(/#\/\?kind=contacts$/);
       await expect(pane).toHaveCount(0);
 
@@ -185,7 +185,7 @@ test.describe("artifacts", () => {
       await showOnly(page, "places");
       await expect(page).toHaveURL(/#\/\?kind=places$/);
       const preview = page.getByRole("complementary", { name: "Preview" });
-      const map = preview.getByRole("region", { name: "map of the places" });
+      const map = preview.getByRole("region", { name: "Map of the places" });
       await expect(map).toBeVisible();
       await expect(map.locator("path.leaflet-interactive")).toHaveCount(2);
       // The places are a tab of the workpane too, beside Files: the same view, and away from it the list is everything again.
@@ -222,7 +222,7 @@ test.describe("artifacts", () => {
       await page.goto("/#/");
       await showOnly(page, "events");
       const preview = page.getByRole("complementary", { name: "Preview" });
-      const cal = preview.getByRole("region", { name: "calendar of the events" });
+      const cal = preview.getByRole("region", { name: "Calendar of the events" });
       await expect(cal).toBeVisible();
       await page.locator(".artifact-row", { hasText: "Cal probe launch" }).click();
       // Its month, on both days it spans, with the time on the first.
@@ -230,7 +230,7 @@ test.describe("artifacts", () => {
       await expect(cal.locator("[data-day='2026-03-10'] [data-event='2026-03-10-cal-probe-launch']")).toContainText("14:00");
       await expect(cal.locator("[data-day='2026-03-11'] [data-event='2026-03-10-cal-probe-launch']")).toHaveAttribute("aria-pressed", "true");
       await expect(preview.getByRole("heading", { level: 2, name: "Cal probe launch" })).toBeVisible();
-      await cal.getByRole("button", { name: "next month" }).click();
+      await cal.getByRole("button", { name: "Next month" }).click();
       await expect(cal.locator("[data-event='2026-03-10-cal-probe-launch']")).toHaveCount(0);
     } finally {
       await request.delete("/api/events/2026-03-10-cal-probe-launch");
@@ -244,9 +244,9 @@ test.describe("artifacts", () => {
     // The list is the workspace's until it is narrowed to the project, by the line above it.
     await page.locator(".list-context").click();
     const tiles = await kinds(page);
-    await expect(tiles.getByRole("button", { name: "show only presentations" })).toBeVisible();
+    await expect(tiles.getByRole("button", { name: "Show only presentations" })).toBeVisible();
     // Skills belong to the workspace, and every session in a project can use them: the filter has them as on Home, the project's own stream has none (a trigger is a filter away).
-    await expect(tiles.getByRole("button", { name: "show only skills" })).toBeVisible();
+    await expect(tiles.getByRole("button", { name: "Show only skills" })).toBeVisible();
     await closeMenu(page);
     await expect(page.locator(".artifact-row[data-artifact='skills']")).toHaveCount(0);
     const rows = page.locator(".artifact-row");
@@ -254,13 +254,13 @@ test.describe("artifacts", () => {
     // The contact is the workspace's, and the project does not link to it.
     await expect(rows.filter({ hasText: "Erika Muster" })).toHaveCount(0);
     // Nothing picked: the project's context stays on the right.
-    await expect(page.locator(".ctx").getByRole("region", { name: "overview" })).toBeVisible();
+    await expect(page.locator(".ctx").getByRole("region", { name: "Overview" })).toBeVisible();
 
     await rows.filter({ hasText: "Quarterly review" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}\\?open=presentations`));
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByRole("heading", { level: 2, name: "Quarterly review" })).toBeVisible();
-    await preview.getByRole("link", { name: "close the preview" }).click();
+    await preview.getByRole("link", { name: "Close the preview" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}$`));
   });
 
@@ -279,7 +279,7 @@ test.describe("artifacts", () => {
     await rows.filter({ hasText: wf!.name || wf!.slug }).first().click();
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.getByRole("heading", { level: 2, name: wf!.name || wf!.slug })).toBeVisible();
-    await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", `#/workflows/${wf!.slug}`);
+    await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", `#/workflows/${wf!.slug}`);
     // The workflow's own view, in the column.
     await expect(preview).toContainText("writes a stamp");
     } finally {
@@ -307,9 +307,9 @@ test.describe("artifacts", () => {
       await expect(tiles.locator("button[aria-pressed]").first()).toContainText("Everything");
       const order = await tiles.locator("[data-kind]").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")));
       expect(order.slice(0, 5)).toEqual(["chats", "routines", "skills", "workflows", "runs"]);
-      await expect(tiles.getByRole("group", { name: "Create" }).getByRole("button", { name: "show only workflow runs" })).toBeVisible();
-      await expect(tiles.getByRole("group", { name: "Results" }).getByRole("button", { name: "show only presentations" })).toBeVisible();
-      await expect(tiles.getByRole("group", { name: "Context" }).getByRole("button", { name: "show only knowledge" })).toBeVisible();
+      await expect(tiles.getByRole("group", { name: "Create" }).getByRole("button", { name: "Show only workflow runs" })).toBeVisible();
+      await expect(tiles.getByRole("group", { name: "Results" }).getByRole("button", { name: "Show only presentations" })).toBeVisible();
+      await expect(tiles.getByRole("group", { name: "Context" }).getByRole("button", { name: "Show only knowledge" })).toBeVisible();
       await closeMenu(page);
 
       // Unfiltered, the run under way leads the stream.
@@ -336,7 +336,7 @@ test.describe("artifacts", () => {
       await rows.filter({ hasText: "finished batch" }).click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "stream-probe" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", `#/runs/${ids[0]}`);
+      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", `#/runs/${ids[0]}`);
       await expect(preview).toContainText("finished batch");
     } finally {
       for (const id of ids) rmSync(path.join(root, "output", "runs", id), { recursive: true, force: true });
@@ -356,7 +356,7 @@ test.describe("artifacts", () => {
       await row.click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "artifact-notes" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", "#/knowledge/artifact-notes");
+      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", "#/knowledge/artifact-notes");
       await expect(preview).toContainText("Pricing");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -376,7 +376,7 @@ test.describe("artifacts", () => {
       await row.click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "/artifact-skill" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", "#/skills/artifact-skill");
+      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", "#/skills/artifact-skill");
       await expect(preview).toContainText("Collect the week's runs.");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -385,7 +385,7 @@ test.describe("artifacts", () => {
 
   test("repositories are artifacts while the feature is on: branch and state on the row, changes on the right", async ({ page, request }) => {
     await page.goto("/#/");
-    await expect((await kinds(page)).getByRole("button", { name: "show only repos" })).toHaveCount(0);
+    await expect((await kinds(page)).getByRole("button", { name: "Show only repos" })).toHaveCount(0);
 
     const ROOT = "kraftwerk-data/artifact-repos";
     // Turning repos on ignores their root in .gitignore: the fixture is shared (git-sync counts its changes), so it goes back as it was.
@@ -412,13 +412,13 @@ test.describe("artifacts", () => {
       await row.click();
       const preview = page.getByRole("complementary", { name: "Preview" });
       await expect(preview.getByRole("heading", { level: 2, name: "probe-repo" })).toBeVisible();
-      await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", "#/repos/probe-repo");
+      await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", "#/repos/probe-repo");
       // The repo's editor, without its way back: the changed file against the last commit, and the commits.
       await expect(preview.locator(".repo-file[data-file='README.md']")).toBeVisible();
       await expect(preview.locator(".repo-code[data-mode=diff]")).toContainText("changed");
-      await preview.getByRole("tab", { name: "commits" }).click();
+      await preview.getByRole("tab", { name: "Commits" }).click();
       await expect(preview.locator(".repo-commit")).toContainText("first");
-      await expect(preview.getByRole("link", { name: "repositories" })).toHaveCount(0);
+      await expect(preview.getByRole("link", { name: "Repositories" })).toHaveCount(0);
     } finally {
       await request.put("/api/settings", { data: { repos: { enabled: false } } });
       rmSync(path.join(fixture(), ROOT), { recursive: true, force: true });
@@ -450,7 +450,7 @@ test.describe("artifacts", () => {
 
       // Its + opens the form for a new one.
       await routines(page);
-      await page.locator(".places-view[data-view='routines']").getByRole("link", { name: "new routine" }).click();
+      await page.locator(".places-view[data-view='routines']").getByRole("link", { name: "New routine" }).click();
       await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
     } finally {
       await request.delete("/api/routines/sidebar-digest");
@@ -474,18 +474,18 @@ test.describe("artifacts", () => {
       await expect(own).toHaveText(/(in \d+[mhd]|now)\s*$/);
       await own.click();
       await expect(preview.getByRole("heading", { level: 2, name: "Night watch" })).toBeVisible();
-      await expect(preview.getByRole("textbox", { name: /prompt/ })).toHaveValue("Look over the logs.");
-      await expect(preview.getByRole("combobox", { name: "who" })).toHaveCount(0);
+      await expect(preview.getByRole("textbox", { name: /Prompt/ })).toHaveValue("Look over the logs.");
+      await expect(preview.getByRole("combobox", { name: "Who" })).toHaveCount(0);
       await expect(preview.getByRole("link", { name: "🦉 Routine Owner" })).toHaveAttribute("href", "#/agents/routine-owner/info");
-      await preview.getByRole("textbox", { name: /prompt/ }).fill("Look over the logs and the alerts.");
-      await preview.getByRole("button", { name: "save", exact: true }).click();
-      await expect(preview.getByText("saved")).toBeVisible();
+      await preview.getByRole("textbox", { name: /Prompt/ }).fill("Look over the logs and the alerts.");
+      await preview.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(preview.getByText("Saved")).toBeVisible();
       expect(readFileSync(path.join(fixture(), "agents", "routine-owner", "routines.yml"), "utf8")).toContain("Look over the logs and the alerts.");
 
       // Or say what should change: a chat with the routine's agent opens, its first message names the routine and how to update it in place.
-      await preview.getByRole("button", { name: "change in a chat" }).click();
-      await preview.getByRole("textbox", { name: "what should change" }).fill("run it at 4:00 instead");
-      await preview.getByRole("button", { name: "open the chat" }).click();
+      await preview.getByRole("button", { name: "Change in a chat" }).click();
+      await preview.getByRole("textbox", { name: "What should change" }).fill("run it at 4:00 instead");
+      await preview.getByRole("button", { name: "Open the chat" }).click();
       await expect(page).toHaveURL(/chat/);
       const chats = (await (await request.get("/api/chats")).json()) as { chats: Array<{ id: string; scope: { kind: string; slug?: string } }> };
       const made = chats.chats.find((c) => c.scope.kind === "agent" && c.scope.slug === "routine-owner");
@@ -503,18 +503,18 @@ test.describe("artifacts", () => {
       await expect.poll(async () => JSON.stringify(await (await request.get("/api/attention")).json())).not.toContain("routine-owner/chat");
 
       // + makes one of the workspace's own: in the artifacts-probe project, for the agent.
-      await (await kinds(page)).getByRole("link", { name: "new routine" }).click();
+      await (await kinds(page)).getByRole("link", { name: "New routine" }).click();
       await expect(preview.getByRole("heading", { level: 2, name: "New routine" })).toBeVisible();
-      await preview.getByRole("textbox", { name: "name" }).fill("Weekly digest");
-      await preview.getByRole("textbox", { name: /prompt/ }).fill("Summarize the week.");
-      const where = preview.getByRole("combobox", { name: "runs in" });
-      const who = preview.getByRole("button", { name: "who" });
+      await preview.getByRole("textbox", { name: "Name" }).fill("Weekly digest");
+      await preview.getByRole("textbox", { name: /Prompt/ }).fill("Summarize the week.");
+      const where = preview.getByRole("combobox", { name: "Runs in" });
+      const who = preview.getByRole("button", { name: "Who" });
       await expect(who).toContainText("Ralv");
       await where.selectOption("artifacts-probe");
       await expect(who).toContainText("Assistant");
       await who.click();
       await page.getByRole("menuitemradio", { name: /Routine Owner/ }).click();
-      await preview.getByRole("button", { name: "add the routine" }).click();
+      await preview.getByRole("button", { name: "Add the routine" }).click();
       await expect(page).toHaveURL(/open=routines%3A_%3Aweekly-digest/);
       await expect(preview.getByRole("heading", { level: 2, name: "Weekly digest" })).toBeVisible();
       const row = page.locator(".artifact-row", { hasText: "Weekly digest" });
@@ -525,12 +525,12 @@ test.describe("artifacts", () => {
       // Back to the project's assistant: saved in place.
       await who.click();
       await page.getByRole("menuitemradio", { name: /Assistant \(default\)/ }).click();
-      await preview.getByRole("button", { name: "save", exact: true }).click();
+      await preview.getByRole("button", { name: "Save", exact: true }).click();
       await expect(row).toContainText("🧭 Assistant");
       expect(yml()).not.toContain("agent: routine-owner");
       expect(yml()).toContain("project: artifacts-probe");
 
-      await preview.getByRole("button", { name: "delete" }).click();
+      await preview.getByRole("button", { name: "Delete" }).click();
       await expect(row).toHaveCount(0);
       // Nothing is picked any more: the workspace's context is back.
       await expect(preview).toHaveCount(0);
@@ -550,11 +550,11 @@ test.describe("artifacts", () => {
       // First of the kinds, before Workflows.
       await expect(tiles.locator("[data-kind]").first()).toHaveAttribute("data-kind", "chats");
       // + is a chat window over the columns: the message, who gets it, send.
-      await tiles.getByRole("button", { name: "new chat" }).click();
-      const making = page.getByRole("dialog", { name: "new chat" });
-      await expect(making.getByRole("textbox", { name: "message" })).toBeFocused();
-      await expect(making.getByRole("button", { name: "chat with" })).toContainText("Ralv");
-      await making.getByRole("button", { name: "close (esc)" }).click();
+      await tiles.getByRole("button", { name: "New chat" }).click();
+      const making = page.getByRole("dialog", { name: "New chat" });
+      await expect(making.getByRole("textbox", { name: "Message" })).toBeFocused();
+      await expect(making.getByRole("button", { name: "Chat with" })).toContainText("Ralv");
+      await making.getByRole("button", { name: "Close (esc)" }).click();
       await showOnly(page, "chats");
       await expect(page).toHaveURL(/kind=chats/);
       await expect(page.locator(".artifact-row:not([data-artifact='chats'])")).toHaveCount(0);

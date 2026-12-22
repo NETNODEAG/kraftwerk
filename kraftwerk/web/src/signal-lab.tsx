@@ -11,17 +11,17 @@ import { t } from "./i18n";
  */
 
 const STATES: { state: SignalState; name: string; means: string }[] = [
-  { state: "idle", name: t("at rest"), means: t("Nothing is going on: the glyph, dimmed. (The logo's K is always lit.)") },
-  { state: "thinking", name: t("thinking"), means: t("The model thinks. A chat: the three dots of someone about to answer.") },
-  { state: "working", name: t("working"), means: t("Something runs — a tool, a run, a routine: a tail of light goes round the edge.") },
-  { state: "writing", name: t("writing"), means: t("An answer is being written: lines are typed and scroll.") },
-  { state: "progress", name: t("progress"), means: t("A known share is done (a run's steps): the glyph fills up.") },
-  { state: "waiting", name: t("needs you"), means: t("An approval or a question is open.") },
-  { state: "queued", name: t("about to"), means: t("Its turn comes: a routine that fires in a few minutes.") },
-  { state: "done", name: t("done"), means: t("Finished: a check, then back to rest.") },
-  { state: "failed", name: t("failed"), means: t("It broke: a cross.") },
-  { state: "changed", name: t("just changed"), means: t("Made or changed a moment ago: light sweeps across and leaves the glyph lit.") },
-  { state: "off", name: t("off"), means: t("No dot lit.") },
+  { state: "idle", name: t("At rest"), means: t("Nothing is going on: the glyph, dimmed. (The logo's K is always lit.)") },
+  { state: "thinking", name: t("Thinking"), means: t("The model thinks. A chat: the three dots of someone about to answer.") },
+  { state: "working", name: t("Working"), means: t("Something runs — a tool, a run, a routine: a tail of light goes round the edge.") },
+  { state: "writing", name: t("Writing"), means: t("An answer is being written: lines are typed and scroll.") },
+  { state: "progress", name: t("Progress"), means: t("A known share is done (a run's steps): the glyph fills up.") },
+  { state: "waiting", name: t("Needs you"), means: t("An approval or a question is open.") },
+  { state: "queued", name: t("About to"), means: t("Its turn comes: a routine that fires in a few minutes.") },
+  { state: "done", name: t("Done"), means: t("Finished: a check, then back to rest.") },
+  { state: "failed", name: t("Failed"), means: t("It broke: a cross.") },
+  { state: "changed", name: t("Just changed"), means: t("Made or changed a moment ago: light sweeps across and leaves the glyph lit.") },
+  { state: "off", name: t("Off"), means: t("No dot lit.") },
 ];
 /** The states that play once: replayed every few seconds, so they can be watched. */
 const ONCE = new Set<SignalState>(["done", "failed", "changed"]);
@@ -91,14 +91,14 @@ export function SignalLab() {
         sub={t("One dot matrix as a window into a thing: its glyph at rest, and what goes on in it. The K is the logo's.")}
         actions={
           <Button icon="replay" onClick={() => setRound((r) => r + 1)}>
-            {t("replay")}
+            {t("Replay")}
           </Button>
         }
       />
 
       <Panel title={t("Glyphs · one per kind of thing, and the logo")}>
         {/* signal-glyph: one glyph of the study; the tests count them and pick one. */}
-        <div className="grid grid-cols-5 gap-px bg-line max-[900px]:grid-cols-3" role="group" aria-label={t("glyphs")}>
+        <div className="grid grid-cols-5 gap-px bg-line max-[900px]:grid-cols-3" role="group" aria-label={t("Glyphs")}>
           {SIGNAL_GLYPHS.map((g) => (
             <button
               key={g}
@@ -124,21 +124,21 @@ export function SignalLab() {
 
       <Panel title={t("Controls")}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4 text-sm">
-          <Checkbox checked={colours} onChange={setColours} hint={t("green for done, red for failed; off: amber only")}>
-            {t("status colours")}
+          <Checkbox checked={colours} onChange={setColours} hint={t("Green for done, red for failed; off: amber only")}>
+            {t("Status colours")}
           </Checkbox>
           <label className="flex items-center gap-2">
-            {t("speed")}
-            <input type="range" min={0.25} max={2} step={0.25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label={t("speed")} />
+            {t("Speed")}
+            <input type="range" min={0.25} max={2} step={0.25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} aria-label={t("Speed")} />
             <span className="w-8 tabular-nums text-fg-2">{speed}×</span>
           </label>
           <label className="flex items-center gap-2">
-            {t("progress")}
-            <input type="range" min={0} max={1} step={0.05} value={progress} onChange={(e) => (setAuto(false), setProgress(Number(e.target.value)))} aria-label={t("progress")} />
+            {t("Progress")}
+            <input type="range" min={0} max={1} step={0.05} value={progress} onChange={(e) => (setAuto(false), setProgress(Number(e.target.value)))} aria-label={t("Progress")} />
             <span className="w-9 tabular-nums text-fg-2">{Math.round(progress * 100)}%</span>
           </label>
           <Checkbox checked={auto} onChange={setAuto}>
-            {t("let the progress run")}
+            {t("Let the progress run")}
           </Checkbox>
         </div>
       </Panel>
@@ -154,7 +154,7 @@ export function SignalLab() {
                   <div className="text-sm font-semibold text-fg">{name}</div>
                   <div className="text-xs text-fg-2">{means}</div>
                 </div>
-                <div className="flex items-end gap-2" title={t("at {sizes} px", { sizes: SIZES.join(", ") })}>
+                <div className="flex items-end gap-2" title={t("At {sizes} px", { sizes: SIZES.join(", ") })}>
                   {SIZES.map((size) => (
                     <Signal key={size} glyph={glyph} state={state} size={size} progress={progress} colours={colours} speed={speed} />
                   ))}

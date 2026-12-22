@@ -28,17 +28,17 @@ export function KnowledgeAdmin() {
       icon="menu_book"
       title={t("Knowledge")}
       sub={data ? `${tn(all.length, "{n} bundle", "{n} bundles")} · ${tn(pages, "{n} page", "{n} pages")}` : undefined}
-      filterLabel={t("filter knowledge")}
+      filterLabel={t("Filter knowledge")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/knowledge/new">{t("new bundle")}</Button>}
+      action={<Button variant="primary" icon="add" href="/knowledge/new">{t("New bundle")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
       empty={<>{t("No knowledge yet. Create the first bundle with \"new bundle\".")}</>}
       noMatch={<>{t("No bundle matches \"{q}\".", { q })}</>}
       name="knowledge-admin"
-      columns={[t("bundle"), t("pages"), t("changed"), t("used by")]}
+      columns={[t("Bundle"), t("Pages"), t("Changed"), t("Used by")]}
     >
       {shown.map((b) => (
         <Row key={b.name} b={b} usedBy={agents ? usedBy(b) : undefined} />

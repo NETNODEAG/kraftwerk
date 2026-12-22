@@ -68,10 +68,10 @@ export function Composer({
           body: f,
         });
         if (typeof r.data !== "object" || !r.data) throw new Error("not json");
-        if (!r.ok) setProblem(r.error ?? t("upload failed ({status})", { status: r.status }));
+        if (!r.ok) setProblem(r.error ?? t("Upload failed ({status})", { status: r.status }));
         else setFiles((prev) => [...prev, { ...r.data, ...(f.type.startsWith("image/") ? { preview: URL.createObjectURL(f) } : {}) }]);
       } catch {
-        setProblem(t("upload failed"));
+        setProblem(t("Upload failed"));
       } finally {
         setUploading((n) => n - 1);
       }
@@ -189,7 +189,7 @@ export function Composer({
     const body = { text: msg, ...(attachments.length ? { attachments } : {}) };
     const r = await (steering ? api.request("chats.steer", { id, body }) : api.request("chats.message", { id, body })).catch(() => null);
     if (r && !r.ok) {
-      setProblem(r.error ?? t("not sent ({status})", { status: r.status }));
+      setProblem(r.error ?? t("Not sent ({status})", { status: r.status }));
       setText(msg);
       setFiles(files);
     }
@@ -221,15 +221,15 @@ export function Composer({
               <button
                 type="button"
                 className="inline-flex cursor-pointer border-0 bg-transparent p-0 text-inherit hover:text-fg"
-                title={t("remove")}
-                aria-label={t("remove {name}", { name: f.name })}
+                title={t("Remove")}
+                aria-label={t("Remove {name}", { name: f.name })}
                 onClick={() => setFiles((prev) => prev.filter((x) => x.name !== f.name))}
               >
                 <Icon name="close" className="ms-sm" />
               </button>
             </span>
           ))}
-          {uploading > 0 && <span className={FILE_CHIP}>{t("uploading…")}</span>}
+          {uploading > 0 && <span className={FILE_CHIP}>{t("Uploading…")}</span>}
         </div>
       )}
       {menuOpen && (
@@ -322,11 +322,11 @@ export function Composer({
         <div className="composer-details flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 self-center">{footer}</div>
         {busy && (
           <Button size="sm" variant="danger" icon="stop" className="mr-1 self-center" onClick={() => api.request("chats.cancel", { id }).catch(() => {})}>
-            {t("stop")}
+            {t("Stop")}
           </Button>
         )}
         {dictation.button}
-        {!locked && <IconButton icon="attach_file" label={t("attach files (or drop / paste them)")} className="size-8 rounded-full [&_.ms]:text-[19px]" onClick={() => fileRef.current?.click()} />}
+        {!locked && <IconButton icon="attach_file" label={t("Attach files (or drop / paste them)")} className="size-8 rounded-full [&_.ms]:text-[19px]" onClick={() => fileRef.current?.click()} />}
         <input
           ref={fileRef}
           type="file"
@@ -343,8 +343,8 @@ export function Composer({
             className="inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-accent p-0 text-on-accent transition-[filter,opacity] hover:enabled:brightness-110 active:enabled:scale-95 disabled:cursor-default disabled:opacity-30"
             disabled={(!text.trim() && files.length === 0) || uploading > 0}
             onClick={send}
-            aria-label={steering ? t("steer") : t("send")}
-            title={steering ? t("steer: hand this into the running turn (Enter)") : t("send (Enter)")}
+            aria-label={steering ? t("Steer") : t("Send")}
+            title={steering ? t("Steer: hand this into the running turn (Enter)") : t("Send (Enter)")}
           >
             <Icon name={steering ? "alt_route" : "arrow_upward"} className="text-[19px]" />
           </button>

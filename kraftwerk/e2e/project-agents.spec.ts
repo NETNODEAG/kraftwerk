@@ -27,11 +27,11 @@ test.describe("agents' chats in projects", () => {
   test("the project's agents start a chat filed under it, opened in the project", async ({ page, request }) => {
     await page.goto("/#/projects/moon-base/chat/new");
     // The picker under the composer: the project's assistant by default, the project's agents next.
-    await page.getByRole("button", { name: "session with" }).click();
-    await expect(page.getByRole("menu")).toContainText("agents of the project");
+    await page.getByRole("button", { name: "Session with" }).click();
+    await expect(page.getByRole("menu")).toContainText("Agents of the project");
     await page.getByRole("menuitemradio", { name: /Desk Scout/ }).click();
-    await expect(page.getByRole("button", { name: "session with" })).toContainText("Desk Scout");
-    await page.getByRole("button", { name: "start session" }).click();
+    await expect(page.getByRole("button", { name: "Session with" })).toContainText("Desk Scout");
+    await page.getByRole("button", { name: "Start session" }).click();
     await expect(page).toHaveURL(/#\/projects\/moon-base\/chat\/chat-[\w-]+$/);
     const id = page.url().split("/chat/")[1];
     chats.push(id);
@@ -47,7 +47,7 @@ test.describe("agents' chats in projects", () => {
     const { id } = (await created.json()) as { id: string };
     chats.push(id);
     await page.goto(`/#/agents/desk-scout/chat/${id}`);
-    const pick = page.getByRole("combobox", { name: "project", exact: true });
+    const pick = page.getByRole("combobox", { name: "Project", exact: true });
     await expect(pick).toHaveValue("");
     await pick.selectOption("moon-base");
     await expect.poll(async () => ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { project?: string } }).meta.project).toBe("moon-base");
@@ -57,8 +57,8 @@ test.describe("agents' chats in projects", () => {
     await expect(page).toHaveURL(/#\/agents\/desk-scout$/);
     // Like a project: the agent's info takes the workpane; "+" is a composer with the agent, no session tabs.
     await expect(page.getByRole("region", { name: "Conversation" })).toHaveCount(0);
-    await page.locator(".space-title").getByRole("link", { name: "start a new chat" }).click();
-    await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New session with Desk Scout");
+    await page.locator(".space-title").getByRole("link", { name: "Start a new chat" }).click();
+    await expect(page.getByRole("textbox", { name: "New session" })).toHaveAttribute("placeholder", "New session with Desk Scout");
     await expect(page.locator(".session-tab")).toHaveCount(0);
     const row = page.locator(`.artifact-row[data-key='chats:${id}']`);
     await expect(row).toContainText("📁 Moon base");

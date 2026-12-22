@@ -13,7 +13,7 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
  */
 /** Looks at a trigger's row in the filter's menu: the menu is opened for it and closed again. */
 const onTrigger = async (page: Page, kind: string, check: (row: Locator) => Promise<void>): Promise<void> => {
-  await check((await kinds(page)).locator(`[data-triggers='${kind}']`).getByRole("button", { name: `show only ${kind}`, exact: true }));
+  await check((await kinds(page)).locator(`[data-triggers='${kind}']`).getByRole("button", { name: `Show only ${kind}`, exact: true }));
   await closeMenu(page);
 };
 test.describe("triggers in the list's filter", () => {
@@ -49,8 +49,8 @@ test.describe("triggers in the list's filter", () => {
     await page.goto("/#/");
     const start = page.locator(".start-section");
     await expect(start).toBeVisible();
-    // Before what happened: above the activity.
-    expect((await start.boundingBox())!.y).toBeLessThan((await page.locator(".activity-feed").boundingBox())!.y);
+    // What happened is a link away, under it.
+    expect((await start.boundingBox())!.y).toBeLessThan((await page.getByRole("link", { name: "All activity" }).boundingBox())!.y);
     const flow = start.locator("[data-start='workflows']").getByRole("link", { name: FLOW, exact: true });
     const routine = start.locator("[data-start='routines']").getByRole("link", { name: "Nightly probe", exact: true });
     await expect(flow).toBeVisible();
@@ -67,7 +67,7 @@ test.describe("triggers in the list's filter", () => {
     await page.goto("/#/");
     await routine.click();
     await expect(page).toHaveURL(/#\/\?open=routines%3Atrigger-owner%3A/);
-    await expect(preview.getByRole("button", { name: "run now" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Run now" })).toBeVisible();
 
     // The line's label shows all of the kind in the list.
     await page.goto("/#/");

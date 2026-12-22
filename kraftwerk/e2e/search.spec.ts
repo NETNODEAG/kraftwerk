@@ -31,19 +31,19 @@ test.describe("palette", () => {
   test("⌘K opens it grouped by workspace, typing filters, enter jumps to the agent", async ({ page }) => {
     await page.goto("/#/workflows");
     // The app starts after its language loaded: the keys work once the top bar is there.
-    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
-    const dialog = page.getByRole("dialog", { name: "jump to anything" });
+    const dialog = page.getByRole("dialog", { name: "Jump to anything" });
     await expect(dialog).toBeVisible();
     const group = dialog.locator(".palette-group");
     await expect(group).toHaveCount(1);
     await expect(group).toContainText("fixture");
-    await expect(group).toContainText("this workspace");
+    await expect(group).toContainText("This workspace");
     await expect(dialog.getByRole("option", { name: /Writer/ })).toBeVisible();
     await expect(dialog.getByRole("option", { name: /Marketing & Sales/ })).toHaveCount(0);
     await expect(dialog.getByRole("option", { name: /Relaunch the website/ })).toContainText("project");
 
-    await page.getByRole("textbox", { name: "search" }).fill("wri");
+    await page.getByRole("textbox", { name: "Search" }).fill("wri");
     await expect(dialog.getByRole("option")).toHaveCount(1);
     await expect(dialog.getByRole("option")).toContainText("Writer");
     await page.keyboard.press("Enter");
@@ -54,10 +54,10 @@ test.describe("palette", () => {
   test("finds a project by its goal and opens it", async ({ page }) => {
     await page.goto("/#/");
     // The app starts after its language loaded: the keys work once the top bar is there.
-    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
-    const dialog = page.getByRole("dialog", { name: "jump to anything" });
-    await page.getByRole("textbox", { name: "search" }).fill("new site");
+    const dialog = page.getByRole("dialog", { name: "Jump to anything" });
+    await page.getByRole("textbox", { name: "Search" }).fill("new site");
     await expect(dialog.getByRole("option")).toHaveCount(1);
     await expect(dialog.getByRole("option")).toContainText("Relaunch the website");
     await page.keyboard.press("Enter");
@@ -66,11 +66,11 @@ test.describe("palette", () => {
 
   test("escape closes it, the header button opens it", async ({ page }) => {
     await page.goto("/#/");
-    await page.getByRole("button", { name: "search", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "jump to anything" });
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Jump to anything" });
     await expect(dialog).toBeVisible();
-    await page.getByRole("textbox", { name: "search" }).fill("nothing like this");
-    await expect(dialog.getByText(/nothing matches/)).toBeVisible();
+    await page.getByRole("textbox", { name: "Search" }).fill("nothing like this");
+    await expect(dialog.getByText(/Nothing matches/)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   });
@@ -80,18 +80,18 @@ test.describe("palette", () => {
     writeFileSync(path.join(fixture(), "skills", "palette-probe", "SKILL.md"), "---\nname: palette-probe\ndescription: probes the palette\n---\n# Palette probe\n");
     await page.goto("/#/");
     // The app starts after its language loaded: the keys work once the top bar is there.
-    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
-    const dialog = page.getByRole("dialog", { name: "jump to anything" });
-    const search = page.getByRole("textbox", { name: "search" });
+    const dialog = page.getByRole("dialog", { name: "Jump to anything" });
+    const search = page.getByRole("textbox", { name: "Search" });
 
     // A command is done here: the chat window, and Escape leads back to the list.
     await search.fill("new chat");
     await expect(dialog.getByRole("option").first()).toContainText("New chat");
     await page.keyboard.press("Enter");
-    await expect(dialog.getByRole("region", { name: "new chat" }).getByRole("textbox", { name: "message" })).toBeFocused();
+    await expect(dialog.getByRole("region", { name: "New chat" }).getByRole("textbox", { name: "Message" })).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(dialog.getByRole("region", { name: "new chat" })).toHaveCount(0);
+    await expect(dialog.getByRole("region", { name: "New chat" })).toHaveCount(0);
     await expect(dialog).toBeVisible();
 
     // Things under Settings are found too.
@@ -103,10 +103,10 @@ test.describe("palette", () => {
     await expect(dialog.getByRole("option")).toHaveCount(1);
     await expect(dialog.getByRole("option")).toContainText("/palette-probe");
     await page.keyboard.press("Tab");
-    const use = dialog.getByRole("region", { name: "use this skill" });
+    const use = dialog.getByRole("region", { name: "Use this skill" });
     await expect(use.locator("code")).toHaveText("/palette-probe");
-    await use.getByLabel("what to do with the skill").fill("from the palette");
-    await use.getByRole("button", { name: "send to a new chat" }).click();
+    await use.getByLabel("What to do with the skill").fill("from the palette");
+    await use.getByRole("button", { name: "Send to a new chat" }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/#\/agents\/chats\/chat-/);
     await expect(page.locator(".col-chat")).toContainText("/palette-probe from the palette");
@@ -115,6 +115,6 @@ test.describe("palette", () => {
     // ⌥C from anywhere outside a field: straight to the chat window.
     await page.goto("/#/workflows");
     await page.locator("body").press("Alt+c");
-    await expect(dialog.getByRole("region", { name: "new chat" })).toBeVisible();
+    await expect(dialog.getByRole("region", { name: "New chat" })).toBeVisible();
   });
 });

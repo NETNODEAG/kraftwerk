@@ -43,11 +43,11 @@ function Linked({
         {editing ? (
           // Busy until the last tick is saved, so "done" always closes on what is stored.
           <Button size="sm" variant="quiet" busy={saving} onClick={onToggle}>
-            {t("done")}
+            {t("Done")}
           </Button>
         ) : (
           <Button size="sm" variant="quiet" icon="edit" onClick={onToggle}>
-            {t("edit")}
+            {t("Edit")}
           </Button>
         )}
       </div>
@@ -182,8 +182,8 @@ export function AgentView({ slug }: { slug: string }) {
     setSaving(false);
   }
 
-  if (gone) return <EmptyState icon="person_off">{t("agent not found")}</EmptyState>;
-  if (!agent) return <EmptyState>{t("loading…")}</EmptyState>;
+  if (gone) return <EmptyState icon="person_off">{t("Agent not found")}</EmptyState>;
+  if (!agent) return <EmptyState>{t("Loading…")}</EmptyState>;
 
   const toggle = (kind: Kind) => () => {
     setEditing(editing === kind ? "" : kind);
@@ -231,13 +231,13 @@ export function AgentView({ slug }: { slug: string }) {
           <section className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <h3 className="m-0 text-sm font-semibold text-fg">{t("What the agent is told")}</h3>
-              {(roleDirty || (saving && role !== null)) && <span className="text-xs text-fg-2">{saving ? t("saving…") : t("unsaved")}</span>}
+              {(roleDirty || (saving && role !== null)) && <span className="text-xs text-fg-2">{saving ? t("Saving…") : t("Unsaved")}</span>}
               <span className="flex-1" />
               <span className={SUB}>agents/{agent.slug}/system.md</span>
             </div>
             <TextArea
               className={CODE_AREA}
-              aria-label={t("role")}
+              aria-label={t("Role")}
               rows={Math.min(24, Math.max(8, roleText.split("\n").length + 2))}
               value={roleText}
               placeholder={t("You are the ... for this project. Your job is ...")}
@@ -253,10 +253,10 @@ export function AgentView({ slug }: { slug: string }) {
                 {(wfData?.workflows ?? []).map((w) => (
                   <Checkbox key={w.slug} checked={agent.workflows.includes(w.slug)} onChange={(on) => tick("workflows", w.slug, on)} hint={w.description} mono>{w.slug}</Checkbox>
                 ))}
-                {(wfData?.workflows ?? []).length === 0 && <Hint className="py-1.5 px-0">{t("no workflows in this project")}</Hint>}
+                {(wfData?.workflows ?? []).length === 0 && <Hint className="py-1.5 px-0">{t("No workflows in this project")}</Hint>}
               </Checks>
             ) : agent.workflows.length === 0 ? (
-              <span className={SUB}>{t("none connected — the agent can run any workflow you connect")}</span>
+              <span className={SUB}>{t("None connected — the agent can run any workflow you connect")}</span>
             ) : (
               <Chips>
                 {agent.workflows.map((w) => (
@@ -274,10 +274,10 @@ export function AgentView({ slug }: { slug: string }) {
                 {(kData?.bundles ?? []).map((b) => (
                   <Checkbox key={b.name} checked={agent.knowledge.includes(b.name)} onChange={(on) => tick("knowledge", b.name, on)} hint={t("{n} concepts", { n: b.concepts })} mono>{b.name}</Checkbox>
                 ))}
-                {(kData?.bundles ?? []).length === 0 && <Hint className="py-1.5 px-0">{t("no knowledge bundles in this project")}</Hint>}
+                {(kData?.bundles ?? []).length === 0 && <Hint className="py-1.5 px-0">{t("No knowledge bundles in this project")}</Hint>}
               </Checks>
             ) : agent.knowledge.length === 0 ? (
-              <span className={SUB}>{t("none connected — connected bundles are read and kept current by the agent")}</span>
+              <span className={SUB}>{t("None connected — connected bundles are read and kept current by the agent")}</span>
             ) : (
               <Chips>
                 {agent.knowledge.map((b) => (
@@ -300,15 +300,15 @@ export function AgentView({ slug }: { slug: string }) {
                   {(agent.vibeables ?? [])
                     .filter((slug) => !(vData?.vibeables ?? []).some((v) => v.slug === slug))
                     .map((slug) => (
-                      <Checkbox key={slug} checked onChange={(on) => tick("vibeables", slug, on)} hint={t("not found in this workspace")} mono>{slug}</Checkbox>
+                      <Checkbox key={slug} checked onChange={(on) => tick("vibeables", slug, on)} hint={t("Not found in this workspace")} mono>{slug}</Checkbox>
                     ))}
-                  {!features.vibeables && <Hint className="py-1.5 px-0">{t("vibeables are off in this workspace's settings")}</Hint>}
+                  {!features.vibeables && <Hint className="py-1.5 px-0">{t("Vibeables are off in this workspace's settings")}</Hint>}
                   {features.vibeables && (vData?.vibeables ?? []).length === 0 && (
-                    <Hint className="py-1.5 px-0">{t("no apps in this workspace yet — create one on the apps page")}</Hint>
+                    <Hint className="py-1.5 px-0">{t("No apps in this workspace yet — create one on the apps page")}</Hint>
                   )}
                 </Checks>
               ) : (agent.vibeables ?? []).length === 0 ? (
-                <span className={SUB}>{t("none linked — linked apps are the agent's to build and maintain; it knows them from the first message")}</span>
+                <span className={SUB}>{t("None linked — linked apps are the agent's to build and maintain; it knows them from the first message")}</span>
               ) : (
                 <Chips>
                   {(agent.vibeables ?? []).map((v) => {
@@ -318,7 +318,7 @@ export function AgentView({ slug }: { slug: string }) {
                         key={v}
                         href={`/vibeables/${encodeURIComponent(v)}`}
                         tone={found ? "neutral" : "bad"}
-                        title={found ? undefined : t("configured but not found in this workspace")}
+                        title={found ? undefined : t("Configured but not found in this workspace")}
                       >
                         {v}
                         {!found && <> · {t("not found")}</>}
@@ -349,23 +349,23 @@ export function AgentView({ slug }: { slug: string }) {
                 <Checkbox
                   checked={agent.skills === undefined}
                   onChange={(all) => void save({ skills: all ? undefined : (sData?.skills ?? []).map((s) => s.name) })}
-                  hint={t("every discovered skill, including future ones")}
+                  hint={t("Every discovered skill, including future ones")}
                   mono
                 >
-                  {t("all skills")}
+                  {t("All skills")}
                 </Checkbox>
                 {agent.skills !== undefined &&
                   (sData?.skills ?? []).map((s) => (
                     <Checkbox key={s.name} checked={(agent.skills ?? []).includes(s.name)} onChange={(on) => tickSkill(s.name, on)} hint={s.description} mono>{`/${s.name}`}</Checkbox>
                   ))}
                 {agent.skills !== undefined && (sData?.skills ?? []).length === 0 && (
-                  <Hint className="py-1.5 px-0">{t("no skills found (.claude/skills, project or user)")}</Hint>
+                  <Hint className="py-1.5 px-0">{t("No skills found (.claude/skills, project or user)")}</Hint>
                 )}
               </Checks>
             ) : agent.skills === undefined ? (
-              <span className={SUB}>{t("all discovered skills (default) — invoke with /name in a session")}</span>
+              <span className={SUB}>{t("All discovered skills (default) — invoke with /name in a session")}</span>
             ) : agent.skills.length === 0 ? (
-              <span className={SUB}>{t("none — this agent runs without skills")}</span>
+              <span className={SUB}>{t("None — this agent runs without skills")}</span>
             ) : (
               <Chips>
                 {agent.skills.map((s) => (
@@ -380,36 +380,36 @@ export function AgentView({ slug }: { slug: string }) {
         </div>
 
         {/* The facts: beside the profile on a wide page, right under the name on a narrow one. */}
-        <aside className="order-first flex min-w-0 flex-col gap-3 @[880px]:order-none" aria-label={t("details")}>
+        <aside className="order-first flex min-w-0 flex-col gap-3 @[880px]:order-none" aria-label={t("Details")}>
           <dl className="m-0 grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 text-sm @min-[520px]:@max-[879px]:grid-cols-[76px_minmax(0,1fr)_76px_minmax(0,1fr)]">
             <dt className="text-fg-2">{t("Group")}</dt>
-            <dd className={FACT}>{agent.group || unset(t("none"))}</dd>
+            <dd className={FACT}>{agent.group || unset(t("None"))}</dd>
             <dt className="text-fg-2">{t("Harness")}</dt>
             <dd className={FACT}>{agent.harness}</dd>
             <dt className="text-fg-2">{t("Model")}</dt>
-            <dd className={FACT}>{agent.model || unset(t("harness default"))}</dd>
+            <dd className={FACT}>{agent.model || unset(t("Harness default"))}</dd>
             <dt className="text-fg-2">{t("Effort")}</dt>
-            <dd className={FACT}>{agent.effort || unset(t("default"))}</dd>
+            <dd className={FACT}>{agent.effort || unset(t("Default"))}</dd>
             <dt className="text-fg-2">{t("State")}</dt>
             <dd className={FACT}>
               {agent.archived ? t("archived") : t("active")}
               {agent.archived ? (
                 <Button size="sm" variant="quiet" icon="unarchive" busy={saving} title={t("Put this agent back on the roster")} onClick={() => void setArchived(false)}>
-                  {t("unarchive")}
+                  {t("Unarchive")}
                 </Button>
               ) : (
                 <Button size="sm" variant="quiet" icon="archive" disabled={saving} title={t("Hide this agent from the roster — restorable any time")} onClick={() => void setArchived(true)}>
-                  {t("archive")}
+                  {t("Archive")}
                 </Button>
               )}
             </dd>
           </dl>
           {/* Name, emoji, description and the facts above are changed in the full editor. */}
           <div className="flex flex-wrap items-center gap-2 px-2">
-            <Button size="sm" icon="edit" href={`/agents/${encodeURIComponent(slug)}/edit`} title={t("name, emoji, description, group, harness, model and effort")}>
-              {t("edit")}
+            <Button size="sm" icon="edit" href={`/agents/${encodeURIComponent(slug)}/edit`} title={t("Name, emoji, description, group, harness, model and effort")}>
+              {t("Edit")}
             </Button>
-            <code className="font-mono text-2xs text-fg-2 [overflow-wrap:anywhere]" title={t("the agent's folder")}>agents/{agent.slug}</code>
+            <code className="font-mono text-2xs text-fg-2 [overflow-wrap:anywhere]" title={t("The agent's folder")}>agents/{agent.slug}</code>
           </div>
         </aside>
       </div>

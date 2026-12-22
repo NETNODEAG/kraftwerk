@@ -187,7 +187,7 @@ export function SortableProjects({
                 type="button"
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 border-0 bg-transparent px-1 py-1 text-left font-[inherit] text-xs font-semibold text-fg-2 hover:text-fg"
                 aria-expanded={!folded}
-                title={folded ? t("show the projects in {name}", { name }) : t("fold {name}", { name })}
+                title={folded ? t("Show the projects in {name}", { name }) : t("Fold {name}", { name })}
                 onClick={() => onCollapse(name)}
               >
                 <Icon name="chevron_right" className={cn("ms-sm flex-none text-[15px] transition-transform", !folded && "rotate-90")} />
@@ -196,12 +196,12 @@ export function SortableProjects({
                 {folded && <span className="section-count font-normal tabular-nums opacity-70">{n}</span>}
               </button>
               <span className="flex items-center opacity-0 transition-opacity group-hover/sec:opacity-100 group-focus-within/sec:opacity-100 pointer-coarse:opacity-100">
-                <IconButton size="sm" icon="edit" label={t("rename section {name}", { name })} onClick={() => setRenaming(name)} />
+                <IconButton size="sm" icon="edit" label={t("Rename section {name}", { name })} onClick={() => setRenaming(name)} />
                 <IconButton
                   size="sm"
                   icon="close"
-                  label={t("remove section {name}", { name })}
-                  title={t("remove the section; its projects move up")}
+                  label={t("Remove section {name}", { name })}
+                  title={t("Remove the section; its projects move up")}
                   onClick={() => void commit(tokens.filter((x) => !(isHead(x) && x.section === name)))}
                 />
               </span>
@@ -245,7 +245,7 @@ function SectionName({ name, taken, onDone }: { name: string; taken: string[]; o
     <input
       ref={ref}
       value={value}
-      aria-label={t("section name")}
+      aria-label={t("Section name")}
       maxLength={60}
       className={cn(
         "min-w-0 flex-1 rounded-control border bg-surface px-2 py-1 font-[inherit] text-xs font-semibold text-fg outline-none",

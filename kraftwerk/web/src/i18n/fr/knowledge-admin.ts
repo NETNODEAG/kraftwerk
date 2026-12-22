@@ -5,14 +5,14 @@ const d: Record<string, string> = {
   "{n} bundles": "{n} ensembles",
   "{n} page": "{n} page",
   "{n} pages": "{n} pages",
-  "filter knowledge": "filtrer les connaissances",
-  "new bundle": "nouvel ensemble",
+  "Filter knowledge": "Filtrer les connaissances",
+  "New bundle": "Nouvel ensemble",
   "No knowledge yet. Create the first bundle with \"new bundle\".": "Pas encore de connaissances. Crée le premier ensemble avec « nouvel ensemble ».",
   "No bundle matches \"{q}\".": "Aucun ensemble ne correspond à « {q} ».",
-  "bundle": "ensemble",
-  "pages": "pages",
-  "changed": "modifié",
-  "used by": "utilisé par",
+  "Bundle": "Ensemble",
+  "Pages": "Pages",
+  "Changed": "Modifié",
+  "Used by": "Utilisé par",
 };
 
 export default d;

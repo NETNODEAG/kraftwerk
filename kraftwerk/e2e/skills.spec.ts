@@ -28,18 +28,18 @@ test.describe("skills landing", () => {
 
   test("a skill opened on Home is used from there: its command plus the user's text starts a new chat, the skill stays its tab", async ({ page }) => {
     await page.goto(`/#/?kind=skills&open=${encodeURIComponent(`skills:${NAME}`)}`);
-    const run = page.getByRole("region", { name: "use this skill" });
+    const run = page.getByRole("region", { name: "Use this skill" });
     await expect(run.locator("code")).toHaveText(`/${NAME}`);
     // Ralv by default; an agent can be picked instead.
-    await expect(run.getByRole("button", { name: "chat with" })).toContainText("Ralv");
-    await run.getByLabel("what to do with the skill").fill("tidy this up");
-    await run.getByRole("button", { name: "send to a new chat" }).click();
+    await expect(run.getByRole("button", { name: "Chat with" })).toContainText("Ralv");
+    await run.getByLabel("What to do with the skill").fill("tidy this up");
+    await run.getByRole("button", { name: "Send to a new chat" }).click();
     // The chat opens in front; the skill stays open as the tab beside it, and the list stays filtered.
     await expect(page).toHaveURL(/#\/agents\/chats\/chat-[\w-]+\?kind=skills&open=skills%3A[^&]+&front=chat$/);
     await expect(page.locator("main.shell")).toHaveAttribute("data-pane", "chat");
     await expect(page.getByRole("region", { name: "Conversation" })).toContainText(`/${NAME} tidy this up`);
     await page.locator(`.place-views [data-thing='skills:${NAME}']`).getByRole("link").click();
-    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "use this skill" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Preview" }).getByRole("region", { name: "Use this skill" })).toBeVisible();
     await expect(page.locator(`.artifact-row[data-key='skills:${NAME}']`)).toHaveAttribute("aria-current", "true");
     // The chat runs the skill: while it is at it (the fake agent asks before it goes on), it leads the skills' list (`startedBy` in artifacts.tsx).
     await expect(page.locator(".artifact-row").first()).toHaveAttribute("data-artifact", "chats");
@@ -51,32 +51,32 @@ test.describe("skills landing", () => {
     try {
       await page.goto(`/#/skills/${NAME}`);
       // The chat started from the skill in the workpane is linked to it: full width shows the same conversation. "new chat" starts over.
-      const panel = page.getByRole("region", { name: "agent chat" });
+      const panel = page.getByRole("region", { name: "Agent chat" });
       await expect(panel.locator(".chat-thread")).toContainText(`/${NAME} tidy this up`);
-      await panel.getByRole("button", { name: "new chat" }).click();
-      const run = page.getByRole("region", { name: "use this skill" });
+      await panel.getByRole("button", { name: "New chat" }).click();
+      const run = page.getByRole("region", { name: "Use this skill" });
       // "@" offers the agents; picking one sets who the chat is with and leaves the text clean.
-      const field = run.getByLabel("what to do with the skill");
+      const field = run.getByLabel("What to do with the skill");
       await field.fill("look at this @card");
       await run.locator(".card-menu").getByRole("option", { name: /Card Probe/ }).click();
-      await expect(run.getByRole("button", { name: "chat with" })).toContainText("Card Probe");
+      await expect(run.getByRole("button", { name: "Chat with" })).toContainText("Card Probe");
       await expect(field).toHaveValue("look at this ");
-      await run.getByRole("button", { name: "chat with" }).click();
+      await run.getByRole("button", { name: "Chat with" }).click();
       await page.getByRole("menuitemradio", { name: /Ralv \(default\)/ }).click();
-      await run.getByRole("button", { name: "send to a new chat" }).click();
+      await run.getByRole("button", { name: "Send to a new chat" }).click();
       // The page stays; the chat is at full width's chat panel beside the skill, which "chat" in the bar hides.
-      const aside = page.getByRole("region", { name: "agent chat" });
+      const aside = page.getByRole("region", { name: "Agent chat" });
       await expect(aside.locator(".chat-thread")).toContainText(`/${NAME} look at this`);
       await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
-      await aside.getByRole("button", { name: "hide the chat" }).click();
+      await aside.getByRole("button", { name: "Hide the chat" }).click();
       await expect(aside).toHaveCount(0);
 
       // Home's composer is the same window: "/" at the start offers the skills.
       await page.goto("/#/agents/chats");
-      const composer = page.getByRole("region", { name: "start a session" });
-      await composer.getByRole("textbox", { name: "new session" }).fill("/landing");
+      const composer = page.getByRole("region", { name: "Start a session" });
+      await composer.getByRole("textbox", { name: "New session" }).fill("/landing");
       await composer.locator(".card-menu").getByRole("option", { name: new RegExp(`/${NAME}`) }).click();
-      await expect(composer.getByRole("textbox", { name: "new session" })).toHaveValue(`/${NAME} `);
+      await expect(composer.getByRole("textbox", { name: "New session" })).toHaveValue(`/${NAME} `);
     } finally {
       await request.delete("/api/agents/card-probe");
     }

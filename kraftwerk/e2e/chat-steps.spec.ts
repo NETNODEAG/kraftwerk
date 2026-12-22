@@ -57,7 +57,7 @@ test.describe("chat steps in the plain view", () => {
     await flipExpert(page);
     await expect(steps).toHaveCount(0);
     await expect(chat).toContainText("npm test 2>&1 | tail -5");
-    await expect(chat.getByText("thinking", { exact: true })).toBeVisible();
+    await expect(chat.getByText("Thinking", { exact: true })).toBeVisible();
     await flipExpert(page);
     await expect(steps).toHaveCount(1);
   });

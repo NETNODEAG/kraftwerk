@@ -28,17 +28,17 @@ export function AppsAdmin() {
       icon="web"
       title={t("Apps")}
       sub={data ? `${tn(all.length, "{n} app", "{n} apps")}${broken ? ` · ${t("{n} unreadable", { n: broken })}` : ""}` : undefined}
-      filterLabel={t("filter apps")}
+      filterLabel={t("Filter apps")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/vibeables/new">{t("new app")}</Button>}
+      action={<Button variant="primary" icon="add" href="/vibeables/new">{t("New app")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
       empty={data?.error ?? t("No apps yet. Create the first one with \"new app\".")}
       noMatch={t("No app matches \"{q}\".", { q })}
       name="apps-admin"
-      columns={[t("app"), t("preview"), t("used by"), t("changed")]}
+      columns={[t("App"), t("Preview"), t("Used by"), t("Changed")]}
     >
       {shown.map((v) => (
         <Row key={v.slug} v={v} usedBy={agents ? usedBy(v) : undefined} />
@@ -54,13 +54,13 @@ function Row({ v, usedBy }: { v: App; usedBy?: Agent[] }) {
       <td className="whitespace-nowrap">
         {v.dev ? (
           <>
-            {t("dev server")}
+            {t("Dev server")}
             <div className="text-xs text-fg-2"><code>{v.dev}</code></div>
           </>
         ) : v.hasIndex ? (
           t("static page")
         ) : (
-          <span className="text-fg-2" title={t("no index.html in the served folder and no dev command")}>{t("nothing to show yet")}</span>
+          <span className="text-fg-2" title={t("No index.html in the served folder and no dev command")}>{t("Nothing to show yet")}</span>
         )}
       </td>
       <td className="text-xs text-fg-2">

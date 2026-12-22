@@ -19,8 +19,8 @@ test.describe("agents landing", () => {
   test("empty workspace shows only the create button, an agent becomes the landing", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
     await page.goto("/#/agents");
-    await expect(page.getByRole("button", { name: /create your first agent/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "start chat" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Create your first agent/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start chat" })).toHaveCount(0);
 
     const dir = path.join(fixture(), "agents", SLUG);
     mkdirSync(dir, { recursive: true });
@@ -70,8 +70,8 @@ test.describe("general chats landing", () => {
     // The workspace's chats are the workspace's list filtered: the sidebar has no button of their own for them, and Home is the current one here too.
     await expect(page.locator(".side-nav").getByRole("link", { name: "Chats", exact: true })).toHaveCount(0);
     await expect(navButton(page, "home")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New chat with Ralv");
-    await expect(page.getByRole("button", { name: "session with" })).toContainText("Ralv");
+    await expect(page.getByRole("textbox", { name: "New session" })).toHaveAttribute("placeholder", "New chat with Ralv");
+    await expect(page.getByRole("button", { name: "Session with" })).toContainText("Ralv");
 
     const older = await request.post("/api/chats", { data: { agent: "claude", scope: { kind: "general" } } });
     ids.push(((await older.json()) as { id: string }).id);
@@ -95,7 +95,7 @@ test.describe("general chats landing", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("aria-current", "true");
     await expect(page.locator(".session-tab")).toHaveCount(0);
-    await expect(page.locator(".space-title .session-crumb")).toContainText("new chat");
+    await expect(page.locator(".space-title .session-crumb")).toContainText("New chat");
     // Home, by its button in the sidebar, leads back to it with nothing open; the list stays filtered.
     await goHome(page);
     await expect(page).toHaveURL(/#\/\?kind=chats$/);
@@ -105,30 +105,30 @@ test.describe("general chats landing", () => {
     await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
     await page.goto("/#/agents/chats");
     const card = page.locator(".session-home");
-    await card.getByRole("combobox", { name: "harness" }).selectOption("codex");
+    await card.getByRole("combobox", { name: "Harness" }).selectOption("codex");
     // The scripted agent stands in for every adapter; it announces Fast (current) and Smart.
-    const model = card.getByRole("combobox", { name: "model" });
-    await expect(model.locator("option").first()).toHaveText("model: default (Fast)");
+    const model = card.getByRole("combobox", { name: "Model" });
+    await expect(model.locator("option").first()).toHaveText("Model: default (Fast)");
     await model.selectOption("smart");
-    await page.getByRole("textbox", { name: "new session" }).fill("which model are you on?");
-    await page.getByRole("button", { name: "start session" }).click();
+    await page.getByRole("textbox", { name: "New session" }).fill("which model are you on?");
+    await page.getByRole("button", { name: "Start session" }).click();
     await expect(page).toHaveURL(/#\/agents\/chats\/chat-/);
     const id = /chats\/(chat-[^/?]+)/.exec(page.url())![1];
     ids.push(id);
     // Set before the first prompt: the first answer already comes from the picked model.
-    await expect(page.getByText("model: smart")).toBeVisible();
+    await expect(page.getByText("Model: smart")).toBeVisible();
     const meta = ((await (await request.get(`/api/chats/${id}`)).json()) as { meta: { agent: string } }).meta;
     expect(meta.agent).toBe("codex");
 
     // Remembered for the next chat; pi's choices come from its own model list, its default is its own setting.
     await page.goto("/#/agents/chats");
-    await expect(card.getByRole("combobox", { name: "harness" })).toHaveValue("codex");
-    await expect(card.getByRole("combobox", { name: "model" })).toHaveValue("smart");
-    await card.getByRole("combobox", { name: "harness" }).selectOption("pi");
-    await expect(card.getByRole("combobox", { name: "model" }).locator("option").first()).toHaveText("model: default");
-    await expect(card.getByRole("combobox", { name: "thinking" })).toContainText("xhigh");
-    await card.getByRole("combobox", { name: "harness" }).selectOption("claude");
-    await expect(card.getByRole("combobox", { name: "model" })).toHaveValue("");
+    await expect(card.getByRole("combobox", { name: "Harness" })).toHaveValue("codex");
+    await expect(card.getByRole("combobox", { name: "Model" })).toHaveValue("smart");
+    await card.getByRole("combobox", { name: "Harness" }).selectOption("pi");
+    await expect(card.getByRole("combobox", { name: "Model" }).locator("option").first()).toHaveText("Model: default");
+    await expect(card.getByRole("combobox", { name: "Thinking" })).toContainText("xhigh");
+    await card.getByRole("combobox", { name: "Harness" }).selectOption("claude");
+    await expect(card.getByRole("combobox", { name: "Model" })).toHaveValue("");
   });
 
   test("the start field is one row; the expert line only in expert mode, with an agent's own harness fixed", async ({ page, request }) => {
@@ -140,22 +140,22 @@ test.describe("general chats landing", () => {
       await page.goto("/#/agents/chats");
       const card = page.locator(".session-home");
       // Without expert mode: who and where, nothing about harnesses or models, and no hint text in the row.
-      await expect(card.getByRole("button", { name: "session with" })).toBeVisible();
-      await expect(card.getByRole("group", { name: "runs on" })).toHaveCount(0);
-      await expect(card.getByRole("combobox", { name: "harness" })).toHaveCount(0);
-      await expect(card.getByText("knows the workspace")).toHaveCount(0);
-      await expect(card.getByRole("button", { name: "start session" })).toHaveAttribute("title", /knows the workspace/);
+      await expect(card.getByRole("button", { name: "Session with" })).toBeVisible();
+      await expect(card.getByRole("group", { name: "Runs on" })).toHaveCount(0);
+      await expect(card.getByRole("combobox", { name: "Harness" })).toHaveCount(0);
+      await expect(card.getByText("Knows the workspace")).toHaveCount(0);
+      await expect(card.getByRole("button", { name: "Start session" })).toHaveAttribute("title", /Knows the workspace/);
 
       // Expert mode adds the line; with an agent picked its harness is its own, not a choice.
       await page.evaluate(() => localStorage.setItem("kw-expert", "on"));
       await page.reload();
-      await expect(card.getByRole("combobox", { name: "harness" })).toBeVisible();
-      await card.getByRole("button", { name: "session with" }).click();
+      await expect(card.getByRole("combobox", { name: "Harness" })).toBeVisible();
+      await card.getByRole("button", { name: "Session with" }).click();
       await page.getByRole("menuitemradio", { name: /Line Scout/ }).click();
-      const line = card.getByRole("group", { name: "runs on" });
-      await expect(line.getByRole("combobox", { name: "harness" })).toHaveCount(0);
+      const line = card.getByRole("group", { name: "Runs on" });
+      await expect(line.getByRole("combobox", { name: "Harness" })).toHaveCount(0);
       await expect(line).toContainText("codex");
-      await expect(line.getByRole("combobox", { name: "model" })).toBeVisible();
+      await expect(line.getByRole("combobox", { name: "Model" })).toBeVisible();
     } finally {
       await request.delete(`/api/agents/${slug}`);
     }
@@ -170,7 +170,7 @@ test.describe("general chats landing", () => {
     const box = chat.getByRole("textbox").last();
     await box.fill("which model are you on?");
     await box.press("Enter");
-    await expect(chat.getByText("model: fast")).toBeVisible();
+    await expect(chat.getByText("Model: fast")).toBeVisible();
     // The agent announces its models once its session is up: the choice is in the composer's bottom line.
     const model = page.getByRole("combobox", { name: "Model" });
     await expect(model).toHaveValue("fast");
@@ -178,7 +178,7 @@ test.describe("general chats landing", () => {
     await expect(model).toHaveValue("smart");
     await box.fill("which model now?");
     await box.press("Enter");
-    await expect(chat.getByText("model: smart")).toBeVisible();
+    await expect(chat.getByText("Model: smart")).toBeVisible();
     await expect(page.getByText(/% ctx/)).toHaveCount(0);
   });
 
@@ -218,7 +218,7 @@ test.describe("general chats landing", () => {
       await page.goto("/#/agents/chats");
       const row = page.locator(`.artifact-row[data-key='chats:${id}']`);
       await expect(row).toContainText("📁 Chats probe");
-      await expect(row).toContainText("assistant");
+      await expect(row).toContainText("Assistant");
       await row.click();
       // The chat opens in its project (its route, Projects the current button), and the list stays the workspace's, the project's rows marked.
       await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${id}(\\?kind=chats)?$`));
@@ -230,7 +230,7 @@ test.describe("general chats landing", () => {
       // In the project itself too; its line narrows the list to it and back.
       await page.goto(`/#/projects/${PROJECT}`);
       // Entering a project is to start work there: its composer has the cursor.
-      await expect(page.getByRole("textbox", { name: "new session" })).toBeFocused();
+      await expect(page.getByRole("textbox", { name: "New session" })).toBeFocused();
       await expect(ctx).toHaveAttribute("aria-pressed", "false");
       await ctx.click();
       await expect(ctx).toHaveAttribute("aria-pressed", "true");
@@ -271,11 +271,11 @@ test.describe("agent vibeables", () => {
     await page.addInitScript(() => localStorage.setItem("kw-expert", "on"));
     await page.goto(`/#/agents/${SLUG}/info`);
     const row = page.locator(".agent-view [data-link-kind=vibeables]");
-    await expect(row).toContainText("none linked");
-    await row.getByRole("button", { name: "edit" }).click();
+    await expect(row).toContainText("None linked");
+    await row.getByRole("button", { name: "Edit" }).click();
     // A tick saves right away; "done" (busy until it is stored) closes the checklist.
     await row.getByRole("checkbox", { name: new RegExp(APP) }).check();
-    await row.getByRole("button", { name: "done" }).click();
+    await row.getByRole("button", { name: "Done" }).click();
     await expect(row.locator(`a[href='#/vibeables/${APP}']`)).toBeVisible();
     expect(readFileSync(path.join(fixture(), "agents", SLUG, "agent.yml"), "utf8")).toMatch(new RegExp(`^vibeables:\\n  - ${APP}$`, "m"));
 
@@ -288,11 +288,11 @@ test.describe("agent vibeables", () => {
     // Unlink in the modal over the chat: the column follows as soon as the modal closes, not on its next tick.
     await page.locator(".space-title .ctx-edit").click();
     const modalRow = page.locator(".edit-modal [data-link-kind=vibeables]");
-    await modalRow.getByRole("button", { name: "edit" }).click();
+    await modalRow.getByRole("button", { name: "Edit" }).click();
     await modalRow.getByRole("checkbox", { name: new RegExp(APP) }).uncheck();
-    await modalRow.getByRole("button", { name: "done" }).click();
-    await expect(modalRow).toContainText("none linked");
-    await page.getByRole("button", { name: "close" }).click();
+    await modalRow.getByRole("button", { name: "Done" }).click();
+    await expect(modalRow).toContainText("None linked");
+    await page.getByRole("button", { name: "Close" }).click();
     await expect(page.locator(".edit-modal")).toHaveCount(0);
     // The list follows.
     await expect(linked).toHaveCount(0);

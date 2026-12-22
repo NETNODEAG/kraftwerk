@@ -20,14 +20,14 @@ import { t } from "./i18n";
 
 /** The views by name, for the region's label (`current` is a view id). */
 const VIEW_LABEL: Record<string, string> = {
-  overview: t("overview"),
+  overview: t("Overview"),
   activity: t("Activity"),
-  files: t("files"),
-  projects: t("projects"),
-  agents: t("agents"),
-  workflows: t("workflows"),
-  routines: t("routines"),
-  artifacts: t("artifacts"),
+  files: t("Files"),
+  projects: t("Projects"),
+  agents: t("Agents"),
+  workflows: t("Workflows"),
+  routines: t("Routines"),
+  artifacts: t("Artifacts"),
 };
 
 /** What the middle column talks to, read off its route. */
@@ -145,8 +145,8 @@ export function ContextPanel({ chatPath, hidden, compose }: {
     placeView ?? (appParam && appPath ? VIBE_VIEW : view === VIBE_VIEW && appPath ? VIBE_VIEW : view === "browser" ? view : OVERVIEW_KEY);
   // Tabs only between what the chat brought, when it brought both; the place's info and files are the list's links.
   const brought = [
-    ...(appPath ? [{ id: VIBE_VIEW, label: t("app") }] : []),
-    ...(browserTabs > 0 || view === "browser" ? [{ id: "browser", label: t("browser"), count: browserTabs }] : []),
+    ...(appPath ? [{ id: VIBE_VIEW, label: t("App") }] : []),
+    ...(browserTabs > 0 || view === "browser" ? [{ id: "browser", label: t("Browser"), count: browserTabs }] : []),
   ];
   const tabs = brought.length > 1 ? brought : [];
   const attachedShown = !!attached && current === VIBE_VIEW && appPath === `/vibeables/${encodeURIComponent(attached.slug)}`;
@@ -196,11 +196,11 @@ export function ContextPanel({ chatPath, hidden, compose }: {
             <span className="flex-1" />
             {/* More room and everything that runs the app is one step: the app at full width. */}
             <AsIs>
-              <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title={t("full width: the app takes the room, with its chat and what runs it")}>
-                {t("full width")}
+              <Button variant="quiet" size="sm" icon="open_in_full" href={appPath} title={t("Full width: the app takes the room, with its chat and what runs it")}>
+                {t("Full width")}
               </Button>
             </AsIs>
-            <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label={t("close the app")} title={attached ? t("close the pane; the app stays with the chat") : t("close the app")} />
+            <Button variant="quiet" size="sm" icon="close" onClick={closeApp} aria-label={t("Close the app")} title={attached ? t("Close the pane; the app stays with the chat") : t("Close the app")} />
           </div>
         )}
         {appOpen && appPath && !attachedShown && (

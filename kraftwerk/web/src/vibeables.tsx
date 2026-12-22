@@ -156,17 +156,17 @@ export function VibePane({
         <Mode tone={modeChip.tone} title={d?.command ? `dev: ${d.command}` : status?.dir}>{modeChip.text}</Mode>
         {flash && (
           <span className="inline-flex animate-vibe-flash items-center gap-1 text-2xs whitespace-nowrap text-accent" title={flash}>
-            <Icon name="bolt" className="ms-sm" /> {t("reloaded")}
+            <Icon name="bolt" className="ms-sm" /> {t("Reloaded")}
           </span>
         )}
         <span className="flex-1" />
         {status?.config.dev &&
           (d?.running ? (
-            <IconButton icon={busy === "stop" ? "progress_activity" : "stop"} label={t("stop dev server")} title={t("Stop the dev server ({command})", { command: status.config.dev })} onClick={() => void dev("stop")} disabled={!!busy} />
+            <IconButton icon={busy === "stop" ? "progress_activity" : "stop"} label={t("Stop dev server")} title={t("Stop the dev server ({command})", { command: status.config.dev })} onClick={() => void dev("stop")} disabled={!!busy} />
           ) : (
             <IconButton
               icon={busy === "start" ? "progress_activity" : "play_arrow"}
-              label={t("start dev server")}
+              label={t("Start dev server")}
               title={t("Start the dev server: {command}", { command: status.config.dev })}
               className="text-accent"
               onClick={() => void dev("start")}
@@ -176,19 +176,19 @@ export function VibePane({
         {d && (
           <IconButton
             icon="terminal"
-            label={t("dev server output")}
+            label={t("Dev server output")}
             title={t("Dev server output")}
             className={showLog ? "bg-accent-soft text-on-accent-soft" : undefined}
             aria-pressed={showLog}
             onClick={() => setShowLog((v) => !v)}
           />
         )}
-        <IconButton icon="refresh" label={t("reload preview")} title={t("Reload the preview")} onClick={reload} />
-        <IconButton icon="open_in_new" label={t("open in new tab")} title={t("Open in a new tab")} onClick={() => window.open(status ? withBase(status.url) : "", "_blank", "noopener")} disabled={!status} />
+        <IconButton icon="refresh" label={t("Reload preview")} title={t("Reload the preview")} onClick={reload} />
+        <IconButton icon="open_in_new" label={t("Open in new tab")} title={t("Open in a new tab")} onClick={() => window.open(status ? withBase(status.url) : "", "_blank", "noopener")} disabled={!status} />
         {chatId && onClosed && (
           <IconButton
             icon={busy === "close" ? "progress_activity" : "close"}
-            label={t("close preview")}
+            label={t("Close preview")}
             title={agentBusy ? t("The agent is working — close the preview when the turn is done") : t("Close the preview (the agent returns to the project root)")}
             onClick={() => void close()}
             disabled={!!busy || agentBusy}
@@ -198,7 +198,7 @@ export function VibePane({
       {(error || status?.configError) && (
         <div className={ERR}>
           <span className="flex-1">{error || status?.configError}</span>
-          {error && <IconButton icon="close" label={t("dismiss")} size="sm" className="rounded-full text-inherit hover:bg-transparent hover:text-inherit" onClick={() => setError("")} />}
+          {error && <IconButton icon="close" label={t("Dismiss")} size="sm" className="rounded-full text-inherit hover:bg-transparent hover:text-inherit" onClick={() => setError("")} />}
         </div>
       )}
       {status?.config.dev && !d?.running && !error && (
@@ -211,16 +211,16 @@ export function VibePane({
           ref={frame}
           className="vibeable-frame block min-h-0 w-full flex-1 border-0 bg-white"
           src={src}
-          title={t("vibeable {slug}", { slug })}
+          title={t("Vibeable {slug}", { slug })}
           sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
           allow="clipboard-write"
         />
       )}
-      {!src && !error && <EmptyState className="m-auto">{t("loading…")}</EmptyState>}
+      {!src && !error && <EmptyState className="m-auto">{t("Loading…")}</EmptyState>}
       {showLog && d && (
         <pre
           className="m-0 max-h-[180px] flex-none overflow-auto border-t border-line bg-surface-2 px-3.5 py-2 font-mono text-xs leading-[1.5] break-words whitespace-pre-wrap text-fg-2"
-          aria-label={t("dev server log")}
+          aria-label={t("Dev server log")}
         >
           {d.log.length ? d.log.join("\n") : t("(no output yet)")}
         </pre>
@@ -266,7 +266,7 @@ export function VibeOffNote({ chatId, slug, onClosed }: { chatId: string; slug: 
         <span className="flex-1" />
         <IconButton
           icon="close"
-          label={t("close preview")}
+          label={t("Close preview")}
           title={t("Detach the app from this chat")}
           onClick={() => setVibeable(chatId, null).then(onClosed).catch((e: Error) => setError(e.message))}
         />
@@ -371,9 +371,9 @@ export function VibeablesScreen({ slug }: { slug?: string }) {
     main = (
       <form className="mx-auto flex w-full max-w-[560px] flex-col gap-2.5 px-4 py-10" onSubmit={(e) => void create(e)}>
         <div className="flex gap-2.5">
-          <TextField className="flex-1 font-mono text-sm" value={name} placeholder={t("e.g. team-dashboard")} aria-label={t("new app name")} onChange={(e) => setName(e.target.value)} autoFocus />
+          <TextField className="flex-1 font-mono text-sm" value={name} placeholder={t("e.g. team-dashboard")} aria-label={t("New app name")} onChange={(e) => setName(e.target.value)} autoFocus />
           <Button type="submit" variant="primary" icon="add" busy={busy} disabled={!name.trim()}>
-            {busy ? t("creating…") : t("new app")}
+            {busy ? t("Creating…") : t("New app")}
           </Button>
         </div>
         {error && <Notice tone="bad">{error}</Notice>}

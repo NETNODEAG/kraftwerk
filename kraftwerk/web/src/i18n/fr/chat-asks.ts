@@ -1,10 +1,10 @@
 /** Français: src/chat/asks.tsx. The key is the English text as the code has it. */
 const d: Record<string, string> = {
-  "request failed ({status})": "la requête a échoué ({status})",
+  "Request failed ({status})": "La requête a échoué ({status})",
   "{name} asks": "{name} demande",
-  "or type your own answer": "ou saisis ta propre réponse",
-  "answer": "répondre",
-  "skip": "passer",
+  "Or type your own answer": "Ou saisis ta propre réponse",
+  "Answer": "Répondre",
+  "Skip": "Passer",
   "answered": "répondu",
   "→ skipped": "→ passé",
   "→ dismissed": "→ ignoré",

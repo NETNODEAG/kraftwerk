@@ -135,7 +135,7 @@ const KIND_TAG: Record<string, string> = {
   skill: t("skill"),
   workflow: t("workflow"),
   routine: t("routine"),
-  knowledge: t("knowledge"),
+  knowledge: t("Knowledge"),
   app: t("app"),
   chat: t("chat"),
   page: t("page"),
@@ -144,8 +144,8 @@ const KIND_TAG: Record<string, string> = {
 /** A project's status, beside it when it is not active. */
 const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t("paused"), done: t("done"), archived: t("archived") };
 /** What an action does, on its button's tooltip and in the footer. */
-const ACT_TITLE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("use here (Tab)"), workflow: t("run here (Tab)"), chat: t("chat here (Tab)"), task: t("add here (Tab)") };
-const ACT_HERE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("use here"), workflow: t("run here"), chat: t("chat here"), task: t("add here") };
+const ACT_TITLE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("Use here (Tab)"), workflow: t("Run here (Tab)"), chat: t("Chat here (Tab)"), task: t("Add here (Tab)") };
+const ACT_HERE: Record<NonNullable<Thing["act"]>["kind"], string> = { skill: t("Use here"), workflow: t("Run here"), chat: t("Chat here"), task: t("Add here") };
 const ENTITY_ICON: Record<EntityHit["kind"], string> = { contacts: "person", places: "location_on", events: "event" };
 /** The same marks the rail uses for a project's status. */
 const PROJECT_MARK: Record<ProjectHit["status"], string> = { active: "📁", paused: "⏸️", done: "✅", archived: "🗄️" };
@@ -243,8 +243,8 @@ async function openHit(hit: Hit, source: PaletteSource): Promise<void> {
   }
 }
 
-const CMD_CHAT: Thing = { type: "command", id: "New chat", name: t("New chat"), href: "/agents/chats", icon: "chat", words: "start session message ask", keys: "⌥C", act: { kind: "chat", label: t("chat") } };
-const CMD_TASK: Thing = { type: "command", id: "New task", name: t("New task"), href: "/boards", icon: "task_alt", words: "add todo create", keys: "⌥T", act: { kind: "task", label: t("add") } };
+const CMD_CHAT: Thing = { type: "command", id: "New chat", name: t("New chat"), href: "/agents/chats", icon: "chat", words: "start session message ask", keys: "⌥C", act: { kind: "chat", label: t("Chat") } };
+const CMD_TASK: Thing = { type: "command", id: "New task", name: t("New task"), href: "/boards", icon: "task_alt", words: "add todo create", keys: "⌥T", act: { kind: "task", label: t("Add") } };
 
 /**
  * The palette's button in the top bar (⌘K, ⌥C, ⌥T). With `field` it is a search field instead (the machine's page),
@@ -296,7 +296,7 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
             setTyped("");
             setOpen(true);
           }}
-          aria-label={t("search")}
+          aria-label={t("Search")}
         >
           <Icon name="search" />
           <span className="min-w-0 flex-1 truncate">{field}</span>
@@ -311,8 +311,8 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
         type="button"
         className="inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-xl border-0 bg-transparent py-1 pr-2 pl-1.5 text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg active:scale-96"
         onClick={() => setOpen(true)}
-        title={t("jump to anything, or do something (⌥C new chat, ⌥T new task)")}
-        aria-label={t("search")}
+        title={t("Jump to anything, or do something (⌥C new chat, ⌥T new task)")}
+        aria-label={t("Search")}
       >
         <Icon name="search" />
         <Kbd className="max-[1600px]:hidden">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
@@ -431,19 +431,19 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
   if (hits.length > 0) {
     let i = -1;
     body = (
-      <ul className="m-0 list-none overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label={t("results")} ref={listRef}>
+      <ul className="m-0 list-none overflow-y-auto overscroll-contain p-1.5" role="listbox" aria-label={t("Results")} ref={listRef}>
         {groups.map((g) => (
           <Fragment key={g.ws.url || g.ws.name}>
             {/* palette-group: the tests count the workspace groups by it. */}
             <li
               className="palette-group flex items-center gap-1.5 px-2.5 pt-3 pb-1 text-2xs font-semibold tracking-[0.4px] text-fg-2 uppercase first:pt-1.5"
               role="presentation"
-              title={g.ws.current ? t("this workspace") : g.ws.url}
+              title={g.ws.current ? t("This workspace") : g.ws.url}
             >
               {g.ws.icon && <span aria-hidden>{g.ws.icon}</span>}
               <span className="truncate">{g.ws.name}</span>
               {g.ws.current ? (
-                <span className="font-normal tracking-normal normal-case">{t("this workspace")}</span>
+                <span className="font-normal tracking-normal normal-case">{t("This workspace")}</span>
               ) : !g.ws.live ? (
                 <span className={PALETTE_TAG}>{t("stopped")}</span>
               ) : (
@@ -497,16 +497,16 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
         ))}
       </ul>
     );
-  } else if (failed) body = <div className={empty}>{t("could not load the agents and projects")}</div>;
-  else if (loading) body = <div className={empty}>{t("looking for agents and projects…")}</div>;
-  else if (all.length === 0 && source.workspaces) body = <div className={empty}>{t("no workspace yet")}</div>;
+  } else if (failed) body = <div className={empty}>{t("Could not load the agents and projects")}</div>;
+  else if (loading) body = <div className={empty}>{t("Looking for agents and projects…")}</div>;
+  else if (all.length === 0 && source.workspaces) body = <div className={empty}>{t("No workspace yet")}</div>;
   else if (all.length === 0) {
     body = (
       <div className={empty}>
-        {tr("no agents yet — <1>create one</1>", null, <a href="#/agents/new" onClick={onClose} />)}
+        {tr("No agents yet — <1>create one</1>", null, <a href="#/agents/new" onClick={onClose} />)}
       </div>
     );
-  } else body = <div className={empty}>{t("nothing matches “{query}”", { query })}</div>;
+  } else body = <div className={empty}>{t("Nothing matches “{query}”", { query })}</div>;
 
   return (
     // palette-backdrop: the edit modal leaves Escape to the palette while it is up (edit-modal.tsx).
@@ -514,7 +514,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
       <div
         className="flex max-h-[min(70dvh,560px)] w-[min(620px,100%)] animate-modal flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-modal"
         role="dialog"
-        aria-label={t("jump to anything")}
+        aria-label={t("Jump to anything")}
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
@@ -528,9 +528,9 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
               setQuery(e.target.value);
               setActive(0);
             }}
-            placeholder={source.workspaces ? t("jump to a workspace, agent or project…") : t("jump to anything, or do something: new chat, new task, a skill, a workflow…")}
+            placeholder={source.workspaces ? t("Jump to a workspace, agent or project…") : t("Jump to anything, or do something: new chat, new task, a skill, a workflow…")}
             disabled={!!acting}
-            aria-label={t("search")}
+            aria-label={t("Search")}
             autoComplete="off"
             spellCheck={false}
           />
@@ -547,7 +547,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
           >
             <div className="palette-action flex flex-col gap-2 overflow-y-auto p-3">
               <button type="button" className="inline-flex cursor-pointer items-center gap-1 self-start border-0 bg-transparent p-0 text-xs text-fg-2 hover:text-fg" onClick={() => setActing(null)}>
-                <Icon name="arrow_back" className="ms-sm" /> {t("back to the list")}
+                <Icon name="arrow_back" className="ms-sm" /> {t("Back to the list")}
               </button>
               {acting.act?.kind === "skill" && <SkillRun name={acting.id} />}
               {acting.act?.kind === "workflow" && <RunForm slug={acting.id} usesRequest={acting.act.usesRequest !== false} />}
@@ -563,7 +563,7 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
           <span><Kbd>↵</Kbd> {acting ? t("send") : t("open")}</span>
           {!acting && actOf(hits[current]) && hits[current].kind === "thing" && hits[current].thing.type !== "command" && <span><Kbd>⇥</Kbd> {ACT_HERE[actOf(hits[current])!.kind]}</span>}
           {acting && <span><Kbd>esc</Kbd> {t("back")}</span>}
-          {starting && <span className="ml-auto"><Icon name="progress_activity" className="ms-sm" /> {t("starting the workspace…")}</span>}
+          {starting && <span className="ml-auto"><Icon name="progress_activity" className="ms-sm" /> {t("Starting the workspace…")}</span>}
           {startError && <span className="ml-auto max-w-[60%] truncate text-bad" title={startError}><Icon name="warning" className="ms-sm" /> {startError}</span>}
         </div>
       </div>
@@ -597,7 +597,7 @@ function useThings(here: boolean): Thing[] {
       cmd(t("New knowledge bundle"), "/knowledge/new", "menu_book", "create wiki"),
       ...(skills?.skills ?? [])
         .filter((sk) => sk.source === "workspace" || sk.source === "project")
-        .map((sk): Thing => ({ type: "skill", id: sk.name, name: `/${sk.name}`, sub: sk.description || undefined, icon: "extension", href: `/skills/${enc(sk.name)}`, act: { kind: "skill", label: t("use") } })),
+        .map((sk): Thing => ({ type: "skill", id: sk.name, name: `/${sk.name}`, sub: sk.description || undefined, icon: "extension", href: `/skills/${enc(sk.name)}`, act: { kind: "skill", label: t("Use") } })),
       ...(wfs?.workflows ?? []).map(
         (w): Thing => ({ type: "workflow", id: w.slug, name: w.name || w.slug, sub: w.description || undefined, icon: "account_tree", href: `/workflows/${enc(w.slug)}`, words: w.slug, act: w.error ? undefined : { kind: "workflow", label: t("run@@verb"), usesRequest: w.usesRequest } }),
       ),

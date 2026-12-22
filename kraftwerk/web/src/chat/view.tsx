@@ -107,12 +107,12 @@ export function ChatThread({
   useEffect(() => {
     if (!meta) return;
     const who = agentName ?? (meta.scope.kind === "agent" ? meta.scope.slug : meta.agent);
-    setPageTitle([title || t("new chat"), who].filter(Boolean).join(" · "));
+    setPageTitle([title || t("New chat"), who].filter(Boolean).join(" · "));
     return () => setPageTitle("");
   }, [meta, title, agentName]);
 
-  if (gone) return <EmptyState icon="chat_error">{t("chat not found")}</EmptyState>;
-  if (!meta) return <EmptyState>{t("loading…")}</EmptyState>;
+  if (gone) return <EmptyState icon="chat_error">{t("Chat not found")}</EmptyState>;
+  if (!meta) return <EmptyState>{t("Loading…")}</EmptyState>;
 
   // The chat names itself in its tab, and the tab's dot says whether it works or waits: no header of
   // its own. Expert detail keeps a quiet line here; the agent and model to pick are there for everyone.
@@ -129,18 +129,18 @@ export function ChatThread({
             className={noFork ? "opacity-50" : undefined}
             disabled={busy}
             aria-disabled={noFork}
-            title={noFork ? t("not supported: {agent} has no session fork", { agent: meta.agent }) : t("Branch this conversation: a new chat with the same history, the original stays as it is")}
+            title={noFork ? t("Not supported: {agent} has no session fork", { agent: meta.agent }) : t("Branch this conversation: a new chat with the same history, the original stays as it is")}
             onClick={async () => {
-              if (noFork) return setForkNote(t("fork is not supported by {agent}", { agent: meta.agent }));
+              if (noFork) return setForkNote(t("Fork is not supported by {agent}", { agent: meta.agent }));
               setForking(true);
               const r = await api.request("chats.fork", { id });
               setForking(false);
-              if (!r.ok || !r.data?.id) return alert(r.error ?? t("fork failed ({status})", { status: r.status }));
+              if (!r.ok || !r.data?.id) return alert(r.error ?? t("Fork failed ({status})", { status: r.status }));
               const body = r.data;
               navigate(body.scope?.kind === "agent" ? `/agents/${encodeURIComponent(body.scope.slug)}/chat/${body.id}` : `/agents/chats/${body.id}`);
             }}
           >
-            {forking ? t("forking…") : t("fork")}
+            {forking ? t("Forking…") : t("Fork")}
           </Button>
         )}
         {expert && forkNote && <span className="text-2xs text-fg-2">{forkNote}</span>}
@@ -200,13 +200,13 @@ function AgentSwitch({ id, agent, busy, onSwitched }: { id: string; agent: ChatA
       value={agent}
       disabled={busy || switching}
       aria-label={t("Agent")}
-      title={busy ? t("wait for the turn to finish to switch the agent") : t("Go on with another agent: it starts fresh and reads the conversation so far")}
+      title={busy ? t("Wait for the turn to finish to switch the agent") : t("Go on with another agent: it starts fresh and reads the conversation so far")}
       onChange={async (e) => {
         setSwitching(true);
         const r = await api.request("chats.setAgent", { id, body: { agent: e.target.value } }).catch(() => null);
         setSwitching(false);
         if (r?.ok) onSwitched(r.data);
-        else alert(r?.error ?? t("could not switch the agent"));
+        else alert(r?.error ?? t("Could not switch the agent"));
       }}
     >
       {HARNESSES.map((a) => (
@@ -238,10 +238,10 @@ function ChatProject({ id, project, onFiled }: { id: string; project?: string; o
   const list = projects?.enabled === false ? [] : (projects?.projects ?? []);
   if (!list.length && !project) return null;
   return (
-    <label className="inline-flex items-center gap-1 text-fg-2" title={t("file this chat under a project: the agent works in its context")}>
+    <label className="inline-flex items-center gap-1 text-fg-2" title={t("File this chat under a project: the agent works in its context")}>
       <Icon name="folder" className="ms-sm" />
       <Select
-        aria-label={t("project")}
+        aria-label={t("Project")}
         className="h-7 w-auto max-w-[180px] py-0 pl-2 text-sm"
         value={project ?? ""}
         disabled={saving}
@@ -253,7 +253,7 @@ function ChatProject({ id, project, onFiled }: { id: string; project?: string; o
           if (r?.ok) onFiled(next ?? undefined);
         }}
       >
-        <option value="">{t("no project")}</option>
+        <option value="">{t("No project")}</option>
         {list.map((p) => (
           <option key={p.slug} value={p.slug}>
             {p.title}

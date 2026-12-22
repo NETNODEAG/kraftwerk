@@ -16,7 +16,7 @@ test("a workspace at <slug>.localhost: the UI works and talks to its own host on
   });
   const socket = page.waitForEvent("websocket");
   await page.goto(`http://project.localhost:${daemonPort}/#/agents/chats`);
-  await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "New session" })).toBeVisible();
   expect(new URL((await socket).url()).host).toBe(`project.localhost:${daemonPort}`);
   expect([...hosts]).toEqual([`project.localhost:${daemonPort}`]);
 });
@@ -24,6 +24,6 @@ test("a workspace at <slug>.localhost: the UI works and talks to its own host on
 test("the daemon's own address lists its workspaces", async ({ page }) => {
   await page.goto(`http://localhost:${daemonPort}/`);
   // The list is a listbox to move through with the arrow keys; each row is still a link, to the workspace's own host.
-  const link = page.getByRole("listbox", { name: "workspaces" }).getByRole("option", { name: /^fixture/ });
+  const link = page.getByRole("listbox", { name: "Workspaces" }).getByRole("option", { name: /^fixture/ });
   await expect(link).toHaveAttribute("href", `http://project.localhost:${daemonPort}/`);
 });

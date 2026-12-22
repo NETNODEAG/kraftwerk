@@ -46,7 +46,7 @@ export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <div className="events-calendar flex min-h-0 flex-1 flex-col gap-2" role="region" aria-label={t("calendar of the events")}>
+    <div className="events-calendar flex min-h-0 flex-1 flex-col gap-2" role="region" aria-label={t("Calendar of the events")}>
       <div className="flex flex-none items-center gap-1">
         <h3 className="m-0 flex-1 text-base font-semibold text-fg" aria-live="polite">
           {month.toLocaleDateString(locale, { month: "long", year: "numeric" })}
@@ -55,12 +55,12 @@ export function EventsCalendar({ events, selected, onPick }: { events: CalEvent[
           </span>
         </h3>
         <button type="button" className="cursor-pointer rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setMonth(monthOf(today))}>
-          {t("today")}
+          {t("Today")}
         </button>
-        <button type="button" aria-label={t("previous month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(-1)}>
+        <button type="button" aria-label={t("Previous month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(-1)}>
           <Icon name="chevron_left" className="ms-sm" />
         </button>
-        <button type="button" aria-label={t("next month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(1)}>
+        <button type="button" aria-label={t("Next month")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => shift(1)}>
           <Icon name="chevron_right" className="ms-sm" />
         </button>
       </div>

@@ -41,7 +41,7 @@ export function SkillsScreen({ name }: { name?: string }) {
       label={t("Skill {name}", { name })}
       // The skill's own "use this skill" window is the composer: the chat starts with its command.
       own
-      hint={t("starts with the skill's command")}
+      hint={t("Starts with the skill's command")}
       empty={t("Use this skill: add what it should work on and who does it. The chat opens here, beside the skill.")}
     >
       <SkillView key={name} name={name} />
@@ -69,7 +69,7 @@ export function SkillView({ name }: { name: string }) {
     api.call("skills.get", { name }).then(setSkill, () => setGone(true));
   }, [name]);
 
-  if (gone) return <EmptyState icon="extension">{t("skill not found")}</EmptyState>;
+  if (gone) return <EmptyState icon="extension">{t("Skill not found")}</EmptyState>;
   if (!skill) return <Loading />;
 
   return (
@@ -95,8 +95,8 @@ export function SkillView({ name }: { name: string }) {
               value={view}
               onChange={setView}
               items={[
-                { id: "rendered", label: t("rendered") },
-                { id: "source", label: t("source@@where it comes from") },
+                { id: "rendered", label: t("Rendered") },
+                { id: "source", label: t("Source@@where it comes from") },
               ]}
             />
           }
@@ -112,25 +112,25 @@ export function SkillView({ name }: { name: string }) {
         </Panel>
 
         <aside className="flex min-w-0 flex-col gap-4">
-          <Panel title={t("about")}>
+          <Panel title={t("About")}>
             <Facts>
-              <Fact label={t("source@@where it comes from")}>
+              <Fact label={t("Source@@where it comes from")}>
                 {skill.source === "workspace"
-                  ? t("workspace — git-tracked, shared with the team")
+                  ? t("Workspace — git-tracked, shared with the team")
                   : skill.source === "project"
-                    ? t("repo .claude/skills — tracked, but outside the workspace root")
-                    : t("global ~/.claude/skills — only on this machine")}
+                    ? t("Repo .claude/skills — tracked, but outside the workspace root")
+                    : t("Global ~/.claude/skills — only on this machine")}
               </Fact>
-              <Fact label={t("path")} mono>
+              <Fact label={t("Path")} mono>
                 <span title={skill.path}>{skill.path}</span>
               </Fact>
-              <Fact label={t("invoke")}>
+              <Fact label={t("Invoke")}>
                 <span>
                   {tr("<1>/{name}</1> in any session", { name: skill.name }, <code />)}
                 </span>
               </Fact>
               {skill.files.length > 0 && (
-                <Fact label={t("bundled files")} mono>
+                <Fact label={t("Bundled files")} mono>
                   {skill.files.map((f) => (
                     <span key={f} className="block w-full">
                       {f}
@@ -176,16 +176,16 @@ export function SkillRun({ name }: { name: string }) {
 
   return (
     <ChatCard
-      label={t("use this skill")}
+      label={t("Use this skill")}
       className="skill-run"
       chip={`/${name}`}
-      chipTitle={t("the skill's command: the message starts with it")}
+      chipTitle={t("The skill's command: the message starts with it")}
       value={text}
       onChange={setText}
-      inputLabel={t("what to do with the skill")}
+      inputLabel={t("What to do with the skill")}
       placeholder={t("Add what it should work on (optional)")}
       onSend={send}
-      sendLabel={t("send to a new chat")}
+      sendLabel={t("Send to a new chat")}
       busy={busy}
       error={error}
       who={who}
@@ -193,7 +193,7 @@ export function SkillRun({ name }: { name: string }) {
       attach
       controls={<WhoPicker value={who} onChange={setWho} agents={roster} />}
       expert={on.line}
-      hint={focused ? undefined : t("starts a new chat")}
+      hint={focused ? undefined : t("Starts a new chat")}
     />
   );
 }

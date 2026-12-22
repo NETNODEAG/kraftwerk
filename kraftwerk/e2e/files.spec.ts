@@ -63,7 +63,7 @@ test.describe("files", () => {
     await expect(page).toHaveURL(/\?file=kickoff\.md$/);
 
     await files.getByRole("button", { name: "Delete kickoff.md" }).click();
-    await files.getByRole("button", { name: "move to trash" }).click();
+    await files.getByRole("button", { name: "Move to trash" }).click();
     await expect(renamed).toHaveCount(0);
     await page.goto("/#/trash");
     await expect(page.locator(".trash-row", { hasText: "kickoff.md" })).toContainText("kraftwerk-data/files/kickoff.md");

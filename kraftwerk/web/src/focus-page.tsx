@@ -243,8 +243,8 @@ export function AgentChat({
         <span className="font-semibold">{t("Agent")}</span>
         {hint && <span className="min-w-0 truncate text-xs text-fg-2">{hint}</span>}
         <span className="flex-1" />
-        {chat.id && <IconButton icon="add_comment" label={t("new chat")} size="sm" onClick={() => chat.pick(null)} />}
-        <IconButton icon="close" label={t("hide the chat")} size="sm" onClick={onClose} />
+        {chat.id && <IconButton icon="add_comment" label={t("New chat")} size="sm" onClick={() => chat.pick(null)} />}
+        <IconButton icon="close" label={t("Hide the chat")} size="sm" onClick={onClose} />
       </div>
       {chat.loading ? (
         <Loading />
@@ -260,15 +260,15 @@ export function AgentChat({
             <div ref={onSlot} className="focus-composer flex flex-none flex-col" />
           ) : (
             <ChatCard
-              label={t("chat about this")}
+              label={t("Chat about this")}
               className="flex-none"
               value={ask}
               onChange={setAsk}
               minRows={2}
-              inputLabel={inputLabel ?? t("what to do with it")}
+              inputLabel={inputLabel ?? t("What to do with it")}
               placeholder={placeholder ?? t("Say what to do or change (optional)")}
               onSend={begin}
-              sendLabel={t("start chat")}
+              sendLabel={t("Start chat")}
               busy={busy}
               disabled={busy}
               error={error}
@@ -276,7 +276,7 @@ export function AgentChat({
               attach
               who={start ? undefined : who}
               onWho={start ? undefined : (slug) => roster.some((a) => a.slug === slug) && setWho(slug)}
-              controls={start ? controls : <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("the project's assistant") } : RALV} />}
+              controls={start ? controls : <WhoPicker value={who} onChange={setWho} agents={roster} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />}
               expert={start ? undefined : on.line}
             />
           )}
@@ -319,7 +319,7 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
             {children}
           </div>
           {chat.open && (
-            <aside className="focus-chat" role="region" aria-label={t("agent chat")} data-chat={chat.id}>
+            <aside className="focus-chat" role="region" aria-label={t("Agent chat")} data-chat={chat.id}>
               <AgentChat
                 thing={thing}
                 chat={chat}
@@ -348,9 +348,9 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
               icon="forum"
               aria-pressed={chat.open}
               onClick={() => chat.setOpen(!chat.open)}
-              title={chat.open ? t("hide the chat: the thing takes the width") : t("show the chat beside it")}
+              title={chat.open ? t("Hide the chat: the thing takes the width") : t("Show the chat beside it")}
             >
-              {t("chat")}
+              {t("Chat")}
             </Button>,
             tools,
           )}

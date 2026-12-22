@@ -63,7 +63,7 @@ export async function closeMenu(page: Page): Promise<void> {
  * web/src/artifacts.tsx). Opens it if it is not, and answers the menu: a row per kind ("show only <kinds>").
  */
 export async function kinds(page: Page): Promise<Locator> {
-  const menu = page.getByRole("region", { name: "kinds" });
+  const menu = page.getByRole("region", { name: "Kinds" });
   if (!(await menu.isVisible())) await page.locator(".kind-filter").click();
   await expect(menu).toBeVisible();
   return menu;
@@ -73,7 +73,7 @@ export async function kinds(page: Page): Promise<Locator> {
 export async function showOnly(page: Page, label: string): Promise<void> {
   const menu = await kinds(page);
   if (label === "everything") await menu.getByRole("button", { name: "Everything", exact: true }).click();
-  else await menu.getByRole("button", { name: `show only ${label}`, exact: true }).click();
+  else await menu.getByRole("button", { name: `Show only ${label}`, exact: true }).click();
   await expect(menu).toBeHidden();
 }
 

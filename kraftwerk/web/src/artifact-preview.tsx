@@ -26,17 +26,17 @@ import { t } from "./i18n";
 
 /** "full width"'s tooltip, by the kind: alone, and with the chat beside it. */
 const WIDE: Partial<Record<Kind, [string, string]>> = {
-  workflows: [t("full width: the workflow takes the window, with all its tools"), t("full width: the workflow takes the window, with all its tools, and the chat stays beside it")],
-  runs: [t("full width: the workflow run takes the window, with all its tools"), t("full width: the workflow run takes the window, with all its tools, and the chat stays beside it")],
-  knowledge: [t("full width: the knowledge bundle takes the window, with all its tools"), t("full width: the knowledge bundle takes the window, with all its tools, and the chat stays beside it")],
-  skills: [t("full width: the skill takes the window, with all its tools"), t("full width: the skill takes the window, with all its tools, and the chat stays beside it")],
-  repos: [t("full width: the repository takes the window, with all its tools"), t("full width: the repository takes the window, with all its tools, and the chat stays beside it")],
-  contacts: [t("full width: the contact takes the window, with all its tools"), t("full width: the contact takes the window, with all its tools, and the chat stays beside it")],
-  places: [t("full width: the place takes the window, with all its tools"), t("full width: the place takes the window, with all its tools, and the chat stays beside it")],
-  events: [t("full width: the event takes the window, with all its tools"), t("full width: the event takes the window, with all its tools, and the chat stays beside it")],
-  vibeables: [t("full width: the app takes the window, with all its tools"), t("full width: the app takes the window, with all its tools, and the chat stays beside it")],
-  presentations: [t("full width: the slides takes the window, with all its tools"), t("full width: the slides takes the window, with all its tools, and the chat stays beside it")],
-  whiteboards: [t("full width: the whiteboard takes the window, with all its tools"), t("full width: the whiteboard takes the window, with all its tools, and the chat stays beside it")],
+  workflows: [t("Full width: the workflow takes the window, with all its tools"), t("Full width: the workflow takes the window, with all its tools, and the chat stays beside it")],
+  runs: [t("Full width: the workflow run takes the window, with all its tools"), t("Full width: the workflow run takes the window, with all its tools, and the chat stays beside it")],
+  knowledge: [t("Full width: the knowledge bundle takes the window, with all its tools"), t("Full width: the knowledge bundle takes the window, with all its tools, and the chat stays beside it")],
+  skills: [t("Full width: the skill takes the window, with all its tools"), t("Full width: the skill takes the window, with all its tools, and the chat stays beside it")],
+  repos: [t("Full width: the repository takes the window, with all its tools"), t("Full width: the repository takes the window, with all its tools, and the chat stays beside it")],
+  contacts: [t("Full width: the contact takes the window, with all its tools"), t("Full width: the contact takes the window, with all its tools, and the chat stays beside it")],
+  places: [t("Full width: the place takes the window, with all its tools"), t("Full width: the place takes the window, with all its tools, and the chat stays beside it")],
+  events: [t("Full width: the event takes the window, with all its tools"), t("Full width: the event takes the window, with all its tools, and the chat stays beside it")],
+  vibeables: [t("Full width: the app takes the window, with all its tools"), t("Full width: the app takes the window, with all its tools, and the chat stays beside it")],
+  presentations: [t("Full width: the slides takes the window, with all its tools"), t("Full width: the slides takes the window, with all its tools, and the chat stays beside it")],
+  whiteboards: [t("Full width: the whiteboard takes the window, with all its tools"), t("Full width: the whiteboard takes the window, with all its tools, and the chat stays beside it")],
 };
 
 /**
@@ -120,8 +120,8 @@ export function ArtifactPreview() {
       </h2>
       {item.href &&
         (boardTo ? (
-          <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? t("the board, with this task open on it") : t("the board: its columns")}>
-            {t("board")}
+          <Button variant="quiet" size="sm" icon="view_kanban" href={boardTo} title={item.kind === "tasks" ? t("The board, with this task open on it") : t("The board: its columns")}>
+            {t("Board")}
           </Button>
         ) : focusHref ? (
           // The thing at full width, at its own address: the room, its full tools, the chat narrow beside it. The same button there leads back.
@@ -136,18 +136,18 @@ export function ArtifactPreview() {
               onClick={() => (chatShows(state) && !state.chatId ? widenFrom(undefined) : widenFrom(item.key, state.chatId))}
               title={WIDE[item.kind]?.[chatShows(state) ? 1 : 0]}
             >
-              {t("full width")}
+              {t("Full width")}
             </Button>
           </AsIs>
         ) : (
           // A routine has no page of its own (it is edited right here): an agent's own leads to its agent.
-          <Button variant="quiet" size="sm" icon="smart_toy" href={item.href} title={t("this routine is the agent's own: open the agent's profile")}>
-            {t("agent")}
+          <Button variant="quiet" size="sm" icon="smart_toy" href={item.href} title={t("This routine is the agent's own: open the agent's profile")}>
+            {t("Agent")}
           </Button>
         ))}
       {!chatShows(state) && (
-        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place), front: true })} title={t("start a chat about this: it stays open with the chat")}>
-          {t("chat")}
+        <Button variant="quiet" size="sm" icon="add_comment" href={artifactsHref({ kind, open, path: placeCompose(place), front: true })} title={t("Start a chat about this: it stays open with the chat")}>
+          {t("Chat")}
         </Button>
       )}
       {here && open && item.kind !== "chats" && (
@@ -162,18 +162,18 @@ export function ArtifactPreview() {
           onClick={() => void (linked ? unlink(here.id, open) : link(here.id, open))}
           title={
             !linked
-              ? t("link to this chat: one of the things it works on, kept with it")
+              ? t("Link to this chat: one of the things it works on, kept with it")
               : isGiven(here, open)
-                ? t("this chat is about it")
-                : t("linked to this chat: it comes back with it. Click to take it off")
+                ? t("This chat is about it")
+                : t("Linked to this chat: it comes back with it. Click to take it off")
           }
         >
-          {linked ? t("linked@@this thing, to the open chat") : t("link")}
+          {linked ? t("Linked@@this thing, to the open chat") : t("Link@@verb")}
         </Button>
       )}
       {/* Closed, the thing stays the chat's: its tab brings it back (workpane-tabs.tsx). */}
       <span className="contents" onClickCapture={() => state.chatId && closeBeside(state.chatId)}>
-        <Button variant="quiet" size="sm" icon="close" href={close} aria-label={t("close the preview")} />
+        <Button variant="quiet" size="sm" icon="close" href={close} aria-label={t("Close the preview")} />
       </span>
     </div>
   );

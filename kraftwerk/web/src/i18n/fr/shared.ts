@@ -13,7 +13,7 @@ const d: Record<string, string> = {
   "Slides": "Diapositives",
   "Whiteboards": "Tableaux blancs",
   "Whiteboard": "Tableau blanc",
-  "started, but the UI did not answer yet — see ~/.kraftwerk/logs": "démarré, mais l'interface ne répond pas encore – voir ~/.kraftwerk/logs",
+  "Started, but the UI did not answer yet — see ~/.kraftwerk/logs": "Démarré, mais l'interface ne répond pas encore – voir ~/.kraftwerk/logs",
   "Assistant": "Assistant",
   "just now": "à l'instant",
   "{m}m ago": "il y a {m} min",

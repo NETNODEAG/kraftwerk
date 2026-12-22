@@ -35,8 +35,8 @@ function LevelLine({ view }: { view: DictationView }) {
 function Recorder({ view, onCancel, onInsert }: { view: DictationView; onCancel: () => void; onInsert: () => void }) {
   const listening = view.phase === "listening";
   return (
-    <div className="dictation-recorder flex min-w-0 flex-1 items-center gap-2" role="group" aria-label={t("dictation")}>
-      <IconButton icon="close" label={t("discard dictation")} className="size-8 rounded-full [&_.ms]:text-[19px]" disabled={view.phase === "finishing"} onClick={onCancel} />
+    <div className="dictation-recorder flex min-w-0 flex-1 items-center gap-2" role="group" aria-label={t("Dictation")}>
+      <IconButton icon="close" label={t("Discard dictation")} className="size-8 rounded-full [&_.ms]:text-[19px]" disabled={view.phase === "finishing"} onClick={onCancel} />
       {listening ? (
         <LevelLine view={view} />
       ) : (
@@ -53,8 +53,8 @@ function Recorder({ view, onCancel, onInsert }: { view: DictationView; onCancel:
         className="flex-none rounded-full"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onInsert}
-        aria-label={t("stop dictating and insert the text")}
-        title={t("stop and insert the text where the cursor was (it is not sent)")}
+        aria-label={t("Stop dictating and insert the text")}
+        title={t("Stop and insert the text where the cursor was (it is not sent)")}
       >
         {t("Insert")}
       </Button>
@@ -70,7 +70,7 @@ function Preview({ value, caret, view, className }: { value: string; caret: [num
   const [a, b] = [Math.min(caret[0], value.length), Math.min(caret[1], value.length)];
   const heard = view.warning || view.words || (view.phase === "listening" ? t("Listening… speak now") : "");
   return (
-    <div className={cn(className, "whitespace-pre-wrap break-words")} role="status" aria-live="polite" aria-label={t("dictated text")}>
+    <div className={cn(className, "whitespace-pre-wrap break-words")} role="status" aria-live="polite" aria-label={t("Dictated text")}>
       {value.slice(0, a)}
       {heard && (
         <span className={cn("text-fg-2", !view.words && "italic")}>
@@ -138,8 +138,8 @@ export function useFieldDictation({
     button: available ? (
       <IconButton
         icon="mic"
-        label={t("dictate")}
-        title={t("dictate: speak, and the text is written into the message (transcribed in this workspace; the audio goes nowhere else)")}
+        label={t("Dictate")}
+        title={t("Dictate: speak, and the text is written into the message (transcribed in this workspace; the audio goes nowhere else)")}
         className={buttonClassName}
         onMouseDown={(e) => e.preventDefault() /* keep the caret where it is: the text goes there */}
         onClick={begin}

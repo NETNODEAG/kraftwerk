@@ -112,7 +112,7 @@ export function WorkspacesScreen() {
       const body = verb === "stop" ? { root: w.root, url: w.url } : { root: w.root };
       const r = await api.request(`workspaces.${verb}`, { body });
       if (!r.ok) throw new Error(failure(r));
-      if (!r.data.ok) throw new Error(t("failed"));
+      if (!r.data.ok) throw new Error(t("Failed"));
     } catch (err) {
       setErrors((e) => ({ ...e, [key]: (err as Error).message }));
     } finally {
@@ -148,14 +148,14 @@ export function WorkspacesScreen() {
       />
 
       <Panel
-        title={t("workspaces on this machine")}
+        title={t("Workspaces on this machine")}
         actions={
           <span className="text-xs text-fg-2">
             {tr("registry: <1/>", null, <code className="text-2xs">~/.kraftwerk/workspaces</code>)}
           </span>
         }
       >
-        {!rows && !loadError && <EmptyState className="py-6">{t("loading…")}</EmptyState>}
+        {!rows && !loadError && <EmptyState className="py-6">{t("Loading…")}</EmptyState>}
         {!rows && loadError && (
           <div className="px-[18px] py-4">
             <Notice tone="bad">{loadError}</Notice>
@@ -213,31 +213,31 @@ export function WorkspacesScreen() {
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {w.live && !w.current && (
                   <a className={buttonClass("secondary", "sm")} href={workspaceHref(w)} title={t("Open this workspace")}>
-                    <Icon name="open_in_new" className="ms-sm" /> {t("open")}
+                    <Icon name="open_in_new" className="ms-sm" /> {t("Open")}
                   </a>
                 )}
                 {!w.live && w.root && w.exists !== false && !w.dirGone && (
                   <Button size="sm" variant="primary" icon="play_arrow" busy={verb === "start"} disabled={!!verb} onClick={() => void act(w, "start")}>
-                    {verb === "start" ? t("starting…") : t("start")}
+                    {verb === "start" ? t("Starting…") : t("Start")}
                   </Button>
                 )}
                 {w.live && !w.current && (
                   <Button size="sm" variant="danger" icon="stop" busy={verb === "stop"} disabled={!!verb} onClick={() => void act(w, "stop")}>
-                    {verb === "stop" ? t("stopping…") : t("stop")}
+                    {verb === "stop" ? t("Stopping…") : t("Stop")}
                   </Button>
                 )}
                 {removable && confirmRemove !== key && (
                   <Button size="sm" icon="delete" disabled={!!verb} title={t("Drop this project from the registry (files untouched)")} onClick={() => setConfirmRemove(key)}>
-                    {t("remove")}
+                    {t("Remove")}
                   </Button>
                 )}
                 {removable && confirmRemove === key && (
                   <>
                     <Button size="sm" variant="danger" icon="delete" onClick={() => void act(w, "forget")}>
-                      {t("confirm remove")}
+                      {t("Confirm remove")}
                     </Button>
                     <Button size="sm" variant="quiet" onClick={() => setConfirmRemove(null)}>
-                      {t("cancel")}
+                      {t("Cancel")}
                     </Button>
                   </>
                 )}

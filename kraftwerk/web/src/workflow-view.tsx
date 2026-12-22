@@ -51,12 +51,12 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
         <span className="flex-1" />
         <Tabs
           bare
-          label={t("workflow sections")}
+          label={t("Workflow sections")}
           value={tab}
           items={[
-            { id: "overview", href: base, label: t("overview") },
-            { id: "details", href: `${base}/details`, label: t("details") },
-            { id: "runs", href: `${base}/runs`, label: tr("runs <1>({n})</1>", { n: runs.length }, <span className="tabular-nums" />) },
+            { id: "overview", href: base, label: t("Overview") },
+            { id: "details", href: `${base}/details`, label: t("Details") },
+            { id: "runs", href: `${base}/runs`, label: tr("Runs <1>({n})</1>", { n: runs.length }, <span className="tabular-nums" />) },
           ]}
         />
       </header>
@@ -78,13 +78,13 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
           <Panel
             title={
               live > 0
-                ? tr("board <1>({n} runs, {live} live)</1>", { n: runs.length, live }, <span className="tabular-nums" />)
-                : tr("board <1>({n} runs)</1>", { n: runs.length }, <span className="tabular-nums" />)
+                ? tr("Board <1>({n} runs, {live} live)</1>", { n: runs.length, live }, <span className="tabular-nums" />)
+                : tr("Board <1>({n} runs)</1>", { n: runs.length }, <span className="tabular-nums" />)
             }
             actions={
               runs[0] && (
                 <Button size="sm" variant="quiet" href={`${base}/runs`} className="in-[.ctx-embed]:hidden">
-                  {t("all runs ↗")}
+                  {t("All runs ↗")}
                 </Button>
               )
             }
@@ -105,31 +105,31 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
   return (
     <>
       <div className={STATS}>
-        <Stat label={t("agents")}>{wf.agents.length}</Stat>
-        <Stat label={t("steps")}>
+        <Stat label={t("Agents")}>{wf.agents.length}</Stat>
+        <Stat label={t("Steps")}>
           {wf.steps.length}{" "}
           <span className="font-normal text-fg-2">
             {t("({agents} agent · {scripts} script)", { agents: wf.steps.filter((s) => s.kind === "agent").length, scripts: wf.steps.filter((s) => s.kind === "script").length })}
           </span>
         </Stat>
         {wf.workspace && (
-          <Stat label={t("workspace")} className="max-w-[420px]">
+          <Stat label={t("Workspace")} className="max-w-[420px]">
             <span className="text-xs font-normal whitespace-pre-wrap text-fg-2">{wf.workspace}</span>
           </Stat>
         )}
       </div>
 
-      <Panel title={t("agents")} className="mb-[18px]">
+      <Panel title={t("Agents")} className="mb-[18px]">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
           {wf.agents.map((a) => (
             <AgentCard key={a.id} a={a} idx={agentIdx.get(a.id) ?? 0} />
           ))}
-          {wf.agents.length === 0 && <Hint className="px-[18px] py-3">{t("no agents — script-only workflow")}</Hint>}
+          {wf.agents.length === 0 && <Hint className="px-[18px] py-3">{t("No agents — script-only workflow")}</Hint>}
         </div>
       </Panel>
 
       <div className="grid items-start gap-[18px] grid-cols-[minmax(430px,5fr)_minmax(360px,4fr)] max-[1100px]:grid-cols-1 in-[.ctx-embed]:grid-cols-1">
-        <Panel title={t("pipeline")}>
+        <Panel title={t("Pipeline")}>
           <div className="pipeline py-2">
             {wf.steps.map((s, i) => (
               <StepNode key={s.name} s={s} i={i} idx={s.agent ? agentIdx.get(s.agent) ?? 0 : null} />
@@ -139,7 +139,7 @@ function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, n
 
         <Panel
           title={
-            tr("folder <1>({n} files)</1>", { n: wf.files.length }, <span className="tabular-nums" />)
+            tr("Folder <1>({n} files)</1>", { n: wf.files.length }, <span className="tabular-nums" />)
           }
         >
           <div className="max-h-[300px] overflow-auto">
@@ -168,7 +168,7 @@ function DeleteWorkflow({ slug }: { slug: string }) {
     setError("");
     try {
       const r = await api.request("workflows.delete", { slug });
-      if (!r.ok) throw new Error(r.error || t("failed"));
+      if (!r.ok) throw new Error(r.error || t("Failed"));
       navigate("/settings/workflows", { replace: true });
     } catch (err) {
       setError((err as Error).message);
@@ -182,15 +182,15 @@ function DeleteWorkflow({ slug }: { slug: string }) {
       <div className="flex flex-wrap items-center gap-2">
         {!confirm ? (
           <Button variant="danger" icon="delete" onClick={() => setConfirm(true)} title={t("Move the workflow's folder to the trash")}>
-            {t("delete workflow")}
+            {t("Delete workflow")}
           </Button>
         ) : (
           <>
             <Button variant="danger" icon="delete" busy={busy} onClick={() => void remove()}>
-              {t("confirm delete")}
+              {t("Confirm delete")}
             </Button>
-            <Button variant="quiet" onClick={() => setConfirm(false)}>{t("cancel")}</Button>
-            <Hint>{t("its runs stay; the trash can put it back")}</Hint>
+            <Button variant="quiet" onClick={() => setConfirm(false)}>{t("Cancel")}</Button>
+            <Hint>{t("Its runs stay; the trash can put it back")}</Hint>
           </>
         )}
       </div>
@@ -201,7 +201,7 @@ function DeleteWorkflow({ slug }: { slug: string }) {
 
 /** Every run of the workflow, newest first — the board's cards as a flat list. */
 function RunList({ runs }: { runs: RunListItem[] }) {
-  if (runs.length === 0) return <EmptyState>{t("no runs of this workflow yet")}</EmptyState>;
+  if (runs.length === 0) return <EmptyState>{t("No runs of this workflow yet")}</EmptyState>;
   return (
     <div className="flex flex-col gap-2">
       {runs.map((r) => {
@@ -286,7 +286,7 @@ function StepNode({ s, i, idx }: { s: StepInfo; i: number; idx: number | null })
         </div>
         {body && (
           <details className="mt-1.5">
-            <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none hover:text-accent">{s.kind === "agent" ? t("prompt") : t("script")}</summary>
+            <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none hover:text-accent">{s.kind === "agent" ? t("Prompt") : t("Script")}</summary>
             <Pre boxed className="mt-1.5 max-h-[360px]">{body}</Pre>
           </details>
         )}

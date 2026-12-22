@@ -42,7 +42,7 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
   useEffect(() => {
     if (elsewhere?.project) navigate(`/projects/${enc(elsewhere.project)}/presentations/${enc(elsewhere.name)}${rest}`, { replace: true });
   }, [elsewhere?.project, elsewhere?.name, rest]);
-  if (elsewhere) return <EmptyState icon="slideshow">{t("opening the deck…")}</EmptyState>;
+  if (elsewhere) return <EmptyState icon="slideshow">{t("Opening the deck…")}</EmptyState>;
 
   if (name && presenting) return <PresentMode key={`${project ?? ""}/${name}`} {...at(name)} presenter={seg[1] === "presenter"} start={Number(seg[2]) || 1} />;
   // An open deck is in focus mode: the editor with its chat beside it, the list of decks one step back.
@@ -73,7 +73,7 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
         icon="slideshow"
         action={
           <Button variant="primary" icon="add" href={`${base}/new`}>
-            {t("new presentation")}
+            {t("New presentation")}
           </Button>
         }
       >
@@ -85,17 +85,17 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
     <div className="runs-screen">
       <aside className="runs-side">
         <SideHead
-          title={project ? `${project} · ${t("presentations")}` : t("presentations")}
+          title={project ? `${project} · ${t("presentations")}` : t("Presentations")}
           count={data?.enabled ? decks.length : undefined}
           action={
             data?.enabled && (
               <Button size="sm" variant="quiet" icon="add" href={`${base}/new`}>
-                {t("new")}
+                {t("New")}
               </Button>
             )
           }
         />
-        <SideList label={t("presentations")}>
+        <SideList label={t("Presentations")}>
           {decks.map((d) => (
             <ListRow
               key={d.name}
@@ -104,13 +104,13 @@ export function PresentationsScreen({ seg, project }: { seg: string[]; project?:
               size="sm"
               leading={<Icon name="slideshow" className="ms-sm" />}
               title={d.title}
-              sub={d.error ? t("unreadable deck.md") : `${tn(d.slides, "{n} slide", "{n} slides")} · ${d.template}`}
+              sub={d.error ? t("Unreadable deck.md") : `${tn(d.slides, "{n} slide", "{n} slides")} · ${d.template}`}
               subTone={d.error ? "bad" : "plain"}
               meta={d.updatedAt && <span title={d.updatedAt}>{fmtAgo(d.updatedAt)}</span>}
             />
           ))}
           {data && !data.enabled && <SideNote>{data.error}</SideNote>}
-          {data?.enabled && decks.length === 0 && <SideNote>{project ? t("no presentations yet") : t("no workspace presentations yet")}</SideNote>}
+          {data?.enabled && decks.length === 0 && <SideNote>{project ? t("No presentations yet") : t("No workspace presentations yet")}</SideNote>}
         </SideList>
       </aside>
       <div className="runs-main">{main}</div>
@@ -155,7 +155,7 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
     <Page>
       <div className="flex items-center gap-3">
         <Icon name="slideshow" className="text-[26px] text-fg-2" />
-        <Title>{t("new presentation")}</Title>
+        <Title>{t("New presentation")}</Title>
       </div>
       <Panel>
         <form
@@ -165,11 +165,11 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
           }}
         >
           <FormStack className="max-w-[680px]">
-            <Field label={t("title")}>
-              <TextField value={title} aria-label={t("presentation title")} autoFocus placeholder={t("e.g. Quarterly review")} onChange={(e) => setTitle(e.target.value)} />
+            <Field label={t("Title")}>
+              <TextField value={title} aria-label={t("Presentation title")} autoFocus placeholder={t("e.g. Quarterly review")} onChange={(e) => setTitle(e.target.value)} />
             </Field>
-            <Field label={t("template")}>
-              <Select value={template} aria-label={t("template")} onChange={(e) => setTemplate(e.target.value)}>
+            <Field label={t("Template")}>
+              <Select value={template} aria-label={t("Template")} onChange={(e) => setTemplate(e.target.value)}>
                 {(templates?.templates ?? [{ slug: "default", name: "Default", layouts: [] }]).map((tp) => (
                   <option key={tp.slug} value={tp.slug} disabled={"error" in tp && !!tp.error}>
                     {tp.name} ({tp.slug}
@@ -178,22 +178,22 @@ function NewDeck({ root, project }: { root?: string; project?: string }) {
                 ))}
               </Select>
             </Field>
-            <Field label={t("what it is about (optional)")}>
+            <Field label={t("What it is about (optional)")}>
               <div className="flex flex-col gap-1.5">
-                <TextArea value={brief} aria-label={t("brief")} rows={6} placeholder={t("Who it is for, what it should get across, the points, numbers and sources — or drop notes here.\nAn agent writes the outline and the slides in the theme while you watch.")} onChange={(e) => setBrief(e.target.value)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void addFiles(e.dataTransfer.files))} />
+                <TextArea value={brief} aria-label={t("Brief")} rows={6} placeholder={t("Who it is for, what it should get across, the points, numbers and sources — or drop notes here.\nAn agent writes the outline and the slides in the theme while you watch.")} onChange={(e) => setBrief(e.target.value)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), void addFiles(e.dataTransfer.files))} />
                 <label className="flex w-fit cursor-pointer items-center gap-1 text-xs text-fg-2 hover:text-fg">
                   <Icon name="attach_file" className="ms-sm" />
-                  {t("add notes from text files")}
-                  <input type="file" multiple accept={".md,.txt,.csv,.json,.html,.htm,.yml,.yaml,text/\u002a"} aria-label={t("notes files")} className="hidden" onChange={(e) => void addFiles(e.target.files)} />
+                  {t("Add notes from text files")}
+                  <input type="file" multiple accept={".md,.txt,.csv,.json,.html,.htm,.yml,.yaml,text/\u002a"} aria-label={t("Notes files")} className="hidden" onChange={(e) => void addFiles(e.target.files)} />
                 </label>
               </div>
             </Field>
             <FieldRow>
               <Button variant="primary" type="submit" icon={brief.trim() ? "auto_awesome" : "add"} busy={busy} disabled={!title.trim() || busy}>
-                {brief.trim() ? t("create with an agent") : t("create presentation")}
+                {brief.trim() ? t("Create with an agent") : t("Create presentation")}
               </Button>
               <Button variant="quiet" href={project ? `/projects/${enc(project)}/presentations` : "/presentations"}>
-                {t("cancel")}
+                {t("Cancel")}
               </Button>
               {error && <span className="text-sm text-bad">{error}</span>}
             </FieldRow>
@@ -234,7 +234,7 @@ export function DeckGlance({ project, name }: DeckAt) {
   const slides = detail?.deck.slides ?? [];
   const numbers = detail?.deck.numbers !== false;
   return (
-    <div ref={box} className="deck-glance flex flex-col gap-3" aria-label={t("slides")}>
+    <div ref={box} className="deck-glance flex flex-col gap-3" aria-label={t("Slides")}>
       {!detail && <Loading />}
       {detail && slides.length === 0 && <EmptyState icon="slideshow">{t("No slides yet.")}</EmptyState>}
       {theme &&
@@ -244,7 +244,7 @@ export function DeckGlance({ project, name }: DeckAt) {
             key={i}
             href={deckHref(at)}
             className={cn("block overflow-hidden rounded-lg border border-line no-underline shadow-sm transition-shadow hover:shadow-md", isHidden(s) && "opacity-40")}
-            title={t("slide {n}", { n: i + 1 })}
+            title={t("Slide {n}", { n: i + 1 })}
             data-slide={i + 1}
           >
             <Thumb slide={s} theme={theme} asset={asset} width={w - 2} number={numbers ? { n: i + 1, of: slides.length } : undefined} />

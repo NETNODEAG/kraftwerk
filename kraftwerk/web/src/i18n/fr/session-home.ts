@@ -1,11 +1,11 @@
 /** Français: src/session-home.tsx. The key is the English text as the code has it. */
 const d: Record<string, string> = {
-  "the assistant of {project}": "l'assistant de {project}",
-  "in {project}": "dans {project}",
-  "start a session": "démarrer une session",
-  "new session": "nouvelle session",
-  "start session": "démarrer la session",
-  "session with": "session avec",
+  "The assistant of {project}": "L'assistant de {project}",
+  "In {project}": "Dans {project}",
+  "Start a session": "Démarrer une session",
+  "New session": "Nouvelle session",
+  "Start session": "Démarrer la session",
+  "Session with": "Session avec",
 };
 
 export default d;

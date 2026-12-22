@@ -34,34 +34,34 @@ test.describe("dictation", () => {
     await field.fill("Hallo Team. Danke!");
     await field.evaluate((el: HTMLTextAreaElement) => (el.selectionStart = el.selectionEnd = "Hallo Team.".length));
 
-    await page.getByRole("button", { name: "dictate" }).click();
-    const strip = page.getByRole("status", { name: "dictated text" });
+    await page.getByRole("button", { name: "Dictate" }).click();
+    const strip = page.getByRole("status", { name: "Dictated text" });
     await expect(strip).toContainText(/Listening|Notiz|Projekt|Max|schreib/i, { timeout: 30_000 });
     // live words while it listens, and the clock running
     await expect(strip).toContainText(/notiz|projekt|schreib|website|webseite/i, { timeout: 30_000 });
-    await expect(page.getByRole("group", { name: "dictation" })).toContainText(/0:0[2-9]|0:[1-5]\d/);
+    await expect(page.getByRole("group", { name: "Dictation" })).toContainText(/0:0[2-9]|0:[1-5]\d/);
 
-    await page.getByRole("button", { name: "stop dictating and insert the text" }).click();
+    await page.getByRole("button", { name: "Stop dictating and insert the text" }).click();
     await expect(field).toHaveValue(/^Hallo Team\. .*(notiz|projekt).* Danke!$/is, { timeout: 60_000 });
-    await expect(page.getByRole("button", { name: "dictate" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Dictate" })).toBeEnabled();
     const chat = (await (await request.get(`/api/chats/${chatId}`)).json()) as Chat;
     expect(chat.events.some((e) => e.type === "user_message")).toBe(false);
 
     // again, and throw it away: the field stays as it was
     const before = await field.inputValue();
-    await page.getByRole("button", { name: "dictate" }).click();
-    await expect(page.getByRole("button", { name: "stop dictating and insert the text" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "discard dictation" }).click();
-    await expect(page.getByRole("button", { name: "dictate" })).toBeEnabled();
+    await page.getByRole("button", { name: "Dictate" }).click();
+    await expect(page.getByRole("button", { name: "Stop dictating and insert the text" })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Discard dictation" }).click();
+    await expect(page.getByRole("button", { name: "Dictate" })).toBeEnabled();
     await page.waitForTimeout(1500);
     await expect(field).toHaveValue(before);
 
     // ✕ while the microphone is still opening: it does not start after all.
-    await page.getByRole("button", { name: "dictate" }).click();
-    await page.getByRole("button", { name: "discard dictation" }).click();
-    await expect(page.getByRole("button", { name: "dictate" })).toBeVisible();
+    await page.getByRole("button", { name: "Dictate" }).click();
+    await page.getByRole("button", { name: "Discard dictation" }).click();
+    await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
     await page.waitForTimeout(2500);
-    await expect(page.getByRole("group", { name: "dictation" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Dictation" })).toHaveCount(0);
     await expect(field).toHaveValue(before);
   });
 });

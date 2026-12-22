@@ -87,31 +87,31 @@ function fmtIn(iso: string): string {
 export const ROUTINE_SOON_MS = 10 * 60_000;
 
 /** What the "+" of a kind says when it opens a window. */
-export const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: t("describe a workflow and Ralv makes it"), skills: t("describe a skill and Ralv makes it"), runs: t("run a workflow"), tasks: t("add a task to a board") };
+export const NEW_TITLES: Partial<Record<Kind, string>> = { workflows: t("Describe a workflow and Ralv makes it"), skills: t("Describe a skill and Ralv makes it"), runs: t("Run a workflow"), tasks: t("Add a task to a board") };
 
 export const KINDS: { id: Kind; group: Group; label: string; /** Under its tile, where the label does not fit. */ short?: string; one: string; /** "new chat": its + says so. */ add: string; /** "New chat": what one just made is called. */ made: string; icon: string; hue: string; newHref: string; newTitle?: string }[] = [
   // Chats are here to try out: the rail keeps listing them too. A row shows the conversation itself in the right column.
-  { id: "chats", group: "create", label: t("Chats"), one: t("Chat"), add: t("new chat"), made: t("New chat"), icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: t("new chat") },
+  { id: "chats", group: "create", label: t("Chats"), one: t("Chat"), add: t("New chat"), made: t("New chat"), icon: "chat", hue: "#4f46e5", newHref: "/agents/chats", newTitle: t("New chat") },
   // The order is how often they are reached for (Lukas, 2026-12-09): chats, then what runs by itself and what it runs with — routines, skills, workflows and their runs.
   // A routine made here is the workspace's own (not an agent's): its form opens in the right column.
-  { id: "routines", group: "create", label: t("Routines"), one: t("Routine"), add: t("new routine"), made: t("New routine"), icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
+  { id: "routines", group: "create", label: t("Routines"), one: t("Routine"), add: t("New routine"), made: t("New routine"), icon: "schedule", hue: "#b45309", newHref: `/?kind=routines&open=${encodeURIComponent(`routines:${WORKSPACE_ROUTINES}:${NEW_ROUTINE}`)}` },
   // Skills, like workflows, are written by Ralv (or by hand, as <skills root>/<name>/SKILL.md); one is used from its page, which starts a chat with its command.
-  { id: "skills", group: "create", label: t("Skills"), one: t("Skill"), add: t("new skill"), made: t("New skill"), icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: t("ask Ralv to make a skill") },
+  { id: "skills", group: "create", label: t("Skills"), one: t("Skill"), add: t("New skill"), made: t("New skill"), icon: "extension", hue: "#9333ea", newHref: "/agents/chats", newTitle: t("Ask Ralv to make a skill") },
   // Workflows have no form of their own: Ralv (or the CLI) writes them.
-  { id: "workflows", group: "create", label: t("Workflows"), one: t("Workflow"), add: t("new workflow"), made: t("New workflow"), icon: "account_tree", hue: "#0e7490", newHref: "/agents/chats", newTitle: t("ask Ralv to make a workflow") },
+  { id: "workflows", group: "create", label: t("Workflows"), one: t("Workflow"), add: t("New workflow"), made: t("New workflow"), icon: "account_tree", hue: "#0e7490", newHref: "/agents/chats", newTitle: t("Ask Ralv to make a workflow") },
   // A run is started from its workflow: the + leads to them.
-  { id: "runs", group: "create", label: t("Workflow runs"), short: t("Runs"), one: t("Workflow run"), add: t("new workflow run"), made: t("New workflow run"), icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: t("pick a workflow to run") },
-  { id: "boards", group: "create", label: t("Boards"), one: t("Board"), add: t("new board"), made: t("New board"), icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
+  { id: "runs", group: "create", label: t("Workflow runs"), short: t("Runs"), one: t("Workflow run"), add: t("New workflow run"), made: t("New workflow run"), icon: "play_circle", hue: "#0f766e", newHref: "/?kind=workflows", newTitle: t("Pick a workflow to run") },
+  { id: "boards", group: "create", label: t("Boards"), one: t("Board"), add: t("New board"), made: t("New board"), icon: "view_kanban", hue: "#15803d", newHref: "/boards/new" },
   // A task is added on its board: the + leads to them.
-  { id: "tasks", group: "results", label: t("Tasks"), one: t("Task"), add: t("new task"), made: t("New task"), icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: t("pick a board to add a task") },
-  { id: "presentations", group: "results", label: t("Presentations"), short: t("Slides"), one: t("Slides"), add: t("new slides"), made: t("New slides"), icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
-  { id: "whiteboards", group: "results", label: t("Whiteboards"), short: t("Boards"), one: t("Whiteboard"), add: t("new whiteboard"), made: t("New whiteboard"), icon: "draw", hue: "#0d9488", newHref: "/whiteboards/new" },
-  { id: "vibeables", group: "results", label: t("Apps"), one: t("App"), add: t("new app"), made: t("New app"), icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
-  { id: "knowledge", group: "context", label: t("Knowledge"), one: t("Knowledge bundle"), add: t("new knowledge bundle"), made: t("New knowledge bundle"), icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
-  { id: "repos", group: "context", label: t("Repos"), one: t("Repository"), add: t("new repository"), made: t("New repository"), icon: "source", hue: "#475569", newHref: "/repos", newTitle: t("clone a repository") },
-  { id: "contacts", group: "context", label: t("Contacts"), one: t("Contact"), add: t("new contact"), made: t("New contact"), icon: "person", hue: "#7c3aed", newHref: "/contacts/new" },
-  { id: "places", group: "context", label: t("Places"), one: t("Place"), add: t("new place"), made: t("New place"), icon: "location_on", hue: "#be123c", newHref: "/places/new" },
-  { id: "events", group: "context", label: t("Events"), one: t("Event"), add: t("new event"), made: t("New event"), icon: "event", hue: "#a16207", newHref: "/events/new" },
+  { id: "tasks", group: "results", label: t("Tasks"), one: t("Task"), add: t("New task"), made: t("New task"), icon: "task_alt", hue: "#166534", newHref: "/?kind=boards", newTitle: t("Pick a board to add a task") },
+  { id: "presentations", group: "results", label: t("Presentations"), short: t("Slides"), one: t("Slides"), add: t("New slides"), made: t("New slides"), icon: "slideshow", hue: "#c2410c", newHref: "/presentations/new" },
+  { id: "whiteboards", group: "results", label: t("Whiteboards"), short: t("Boards"), one: t("Whiteboard"), add: t("New whiteboard"), made: t("New whiteboard"), icon: "draw", hue: "#0d9488", newHref: "/whiteboards/new" },
+  { id: "vibeables", group: "results", label: t("Apps"), one: t("App"), add: t("New app"), made: t("New app"), icon: "web", hue: "#2563eb", newHref: "/vibeables/new" },
+  { id: "knowledge", group: "context", label: t("Knowledge"), one: t("Knowledge bundle"), add: t("New knowledge bundle"), made: t("New knowledge bundle"), icon: "menu_book", hue: "#4d7c0f", newHref: "/knowledge/new" },
+  { id: "repos", group: "context", label: t("Repos"), one: t("Repository"), add: t("New repository"), made: t("New repository"), icon: "source", hue: "#475569", newHref: "/repos", newTitle: t("Clone a repository") },
+  { id: "contacts", group: "context", label: t("Contacts"), one: t("Contact"), add: t("New contact"), made: t("New contact"), icon: "person", hue: "#7c3aed", newHref: "/contacts/new" },
+  { id: "places", group: "context", label: t("Places"), one: t("Place"), add: t("New place"), made: t("New place"), icon: "location_on", hue: "#be123c", newHref: "/places/new" },
+  { id: "events", group: "context", label: t("Events"), one: t("Event"), add: t("New event"), made: t("New event"), icon: "event", hue: "#a16207", newHref: "/events/new" },
 ];
 
 export interface Item {
@@ -313,7 +313,7 @@ export function useArtifacts(place: Place) {
       signal: chatSignal(c),
       when: c.awaitingApproval ? t("needs approval") : c.busy ? (c.activity ?? t("working")) : undefined,
       // The project is on the row already: here only who is talked to.
-      sub: c.scope.kind === "project" ? t("assistant") : chatOwner({ ...c, project: undefined }, agents, (slug) => slug),
+      sub: c.scope.kind === "project" ? t("Assistant") : chatOwner({ ...c, project: undefined }, agents, (slug) => slug),
     })),
     // A workflow one of whose runs is under way says so on its own tile; the run itself is the row that leads the list.
     // Its runs are folded into it: it says how many there are, and that the newest one failed.
@@ -344,7 +344,7 @@ export function useArtifacts(place: Place) {
       return {
         key: `runs:${r.id}`,
         kind: "runs" as const,
-        title: r.workflow ?? t("unknown workflow"),
+        title: r.workflow ?? t("Unknown workflow"),
         parent: r.workflow ? `workflows:${r.workflow}` : undefined,
         started: r.workflow ? [`workflows:${r.workflow}`] : undefined,
         href: `/runs/${enc(r.id)}`,

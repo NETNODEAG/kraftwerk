@@ -27,14 +27,14 @@ test.describe("projects", () => {
 
   test("the nav has no projects entry until settings turn the feature on", async ({ page }) => {
     await page.goto("/#/agents/chats");
-    await expect(page.getByRole("textbox", { name: "new session" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "New session" })).toBeVisible();
     await expect(page.locator("nav a[href='#/projects']")).toHaveCount(0);
 
     await page.goto("/#/settings");
-    await page.getByRole("checkbox", { name: /gather a goal, its brief/ }).check();
+    await page.getByRole("checkbox", { name: /Gather a goal, its brief/ }).check();
     // Leaving the root empty takes the default, kraftwerk-data/projects.
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^projects: \{\}$/m);
     // Settings is a page of its own; the sidebar has the Projects button once the columns are back.
     await page.goto("/#/agents/chats");
@@ -44,34 +44,34 @@ test.describe("projects", () => {
   test("a project is created from the form, lands on its page, and the goal can be set", async ({ page }) => {
     // "new project" from a conversation is a modal; escape leaves it even with the title field focused.
     await page.goto("/#/projects/new");
-    const modal = page.getByRole("dialog", { name: "edit" });
-    await expect(modal.getByRole("textbox", { name: "project title" })).toBeFocused();
+    const modal = page.getByRole("dialog", { name: "Edit" });
+    await expect(modal.getByRole("textbox", { name: "Project title" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(modal).toHaveCount(0);
 
     await page.goto("/#/projects");
-    await expect(page.getByRole("heading", { name: "new project" })).toBeVisible();
-    await page.getByRole("textbox", { name: "project title" }).fill("Relaunch the website");
-    await page.getByRole("textbox", { name: "project goal" }).fill("Ship the new site");
-    await page.getByRole("button", { name: "create project" }).click();
+    await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Project title" }).fill("Relaunch the website");
+    await page.getByRole("textbox", { name: "Project goal" }).fill("Ship the new site");
+    await page.getByRole("button", { name: "Create project" }).click();
 
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/info$/);
     // The page is a modal over the conversation columns.
-    await expect(page.getByRole("dialog", { name: "edit" }).getByRole("heading", { name: "Relaunch the website" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Edit" }).getByRole("heading", { name: "Relaunch the website" })).toBeVisible();
     const dir = path.join(fixture(), "kraftwerk-data", "projects", "relaunch-the-website");
     expect(existsSync(path.join(dir, "project.yml"))).toBe(true);
     expect(readFileSync(path.join(dir, "project.yml"), "utf8")).toMatch(/^goal: Ship the new site$/m);
     expect(existsSync(path.join(dir, "brief.md"))).toBe(true);
 
     // No save button: the goal is saved when its field is left.
-    const goalField = page.getByRole("textbox", { name: "goal" });
+    const goalField = page.getByRole("textbox", { name: "Goal" });
     await goalField.fill("Ship the new site by November");
     await goalField.blur();
     await expect.poll(() => readFileSync(path.join(dir, "project.yml"), "utf8")).toMatch(/^goal: Ship the new site by November$/m);
 
     // The projects' view lists it.
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "edit" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Edit" })).toHaveCount(0);
     await expect((await projects(page)).locator("[data-project='relaunch-the-website']")).toContainText("Relaunch the website");
   });
 
@@ -79,12 +79,12 @@ test.describe("projects", () => {
     // The project is a place: its name heads the list of everything in it — nothing yet; the + on chats opens a chat window.
     await page.goto("/#/projects/relaunch-the-website");
     await expect(page.getByRole("heading", { level: 1, name: "Relaunch the website" })).toBeVisible();
-    await (await kinds(page)).getByRole("button", { name: "new chat" }).click();
+    await (await kinds(page)).getByRole("button", { name: "New chat" }).click();
     // A chat window over the columns: the project's assistant by default.
-    const making = page.getByRole("dialog", { name: "new chat" });
-    await expect(making.getByRole("button", { name: "chat with" })).toContainText("🧭 Assistant");
+    const making = page.getByRole("dialog", { name: "New chat" });
+    await expect(making.getByRole("button", { name: "Chat with" })).toContainText("🧭 Assistant");
     // Started without a message: no agent spawns. The chat opens in the chat column, the list stays beside it.
-    await making.getByRole("button", { name: "start chat" }).click();
+    await making.getByRole("button", { name: "Start chat" }).click();
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-[\w-]+$/);
     chatId = page.url().split("/chat/")[1];
     await expect(page.getByRole("region", { name: "Conversation" }).locator("textarea")).toBeVisible();
@@ -92,8 +92,8 @@ test.describe("projects", () => {
 
     // The composer is still there (#/projects/<slug>/chat/new).
     await page.goto("/#/projects/relaunch-the-website/chat/new");
-    await expect(page.getByRole("textbox", { name: "new session" })).toHaveAttribute("placeholder", "New session in Relaunch the website");
-    await expect(page.getByRole("button", { name: "session with" })).toContainText("Assistant");
+    await expect(page.getByRole("textbox", { name: "New session" })).toHaveAttribute("placeholder", "New session in Relaunch the website");
+    await expect(page.getByRole("button", { name: "Session with" })).toContainText("Assistant");
     await page.goto(`/#/projects/relaunch-the-website/chat/${chatId}`);
 
     const chats = (await (await request.get("/api/chats")).json()) as { chats: Array<{ id: string; scope: { kind: string; slug?: string } }> };
@@ -107,17 +107,17 @@ test.describe("projects", () => {
     // "Project info" in the title row shows the project in place of the chat: where it stands (state.md) and lately (log.md).
     const ctx = page.locator(".ctx");
     await expect(ctx).toBeHidden();
-    const views = page.locator(".space-title").getByRole("navigation", { name: "what the workpane shows" });
+    const views = page.locator(".space-title").getByRole("navigation", { name: "What the workpane shows" });
     await views.getByRole("link", { name: "Project info" }).click();
-    await expect(ctx.locator("section", { hasText: "where it stands" })).toContainText("Nothing recorded yet");
-    await expect(ctx.locator("section", { hasText: "lately" })).toContainText("Created");
+    await expect(ctx.locator("section", { hasText: "Where it stands" })).toContainText("Nothing recorded yet");
+    await expect(ctx.locator("section", { hasText: "Lately" })).toContainText("Created");
     // The chat's tab is the chat again.
     await views.getByRole("link", { name: "Chat", exact: true }).click();
 
     // Renamed from the session menu; the title row and the list show the new name.
-    await page.getByRole("button", { name: "session menu" }).click();
-    await page.getByRole("menuitem", { name: "rename" }).click();
-    await page.getByRole("textbox", { name: "chat name" }).fill("Kickoff");
+    await page.getByRole("button", { name: "Session menu" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    await page.getByRole("textbox", { name: "Chat name" }).fill("Kickoff");
     await page.keyboard.press("Enter");
     await expect(page.locator(".space-title .session-crumb")).toContainText("Kickoff");
 
@@ -132,15 +132,15 @@ test.describe("projects", () => {
     const recent = page.locator(`.artifact-row[data-key='chats:${chatId}']`);
     await expect(recent).toContainText("Kickoff");
     // A chat's row says who it is with: here the project's assistant.
-    await expect(recent).toContainText("Chat · assistant");
+    await expect(recent).toContainText("Chat · Assistant");
 
     // The pencil on the sign edits the project in a modal over the conversation; escape closes it.
-    await page.getByRole("link", { name: /edit the project/ }).click();
+    await page.getByRole("link", { name: /Edit the project/ }).click();
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/info$/);
-    await expect(page.getByRole("dialog", { name: "edit" }).getByRole("textbox", { name: "goal" })).toHaveValue("Ship the new site by November");
+    await expect(page.getByRole("dialog", { name: "Edit" }).getByRole("textbox", { name: "Goal" })).toHaveValue("Ship the new site by November");
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/#\/projects\/relaunch-the-website$/);
-    await expect(page.getByRole("dialog", { name: "edit" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Edit" })).toHaveCount(0);
 
     // The row opens the session in the chat column.
     await recent.click();
@@ -157,21 +157,21 @@ test.describe("projects", () => {
     try {
       // Home's chat window: no project picked; picking one makes its assistant the default.
       await page.goto("/#/");
-      await (await kinds(page)).getByRole("button", { name: "new chat" }).click();
-      const making = page.getByRole("dialog", { name: "new chat" });
-      await expect(making.getByLabel("in project")).toHaveValue("");
-      await making.getByLabel("in project").selectOption("relaunch-the-website");
-      await expect(making.getByRole("button", { name: "chat with" })).toContainText("🧭 Assistant");
-      await making.getByRole("button", { name: "start chat" }).click();
+      await (await kinds(page)).getByRole("button", { name: "New chat" }).click();
+      const making = page.getByRole("dialog", { name: "New chat" });
+      await expect(making.getByLabel("In project")).toHaveValue("");
+      await making.getByLabel("In project").selectOption("relaunch-the-website");
+      await expect(making.getByRole("button", { name: "Chat with" })).toContainText("🧭 Assistant");
+      await making.getByRole("button", { name: "Start chat" }).click();
       await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-[\w-]+$/);
       made.push(page.url().split("/chat/")[1]);
       expect(await scopeOf(made[0])).toEqual({ kind: "project", slug: "relaunch-the-website" });
 
       // Ralv's composer: the same pick; the session opens in the project.
       await page.goto("/#/agents/chats");
-      await page.getByLabel("in project").selectOption("relaunch-the-website");
-      await expect(page.getByRole("button", { name: "session with" })).toContainText("Assistant");
-      await page.getByRole("button", { name: "start session" }).click();
+      await page.getByLabel("In project").selectOption("relaunch-the-website");
+      await expect(page.getByRole("button", { name: "Session with" })).toContainText("Assistant");
+      await page.getByRole("button", { name: "Start session" }).click();
       await expect(page).toHaveURL(/#\/projects\/relaunch-the-website\/chat\/chat-/);
       made.push(page.url().split("/chat/")[1]);
       expect(await scopeOf(made[1])).toEqual({ kind: "project", slug: "relaunch-the-website" });
@@ -185,8 +185,8 @@ test.describe("projects", () => {
     expect((await request.post("/api/projects", { data: { title: "Scrap project", slug: "scrap-project" } })).status()).toBe(201);
     await page.addInitScript(() => localStorage.setItem("kw-expert", "off"));
     await page.goto("/#/projects/scrap-project/info");
-    await page.getByRole("button", { name: "delete project" }).click();
-    await page.getByRole("button", { name: "confirm delete" }).click();
+    await page.getByRole("button", { name: "Delete project" }).click();
+    await page.getByRole("button", { name: "Confirm delete" }).click();
     await expect(page).not.toHaveURL(/scrap-project/);
     await expect(navButton(page, "home")).toBeVisible();
     await expect((await projects(page)).locator("[data-project='scrap-project']")).toHaveCount(0);

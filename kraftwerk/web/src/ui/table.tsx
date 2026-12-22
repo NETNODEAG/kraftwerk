@@ -16,7 +16,7 @@ export function Table({ name, columns, children }: { name?: string; columns: str
       <table className={cn(name, "w-full border-collapse text-sm")}>
         <thead>
           <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-            {columns.map((c, i) => (c ? <th key={i}>{c}</th> : <th key={i} aria-label={t("actions")} />))}
+            {columns.map((c, i) => (c ? <th key={i}>{c}</th> : <th key={i} aria-label={t("Actions")} />))}
           </tr>
         </thead>
         <tbody>{children}</tbody>

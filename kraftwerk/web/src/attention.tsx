@@ -68,7 +68,7 @@ export const attentionLabel = (kind: AttentionItem["kind"]): string =>
 export function ownerText(o: AttentionOwner): string {
   const agent = o.agent ? `${o.agent.emoji ? `${o.agent.emoji} ` : ""}${o.agent.name}` : "";
   const place = o.project ? `📁 ${o.project.title}` : o.general ? "Ralv" : o.workflow ? t("{workflow} run", { workflow: o.workflow }) : "";
-  return [place, agent].filter(Boolean).join(" · ") || t("workspace");
+  return [place, agent].filter(Boolean).join(" · ") || t("Workspace");
 }
 
 const focusOf = (hash: string): string | null => new URLSearchParams(hash.split("?")[1] ?? "").get("focus");
@@ -120,7 +120,7 @@ export function DiagnoseButton({ busy, onClick }: { busy: boolean; onClick: () =
         onClick();
       }}
     >
-      {busy ? t("starting…") : t("diagnose")}
+      {busy ? t("Starting…") : t("Diagnose")}
     </Button>
   );
 }
@@ -142,7 +142,7 @@ function Queue({ list, close }: { list: AttentionItem[]; close: () => void }) {
     setDiagnosing(null);
   }
   return (
-    <Section title={t("needs you")} count={list.length} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
+    <Section title={t("Needs you")} count={list.length} className="min-h-0 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-1.5">
       {groupByOwner(list).map(([owner, group]) => (
         <div key={owner}>
           <div className="notif-owner px-2.5 pb-0.5 pt-2 text-xs font-semibold text-fg">{owner}</div>
@@ -206,7 +206,7 @@ export function NextButton() {
             aria-haspopup="menu"
             aria-expanded={open}
             aria-label={t("{n} waiting for you: show them", { n: list.length })}
-            title={t("everything that waits for you, in every place")}
+            title={t("Everything that waits for you, in every place")}
             onClick={toggle}
           >
             <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-2xs font-bold tabular-nums text-on-bad">{list.length}</span>
@@ -221,9 +221,9 @@ export function NextButton() {
         type="button"
         className="next-go inline-flex h-6 cursor-pointer items-center gap-0.5 rounded-md border-0 bg-transparent pl-2 pr-1.5 font-[inherit] font-medium text-fg hover:bg-surface-2"
         onClick={() => openAttention(target)}
-        title={t("next: {owner} — {title} (⌥N)", { owner: ownerText(target.owner), title: target.title })}
+        title={t("Next: {owner} — {title} (⌥N)", { owner: ownerText(target.owner), title: target.title })}
       >
-        {t("next")} <Icon name="arrow_forward" className="ms-sm" />
+        {t("Next@@the one after this")} <Icon name="arrow_forward" className="ms-sm" />
       </button>
     </span>
   );

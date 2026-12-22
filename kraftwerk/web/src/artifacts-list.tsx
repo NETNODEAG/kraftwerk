@@ -31,8 +31,8 @@ interface KindText {
 }
 const KIND_TEXT: Record<Kind, KindText> = {
   chats: {
-    only: t("show only chats"),
-    onlyLabel: t("show only chats"),
+    only: t("Show only chats"),
+    onlyLabel: t("Show only chats"),
     showing: t("Showing only chats — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No chats in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -46,8 +46,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   routines: {
-    only: t("show only routines"),
-    onlyLabel: t("show only routines"),
+    only: t("Show only routines"),
+    onlyLabel: t("Show only routines"),
     showing: t("Showing only routines — pick another kind, or everything"),
     startedIt: t("show it and the routines in the list"),
     startedThem: t("show them and the routines in the list"),
@@ -63,8 +63,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   skills: {
-    only: t("show only skills"),
-    onlyLabel: t("show only skills"),
+    only: t("Show only skills"),
+    onlyLabel: t("Show only skills"),
     showing: t("Showing only skills — pick another kind, or everything"),
     startedIt: t("show it and the skills in the list"),
     startedThem: t("show them and the skills in the list"),
@@ -80,8 +80,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   workflows: {
-    only: t("show only workflows"),
-    onlyLabel: t("show only workflows"),
+    only: t("Show only workflows"),
+    onlyLabel: t("Show only workflows"),
     showing: t("Showing only workflows — pick another kind, or everything"),
     startedIt: t("show it and the workflows in the list"),
     startedThem: t("show them and the workflows in the list"),
@@ -97,8 +97,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   runs: {
-    only: t("show only workflow runs"),
-    onlyLabel: t("show only workflow runs"),
+    only: t("Show only workflow runs"),
+    onlyLabel: t("Show only workflow runs"),
     showing: t("Showing only workflow runs — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No workflow runs in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -112,8 +112,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   boards: {
-    only: t("show only boards"),
-    onlyLabel: t("show only boards"),
+    only: t("Show only boards"),
+    onlyLabel: t("Show only boards"),
     showing: t("Showing only boards — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No boards in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -127,8 +127,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   tasks: {
-    only: t("show only tasks"),
-    onlyLabel: t("show only tasks"),
+    only: t("Show only tasks"),
+    onlyLabel: t("Show only tasks"),
     showing: t("Showing only tasks — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No tasks in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -142,8 +142,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   presentations: {
-    only: t("show only presentations"),
-    onlyLabel: t("show only presentations"),
+    only: t("Show only presentations"),
+    onlyLabel: t("Show only presentations"),
     showing: t("Showing only presentations — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No presentations in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -157,8 +157,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   whiteboards: {
-    only: t("show only whiteboards"),
-    onlyLabel: t("show only whiteboards"),
+    only: t("Show only whiteboards"),
+    onlyLabel: t("Show only whiteboards"),
     showing: t("Showing only whiteboards — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No whiteboards in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -172,8 +172,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   vibeables: {
-    only: t("show only apps"),
-    onlyLabel: t("show only apps"),
+    only: t("Show only apps"),
+    onlyLabel: t("Show only apps"),
     showing: t("Showing only apps — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No apps in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -187,8 +187,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   knowledge: {
-    only: t("show only knowledge bundles"),
-    onlyLabel: t("show only knowledge"),
+    only: t("Show only knowledge bundles"),
+    onlyLabel: t("Show only knowledge"),
     showing: t("Showing only knowledge — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No knowledge bundles in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -202,8 +202,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   repos: {
-    only: t("show only repos"),
-    onlyLabel: t("show only repos"),
+    only: t("Show only repos"),
+    onlyLabel: t("Show only repos"),
     showing: t("Showing only repos — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No repos in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -217,8 +217,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   contacts: {
-    only: t("show only contacts"),
-    onlyLabel: t("show only contacts"),
+    only: t("Show only contacts"),
+    onlyLabel: t("Show only contacts"),
     showing: t("Showing only contacts — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No contacts in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -232,8 +232,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   places: {
-    only: t("show only places"),
-    onlyLabel: t("show only places"),
+    only: t("Show only places"),
+    onlyLabel: t("Show only places"),
     showing: t("Showing only places — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No places in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -247,8 +247,8 @@ const KIND_TEXT: Record<Kind, KindText> = {
     },
   },
   events: {
-    only: t("show only events"),
-    onlyLabel: t("show only events"),
+    only: t("Show only events"),
+    onlyLabel: t("Show only events"),
     showing: t("Showing only events — pick another kind, or everything"),
     empty: {
       project: (plus) => t("No events in this project yet. Press + ({plus}) to add the first.", { plus }),
@@ -384,10 +384,10 @@ export function ArtifactsList() {
   const countOf = new Map<Kind, number>();
   for (const i of items) countOf.set(i.kind, (countOf.get(i.kind) ?? 0) + 1);
   const where: Where = place.kind === "project" ? "project" : place.kind === "agent" ? "agent" : "workspace";
-  const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? (k.id === "presentations" ? t("new presentation") : k.add);
+  const plusOf = (k: (typeof KINDS)[number]) => (NEW_KINDS.has(k.id) ? NEW_TITLES[k.id] : k.newTitle) ?? (k.id === "presentations" ? t("New presentation") : k.add);
   const kindTitle = (k: (typeof KINDS)[number], pressed: boolean): string => {
     const n = countOf.get(k.id) ?? 0;
-    if (none) return pressed ? t("show everything") : KIND_TEXT[k.id].only;
+    if (none) return pressed ? t("Show everything") : KIND_TEXT[k.id].only;
     if (n === 0) return KIND_TEXT[k.id].empty[where](plusOf(k));
     return KIND_TEXT[k.id].count[where](n, pressed);
   };
@@ -512,7 +512,7 @@ export function ArtifactsList() {
           {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
           <span className="sr-only"> {about} </span>
           {when && (
-            <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? t("last run {at}", { at: i.updatedAt }) : t("never ran")) : i.updatedAt}>
+            <span className={cn("flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-accent")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
               {when}
               {i.since && <> <Elapsed since={i.since} /></>}
             </span>
@@ -524,8 +524,8 @@ export function ArtifactsList() {
           // row-link: the tests link a thing to the open chat by it.
           <button
             type="button"
-            aria-label={t("link {title} to the chat", { title: i.title })}
-            title={t("link to the chat that is open: one of the things it works on, kept with it")}
+            aria-label={t("Link {title} to the chat", { title: i.title })}
+            title={t("Link to the chat that is open: one of the things it works on, kept with it")}
             className={cn(
               "row-link absolute top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 pointer-coarse:opacity-100",
               foldable ? "right-8" : "right-1",
@@ -543,8 +543,8 @@ export function ArtifactsList() {
           <button
             type="button"
             aria-expanded={!g.folded}
-            aria-label={g.folded ? t("show the tasks of {title}", { title: i.title }) : t("fold {title}", { title: i.title })}
-            title={g.folded ? (g.all === 1 ? t("show the task of {title} that was worked on in the last hours", { title: i.title }) : t("show the tasks of {title} that were worked on in the last hours", { title: i.title })) : t("fold {title}: put its tasks away", { title: i.title })}
+            aria-label={g.folded ? t("Show the tasks of {title}", { title: i.title }) : t("Fold {title}", { title: i.title })}
+            title={g.folded ? (g.all === 1 ? t("Show the task of {title} that was worked on in the last hours", { title: i.title }) : t("Show the tasks of {title} that were worked on in the last hours", { title: i.title })) : t("Fold {title}: put its tasks away", { title: i.title })}
             className="board-fold grid size-7 flex-none cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-fg-2 hover:bg-surface-2 hover:text-fg"
             onClick={() => foldBoard(i.key, !g.folded)}
           >
@@ -594,13 +594,13 @@ export function ArtifactsList() {
           )}
         >
           {(close) => (
-            <section className="flex flex-col gap-0.5" aria-label={t("kinds")}>
+            <section className="flex flex-col gap-0.5" aria-label={t("Kinds")}>
               <ListRow
                 size="sm"
                 leading={<Icon name="filter_list" className="ms-sm" />}
                 title={t("Everything")}
                 active={filter === "all"}
-                innerProps={{ "aria-pressed": filter === "all" ? "true" : "false", title: t("show everything") }}
+                innerProps={{ "aria-pressed": filter === "all" ? "true" : "false", title: t("Show everything") }}
                 onClick={() => (setFilter("all"), close())}
               />
               {GROUPS.filter((g) => kinds.some((k) => k.group === g.id)).map((g) => (
@@ -659,13 +659,13 @@ export function ArtifactsList() {
             </section>
           )}
         </Popover>
-        {filter !== "all" && <IconButton size="sm" icon="close" label={t("show everything")} title={t("show everything again")} onClick={() => setFilter("all")} />}
+        {filter !== "all" && <IconButton size="sm" icon="close" label={t("Show everything")} title={t("Show everything again")} onClick={() => setFilter("all")} />}
         <span className="flex-1" />
         {searching ? (
           <input
             autoFocus
             type="search"
-            aria-label={t("filter the list")}
+            aria-label={t("Filter the list")}
             placeholder={t("Filter")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -673,7 +673,7 @@ export function ArtifactsList() {
             className="w-32 min-w-0 rounded-full border border-line bg-surface px-3 py-1 text-sm text-fg outline-none focus:border-accent"
           />
         ) : (
-          <button type="button" aria-label={t("filter the list")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
+          <button type="button" aria-label={t("Filter the list")} className="grid size-7 cursor-pointer place-items-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setSearching(true)}>
             <Icon name="search" className="ms-sm" />
           </button>
         )}
@@ -699,7 +699,7 @@ export function ArtifactsList() {
 
       {groups.length > 0 && (
         // list-boards: the tests find the boards above the stream by it.
-        <section className="list-boards -mb-1 flex flex-col" aria-label={t("boards")}>
+        <section className="list-boards -mb-1 flex flex-col" aria-label={t("Boards")}>
           {groups.map((g) => (
             // data-board: the tests find a board and the tasks under it by it.
             <div key={g.head.key} role="group" aria-label={g.head.title} data-board={g.head.key} className="flex flex-col">
@@ -716,7 +716,7 @@ export function ArtifactsList() {
         </section>
       )}
 
-      <section className="flex flex-col" aria-label={t("everything")}>
+      <section className="flex flex-col" aria-label={t("Everything")}>
         {kinds.length === 0 && (
           <p className="m-0 px-1.5 py-3 text-sm text-fg-2">
             {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-accent" />)}
@@ -768,7 +768,7 @@ export function ArtifactsList() {
         {hidden > 0 && (
           // list-older: the tests show the rest of the list by it.
           <button type="button" className="list-older mt-2 cursor-pointer self-start rounded-full px-2.5 py-1 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg" onClick={() => setOlder(true)}>
-            {t("show {n} older", { n: hidden })}
+            {t("Show {n} older", { n: hidden })}
           </button>
         )}
       </section>

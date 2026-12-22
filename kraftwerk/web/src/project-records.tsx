@@ -93,16 +93,16 @@ export function LinkRow({
       action={
         !adding && (
           <Button size="sm" icon="add" onClick={() => setAdding(true)}>
-            {t("link")}
+            {t("Link@@verb")}
           </Button>
         )
       }
     >
-        {links.length === 0 && !adding && <span className="text-xs text-fg-2">{t("none linked")}</span>}
+        {links.length === 0 && !adding && <span className="text-xs text-fg-2">{t("None linked")}</span>}
         {links.length > 0 && (
           <span className="flex flex-wrap gap-1.5">
             {links.map((l) => (
-              <Tag key={l.slug} tone={l.found ? "neutral" : "bad"} title={l.found ? l.label : t("configured but not found in this workspace")}>
+              <Tag key={l.slug} tone={l.found ? "neutral" : "bad"} title={l.found ? l.label : t("Configured but not found in this workspace")}>
                 {href && l.found ? (
                   <Link href={href(l.slug)} className="text-inherit no-underline hover:underline">
                     {l.slug}
@@ -114,7 +114,7 @@ export function LinkRow({
                 <button
                   type="button"
                   className="-mr-1 ml-1 inline-grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-inherit opacity-70 hover:bg-surface hover:opacity-100 disabled:cursor-default [&_.ms]:text-[13px]"
-                  aria-label={t("unlink {slug}", { slug: l.slug })}
+                  aria-label={t("Unlink {slug}", { slug: l.slug })}
                   disabled={saving}
                   onClick={() => onChange(l.slug, true)}
                 >
@@ -127,11 +127,11 @@ export function LinkRow({
         {adding && (
           <span className="mt-1.5 flex flex-wrap items-center gap-2">
             {options === null ? (
-              <span className="text-xs text-fg-2">{t("loading…")}</span>
+              <span className="text-xs text-fg-2">{t("Loading…")}</span>
             ) : (
               <>
-                <Select className="w-auto max-w-full min-w-48 flex-1" aria-label={t("link {label}", { label })} value={pick} onChange={(e) => setPick(e.target.value)}>
-                  <option value="">{free.length ? t("pick {label}…", { label }) : t("nothing to link")}</option>
+                <Select className="w-auto max-w-full min-w-48 flex-1" aria-label={t("Link {label}", { label })} value={pick} onChange={(e) => setPick(e.target.value)}>
+                  <option value="">{free.length ? t("Pick {label}…", { label }) : t("Nothing to link")}</option>
                   {free.map((o) => (
                     <option key={o.slug} value={o.slug}>
                       {o.slug}{o.hint ? ` — ${o.hint}` : ""}
@@ -147,10 +147,10 @@ export function LinkRow({
                     setAdding(false);
                   }}
                 >
-                  {t("link")}
+                  {t("Link@@verb")}
                 </Button>
                 <Button variant="quiet" onClick={() => setAdding(false)}>
-                  {t("cancel")}
+                  {t("Cancel")}
                 </Button>
               </>
             )}
@@ -185,7 +185,7 @@ export function BoardLinkRow({ project, saving, onError }: { project: string; sa
     try {
       // The board as it is now: its list of projects may have changed since this page loaded.
       const b = (await workspaceBoards()).find((x) => x.board === board);
-      if (!b) throw new Error(t("no workspace board \"{board}\"", { board }));
+      if (!b) throw new Error(t("No workspace board \"{board}\"", { board }));
       const projects = remove ? (b.projects ?? []).filter((p) => p !== project) : [...new Set([...(b.projects ?? []), project])];
       const r = await api.request("boards.save", { board, query: {}, body: { projects } });
       if (!r.ok) throw new Error(failure(r));
@@ -200,7 +200,7 @@ export function BoardLinkRow({ project, saving, onError }: { project: string; sa
   return (
     <LinkRow
       kind="boards"
-      label={t("boards")}
+      label={t("Boards")}
       icon="view_kanban"
       href={(s) => `/boards/${encodeURIComponent(s)}`}
       links={(boards ?? []).filter((b) => b.projects?.includes(project)).map((b) => ({ slug: b.board, found: true, label: b.title }))}
@@ -231,14 +231,14 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
 
   return (
     <Panel
-      title={t("systems of record")}
+      title={t("Systems of record")}
       className="flex-none"
       actions={
         <>
-          <span className="text-xs text-fg-2">{t("where the truth is managed outside kraftwerk — context for the agent, not a credential")}</span>
+          <span className="text-xs text-fg-2">{t("Where the truth is managed outside kraftwerk — context for the agent, not a credential")}</span>
           {!draft && (
             <Button size="sm" icon="add" onClick={() => setDraft({ ...EMPTY_RECORD })}>
-              {t("add")}
+              {t("Add")}
             </Button>
           )}
         </>
@@ -257,7 +257,7 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
                 {r.workspace && <Tag>{t("workspace {workspace}", { workspace: r.workspace })}</Tag>}
               </>
             }
-            action={<IconButton icon="close" size="sm" label={t("remove record {name}", { name: r.title ?? r.kind })} disabled={saving} onClick={() => void onSave(records.filter((_, j) => j !== i))} />}
+            action={<IconButton icon="close" size="sm" label={t("Remove record {name}", { name: r.title ?? r.kind })} disabled={saving} onClick={() => void onSave(records.filter((_, j) => j !== i))} />}
           >
               {(r.url || r.note) && (
                 <span className="text-xs leading-normal text-fg-2">
@@ -268,17 +268,17 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
               )}
           </PanelRow>
         ))}
-        {records.length === 0 && !draft && <Hint className="px-[18px] py-3">{t("none yet — e.g. a my.netnode.ch workspace, a Google Drive folder, a board")}</Hint>}
+        {records.length === 0 && !draft && <Hint className="px-[18px] py-3">{t("None yet — e.g. a my.netnode.ch workspace, a Google Drive folder, a board")}</Hint>}
         {draft && (
           <FormStack className="max-w-[680px]">
             <FieldRow>
-              <Field label={t("kind")}>
+              <Field label={t("Kind")}>
                 {customKind ? (
-                  <TextField value={draft.kind} aria-label={t("record kind")} placeholder={t("e.g. jira")} onChange={(e) => set({ kind: e.target.value })} />
+                  <TextField value={draft.kind} aria-label={t("Record kind")} placeholder={t("e.g. jira")} onChange={(e) => set({ kind: e.target.value })} />
                 ) : (
                   <Select
                     value={draft.kind}
-                    aria-label={t("record kind")}
+                    aria-label={t("Record kind")}
                     onChange={(e) => {
                       if (e.target.value === "__other") {
                         setCustomKind(true);
@@ -289,23 +289,23 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
                     {Object.entries(RECORD_KINDS).map(([k, l]) => (
                       <option key={k} value={k}>{l}</option>
                     ))}
-                    <option value="__other">{t("other…")}</option>
+                    <option value="__other">{t("Other…")}</option>
                   </Select>
                 )}
               </Field>
-              <Field label={t("title")} className="flex-1">
-                <TextField value={draft.title ?? ""} aria-label={t("record title")} placeholder={t("e.g. Contracts folder")} onChange={(e) => set({ title: e.target.value })} />
+              <Field label={t("Title")} className="flex-1">
+                <TextField value={draft.title ?? ""} aria-label={t("Record title")} placeholder={t("e.g. Contracts folder")} onChange={(e) => set({ title: e.target.value })} />
               </Field>
-              <Field label={t("workspace / id")}>
-                <TextField value={draft.workspace ?? ""} aria-label={t("record workspace")} placeholder={t("e.g. 22")} onChange={(e) => set({ workspace: e.target.value })} />
+              <Field label={t("Workspace / id")}>
+                <TextField value={draft.workspace ?? ""} aria-label={t("Record workspace")} placeholder={t("e.g. 22")} onChange={(e) => set({ workspace: e.target.value })} />
               </Field>
             </FieldRow>
-            <Field label={t("url")}>
-              <TextField value={draft.url ?? ""} aria-label={t("record url")} placeholder="https://…" onChange={(e) => set({ url: e.target.value })} />
+            <Field label={t("Url")}>
+              <TextField value={draft.url ?? ""} aria-label={t("Record url")} placeholder="https://…" onChange={(e) => set({ url: e.target.value })} />
             </Field>
             <FieldRow>
-              <Field label={t("note — what lives there and how it is usually reached")} className="flex-1">
-                <TextField value={draft.note ?? ""} aria-label={t("record note")} placeholder={t("e.g. tickets and roadmap; the my CLI")} onChange={(e) => set({ note: e.target.value })} />
+              <Field label={t("Note — what lives there and how it is usually reached")} className="flex-1">
+                <TextField value={draft.note ?? ""} aria-label={t("Record note")} placeholder={t("e.g. tickets and roadmap; the my CLI")} onChange={(e) => set({ note: e.target.value })} />
               </Field>
               <Button
                 disabled={saving || !draft.kind.trim()}
@@ -315,10 +315,10 @@ export function RecordsPanel({ records, saving, onSave }: { records: SystemOfRec
                   setCustomKind(false);
                 }}
               >
-                {t("add record")}
+                {t("Add record")}
               </Button>
               <Button variant="quiet" onClick={() => { setDraft(null); setCustomKind(false); }}>
-                {t("cancel")}
+                {t("Cancel")}
               </Button>
             </FieldRow>
           </FormStack>

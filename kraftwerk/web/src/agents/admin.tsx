@@ -31,14 +31,14 @@ export function AgentsAdmin() {
         sub={data ? (all.length > active ? t("{active} active · {archived} archived", { active, archived: all.length - active }) : t("{active} active", { active })) : undefined}
         actions={
           <>
-            {all.length > 0 && <TextField aria-label={t("filter agents")} placeholder={t("filter")} value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
-            <Button variant="primary" icon="add" href="/agents/new">{t("new agent")}</Button>
+            {all.length > 0 && <TextField aria-label={t("Filter agents")} placeholder={t("Filter")} value={q} onChange={(e) => setQ(e.target.value)} className="w-[200px]" />}
+            <Button variant="primary" icon="add" href="/agents/new">{t("New agent")}</Button>
           </>
         }
       />
       <Panel>
         {!data ? (
-          <EmptyState>{t("loading…")}</EmptyState>
+          <EmptyState>{t("Loading…")}</EmptyState>
         ) : all.length === 0 ? (
           <EmptyState icon="smart_toy">{t("No agents yet. Create the first one with \"new agent\".")}</EmptyState>
         ) : shown.length === 0 ? (
@@ -48,11 +48,11 @@ export function AgentsAdmin() {
             <table className="agents-admin w-full border-collapse text-sm">
               <thead>
                 <tr className="text-left text-2xs tracking-[0.5px] text-fg-2 uppercase [&>th]:px-[18px] [&>th]:py-2.5 [&>th]:font-medium">
-                  <th>{t("agent")}</th>
-                  <th>{t("group")}</th>
-                  <th>{t("runs on")}</th>
-                  <th>{t("linked@@several agents")}</th>
-                  <th>{t("now")}</th>
+                  <th>{t("Agent")}</th>
+                  <th>{t("Group")}</th>
+                  <th>{t("Runs on")}</th>
+                  <th>{t("Linked@@several agents")}</th>
+                  <th>{t("Now")}</th>
                   <th />
                 </tr>
               </thead>
@@ -105,7 +105,7 @@ function Row({ a, st }: { a: Agent; st?: Status }) {
       </td>
       <td className="text-xs text-fg-2">
         {linked.length === 0 && a.skills === undefined ? "—" : linked.map(([, what, label]) => <div key={what}>{label}</div>)}
-        {a.skills !== undefined && <div title={t("its skill allowlist; agents without one may use every skill")}>{a.skills.length === 0 ? t("no skills") : tn(a.skills.length, "{n} skill allowed", "{n} skills allowed")}</div>}
+        {a.skills !== undefined && <div title={t("Its skill allowlist; agents without one may use every skill")}>{a.skills.length === 0 ? t("No skills") : tn(a.skills.length, "{n} skill allowed", "{n} skills allowed")}</div>}
       </td>
       <td className="whitespace-nowrap text-xs text-fg-2">
         {st?.waiting.length ? (
@@ -120,7 +120,7 @@ function Row({ a, st }: { a: Agent; st?: Status }) {
         {st?.nextRoutine && <div title={st.nextRoutine.at}>⏰ {st.nextRoutine.name}</div>}
       </td>
       <td className="whitespace-nowrap text-right">
-        <IconButton icon="edit" label={t("edit {name}", { name: a.name })} size="sm" href={`${href}/edit`} />
+        <IconButton icon="edit" label={t("Edit {name}", { name: a.name })} size="sm" href={`${href}/edit`} />
       </td>
     </tr>
   );

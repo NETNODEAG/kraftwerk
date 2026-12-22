@@ -7,10 +7,10 @@ import { t } from "./i18n";
 
 /** What starts work, in the order it is reached for, each with what its line says it does. */
 const STARTS: { kind: Kind; does: string; all: string }[] = [
-  { kind: "workflows", does: t("Run a workflow"), all: t("every workflow, in the list beside this") },
-  { kind: "routines", does: t("Run a routine now"), all: t("every routine, in the list beside this") },
-  { kind: "skills", does: t("Use a skill"), all: t("every skill, in the list beside this") },
-  { kind: "boards", does: t("Open a board"), all: t("every board, in the list beside this") },
+  { kind: "workflows", does: t("Run a workflow"), all: t("Every workflow, in the list beside this") },
+  { kind: "routines", does: t("Run a routine now"), all: t("Every routine, in the list beside this") },
+  { kind: "skills", does: t("Use a skill"), all: t("Every skill, in the list beside this") },
+  { kind: "boards", does: t("Open a board"), all: t("Every board, in the list beside this") },
 ];
 /** So many of a kind have a button of their own; the rest are a click away, in the list. */
 const SHOWN = 6;
@@ -32,7 +32,7 @@ export function StartPanel() {
   const to = (i: Item): string => (i.kind === "boards" && i.href ? i.href : state.href({ open: i.key }));
   return (
     // start-section: the tests find it by it.
-    <section className="start-section flex flex-col gap-1.5 px-[18px]" aria-label={t("start")}>
+    <section className="start-section flex flex-col gap-1.5 px-[18px]" aria-label={t("Start")}>
         {rows.map((r) => (
           <div key={r.kind} data-start={r.kind} className="flex items-start gap-3 phone:flex-col phone:gap-1.5">
             <Link
@@ -57,7 +57,7 @@ export function StartPanel() {
               ))}
               {r.things.length > SHOWN && (
                 <Link href={state.href({ kind: r.kind })} className="px-1.5 py-1 text-xs text-fg-2 no-underline hover:text-accent hover:underline" title={r.all}>
-                  {t("all {n}", { n: r.things.length })}
+                  {t("All {n}", { n: r.things.length })}
                 </Link>
               )}
             </div>

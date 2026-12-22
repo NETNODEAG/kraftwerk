@@ -13,12 +13,12 @@ test.describe("devices", () => {
   test("an unpaired browser pairs with a code from settings, then gets the app", async ({ page, browser }) => {
     // This machine: settings → devices → pair a device.
     await page.goto("/#/settings");
-    await page.getByRole("button", { name: "pair a device" }).click();
-    const code = (await page.getByLabel("pairing code").textContent())?.trim() ?? "";
+    await page.getByRole("button", { name: "Pair a device" }).click();
+    const code = (await page.getByLabel("Pairing code").textContent())?.trim() ?? "";
     expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
     // With the relay off there is no way in for a device: the dialog says so and points at the relay, not at the network.
     await expect(page.getByText("turn on “reach this machine from anywhere” below")).toBeVisible();
-    await expect(page.getByText("off — no device can reach this machine")).toBeVisible();
+    await expect(page.getByText("Off — no device can reach this machine")).toBeVisible();
     await expect(page.getByText("kraftwerk ui --lan")).toHaveCount(0);
     await expect(page.getByText("on your network")).toHaveCount(0);
 
@@ -27,17 +27,17 @@ test.describe("devices", () => {
     const p = await phone.newPage();
     await p.goto(`${remote}/#/agents/chats`);
     await expect(p.getByRole("heading", { name: "Pair this device" })).toBeVisible();
-    await p.getByRole("textbox", { name: "pairing code" }).fill("WRON-GCOD");
-    await p.getByRole("button", { name: "pair" }).click();
+    await p.getByRole("textbox", { name: "Pairing code" }).fill("WRON-GCOD");
+    await p.getByRole("button", { name: "Pair" }).click();
     await expect(p.getByText("invalid or expired pairing code")).toBeVisible();
-    await p.getByRole("textbox", { name: "pairing code" }).fill(code.toLowerCase());
-    await p.getByRole("textbox", { name: "device name" }).fill("e2e phone");
-    await p.getByRole("button", { name: "pair" }).click();
-    await expect(p.getByRole("textbox", { name: "new session" })).toBeVisible();
+    await p.getByRole("textbox", { name: "Pairing code" }).fill(code.toLowerCase());
+    await p.getByRole("textbox", { name: "Device name" }).fill("e2e phone");
+    await p.getByRole("button", { name: "Pair" }).click();
+    await expect(p.getByRole("textbox", { name: "New session" })).toBeVisible();
     // Settings on the device says what it is, and offers no device management.
     await p.goto(`${remote}/#/settings`);
-    await expect(p.getByText("this browser is paired as “e2e phone”")).toBeVisible();
-    await expect(p.getByRole("button", { name: "pair a device" })).toHaveCount(0);
+    await expect(p.getByText("This browser is paired as “e2e phone”")).toBeVisible();
+    await expect(p.getByRole("button", { name: "Pair a device" })).toHaveCount(0);
     await phone.close();
 
     // Back on this machine: it is listed, and unpairing removes it.
@@ -45,7 +45,7 @@ test.describe("devices", () => {
     const row = page.locator("[data-device]", { hasText: "e2e phone" });
     await expect(row).toBeVisible();
     page.once("dialog", (d) => void d.accept());
-    await row.getByRole("button", { name: "unpair e2e phone" }).click();
+    await row.getByRole("button", { name: "Unpair e2e phone" }).click();
     await expect(row).toHaveCount(0);
   });
 });

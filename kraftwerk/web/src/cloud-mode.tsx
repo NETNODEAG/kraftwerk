@@ -153,26 +153,26 @@ const STEPS: {
   {
     key: "machine",
     label: t("Connect this machine"),
-    done: t("connected to kraftwerk cloud"),
-    todo: t("the daemon registers this machine with kraftwerk cloud"),
+    done: t("Connected to kraftwerk cloud"),
+    todo: t("The daemon registers this machine with kraftwerk cloud"),
   },
   {
     key: "claim",
     label: t("Claim it with your account"),
-    done: t("claimed"),
-    todo: t("sign in (or sign up) in the browser — once per machine"),
+    done: t("Claimed"),
+    todo: t("Sign in (or sign up) in the browser — once per machine"),
   },
   {
     key: "workspace",
     label: t("Register this workspace"),
-    done: t("known to the cloud by its id"),
+    done: t("Known to the cloud by its id"),
     todo: t("kraftwerk.yml gets the workspace's id (commit it)"),
   },
   {
     key: "signin",
     label: t("Sign in here"),
-    done: t("people sign in with their cloud account"),
-    todo: t("this page asks you to sign in with the account"),
+    done: t("People sign in with their cloud account"),
+    todo: t("This page asks you to sign in with the account"),
   },
 ];
 
@@ -189,7 +189,7 @@ function ModeToggle({
   return (
     <div
       role="radiogroup"
-      aria-label={t("workspace mode")}
+      aria-label={t("Workspace mode")}
       className="inline-flex rounded-full border border-line bg-surface-2 p-0.5"
     >
       {(["local", "cloud"] as const).map((m) => (
@@ -258,7 +258,7 @@ function Steps({
               <span className="text-xs text-fg-2">{ok ? s.done : s.todo}</span>
               {here && s.key === "machine" && cloud.next === "connect" && (
                 <span className="mt-1 inline-flex items-center gap-1.5 text-xs text-fg-2">
-                  <span className="size-2 animate-pulse rounded-full bg-accent" /> {t("connecting …")}
+                  <span className="size-2 animate-pulse rounded-full bg-accent" /> {t("Connecting …")}
                 </span>
               )}
               {here &&
@@ -272,12 +272,12 @@ function Steps({
                       size="sm"
                       href={cloud.claimUrl}
                     >
-                      <Icon name="open_in_new" className="ms-sm" /> {t("sign in & claim")}
+                      <Icon name="open_in_new" className="ms-sm" /> {t("Sign in & claim")}
                     </Button>
                     {cloud.claimCode && (
                       <button
                         type="button"
-                        title={t("copy the claim code")}
+                        title={t("Copy the claim code")}
                         onClick={() => {
                           void navigator.clipboard.writeText(cloud.claimCode!);
                           setCopied(true);
@@ -285,13 +285,13 @@ function Steps({
                         }}
                         className="cursor-pointer rounded-control border border-line bg-surface-2 px-2.5 py-1 font-mono text-sm tracking-[0.12em] text-fg"
                       >
-                        {copied ? t("copied") : cloud.claimCode}
+                        {copied ? t("Copied") : cloud.claimCode}
                       </button>
                     )}
                     {waiting && (
                       <span className="inline-flex items-center gap-1.5 text-xs text-fg-2">
                         <span className="size-2 animate-pulse rounded-full bg-accent" />{" "}
-                        {t("waiting for the claim …")}
+                        {t("Waiting for the claim …")}
                       </span>
                     )}
                   </span>
@@ -342,7 +342,7 @@ export function ModeCompare({ mode }: { mode?: "local" | "cloud" }) {
             <span className="font-semibold">{MODES[m].title}</span>
             {mode === m && (
               <span className="ml-auto rounded-full bg-surface-2 px-2 py-0.5 text-2xs font-semibold text-fg-2">
-                {t("this workspace")}
+                {t("This workspace")}
               </span>
             )}
           </div>
@@ -427,7 +427,7 @@ function Places({ place }: { place: Place }) {
                       p === "hosted" ? "bg-on-accent/20" : "bg-fg/10",
                     )}
                   >
-                    {t("this workspace")}
+                    {t("This workspace")}
                   </span>
                 )}
               </span>
@@ -445,7 +445,7 @@ function RunsChip() {
   return (
     <span className="runs-chip inline-flex flex-none items-center gap-1.5 rounded-full border border-accent bg-accent px-2.5 py-1 text-xs font-semibold text-on-accent" title={PLACES.hosted.text}>
       <Icon name="cloud_done" className="ms-sm" />
-      <span className="max-[640px]:hidden">{t("runs in the cloud")}</span>
+      <span className="max-[640px]:hidden">{t("Runs in the cloud")}</span>
     </span>
   );
 }
@@ -480,14 +480,12 @@ export function ModeChip() {
               "mode-chip inline-flex flex-none cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-[inherit] text-xs font-semibold transition-colors",
               isCloud && cloud.deleted
                 ? "border-bad/40 bg-bad/10 text-bad hover:bg-bad/18"
-                : hosted
-                  ? "border-accent bg-accent text-on-accent hover:bg-accent-hover"
-                  : isCloud
-                    ? "border-accent/40 bg-accent/10 text-accent hover:bg-accent/18"
-                    : "border-transparent bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
+                : isCloud && offline
+                  ? "border-line bg-surface-2 text-fg hover:bg-surface-3"
+                  : "border-transparent bg-transparent text-fg-2 hover:bg-surface-2 hover:text-fg",
               open && "ring-2 ring-accent/30",
             )}
-            aria-label={cloud.mode === "cloud" ? t("workspace mode: cloud") : t("workspace mode: local")}
+            aria-label={cloud.mode === "cloud" ? t("Workspace mode: cloud") : t("Workspace mode: local")}
             data-place={place}
             title={
               isCloud
@@ -506,20 +504,21 @@ export function ModeChip() {
               name={isCloud ? (offline ? "cloud_off" : hosted ? "cloud_done" : "cloud_sync") : "cloud_off"}
               className="ms-sm"
             />
-            <span className={cn("max-[640px]:hidden", !isCloud && "max-[1900px]:hidden")}>
+            {/* The words only where something is wrong or new: while all is well the icon says it. */}
+            <span className={cn(isCloud && !cloud.deleted && !offline ? "sr-only" : "max-[640px]:hidden", !isCloud && "max-[1900px]:hidden")}>
               {isCloud
                 ? cloud.deleted
-                  ? t("cloud · deleted")
+                  ? t("Cloud · deleted")
                   : hosted
-                    ? t("runs in the cloud")
+                    ? t("Runs in the cloud")
                     : offline
-                      ? t("cloud not answering")
-                      : t("cloud connected")
-                : t("local only")}
+                      ? t("Cloud not answering")
+                      : t("Cloud connected")
+                : t("Local only")}
             </span>
             {!isCloud && (
               <span className="rounded-full bg-accent/12 px-1.5 text-2xs text-accent max-[1900px]:hidden">
-                {t("try cloud")}
+                {t("Try cloud")}
               </span>
             )}
           </button>
@@ -555,7 +554,7 @@ export function ModeChip() {
                 href={CLOUD_PAGE}
                 onClick={close}
               >
-                <Icon name="info" className="ms-sm" /> {t("local or cloud?")}
+                <Icon name="info" className="ms-sm" /> {t("Local or cloud?")}
               </a>
               {cloud.url && (
                 <Button
@@ -565,26 +564,13 @@ export function ModeChip() {
                   href={cloudLink ?? cloud.webUrl ?? cloud.url}
                 >
                   <Icon name="open_in_new" className="ms-sm" />{" "}
-                  {cloudLink ? t("open in the cloud") : t("open kraftwerk cloud")}
+                  {cloudLink ? t("Open in the cloud") : t("Open kraftwerk cloud")}
                 </Button>
               )}
             </div>
           </div>
         )}
       </Popover>
-      {cloudLink && (
-        <a
-          // cloud-link: the tests find it by this name.
-          className="cloud-link grid size-7 flex-none place-items-center rounded-full text-accent no-underline transition-colors hover:bg-accent/12"
-          href={cloudLink}
-          target="_blank"
-          rel="noreferrer"
-          title={t("Open this workspace in kraftwerk cloud")}
-          aria-label={t("open this workspace in kraftwerk cloud")}
-        >
-          <Icon name="open_in_new" className="ms-sm" />
-        </a>
-      )}
     </span>
   );
 }
@@ -596,10 +582,10 @@ export function CloudModePanel() {
   if (!cloud) return null;
   return (
     <Panel
-      title={t("local or cloud")}
+      title={t("Local or cloud")}
       actions={
         <a className={buttonClass("secondary", "sm")} href={CLOUD_PAGE}>
-          <Icon name="info" className="ms-sm" /> {t("what's the difference?")}
+          <Icon name="info" className="ms-sm" /> {t("What's the difference?")}
         </a>
       }
     >
@@ -651,7 +637,7 @@ export function CloudScreen() {
       <ModeCompare mode={mode} />
       {cloud && (
         <Panel
-          title={mode === "cloud" ? t("cloud mode is on") : t("switching to cloud")}
+          title={mode === "cloud" ? t("Cloud mode is on") : t("Switching to cloud")}
         >
           <div className="flex flex-col gap-3.5 px-[18px] py-4">
             {mode !== "cloud" && !sw.waiting && (
@@ -669,7 +655,7 @@ export function CloudScreen() {
                   busy={sw.busy || sw.waiting}
                   onClick={() => void sw.to("cloud")}
                 >
-                  {sw.waiting ? (cloud.next === "connect" ? t("connecting …") : t("waiting for the claim …")) : t("switch to cloud")}
+                  {sw.waiting ? (cloud.next === "connect" ? t("Connecting …") : t("Waiting for the claim …")) : t("Switch to cloud")}
                 </Button>
               ) : (
                 <>
@@ -680,11 +666,11 @@ export function CloudScreen() {
                       size="sm"
                       href={cloud.workspaceUrl}
                     >
-                      <Icon name="open_in_new" className="ms-sm" /> {t("open the workspace in the cloud")}
+                      <Icon name="open_in_new" className="ms-sm" /> {t("Open the workspace in the cloud")}
                     </Button>
                   )}
                   <a className={buttonClass("secondary", "sm")} href="#/boards">
-                    <Icon name="view_kanban" className="ms-sm" /> {t("create a cloud board")}
+                    <Icon name="view_kanban" className="ms-sm" /> {t("Create a cloud board")}
                   </a>
                 </>
               )}
@@ -738,7 +724,7 @@ const QUESTIONS: [string, ReactNode][] = [
 
 function Faq() {
   return (
-    <Panel title={t("questions")}>
+    <Panel title={t("Questions")}>
       <div className="flex flex-col divide-y divide-line">
         {QUESTIONS.map(([q, a]) => (
           <details key={q} className="group px-[18px] py-3">

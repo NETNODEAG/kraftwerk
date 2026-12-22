@@ -73,12 +73,12 @@ export function FilesScreen({ scope, dir, file }: { scope: string; dir: string; 
   return (
     <div className="runs-screen files-screen">
       <aside className="runs-side">
-        <SideHead title={t("files")} />
+        <SideHead title={t("Files")} />
         <SideList>
           {(scopes ?? []).filter((s) => s.scope === "workspace").map((s) => (
             <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="home_storage" />
           ))}
-          {projects.length > 0 && <SideHead title={t("projects")} divided />}
+          {projects.length > 0 && <SideHead title={t("Projects")} divided />}
           {projects.map((s) => (
             <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="folder_special" />
           ))}
@@ -156,7 +156,7 @@ function useListings(scope: string, paths: string[], enabled = true): { by: Reco
     let failed = "";
     got.forEach((r, i) => {
       if (r?.ok && r.data && typeof r.data === "object") next[want[i]] = r.data;
-      else failed = r?.error ?? t("could not load the folder");
+      else failed = r?.error ?? t("Could not load the folder");
     });
     setError(failed);
     setState((was) => ({ scope, by: { ...(was.scope === scope ? was.by : {}), ...next } }));
@@ -260,7 +260,7 @@ export function FileBrowser({
     if (!list.length) return;
     setFailed("");
     for (const [i, f] of list.entries()) {
-      setBusy(list.length > 1 ? t("uploading {i} of {n}…", { i: i + 1, n: list.length }) : t("uploading {name}…", { name: f.name }));
+      setBusy(list.length > 1 ? t("Uploading {i} of {n}…", { i: i + 1, n: list.length }) : t("Uploading {name}…", { name: f.name }));
       const r = await api
         .request("files.upload", {
           query: { scope, path: dir },
@@ -268,7 +268,7 @@ export function FileBrowser({
           body: f,
         })
         .catch(() => null);
-      if (!r?.ok) setFailed(r?.error ?? t("could not upload {name}", { name: f.name }));
+      if (!r?.ok) setFailed(r?.error ?? t("Could not upload {name}", { name: f.name }));
     }
     setBusy("");
     await changed();
@@ -307,7 +307,7 @@ export function FileBrowser({
     setConfirmDelete(null);
     setLook(false);
     const r = await api.request("files.delete", { query: { scope, path: p } }).catch(() => null);
-    setFailed(r?.ok ? "" : (r?.error ?? t("could not delete")));
+    setFailed(r?.ok ? "" : (r?.error ?? t("Could not delete")));
     if (r?.ok) {
       // The selection moves to its neighbour, as it does in the Finder; the last one gone leaves the folder.
       const list = entriesOf(parentOf(p));
@@ -431,7 +431,7 @@ export function FileBrowser({
             <IconButton icon="edit" size="sm" label={t("Rename {name}", { name: selected.name })} title={t("Rename (return)")} onClick={() => setRenaming({ path: sel, name: selected.name })} />
             {confirmDelete === sel ? (
               <Button variant="danger" size="sm" autoFocus onClick={() => void remove(sel)} onBlur={() => setConfirmDelete(null)}>
-                {t("move to trash")}
+                {t("Move to trash")}
               </Button>
             ) : (
               <IconButton icon="delete" size="sm" label={t("Delete {name}", { name: selected.name })} title={t("Move to the trash (⌘⌫)")} onClick={() => setConfirmDelete(sel)} />
@@ -500,7 +500,7 @@ export function FileBrowser({
                     className="h-7"
                     autoFocus
                     value={newFolder}
-                    placeholder={t("folder name")}
+                    placeholder={t("Folder name")}
                     aria-label={t("Folder name")}
                     onChange={(e) => setNewFolder(e.target.value)}
                     onKeyDown={(e) => {
@@ -601,10 +601,10 @@ export function FileBrowser({
         <span className="flex-1" />
         {/* What the keyboard does here; no room for it on a phone. */}
         <span className="flex items-center gap-1.5 max-[900px]:hidden" aria-hidden>
-          <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> {t("browse")}
+          <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> {t("Browse")}
           <Kbd className="ml-2">{t("space")}</Kbd> {t("Quick Look")}
-          <Kbd className="ml-2">↵</Kbd> {t("rename")}
-          <Kbd className="ml-2">⌘⌫</Kbd> {t("trash")}
+          <Kbd className="ml-2">↵</Kbd> {t("Rename")}
+          <Kbd className="ml-2">⌘⌫</Kbd> {t("Trash")}
         </span>
       </div>
 
@@ -671,7 +671,7 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
   }
   if (isText && (entry.size ?? 0) <= 2_000_000) return <Loading />;
   return (
-    <EmptyState icon={iconOf(entry)} className="my-auto" action={<Button variant="primary" size="sm" icon="download" onClick={() => (window.location.href = raw(scope, p, true))}>{t("download")}</Button>}>
+    <EmptyState icon={iconOf(entry)} className="my-auto" action={<Button variant="primary" size="sm" icon="download" onClick={() => (window.location.href = raw(scope, p, true))}>{t("Download")}</Button>}>
       {t("No preview for this kind of file.")}
     </EmptyState>
   );
@@ -726,7 +726,7 @@ function ColumnEdge({ label, width, onResize }: { label: string; width: number; 
       aria-valuemin={COL_MIN}
       aria-valuemax={COL_MAX}
       tabIndex={0}
-      title={t("drag to change the width · double-click to fit the names")}
+      title={t("Drag to change the width · double-click to fit the names")}
       // files-edge: the tests drag a column's edge by it. The line is 1px; the grip around it is wider.
       className={cn(
         "files-edge relative z-10 w-px flex-none cursor-col-resize touch-none outline-none after:absolute after:inset-y-0 after:-right-1 after:-left-1 after:content-[''] hover:bg-accent hover:after:bg-accent/20 focus-visible:bg-accent focus-visible:after:bg-accent/20",

@@ -34,8 +34,8 @@ test.describe("rail sections", () => {
     await projects(page);
     await expect(rail.locator("[data-sort='sort-gamma']")).toBeVisible();
 
-    await rail.getByRole("button", { name: "new section" }).click();
-    const name = rail.getByRole("textbox", { name: "section name" });
+    await rail.getByRole("button", { name: "New section" }).click();
+    const name = rail.getByRole("textbox", { name: "Section name" });
     await expect(name).toBeFocused();
     await name.fill("Clients");
     await name.press("Enter");
@@ -70,7 +70,7 @@ test.describe("rail sections", () => {
 
     // Removing the section hands its projects to the group above.
     await section.hover();
-    await rail.getByRole("button", { name: "remove section Clients" }).click();
+    await rail.getByRole("button", { name: "Remove section Clients" }).click();
     await expect(section).toHaveCount(0);
     await expect(rail.locator("[data-sort='sort-beta']")).toBeVisible();
     await expect.poll(orderYml).not.toMatch(/Clients/);

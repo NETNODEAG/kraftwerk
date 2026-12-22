@@ -140,7 +140,7 @@ export function StoppedWorkspace({
         {state === "error" ? (
           <span className={cn(SUB, "text-bad")} title={error}>{error}</span>
         ) : missing ? (
-          <span className={SUB}>{t("folder missing")}</span>
+          <span className={SUB}>{t("Folder missing")}</span>
         ) : (
           <RootLine label={entry.rootLabel} />
         )}
@@ -161,7 +161,7 @@ export function StoppedWorkspace({
             void start();
           }}
         >
-          {state === "starting" ? t("starting") : t("start")}
+          {state === "starting" ? t("Starting") : t("Start")}
         </Button>
       </span>
     </span>
@@ -177,7 +177,7 @@ export function StoppedWorkspace({
 function Port({ entry }: { entry: SwitcherEntry }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-2xs font-medium tracking-[0.5px] text-fg-2">
-      {entry.live && <Dot tone="ok" title={t("running")} />}
+      {entry.live && <Dot tone="ok" title={t("Running")} />}
       {!entry.here && <span className="phone:hidden">{shortHost(entry.url)}</span>}
     </span>
   );
@@ -281,13 +281,13 @@ export function SpaceMenu({
 
   return (
     // space-menu: the tests find the workspaces in the K's panel by it.
-    <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label={t("workspaces")}>
-      <Eyebrow className="block px-4 pt-1 pb-1.5">{t("workspaces")}</Eyebrow>
+    <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label={t("Workspaces")}>
+      <Eyebrow className="block px-4 pt-1 pb-1.5">{t("Workspaces")}</Eyebrow>
       <span className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")} aria-current="true" style={{ "--ws-c": workspaceColor(color, selfSeed) } as CSSProperties}>
         <WorkspaceTile icon={icon} name={name} color={color} seed={selfSeed} ambiguous={ambiguous(icon)} />
         <span className="flex min-w-0 flex-1 flex-col">
           <NameLine name={name} named={named} />
-          {root ? <RootLine label={root} /> : <span className={SUB}>{t("this workspace")}</span>}
+          {root ? <RootLine label={root} /> : <span className={SUB}>{t("This workspace")}</span>}
         </span>
         <span className="ml-auto inline-flex flex-none items-center gap-3">
           <Icon name="check" className="text-[24px] text-on-accent-soft" />
@@ -312,7 +312,7 @@ export function SpaceMenu({
           role="menuitem"
           onClick={close}
         >
-          <Icon name="hub" className="text-[22px] text-fg-2" /> {t("manage workspaces")}
+          <Icon name="hub" className="text-[22px] text-fg-2" /> {t("Manage workspaces")}
         </a>
       )}
       <WorkspaceMenu onClose={close} />
@@ -422,7 +422,7 @@ function UpdateCheck() {
     if (!info) return;
     setRefused("");
     const r = await api.request("update.start", { body: { version: info.latest } });
-    if (!r.ok) setRefused(r.error ?? t("update refused"));
+    if (!r.ok) setRefused(r.error ?? t("Update refused"));
     else setJob(r.data);
   }
 
@@ -431,7 +431,7 @@ function UpdateCheck() {
     if (job.state === "running")
       return (
         <span className={cn(RESULT, "basis-full flex-wrap")}>
-          <Icon name="progress_activity" className="ms-sm" /> {t("installing v{version}…", { version: info.latest })}
+          <Icon name="progress_activity" className="ms-sm" /> {t("Installing v{version}…", { version: info.latest })}
           {last && <code className="max-w-full truncate text-2xs text-fg-2" title={job.log.join("\n")}>{last}</code>}
         </span>
       );
@@ -443,7 +443,7 @@ function UpdateCheck() {
                 "v{version} installed — <1/>",
                 { version: info.latest },
                 <Button size="sm" icon="restart_alt" busy={relaunching} onClick={() => { setRelaunching(true); void relaunchTo(info.latest); }}>
-                  {relaunching ? t("relaunching…") : t("relaunch")}
+                  {relaunching ? t("Relaunching…") : t("Relaunch")}
                 </Button>
               )
             : tr("v{version} installed — restart <1>kraftwerk ui</1> to use it", { version: info.latest }, <code />)}
@@ -451,7 +451,7 @@ function UpdateCheck() {
       );
     return (
       <span className={cn(RESULT, "basis-full flex-wrap text-bad")} title={job.log.join("\n")}>
-        <Icon name="error" className="ms-sm" /> {last ? tr("install failed — {last} · <1/>", { last }, <code>npm i -g {info.name}@latest</code>) : tr("install failed · <1/>", null, <code>npm i -g {info.name}@latest</code>)}
+        <Icon name="error" className="ms-sm" /> {last ? tr("Install failed — {last} · <1/>", { last }, <code>npm i -g {info.name}@latest</code>) : tr("Install failed · <1/>", null, <code>npm i -g {info.name}@latest</code>)}
       </span>
     );
   }
@@ -469,20 +469,20 @@ function UpdateCheck() {
             </>
           ) : (
             <Button size="sm" icon="download" onClick={() => void install()}>
-              {t("update now")}
+              {t("Update now")}
             </Button>
           )
         )}
       </span>
     ) : (
       <span className={RESULT}>
-        <Icon name="check" className="ms-sm text-ok" /> {t("up to date")}
+        <Icon name="check" className="ms-sm text-ok" /> {t("Up to date")}
       </span>
     );
   }
   return (
     <Button size="sm" icon={state === "busy" || state === "err" ? undefined : "sync"} disabled={state === "busy"} onClick={() => void check()}>
-      {state === "busy" ? t("checking…") : state === "err" ? t("npm unreachable — retry") : t("check for updates")}
+      {state === "busy" ? t("Checking…") : state === "err" ? t("Npm unreachable — retry") : t("Check for updates")}
     </Button>
   );
 }
@@ -511,7 +511,7 @@ function ThemeToggle() {
         kept.set("kw-theme", next);
       }}
     >
-      {t("day / night")}
+      {t("Day / night")}
     </Button>
   );
 }

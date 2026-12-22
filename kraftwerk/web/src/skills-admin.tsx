@@ -9,10 +9,10 @@ type Agent = ApiResult<"agents.list">["agents"][number];
 
 /** Where a skill was found, in words. */
 const SOURCES: Record<Skill["source"], { label: string; title: string }> = {
-  workspace: { label: t("workspace"), title: t("the workspace's skills root") },
+  workspace: { label: t("workspace"), title: t("The workspace's skills root") },
   project: { label: t("project"), title: t(".claude/skills of the workspace") },
   user: { label: t("personal"), title: t("~/.claude/skills on this machine") },
-  agent: { label: t("agent"), title: t("an agent's own skills folder") },
+  agent: { label: t("agent"), title: t("An agent's own skills folder") },
 };
 const ORDER: Skill["source"][] = ["workspace", "project", "agent", "user"];
 
@@ -42,17 +42,17 @@ export function SkillsAdmin() {
       icon="extension"
       title={t("Skills")}
       sub={data ? (all.length > own ? t("{own} in the workspace · {personal} personal", { own, personal: all.length - own }) : t("{own} in the workspace", { own })) : undefined}
-      filterLabel={t("filter skills")}
+      filterLabel={t("Filter skills")}
       q={q}
       onQ={setQ}
-      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("ask Ralv to make a skill")}>{t("new skill")}</Button>}
+      action={<Button variant="primary" icon="add" href="/agents/chats" title={t("Ask Ralv to make a skill")}>{t("New skill")}</Button>}
       loading={!data}
       total={all.length}
       shown={shown.length}
       empty={<>{t("No skills yet. Ask Ralv to make the first one with \"new skill\".")}</>}
       noMatch={<>{t("No skill matches \"{q}\".", { q })}</>}
       name="skills-admin"
-      columns={[t("skill"), t("source@@where it comes from"), t("limited to"), t("changed")]}
+      columns={[t("Skill"), t("Source@@where it comes from"), t("Limited to"), t("Changed")]}
     >
       {shown.map((s) => (
         <Row key={`${s.source}:${s.agent ?? ""}:${s.name}`} s={s} owner={agentName(s.agent)} limitedTo={agents ? limitedTo(s) : undefined} />
@@ -70,7 +70,7 @@ function Row({ s, owner, limitedTo }: { s: Skill; owner?: string; limitedTo?: Ag
         <Tag title={`${src.title} — ${s.dir}`}>{src.label}</Tag>
         {s.source === "agent" && owner && <div className="mt-0.5 text-fg-2">{owner}</div>}
       </td>
-      <td className="text-xs text-fg-2" title={t("agents whose skill allowlist names it; agents without an allowlist may use every skill")}>
+      <td className="text-xs text-fg-2" title={t("Agents whose skill allowlist names it; agents without an allowlist may use every skill")}>
         <AgentLinks agents={limitedTo} />
       </td>
       <td className="whitespace-nowrap text-xs text-fg-2" title={s.updatedAt}>{fmtAgo(s.updatedAt)}</td>

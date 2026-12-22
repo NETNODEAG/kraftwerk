@@ -49,12 +49,12 @@ export function ArtifactsView() {
             closeOnMove
             trigger={({ open, toggle }) => (
               <Button variant="quiet" size="sm" icon="add" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-                {t("new")}
+                {t("New")}
               </Button>
             )}
           >
             {(close) => (
-              <div role="menu" aria-label={t("new artifact")} className="min-w-[200px] p-1">
+              <div role="menu" aria-label={t("New artifact")} className="min-w-[200px] p-1">
                 {kinds.map((k) => {
                   const meta = newOf(k);
                   return meta?.newHref ? <MenuItem key={k} icon={meta.icon} title={meta.one} onClick={() => (close(), navigate(meta.newHref!))} /> : null;
@@ -67,7 +67,7 @@ export function ArtifactsView() {
       {/* The filters: every kind with how many there are; one picked shows only it. */}
       <Tabs
         bare
-        label={t("filter the artifacts")}
+        label={t("Filter the artifacts")}
         className="border-b border-line"
         value={filter}
         onChange={(id) => (setOnly(id), setWhole(false))}
@@ -78,7 +78,7 @@ export function ArtifactsView() {
       ) : items.length === 0 ? (
         <EmptyState className="py-8">{filter === "all" ? t("Nothing made yet.") : NONE[filter]}</EmptyState>
       ) : (
-        <div className="flex flex-col gap-0.5 pt-2" role="list" aria-label={t("artifacts")}>
+        <div className="flex flex-col gap-0.5 pt-2" role="list" aria-label={t("Artifacts")}>
           {shown.map((i) => (
             <ListRow
               key={i.key}
@@ -94,7 +94,7 @@ export function ArtifactsView() {
               actions={
                 i.kind === "presentations" && i.href ? (
                   // deck-present: the tests present a deck by it.
-                  <Button size="sm" variant="quiet" icon="play_arrow" href={`${i.href}/present`} className="deck-present" title={t("present the slides")}>
+                  <Button size="sm" variant="quiet" icon="play_arrow" href={`${i.href}/present`} className="deck-present" title={t("Present the slides")}>
                     {t("Present")}
                   </Button>
                 ) : undefined
@@ -103,7 +103,7 @@ export function ArtifactsView() {
           ))}
           {items.length > shown.length && (
             <Button variant="quiet" size="sm" className="self-start" onClick={() => setWhole(true)}>
-              {t("show all {n}", { n: items.length })}
+              {t("Show all {n}", { n: items.length })}
             </Button>
           )}
         </div>

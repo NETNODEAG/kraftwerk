@@ -36,17 +36,17 @@ test.describe("presentations", () => {
 
   test("the project's list and the settings navigation have no presentations until settings turn the feature on", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
-    const decksTile = page.getByRole("region", { name: "kinds" }).getByRole("button", { name: "show only presentations" });
-    await expect((await kinds(page)).getByRole("button", { name: "show only chats" })).toBeVisible();
+    const decksTile = page.getByRole("region", { name: "Kinds" }).getByRole("button", { name: "Show only presentations" });
+    await expect((await kinds(page)).getByRole("button", { name: "Show only chats" })).toBeVisible();
     await expect(decksTile).toHaveCount(0);
     await expect(page.locator(".side-nav a[href='#/presentations']")).toHaveCount(0);
 
     await page.goto("/#/settings");
-    await expect(page.locator(".settings-nav a", { hasText: "files" })).toBeVisible();
+    await expect(page.locator(".settings-nav a", { hasText: "Files" })).toBeVisible();
     await expect(page.locator(".settings-nav a[href='#/presentations']")).toHaveCount(0);
-    await page.getByRole("checkbox", { name: /make slide decks/ }).check();
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByRole("checkbox", { name: /Make slide decks/ }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^presentations: \{\}$/m);
 
     await page.goto(`/#/projects/${project}`);
@@ -64,17 +64,17 @@ test.describe("presentations", () => {
   test("a deck is created from the project's list and is a folder; the editor shows its slides", async ({ page }) => {
     await page.goto(`/#/projects/${project}`);
     await expect(page.locator(".artifact-row[data-artifact='presentations']")).toHaveCount(0);
-    await (await kinds(page)).getByRole("link", { name: "new slides" }).click();
+    await (await kinds(page)).getByRole("link", { name: "New slides" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/new$`));
-    await page.getByRole("textbox", { name: "presentation title" }).fill("Town hall");
-    await page.getByRole("button", { name: "create presentation" }).click();
+    await page.getByRole("textbox", { name: "Presentation title" }).fill("Town hall");
+    await page.getByRole("button", { name: "Create presentation" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/town-hall$`));
     expect(existsSync(path.join(deckDir(), "deck.md"))).toBe(true);
     expect(readFileSync(path.join(deckDir(), "deck.md"), "utf8")).toMatch(/^title: Town hall$/m);
-    const thumbs = page.getByRole("list", { name: "slides" }).getByRole("listitem");
+    const thumbs = page.getByRole("list", { name: "Slides" }).getByRole("listitem");
     await expect(thumbs).toHaveCount(2);
     // The slide is live HTML in the theme: its title is text on the page, not a picture of it.
-    const stage = page.getByRole("group", { name: "slide" });
+    const stage = page.getByRole("group", { name: "Slide" });
     await expect(stage.locator(".deck-slide.deck-theme-default.layout-title [data-slot='title']")).toHaveText("Town hall");
     await expect(page.getByText("no warnings on this slide")).toBeVisible();
   });
@@ -87,7 +87,7 @@ test.describe("presentations", () => {
     writeFileSync(path.join(theme, "theme.css"), ".slot-title { text-transform: uppercase; }\n");
 
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
-    const stage = page.getByRole("group", { name: "slide" });
+    const stage = page.getByRole("group", { name: "Slide" });
     const slot = (n: string) => stage.locator(`.deck-slot[data-slot='${n}']`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
 
@@ -103,7 +103,7 @@ test.describe("presentations", () => {
 
     // Selected, its bar changes the look for this slide only.
     await slot("title").click();
-    await page.getByRole("toolbar", { name: "title format" }).getByRole("button", { name: "larger" }).click();
+    await page.getByRole("toolbar", { name: "title format" }).getByRole("button", { name: "Larger" }).click();
     await expect.poll(deck).toMatch(/^slots:\n  title:\n    size: 54$/m);
 
     // Dragged, it moves at once and is written as the slide's own position; ⌘Z puts it back.
@@ -119,7 +119,7 @@ test.describe("presentations", () => {
     await expect.poll(deck).toMatch(/^slots:\n  title:\n    size: 54\n---$/m);
 
     // A new text box is a slot of the slide's own, typed as it looks.
-    await page.getByRole("button", { name: "text", exact: true }).click();
+    await page.getByRole("button", { name: "Text", exact: true }).click();
     const box = page.getByRole("textbox", { name: "text1 on the slide" });
     await box.press("ControlOrMeta+a");
     await page.keyboard.type("A free ");
@@ -130,8 +130,8 @@ test.describe("presentations", () => {
     await expect.poll(deck).toMatch(/^  text1:\n    kind: markdown$/m);
 
     // A piece of the theme (HTML) lands as an html slot; its source opens beside the slide and the slide follows it.
-    await page.getByRole("button", { name: "more", exact: true }).click();
-    await page.getByRole("menu", { name: "insert" }).getByRole("menuitem", { name: /Key figures/ }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("menu", { name: "Insert" }).getByRole("menuitem", { name: /Key figures/ }).click();
     await expect(slot("keyfigures1").locator(".kpi")).toHaveCount(3);
     await expect.poll(deck).toMatch(/::keyfigures1::\n<div class="kpis">/);
     await slot("keyfigures1").dblclick();
@@ -139,44 +139,44 @@ test.describe("presentations", () => {
     await src.fill('<div class="kpis"><div class="kpi"><strong>42</strong><span>answers</span></div></div>');
     await expect(slot("keyfigures1").locator(".kpi strong")).toHaveText("42");
     await expect.poll(deck).toMatch(/<strong>42<\/strong>/);
-    await page.getByRole("button", { name: "close source" }).click();
+    await page.getByRole("button", { name: "Close source" }).click();
 
     // The design panel switches the theme; the slide takes it at once.
-    await page.getByRole("button", { name: "design" }).click();
+    await page.getByRole("button", { name: "Design" }).click();
     await page.reload();
-    await page.getByRole("button", { name: "design" }).click();
-    await page.getByRole("button", { name: "theme Brand" }).click();
+    await page.getByRole("button", { name: "Design" }).click();
+    await page.getByRole("button", { name: "Theme Brand" }).click();
     await expect(stage.locator(".deck-slide.deck-theme-brand")).toBeVisible();
     await expect.poll(deck).toMatch(/^template: brand$/m);
-    await page.getByRole("button", { name: "theme Default" }).click();
+    await page.getByRole("button", { name: "Theme Default" }).click();
     await expect.poll(deck).toMatch(/^template: default$/m);
 
     // Slide 2: its markdown beside it; a missing picture is a warning.
-    const thumbs = page.getByRole("list", { name: "slides" }).getByRole("listitem");
+    const thumbs = page.getByRole("list", { name: "Slides" }).getByRole("listitem");
     await thumbs.nth(1).getByRole("button", { name: "slide 2" }).click();
-    await page.getByRole("combobox", { name: "layout" }).selectOption("image");
+    await page.getByRole("combobox", { name: "Layout" }).selectOption("image");
     await page.getByRole("button", { name: "markdown", exact: true }).click();
-    await page.getByRole("textbox", { name: "slide content" }).fill("# Picture\n\n::image::\n![x](assets/nope.png)");
+    await page.getByRole("textbox", { name: "Slide content" }).fill("# Picture\n\n::image::\n![x](assets/nope.png)");
     await expect.poll(deck).toMatch(/layout: image\n---\n# Picture\n\n::image::\n!\[x\]\(assets\/nope\.png\)/);
-    await expect(page.getByRole("list", { name: "warnings" })).toContainText("image not found: assets/nope.png");
+    await expect(page.getByRole("list", { name: "Warnings" })).toContainText("image not found: assets/nope.png");
 
-    await page.getByRole("link", { name: "present", exact: true }).click();
+    await page.getByRole("link", { name: "Present", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/town-hall/present$`));
-    const region = page.getByRole("region", { name: "presentation" });
-    await expect(region.getByRole("img", { name: "slide 1 of 2" })).toBeVisible();
+    const region = page.getByRole("region", { name: "Presentation" });
+    await expect(region.getByRole("img", { name: "Slide 1 of 2" })).toBeVisible();
     await page.keyboard.press("ArrowRight");
-    await expect(region.getByRole("img", { name: "slide 2 of 2" })).toBeVisible();
+    await expect(region.getByRole("img", { name: "Slide 2 of 2" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/town-hall$`));
   });
 
   test("like ChatGPT's editor: several boxes at once, right click, the format panel, shapes, hidden slides, the grid, presenter view and the docked agent chat", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
-    const stage = page.getByRole("group", { name: "slide" });
+    const stage = page.getByRole("group", { name: "Slide" });
     const slot = (n: string) => stage.locator(`.deck-slot[data-slot='${n}']`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
-    const thumbs = page.getByRole("list", { name: "slides" }).getByRole("listitem");
-    await thumbs.nth(0).getByRole("button", { name: /^slide 1/ }).click();
+    const thumbs = page.getByRole("list", { name: "Slides" }).getByRole("listitem");
+    await thumbs.nth(0).getByRole("button", { name: /^Slide 1/ }).click();
 
     // The key figures from the last test lie over the others: Delete takes a selected box away.
     await slot("keyfigures1").click({ position: { x: 10, y: 10 } });
@@ -188,23 +188,23 @@ test.describe("presentations", () => {
     // ⇧-click adds to the selection; aligning several lines them up with each other.
     await slot("title").click({ position: { x: 20, y: 10 } });
     await slot("text1").click({ modifiers: ["Shift"] });
-    const bar = page.getByRole("toolbar", { name: "selection" });
+    const bar = page.getByRole("toolbar", { name: "Selection" });
     await expect(bar).toContainText("2 boxes");
-    await bar.getByRole("button", { name: "align left" }).click();
+    await bar.getByRole("button", { name: "Align left" }).click();
     await expect.poll(deck).toMatch(/^  text1:\n(    .*\n)*    x: 0\.44$/m);
 
     // Right click: the layer order is the slide's own.
     await slot("text1").click({ button: "right" });
-    await page.getByRole("menu", { name: "box" }).getByRole("menuitem", { name: /Bring to front/ }).click();
+    await page.getByRole("menu", { name: "Box" }).getByRole("menuitem", { name: /Bring to front/ }).click();
     await expect.poll(deck).toMatch(/^  text1:\n(    .*\n)*    z: \d+$/m);
 
     // The format panel: rotation, corners, a fill, a shadow — the box shows them at once.
     await slot("text1").click();
-    await page.getByRole("toolbar", { name: "text1 format" }).getByRole("button", { name: "format" }).click();
-    const panel = page.getByRole("region", { name: "format" });
+    await page.getByRole("toolbar", { name: "text1 format" }).getByRole("button", { name: "Format" }).click();
+    const panel = page.getByRole("region", { name: "Format" });
     await panel.getByRole("spinbutton", { name: "°" }).fill("12");
-    await panel.getByRole("button", { name: "fill accent" }).click();
-    await panel.getByRole("checkbox", { name: "shadow" }).check();
+    await panel.getByRole("button", { name: "Fill accent" }).click();
+    await panel.getByRole("checkbox", { name: "Shadow" }).check();
     await expect(slot("text1")).toHaveCSS("transform", /matrix\(0\.97/);
     await expect.poll(deck).toMatch(/^    rotate: 12$/m);
     await expect.poll(deck).toMatch(/^    fill: accent$/m);
@@ -220,35 +220,35 @@ test.describe("presentations", () => {
     await expect(slot("text2")).toHaveCount(0);
 
     // Shapes are boxes too.
-    await page.getByRole("button", { name: "shapes", exact: true }).click();
-    await page.getByRole("menu", { name: "shapes" }).getByRole("menuitem", { name: "Circle" }).click();
+    await page.getByRole("button", { name: "Shapes", exact: true }).click();
+    await page.getByRole("menu", { name: "Shapes" }).getByRole("menuitem", { name: "Circle" }).click();
     await expect(slot("circle1")).toHaveCSS("border-radius", /px/);
     await expect.poll(deck).toMatch(/^  circle1:\n    kind: html/m);
 
     // A hidden slide stays in the deck, out of the grid's count of shown slides and out of present mode.
     await thumbs.nth(1).click({ button: "right" });
-    await page.getByRole("menu", { name: "slide actions" }).getByRole("menuitem", { name: /Hide/ }).click();
+    await page.getByRole("menu", { name: "Slide actions" }).getByRole("menuitem", { name: /Hide/ }).click();
     await expect.poll(deck).toMatch(/^hidden: true$/m);
-    await page.getByRole("button", { name: "grid view" }).click();
-    await expect(page.getByRole("list", { name: "all slides" }).getByRole("listitem")).toHaveCount(2);
-    await expect(page.getByRole("list", { name: "all slides" })).toContainText("hidden");
-    await page.getByRole("button", { name: "grid view" }).click();
+    await page.getByRole("button", { name: "Grid view" }).click();
+    await expect(page.getByRole("list", { name: "All slides" }).getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("list", { name: "All slides" })).toContainText("hidden");
+    await page.getByRole("button", { name: "Grid view" }).click();
 
     // Presenter view: the slide, what comes next, the notes, a clock; the hidden slide is not among them.
     await page.goto(`/#/projects/${project}/presentations/town-hall/presenter/1`);
-    const presenter = page.getByRole("region", { name: "presenter view" });
-    await expect(presenter.getByRole("img", { name: "slide 1 of 1" })).toBeVisible();
-    await expect(presenter).toContainText("the end");
-    await expect(presenter.getByLabel("elapsed time")).toHaveText(/^\d\d:\d\d$/);
+    const presenter = page.getByRole("region", { name: "Presenter view" });
+    await expect(presenter.getByRole("img", { name: "Slide 1 of 1" })).toBeVisible();
+    await expect(presenter).toContainText("The end");
+    await expect(presenter.getByLabel("Elapsed time")).toHaveText(/^\d\d:\d\d$/);
     await page.keyboard.press("Escape");
 
     // Showing it again, then the agent beside the deck: the request opens the docked chat with the deck and the slide named.
     await thumbs.nth(1).click({ button: "right" });
-    await page.getByRole("menu", { name: "slide actions" }).getByRole("menuitem", { name: /Show/ }).click();
+    await page.getByRole("menu", { name: "Slide actions" }).getByRole("menuitem", { name: /Show/ }).click();
     await expect.poll(deck).not.toMatch(/^hidden: true$/m);
-    await page.getByRole("textbox", { name: "ask an agent" }).fill("tighten the title");
-    await page.getByRole("button", { name: "send to an agent" }).click();
-    const chat = page.getByRole("region", { name: "agent chat" });
+    await page.getByRole("textbox", { name: "Ask an agent" }).fill("tighten the title");
+    await page.getByRole("button", { name: "Send to an agent" }).click();
+    const chat = page.getByRole("region", { name: "Agent chat" });
     await expect(chat).toBeVisible();
     await expect(chat).toContainText("tighten the title");
     await expect(chat).toContainText('presentation "Town hall"');
@@ -257,38 +257,38 @@ test.describe("presentations", () => {
   test("review and sharing: comments on a box with a pin, answered and resolved; a link to share; an edit made elsewhere merges with the one made here", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
-    const stage = page.getByRole("group", { name: "slide" });
+    const stage = page.getByRole("group", { name: "Slide" });
     const slot = (n: string) => stage.locator(`.deck-slot[data-slot='${n}']`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
-    const thumbs = page.getByRole("list", { name: "slides" }).getByRole("listitem");
-    await thumbs.nth(0).getByRole("button", { name: /^slide 1/ }).click();
+    const thumbs = page.getByRole("list", { name: "Slides" }).getByRole("listitem");
+    await thumbs.nth(0).getByRole("button", { name: /^Slide 1/ }).click();
 
     // Right click → Comment…: a comment on the box, a pin on it, a count on the slide and the bar.
     await slot("text1").click({ button: "right" });
-    await page.getByRole("menu", { name: "box" }).getByRole("menuitem", { name: /Comment/ }).click();
-    const panel = page.getByRole("region", { name: "comments" });
+    await page.getByRole("menu", { name: "Box" }).getByRole("menuitem", { name: /Comment/ }).click();
+    const panel = page.getByRole("region", { name: "Comments" });
     await expect(panel).toContainText("box text1");
-    await panel.getByRole("textbox", { name: "new comment" }).fill("Say who the note is for");
-    await panel.getByRole("button", { name: "comment", exact: true }).click();
-    await expect(panel.getByRole("list", { name: "comment list" })).toContainText("Say who the note is for");
+    await panel.getByRole("textbox", { name: "New comment" }).fill("Say who the note is for");
+    await panel.getByRole("button", { name: "Comment", exact: true }).click();
+    await expect(panel.getByRole("list", { name: "Comment list" })).toContainText("Say who the note is for");
     await expect(stage.getByRole("button", { name: "1 comment on text1" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "comments", exact: true })).toContainText("1");
+    await expect(page.getByRole("button", { name: "Comments", exact: true })).toContainText("1");
     expect(readFileSync(path.join(deckDir(), "comments.json"), "utf8")).toMatch(/"slot": "text1"/);
     await expect.poll(deck).toMatch(/^id: s\w+$/m);
 
     // Answered and resolved: the pin goes, the count goes.
     const item = panel.getByRole("listitem").first();
-    await item.getByRole("textbox", { name: /^reply to/ }).fill("For the editors");
-    await item.getByRole("textbox", { name: /^reply to/ }).press("Enter");
+    await item.getByRole("textbox", { name: /^Reply to/ }).fill("For the editors");
+    await item.getByRole("textbox", { name: /^Reply to/ }).press("Enter");
     await expect(item).toContainText("For the editors");
-    await item.getByRole("button", { name: "resolve" }).click();
+    await item.getByRole("button", { name: "Resolve" }).click();
     await expect(stage.getByRole("button", { name: /comment on text1/ })).toHaveCount(0);
     expect(readFileSync(path.join(deckDir(), "comments.json"), "utf8")).toMatch(/"resolved": true/);
-    await panel.getByRole("button", { name: "close comments" }).click();
+    await panel.getByRole("button", { name: "Close comments" }).click();
 
     // Share: the link to present mode lands on the clipboard.
-    await page.getByRole("button", { name: "share" }).click();
-    await page.getByRole("menu", { name: "share" }).getByRole("menuitem", { name: /present mode/ }).click();
+    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("menu", { name: "Share" }).getByRole("menuitem", { name: /present mode/ }).click();
     await expect(page.getByRole("status")).toContainText(`#/projects/${project}/presentations/town-hall/present`);
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/presentations\/town-hall\/present$/);
 
@@ -296,7 +296,7 @@ test.describe("presentations", () => {
     const before = deck();
     writeFileSync(path.join(deckDir(), "deck.md"), before.replace("# Picture", "# Picture from elsewhere"));
     await slot("text1").click();
-    await page.getByRole("toolbar", { name: "text1 format" }).getByRole("button", { name: "larger" }).click();
+    await page.getByRole("toolbar", { name: "text1 format" }).getByRole("button", { name: "Larger" }).click();
     await expect.poll(deck).toMatch(/# Picture from elsewhere/);
     await expect.poll(deck).toMatch(/^  text1:\n(    .*\n)*    size: 19$/m);
     await expect(thumbs.nth(1)).toBeVisible();
@@ -306,19 +306,19 @@ test.describe("presentations", () => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
     const other = await context.newPage();
     await other.goto(`/#/projects/${project}/presentations/town-hall`);
-    const here = page.getByRole("group", { name: "also here" });
+    const here = page.getByRole("group", { name: "Also here" });
     await expect(here.getByRole("button")).toHaveCount(1);
-    await expect(other.getByRole("group", { name: "also here" }).getByRole("button")).toHaveCount(1);
+    await expect(other.getByRole("group", { name: "Also here" }).getByRole("button")).toHaveCount(1);
 
     // The other tab goes to slide 2 and selects a box: this tab sees where.
-    await other.getByRole("list", { name: "slides" }).getByRole("listitem").nth(1).getByRole("button", { name: /^slide 2/ }).click();
+    await other.getByRole("list", { name: "Slides" }).getByRole("listitem").nth(1).getByRole("button", { name: /^Slide 2/ }).click();
     await expect(here.getByRole("button", { name: /on slide 2$/ })).toBeVisible();
-    await expect(page.getByRole("list", { name: "slides" }).getByRole("listitem").nth(1).getByLabel(/ here$/)).toBeVisible();
-    const box = other.getByRole("group", { name: "slide" }).locator(".deck-slot").first();
+    await expect(page.getByRole("list", { name: "Slides" }).getByRole("listitem").nth(1).getByLabel(/ here$/)).toBeVisible();
+    const box = other.getByRole("group", { name: "Slide" }).locator(".deck-slot").first();
     const slot = await box.getAttribute("data-slot");
     await box.click();
     await here.getByRole("button", { name: /on slide 2$/ }).click();
-    await expect(page.getByRole("group", { name: "slide" }).getByRole("note", { name: new RegExp(`is on ${slot}$`) })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Slide" }).getByRole("note", { name: new RegExp(`is on ${slot}$`) })).toBeVisible();
 
     await other.close();
     await expect(here).toHaveCount(0);
@@ -326,20 +326,20 @@ test.describe("presentations", () => {
 
   test("like ChatGPT, a deck starts from a brief (typed or from a notes file) that goes to an agent beside it; a box has one-click requests", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/new`);
-    await page.getByRole("textbox", { name: "brief" }).fill("Quarterly update for the board: revenue up 12 %, two new customers, hiring paused.");
-    await page.getByLabel("notes files").setInputFiles({ name: "q3-notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Q3\n- churn 2 %\n") });
-    await expect(page.getByRole("textbox", { name: "brief" })).toHaveValue(/--- q3-notes.md ---\n# Q3\n- churn 2 %/);
-    await expect(page.getByRole("textbox", { name: "presentation title" })).toHaveValue("q3 notes");
-    await page.getByRole("textbox", { name: "presentation title" }).fill("Board update");
-    await page.getByRole("button", { name: "create with an agent" }).click();
+    await page.getByRole("textbox", { name: "Brief" }).fill("Quarterly update for the board: revenue up 12 %, two new customers, hiring paused.");
+    await page.getByLabel("Notes files").setInputFiles({ name: "q3-notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Q3\n- churn 2 %\n") });
+    await expect(page.getByRole("textbox", { name: "Brief" })).toHaveValue(/--- q3-notes.md ---\n# Q3\n- churn 2 %/);
+    await expect(page.getByRole("textbox", { name: "Presentation title" })).toHaveValue("q3 notes");
+    await page.getByRole("textbox", { name: "Presentation title" }).fill("Board update");
+    await page.getByRole("button", { name: "Create with an agent" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/board-update$`));
-    const chat = page.getByRole("region", { name: "agent chat" });
+    const chat = page.getByRole("region", { name: "Agent chat" });
     await expect(chat).toContainText("Build this presentation from my brief");
     await expect(chat).toContainText("revenue up 12 %");
     await expect(chat).toContainText("churn 2 %");
     // A reload does not send the brief again: the deck's chat is beside the slide again (full width is the editor with its chat), with the brief once.
     await page.reload();
-    await expect(page.getByRole("button", { name: "chat", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Chat", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(chat).toContainText("revenue up 12 %");
     await expect(chat.getByText("Build this presentation from my brief")).toHaveCount(1);
 
@@ -347,41 +347,41 @@ test.describe("presentations", () => {
     await chat.getByRole("button", { name: "Allow", exact: true }).click();
     await expect(chat.getByText("is waiting for you")).toHaveCount(0);
     // One click on a box: "Shorten" goes to the same agent with the box and the slide named.
-    const title = page.getByRole("group", { name: "slide" }).locator(".deck-slot[data-slot='title']");
+    const title = page.getByRole("group", { name: "Slide" }).locator(".deck-slot[data-slot='title']");
     await title.click();
-    await page.getByRole("toolbar", { name: "title format" }).getByRole("button", { name: "ask an agent about this box" }).click();
-    await page.getByRole("menu", { name: "ask an agent" }).getByRole("menuitem", { name: "Shorten" }).click();
+    await page.getByRole("toolbar", { name: "title format" }).getByRole("button", { name: "Ask an agent about this box" }).click();
+    await page.getByRole("menu", { name: "Ask an agent" }).getByRole("menuitem", { name: "Shorten" }).click();
     await expect(chat).toContainText('In the box "title" on slide 1: Shorten it to the essentials');
   });
 
   test("a chart's data is a grid: change a value, rename a category, add a series and switch the kind; the slide and deck.md follow", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
-    await page.getByRole("button", { name: "chart", exact: true }).click();
-    const grid = page.getByRole("group", { name: "chart data" });
+    await page.getByRole("button", { name: "Chart", exact: true }).click();
+    const grid = page.getByRole("group", { name: "Chart data" });
     await expect(grid).toBeVisible();
     await grid.getByRole("textbox", { name: "Series 1 · B" }).fill("9");
-    await grid.getByRole("textbox", { name: "category 1" }).fill("Week 1");
-    await grid.getByRole("button", { name: "add series" }).click();
-    await grid.getByRole("textbox", { name: "series 2 name" }).fill("Plan");
-    await grid.getByRole("button", { name: "add row" }).click();
-    await grid.getByRole("combobox", { name: "chart kind" }).selectOption("line");
+    await grid.getByRole("textbox", { name: "Category 1" }).fill("Week 1");
+    await grid.getByRole("button", { name: "Add series" }).click();
+    await grid.getByRole("textbox", { name: "Series 2 name" }).fill("Plan");
+    await grid.getByRole("button", { name: "Add row" }).click();
+    await grid.getByRole("combobox", { name: "Chart kind" }).selectOption("line");
     await expect.poll(deck).toMatch(/kind: line\ntitle: Chart title\ncategories: \[Week 1, B, C, Item 4\]\nseries:\n  - name: Series 1\n    values: \[3, 9, 4, 0\]\n  - name: Plan\n    values: \[0, 0, 0, 0\]/);
     // The slide draws it: a line chart has polylines.
-    await expect(page.getByRole("group", { name: "slide" }).locator(".deck-slot.kind-chart svg polyline")).toHaveCount(2);
+    await expect(page.getByRole("group", { name: "Slide" }).locator(".deck-slot.kind-chart svg polyline")).toHaveCount(2);
     // The source tab shows the same block; edited there, the grid reads it again.
-    await page.getByRole("tab", { name: "source" }).click();
+    await page.getByRole("tab", { name: "Source" }).click();
     const src = page.getByRole("textbox", { name: /source text$/ });
     await expect(src).toHaveValue(/values: \[3, 9, 4, 0\]/);
     await src.fill((await src.inputValue()).replace("values: [3, 9, 4, 0]", "values: [3, 9, 4, 7]"));
-    await page.getByRole("tab", { name: "data" }).click();
+    await page.getByRole("tab", { name: "Data" }).click();
     await expect(grid.getByRole("textbox", { name: "Series 1 · Item 4" })).toHaveValue("7");
   });
 
   test("version history: an agent's rewrite keeps the version before it; restoring it is an edit ⌘Z takes back", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
-    const thumbs = page.getByRole("list", { name: "slides" }).getByRole("listitem");
+    const thumbs = page.getByRole("list", { name: "Slides" }).getByRole("listitem");
     await expect(thumbs.first()).toBeVisible();
     const before = deck();
     const count = await thumbs.count();
@@ -389,13 +389,13 @@ test.describe("presentations", () => {
     writeFileSync(path.join(deckDir(), "deck.md"), "---\ntitle: Town hall\n---\n# Rewritten by an agent\n");
     await expect(thumbs).toHaveCount(1);
 
-    await page.getByRole("button", { name: "version history" }).click();
-    const panel = page.getByRole("region", { name: "version history" });
-    const versions = panel.getByRole("list", { name: "versions" }).getByRole("listitem");
+    await page.getByRole("button", { name: "Version history" }).click();
+    const panel = page.getByRole("region", { name: "Version history" });
+    const versions = panel.getByRole("list", { name: "Versions" }).getByRole("listitem");
     await expect(versions.first()).toBeVisible();
     await versions.first().getByRole("button").first().click();
-    await expect(panel.getByLabel("slides of this version").locator("> div")).toHaveCount(count);
-    await panel.getByRole("button", { name: "restore this version" }).click();
+    await expect(panel.getByLabel("Slides of this version").locator("> div")).toHaveCount(count);
+    await panel.getByRole("button", { name: "Restore this version" }).click();
     await expect(thumbs).toHaveCount(count);
     await expect(page.getByRole("status")).toContainText("Restored the version");
     await expect.poll(deck).not.toMatch(/Rewritten by an agent/);
@@ -414,45 +414,45 @@ test.describe("presentations", () => {
   test("a slide's transition is set in the format panel and plays in present mode", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
-    await page.getByRole("list", { name: "slides" }).getByRole("listitem").first().getByRole("button", { name: /^slide 1/ }).click();
-    await page.getByRole("button", { name: "format", exact: true }).click();
-    await page.getByRole("region", { name: "format" }).getByRole("combobox", { name: "transition" }).selectOption("zoom");
+    await page.getByRole("list", { name: "Slides" }).getByRole("listitem").first().getByRole("button", { name: /^Slide 1/ }).click();
+    await page.getByRole("button", { name: "Format", exact: true }).click();
+    await page.getByRole("region", { name: "Format" }).getByRole("combobox", { name: "Transition" }).selectOption("zoom");
     await expect.poll(deck).toMatch(/^transition: zoom$/m);
     await page.goto(`/#/projects/${project}/presentations/town-hall/present`);
-    await expect(page.getByRole("region", { name: "presentation" }).locator("[data-transition='zoom']")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Presentation" }).locator("[data-transition='zoom']")).toBeVisible();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("region", { name: "presentation" }).locator("[data-transition='fade']")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Presentation" }).locator("[data-transition='fade']")).toBeVisible();
     await page.keyboard.press("Escape");
   });
 
   test("slide numbers: off on one slide or for the whole deck from the format panel; present mode follows", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
     const deck = () => readFileSync(path.join(deckDir(), "deck.md"), "utf8");
-    await page.getByRole("list", { name: "slides" }).getByRole("listitem").nth(1).getByRole("button", { name: /^slide 2/ }).click();
-    await page.getByRole("button", { name: "format", exact: true }).click();
-    const format = page.getByRole("region", { name: "format" });
-    const slide = page.getByRole("group", { name: "slide" }).locator(".deck-slide");
+    await page.getByRole("list", { name: "Slides" }).getByRole("listitem").nth(1).getByRole("button", { name: /^Slide 2/ }).click();
+    await page.getByRole("button", { name: "Format", exact: true }).click();
+    const format = page.getByRole("region", { name: "Format" });
+    const slide = page.getByRole("group", { name: "Slide" }).locator(".deck-slide");
     await expect(slide).toHaveAttribute("data-nn", "02");
 
-    await format.getByRole("checkbox", { name: "number on this slide" }).uncheck();
+    await format.getByRole("checkbox", { name: "Number on this slide" }).uncheck();
     await expect.poll(deck).toMatch(/^number: false$/m);
     await expect(slide).not.toHaveAttribute("data-nn", /./);
-    await format.getByRole("checkbox", { name: "number on this slide" }).check();
+    await format.getByRole("checkbox", { name: "Number on this slide" }).check();
     await expect.poll(deck).not.toMatch(/^number: false$/m);
     await expect(slide).toHaveAttribute("data-nn", "02");
 
-    await format.getByRole("checkbox", { name: "slide numbers" }).uncheck();
+    await format.getByRole("checkbox", { name: "Slide numbers" }).uncheck();
     await expect.poll(deck).toMatch(/^numbers: false$/m);
     await expect(slide).not.toHaveAttribute("data-nn", /./);
-    await expect(format.getByRole("checkbox", { name: "number on this slide" })).toBeDisabled();
+    await expect(format.getByRole("checkbox", { name: "Number on this slide" })).toBeDisabled();
     await page.goto(`/#/projects/${project}/presentations/town-hall/present/2`);
-    await expect(page.getByRole("region", { name: "presentation" }).locator(".deck-slide")).toBeVisible();
-    await expect(page.getByRole("region", { name: "presentation" }).locator(".deck-slide[data-nn]")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Presentation" }).locator(".deck-slide")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Presentation" }).locator(".deck-slide[data-nn]")).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
-    await page.getByRole("button", { name: "format", exact: true }).click();
-    await page.getByRole("region", { name: "format" }).getByRole("checkbox", { name: "slide numbers" }).check();
+    await page.getByRole("button", { name: "Format", exact: true }).click();
+    await page.getByRole("region", { name: "Format" }).getByRole("checkbox", { name: "Slide numbers" }).check();
     await expect.poll(deck).not.toMatch(/^numbers:/m);
   });
 
@@ -463,8 +463,8 @@ test.describe("presentations", () => {
     let chat = "";
     try {
       await page.goto(`/#/projects/${project}/boards/tasks/${task.slug}`);
-      const links = page.getByRole("list", { name: "links" });
-      await page.getByRole("combobox", { name: "link a presentation" }).selectOption("presentation:town-hall");
+      const links = page.getByRole("list", { name: "Links" });
+      await page.getByRole("combobox", { name: "Link a presentation" }).selectOption("presentation:town-hall");
       await expect(links.getByRole("link", { name: /Town hall/ })).toBeVisible();
       const taskMd = path.join(fixture(), "kraftwerk-data", "projects", project, "boards", "tasks", "tasks", task.slug, "task.md");
       await expect.poll(() => readFileSync(taskMd, "utf8")).toMatch(/refs:\n\s+- presentation:town-hall/);
@@ -472,10 +472,10 @@ test.describe("presentations", () => {
       // The deck knows who links it: its share menu lists the task and opens it.
       await links.getByRole("link", { name: /Town hall/ }).click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations/town-hall$`));
-      await page.getByRole("button", { name: "share" }).click();
-      await page.getByRole("menu", { name: "share" }).getByRole("menuitem", { name: /Rehearse the town hall/ }).click();
+      await page.getByRole("button", { name: "Share" }).click();
+      await page.getByRole("menu", { name: "Share" }).getByRole("menuitem", { name: /Rehearse the town hall/ }).click();
       await expect(page).toHaveURL(new RegExp(`#/projects/${project}/boards/tasks/${task.slug}$`));
-      await page.getByRole("button", { name: "unlink presentation:town-hall" }).click();
+      await page.getByRole("button", { name: "Unlink presentation:town-hall" }).click();
       await expect.poll(() => readFileSync(taskMd, "utf8")).not.toMatch(/presentation:town-hall/);
 
       // In a chat: "presentation:" offers the decks; the sent token links to the deck (a project's deck opens where it lives).
@@ -498,10 +498,10 @@ test.describe("presentations", () => {
   test("the palette finds the deck and opens it", async ({ page }) => {
     await page.goto("/#/");
     // The app starts after its language loaded: the keys work once the top bar is there.
-    await expect(page.getByRole("button", { name: "search" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+k");
-    const dialog = page.getByRole("dialog", { name: /jump to/ });
-    await page.getByRole("textbox", { name: "search" }).fill("town hall");
+    const dialog = page.getByRole("dialog", { name: /Jump to/ });
+    await page.getByRole("textbox", { name: "Search" }).fill("town hall");
     // The deck leads; a chat about it (the palette finds chats too) may follow.
     await expect(dialog.getByRole("option").first()).toContainText("presentation");
     // It opens in the workpane, as its row of the list would; "full width" there is the editor.
@@ -509,13 +509,13 @@ test.describe("presentations", () => {
     await expect(page).toHaveURL(new RegExp(`#/\\?open=presentations%3A${project}%3Atown-hall$`));
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview).toHaveAttribute("data-open", `presentations:${project}:town-hall`);
-    await expect(preview.getByRole("link", { name: "full width", exact: true })).toHaveAttribute("href", `#/projects/${project}/presentations/town-hall`);
+    await expect(preview.getByRole("link", { name: "Full width", exact: true })).toHaveAttribute("href", `#/projects/${project}/presentations/town-hall`);
   });
 
   test("remove moves the deck folder to the trash", async ({ page }) => {
     await page.goto(`/#/projects/${project}/presentations/town-hall`);
-    await page.getByRole("button", { name: "remove presentation" }).click();
-    await page.getByRole("button", { name: "move to trash" }).click();
+    await page.getByRole("button", { name: "Remove presentation" }).click();
+    await page.getByRole("button", { name: "Move to trash" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/presentations$`));
     await expect.poll(() => existsSync(deckDir())).toBe(false);
     expect(existsSync(path.join(fixture(), "kraftwerk-data", "trash", "presentations", project, "town-hall", "deck.md"))).toBe(true);

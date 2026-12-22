@@ -33,8 +33,8 @@ test.describe("whiteboards", () => {
   const boardDir = () => path.join(fixture(), "kraftwerk-data", "projects", project, "whiteboards", "launch-plan");
   const file = () => path.join(boardDir(), "whiteboard.json");
   const onDisk = (): El[] => (JSON.parse(readFileSync(file(), "utf8")) as { elements: El[] }).elements;
-  const canvas = (page: Page) => page.getByRole("application", { name: "whiteboard canvas" });
-  const saved = (page: Page) => expect(page.getByRole("status", { name: "save state" })).toHaveAttribute("data-state", "saved");
+  const canvas = (page: Page) => page.getByRole("application", { name: "Whiteboard canvas" });
+  const saved = (page: Page) => expect(page.getByRole("status", { name: "Save state" })).toHaveAttribute("data-state", "saved");
   /**
    * The canvas is ready to be pointed at: the board is read and the view shows all of it, and the page has come to
    * rest (it rises into place) — from then on a point of the screen is a point of the board.
@@ -84,11 +84,11 @@ test.describe("whiteboards", () => {
     await page.goto("/#/whiteboards");
     await expect(page.getByText("Whiteboards are off.")).toBeVisible();
     await page.goto("/#/settings");
-    await expect(page.locator(".settings-nav a", { hasText: "files" })).toBeVisible();
+    await expect(page.locator(".settings-nav a", { hasText: "Files" })).toBeVisible();
     await expect(page.locator(".settings-nav a[href='#/whiteboards']")).toHaveCount(0);
-    await page.getByRole("checkbox", { name: /think on a free canvas/ }).check();
-    await page.getByRole("button", { name: "save changes" }).click();
-    await expect(page.getByText("saved")).toBeVisible();
+    await page.getByRole("checkbox", { name: /Think on a free canvas/ }).check();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Saved")).toBeVisible();
     expect(readFileSync(path.join(fixture(), "kraftwerk.yml"), "utf8")).toMatch(/^whiteboards: \{\}$/m);
     await page.goto("/#/settings");
     await page.locator(".settings-nav a[href='#/whiteboards']").click();
@@ -98,8 +98,8 @@ test.describe("whiteboards", () => {
 
   test("a board is created in the project and is a folder; a note, a shape and an arrow made on the canvas land in its file", async ({ page }) => {
     await page.goto(`/#/projects/${project}/whiteboards/new`);
-    await page.getByRole("textbox", { name: "whiteboard title" }).fill("Launch plan");
-    await page.getByRole("button", { name: "create whiteboard" }).click();
+    await page.getByRole("textbox", { name: "Whiteboard title" }).fill("Launch plan");
+    await page.getByRole("button", { name: "Create whiteboard" }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/whiteboards/launch-plan$`));
     await ready(page);
     expect(readFileSync(file(), "utf8")).toBe('{\n  "title": "Launch plan",\n  "elements": []\n}\n');
@@ -107,7 +107,7 @@ test.describe("whiteboards", () => {
 
     // A double click on the bare canvas is a sticky note, its words typed right away.
     await page.mouse.dblclick(...(await at(page, 300, 220)));
-    const field = page.getByRole("textbox", { name: "text of the element" });
+    const field = page.getByRole("textbox", { name: "Text of the element" });
     await expect(field).toBeFocused();
     await field.fill("Pricing page");
     await field.press("Escape");
@@ -115,16 +115,16 @@ test.describe("whiteboards", () => {
     await expect(canvas(page).locator("[data-type='note'] text")).toHaveText("Pricing page");
 
     // The rectangle tool: drawn by dragging, named the same way; the tool goes back to select.
-    await page.getByRole("button", { name: /^rectangle/ }).click();
+    await page.getByRole("button", { name: /^Rectangle/ }).click();
     await drag(page, await at(page, 620, 160), await at(page, 800, 250));
     await expect(field).toBeFocused();
     await field.fill("Review");
     await field.press("Escape");
-    await expect(page.getByRole("button", { name: /^select and move/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Select and move/ })).toHaveAttribute("aria-pressed", "true");
 
     // An arrow from the note to the rectangle holds on to both.
     const [note, rect] = await Promise.all([canvas(page).locator("[data-type='note']").getAttribute("data-el"), canvas(page).locator("[data-type='rect']").getAttribute("data-el")]);
-    await page.getByRole("button", { name: /^arrow/ }).click();
+    await page.getByRole("button", { name: /^Arrow/ }).click();
     await drag(page, await middle(page, note!), await middle(page, rect!));
     await expect(canvas(page).locator("[data-type='arrow']")).toHaveCount(1);
     await saved(page);
@@ -152,7 +152,7 @@ test.describe("whiteboards", () => {
     expect(moved.y).toBeGreaterThan(note.y! + 100);
     expect(Number(await arrowLine.getAttribute("x1"))).not.toBe(x1);
     // It is selected: the bar over the canvas has its colours.
-    await page.getByRole("toolbar", { name: "selection" }).getByRole("button", { name: "color green" }).click();
+    await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Color green" }).click();
     await saved(page);
     expect(readFileSync(file(), "utf8")).toMatch(/"text":"Pricing page","color":"green"/);
 
@@ -192,7 +192,7 @@ test.describe("whiteboards", () => {
     await page.goto(`/#/projects/${project}/whiteboards/sandbox`);
     // A small board shows at its own size: a pixel of the screen is a pixel of the board.
     await ready(page);
-    await expect(page.getByRole("button", { name: "zoom: show the whole board" })).toHaveText("100%");
+    await expect(page.getByRole("button", { name: "Zoom: show the whole board" })).toHaveText("100%");
 
     // Selected, a note has a handle at each corner: the one bottom right makes it wider and taller.
     await page.mouse.click(...(await middle(page, "out")));
@@ -236,9 +236,9 @@ test.describe("whiteboards", () => {
 
     // The agent writes again, and before the canvas has seen it, a text is made here: the save puts both on the board.
     write([...onDisk(), { id: "agent-2", type: "ellipse", x: 240, y: 600, w: 180, h: 100, text: "Second thought" }]);
-    await page.getByRole("button", { name: /^text/ }).click();
+    await page.getByRole("button", { name: /^Text/ }).click();
     await page.mouse.click(...(await at(page, 60, 40)));
-    const field = page.getByRole("textbox", { name: "text of the element" });
+    const field = page.getByRole("textbox", { name: "Text of the element" });
     await field.fill("Q1");
     await field.press("Escape");
     await expect(canvas(page).locator("[data-el='agent-2']")).toHaveCount(1);
@@ -256,14 +256,14 @@ test.describe("whiteboards", () => {
     const preview = page.getByRole("complementary", { name: "Preview" });
     await expect(preview.locator(".wb-glance svg")).toBeVisible();
     await expect(preview.locator(".wb-glance svg text")).toHaveCount(5);
-    await preview.getByRole("link", { name: "full width", exact: true }).click();
+    await preview.getByRole("link", { name: "Full width", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/whiteboards/launch-plan$`));
     await ready(page);
     await expect(canvas(page).locator("[data-el]")).toHaveCount(6);
 
-    await page.getByRole("button", { name: "share" }).click();
+    await page.getByRole("button", { name: "Share" }).click();
     const download = page.waitForEvent("download");
-    await page.getByRole("menuitem", { name: /download as SVG/ }).click();
+    await page.getByRole("menuitem", { name: /Download as SVG/ }).click();
     const got = await download;
     expect(got.suggestedFilename()).toBe("launch-plan.svg");
     const svg = readFileSync(await got.path(), "utf8");
@@ -273,10 +273,10 @@ test.describe("whiteboards", () => {
 
   test("removal asks once and moves the folder to the trash", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "move the whiteboard to the trash" }).click();
-    await page.getByRole("button", { name: "move to trash", exact: true }).click();
+    await page.getByRole("button", { name: "Move the whiteboard to the trash" }).click();
+    await page.getByRole("button", { name: "Move to trash", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${project}/whiteboards$`));
-    await expect(page.getByText("no whiteboards yet")).toBeVisible();
+    await expect(page.getByText("No whiteboards yet")).toBeVisible();
     expect(existsSync(boardDir())).toBe(false);
     expect(existsSync(path.join(fixture(), "kraftwerk-data", "trash", "whiteboards", project, "launch-plan", "whiteboard.json"))).toBe(true);
   });

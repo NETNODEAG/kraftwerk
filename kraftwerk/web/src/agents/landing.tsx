@@ -28,7 +28,7 @@ export function AgentHome({ slug }: { slug: string }) {
       placeholder={t("New session with {name}", { name })}
       byDefault={{ emoji: a?.emoji || "🤖", name, sub: a?.description, hint: t("{harness} · its role, knowledge and skills", { harness: a?.harness ?? "claude" }) }}
       owner={a ? { name: a.name, harness: a.harness, model: a.model, effort: a.effort } : undefined}
-      agentHint={t("opens in that agent's sessions")}
+      agentHint={t("Opens in that agent's sessions")}
       exclude={slug}
       pickProject="filed"
       // Filed under a project, the session opens there, with the project's context.
@@ -51,8 +51,8 @@ export function RalvHome() {
   return (
     <SessionHome
       placeholder={t("New chat with Ralv")}
-      byDefault={{ emoji: "🎩", name: "Ralv", sub: t("chief of staff: knows the workspace, advises, launches things"), hint: t("knows the workspace") }}
-      agentHint={t("opens in the agent's sessions")}
+      byDefault={{ emoji: "🎩", name: "Ralv", sub: t("Chief of staff: knows the workspace, advises, launches things"), hint: t("Knows the workspace") }}
+      agentHint={t("Opens in the agent's sessions")}
       pickProject="assistant"
       // In a project: its assistant, or the agent picked with the session filed there; either opens in the project.
       // `on`: the harness picked for Ralv in the expert line, and the model and thinking picked for whoever it is.
@@ -98,7 +98,7 @@ export function AgentsLanding({ agents }: { agents: Agent[] }) {
       alive = false;
     };
   }, [agents.map((a) => a.slug).join(",")]);
-  return <EmptyState>{t("loading…")}</EmptyState>;
+  return <EmptyState>{t("Loading…")}</EmptyState>;
 }
 
 /** No agents yet: nothing to explain, one thing to do. */
@@ -106,7 +106,7 @@ export function AgentsHome() {
   return (
     <div className="empty-action flex justify-center py-16 text-center text-sm text-fg-2">
       <Button variant="primary" icon="add" onClick={() => navigate("/agents/new")}>
-        {t("create your first agent")}
+        {t("Create your first agent")}
       </Button>
     </div>
   );

@@ -81,18 +81,18 @@ test.describe("on a phone", () => {
   test("what the bar leaves out is under the K: expert mode, git, the trash, the settings", async ({ page }) => {
     await page.goto("/#/");
     const bar = page.locator(".topbar");
-    await expect(bar.getByRole("button", { name: "search" })).toBeVisible();
-    await expect(bar.getByRole("link", { name: "settings" })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Search" })).toBeVisible();
+    await expect(bar.getByRole("link", { name: "Settings" })).toHaveCount(0);
     await bar.locator(".pulse-more").click();
     const tools = page.locator(".phone-tools");
-    await expect(tools.getByRole("link", { name: "git" })).toHaveAttribute("href", "#/git");
-    await expect(tools.getByRole("link", { name: "trash" })).toHaveAttribute("href", "#/trash");
+    await expect(tools.getByRole("link", { name: "Git" })).toHaveAttribute("href", "#/git");
+    await expect(tools.getByRole("link", { name: "Trash" })).toHaveAttribute("href", "#/trash");
     const expert = tools.getByRole("button", { name: "Expert mode" });
     const was = await expert.getAttribute("aria-pressed");
     await expert.click();
     await expect(expert).toHaveAttribute("aria-pressed", was === "true" ? "false" : "true");
     await expert.click();
-    await tools.getByRole("link", { name: "settings" }).click();
+    await tools.getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/#\/settings$/);
     await expect(tools).toHaveCount(0);
   });
@@ -114,7 +114,7 @@ test.describe("on a phone", () => {
   test("a board is reached from the list, and the bar at the bottom goes between its columns and a task", async ({ page }) => {
     await page.goto(`/#/projects/${PROJECT}`);
     const sections = page.getByRole("navigation", { name: "Sections" });
-    await sections.getByRole("button", { name: "list" }).click();
+    await sections.getByRole("button", { name: "List" }).click();
     await page.locator(`.artifact-row[data-key="boards:${PROJECT}:tasks"]`).click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/boards/tasks$`));
     const card = page.getByRole("region", { name: "Todo" }).getByRole("link", { name: "Print the badges" });
@@ -123,7 +123,7 @@ test.describe("on a phone", () => {
     const task = page.getByRole("complementary", { name: "Task" });
     await expect(task).toBeVisible();
     await expect(card).toBeHidden();
-    await sections.getByRole("button", { name: "board" }).click();
+    await sections.getByRole("button", { name: "Board" }).click();
     await expect(card).toBeVisible();
     await expect(task).toBeHidden();
   });

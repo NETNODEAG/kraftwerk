@@ -34,7 +34,7 @@ test.describe("the machine's page", () => {
 
   test("lists the workspaces and opens one in a tab of its own", async ({ page, context }) => {
     await page.goto(`${daemon}/`);
-    const row = page.getByRole("listbox", { name: "workspaces" }).getByRole("option", { name: /^fixture/ });
+    const row = page.getByRole("listbox", { name: "Workspaces" }).getByRole("option", { name: /^fixture/ });
     await expect(row).toHaveAttribute("href", `http://project.localhost:${port + 2}/`);
     const opened = context.waitForEvent("page");
     await row.click();
@@ -51,12 +51,12 @@ test.describe("the machine's page", () => {
   test("creates a workspace, which starts and opens", async ({ page }) => {
     await page.goto(`${daemon}/`);
     await page.getByRole("button", { name: "New workspace" }).click();
-    const dialog = page.getByRole("dialog", { name: "new workspace" });
+    const dialog = page.getByRole("dialog", { name: "New workspace" });
     await dialog.getByRole("textbox", { name: "Name" }).fill(NAME);
     // The folder follows the name until it is edited: next to the workspace started last.
     await expect(dialog.getByRole("textbox", { name: "Folder" })).toHaveValue(new RegExp(`/${SLUG}$`));
     await dialog.getByRole("textbox", { name: "Folder" }).fill(made());
-    await dialog.getByRole("button", { name: "create and start" }).click();
+    await dialog.getByRole("button", { name: "Create and start" }).click();
     await expect(page).toHaveURL(`http://${SLUG}.localhost:${port + 2}/`);
     await expect(page.locator(".place-name")).toContainText(NAME);
   });
@@ -64,12 +64,12 @@ test.describe("the machine's page", () => {
   test("its search finds an agent in any workspace and opens it there", async ({ page, context }) => {
     await page.goto(`${daemon}/`);
     // Its row in the list (the activity filter has an option of that name too, once the activity is in).
-    await expect(page.getByRole("listbox", { name: "workspaces" }).getByRole("option", { name: new RegExp(`^${NAME}`) })).toBeVisible();
+    await expect(page.getByRole("listbox", { name: "Workspaces" }).getByRole("option", { name: new RegExp(`^${NAME}`) })).toBeVisible();
     // Typing anywhere starts the search.
     await page.locator("body").click({ position: { x: 5, y: 300 } });
     await page.keyboard.type("max");
-    const dialog = page.getByRole("dialog", { name: "jump to anything" });
-    await expect(dialog.getByRole("textbox", { name: "search" })).toHaveValue("max");
+    const dialog = page.getByRole("dialog", { name: "Jump to anything" });
+    await expect(dialog.getByRole("textbox", { name: "Search" })).toHaveValue("max");
     const hit = dialog.getByRole("option", { name: /Max/ });
     await expect(hit).toBeVisible();
     await expect(dialog.locator(".palette-group", { hasText: NAME })).toBeVisible();
@@ -88,22 +88,22 @@ test.describe("the machine's page", () => {
     await page.getByRole("link", { name: "Doctor" }).click();
     await expect(page).toHaveURL(`${daemon}/doctor`);
     await expect(page.locator("[data-ui=doctor-verdict]")).toBeVisible();
-    const passed = page.getByRole("button", { name: /^show the \d+ that passed$/ });
+    const passed = page.getByRole("button", { name: /^Show the \d+ that passed$/ });
     if (await passed.isVisible()) await passed.click();
     await expect(page.locator("[data-ui=doctor-check]").first()).toBeVisible();
 
     await page.getByRole("tab", { name: "Log" }).click();
     await expect(page).toHaveURL(`${daemon}/doctor#/log`);
     await expect(page.getByRole("log")).toContainText("something to read");
-    await page.getByRole("searchbox", { name: "filter the log lines" }).fill("e2e daemon");
+    await page.getByRole("searchbox", { name: "Filter the log lines" }).fill("e2e daemon");
     await expect(page.getByRole("log")).not.toContainText("something to read");
 
     // Close: the workspaces, where one this daemon serves is stopped.
     await page.getByRole("tab", { name: /^Workspaces/ }).click();
     const row = page.locator("[data-ui=doctor-workspace]").filter({ hasText: NAME });
-    await row.getByRole("button", { name: "stop" }).click();
+    await row.getByRole("button", { name: "Stop" }).click();
     await expect(row).toContainText("not running");
-    await expect(row.getByRole("button", { name: "start" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Start" })).toBeVisible();
   });
 
   test("the address of a workspace that is not running says so, and starts it", async ({ page }) => {
@@ -111,8 +111,8 @@ test.describe("the machine's page", () => {
     expect(r?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: NAME })).toBeVisible();
     await expect(page.getByText("This workspace is not running")).toBeVisible();
-    await expect(page.getByRole("link", { name: "all workspaces" })).toHaveAttribute("href", `http://localhost:${port + 2}/`);
-    await page.getByRole("button", { name: "start it" }).click();
+    await expect(page.getByRole("link", { name: "All workspaces" })).toHaveAttribute("href", `http://localhost:${port + 2}/`);
+    await page.getByRole("button", { name: "Start it" }).click();
     // Loaded again: the workspace's own UI, where it was asked for.
     await expect(page.locator(".place-name")).toContainText(NAME);
     await expect(page).toHaveURL(`http://${SLUG}.localhost:${port + 2}/#/agents/max`);
@@ -121,7 +121,7 @@ test.describe("the machine's page", () => {
   test("an unpaired browser at the daemon's address gets the pairing screen and nothing else", async ({ page }) => {
     await page.goto(`${remoteDaemon}/`);
     await expect(page.getByRole("heading", { name: "Pair this device" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "pairing code" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Pairing code" })).toBeVisible();
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Doctor" })).toHaveCount(0);
     await expect(page.locator(".topbar")).toHaveCount(0);

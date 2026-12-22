@@ -66,7 +66,7 @@ export function AdminList({
         actions={
           <>
             {tools}
-            {total > 0 && <TextField aria-label={filterLabel} placeholder={t("filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
+            {total > 0 && <TextField aria-label={filterLabel} placeholder={t("Filter")} value={q} onChange={(e) => onQ(e.target.value)} className="w-[200px]" />}
             {action}
           </>
         }

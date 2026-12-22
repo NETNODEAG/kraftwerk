@@ -21,7 +21,7 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
         id: chatId,
         body: { requestId: b.requestId, action, ...(action === "accept" ? { content: values } : {}) },
       });
-      if (!r.ok) setGone(r.error ?? t("request failed ({status})", { status: r.status }));
+      if (!r.ok) setGone(r.error ?? t("Request failed ({status})", { status: r.status }));
     } catch {
       /* offline: the form stays */
     }
@@ -67,7 +67,7 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
               {f.kind === "text" && (
                 <TextField
                   className="max-w-[60ch]"
-                  placeholder={f.custom ? t("or type your own answer") : (f.title ?? f.key)}
+                  placeholder={f.custom ? t("Or type your own answer") : (f.title ?? f.key)}
                   value={(values[f.key] as string | undefined) ?? ""}
                   onChange={(e) => set(f.key, e.target.value)}
                 />
@@ -89,10 +89,10 @@ export function QuestionCard({ b, chatId }: { b: Extract<Block, { kind: "questio
           ))}
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={sending || missing} onClick={() => answer("accept")}>
-              {t("answer")}
+              {t("Answer")}
             </Button>
             <Button disabled={sending} onClick={() => answer("decline")}>
-              {t("skip")}
+              {t("Skip")}
             </Button>
           </div>
         </div>
@@ -153,7 +153,7 @@ export function PermissionCard({
     setSending(true);
     try {
       const r = await api.request("chats.permission", { id: chatId, body: { requestId: b.requestId, optionId } });
-      if (!r.ok) setGone(r.error ?? t("request failed ({status})", { status: r.status }));
+      if (!r.ok) setGone(r.error ?? t("Request failed ({status})", { status: r.status }));
     } catch {
       /* offline: the buttons stay, the next click retries */
     }
