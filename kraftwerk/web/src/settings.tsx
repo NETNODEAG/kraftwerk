@@ -555,17 +555,7 @@ export function SettingsScreen() {
       />
 
       <Panel title={t("Workspace")}>
-        <SettingRow title={t("Name")} sub={t("In the header, the browser tab and the workspace switcher.")}>
-          <TextField
-            aria-label={t("Icon")}
-            className="h-8 w-12 flex-none px-0 text-center"
-            value={icon}
-            placeholder="🤖"
-            onChange={(e) => {
-              setIcon(e.target.value);
-              touch();
-            }}
-          />
+        <SettingRow title={t("Name")} sub={t("In the header, the browser tab and the workspace switcher; its initials are the workspace's tile.")}>
           <TextField
             aria-label={t("Name")}
             className="h-8 text-sm"
@@ -573,28 +563,6 @@ export function SettingsScreen() {
             placeholder={t("My workspace")}
             onChange={(e) => {
               setName(e.target.value);
-              touch();
-            }}
-          />
-        </SettingRow>
-        <SettingRow title={t("Color")} sub={t("Accent in the workspace switcher; empty derives one from the folder.")}>
-          <input
-            type="color"
-            aria-label={t("Pick a color")}
-            className="h-8 w-9 flex-none cursor-pointer rounded-control border border-line bg-surface p-0.5"
-            value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#888888"}
-            onChange={(e) => {
-              setColor(e.target.value);
-              touch();
-            }}
-          />
-          <TextField
-            aria-label={t("Color")}
-            className="h-8 w-28 font-mono text-xs"
-            value={color}
-            placeholder={t("Auto")}
-            onChange={(e) => {
-              setColor(e.target.value);
               touch();
             }}
           />
@@ -613,7 +581,6 @@ export function SettingsScreen() {
         </SettingRow>
         {switcher.map((row, i) => (
           <div key={i} className="flex items-center gap-2 border-t border-line/55 px-[18px] py-2">
-            <TextField aria-label={t("Entry icon")} className="h-8 w-12 flex-none px-0 text-center" value={row.icon ?? ""} placeholder="•" onChange={(e) => setRow(i, { icon: e.target.value })} />
             <TextField aria-label={t("Entry name")} className="h-8 text-sm" value={row.name} placeholder={t("Other workspace")} onChange={(e) => setRow(i, { name: e.target.value })} />
             <TextField aria-label={t("Entry url")} className="h-8 font-mono text-xs" value={row.url} placeholder="http://localhost:1982" onChange={(e) => setRow(i, { url: e.target.value })} />
             <IconButton

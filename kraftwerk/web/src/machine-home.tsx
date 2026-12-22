@@ -313,9 +313,6 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
     };
   }, [per]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const iconCount = new Map<string, number>();
-  for (const e of entries) if (e.icon) iconCount.set(e.icon, (iconCount.get(e.icon) ?? 0) + 1);
-  const ambiguous = (i?: string) => !!i && (iconCount.get(i) ?? 0) > 1;
   const sum = (k: keyof typeof NO_NUMBERS) => Object.values(per).reduce((n, x) => n + (x[k] as number), 0);
   const counters: [Only | null, string][] = [
     ["working", LABEL.working],
@@ -380,7 +377,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
               const n = numbers(e);
               const selected = keys && col === "list" && sel === idx;
               if (!e.live)
-                return <StoppedWorkspace key={e.root ?? e.name} entry={e} ambiguous={ambiguous(e.icon)} start={hubStart} newTab role="option" selected={selected} extra={<Tag>{t("not running")}</Tag>} />;
+                return <StoppedWorkspace key={e.root ?? e.name} entry={e} start={hubStart} newTab role="option" selected={selected} extra={<Tag>{t("not running")}</Tag>} />;
               const slug = e.slug;
               const badge = (tone: "accent" | "ask" | "neutral" | "bad", text: string, k: Only) => (
                 <button
@@ -399,7 +396,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                 <LinkedWorkspace
                   key={e.root ?? e.url}
                   entry={e}
-                  ambiguous={ambiguous(e.icon)}
+                 
                   newTab
                   role="option"
                   selected={selected}
@@ -611,7 +608,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                             ws &&
                             (scope === x.ws ? (
                               <span className="inline-flex items-center gap-1.5 px-1 text-xs text-fg-2">
-                                <WorkspaceTile size="sm" className="size-5 text-[11px]" icon={ws.icon} name={ws.name} color={ws.color} seed={ws.root ?? ws.url} />
+                                <WorkspaceTile size="sm" className="size-5 text-[11px]" name={ws.name} seed={ws.root ?? ws.url} />
                                 {ws.name}
                               </span>
                             ) : (
@@ -621,7 +618,7 @@ export function MachineHome({ local, creating, onCreating }: { local: boolean; c
                                 title={t("Show only {name}", { name: ws.name })}
                                 onClick={() => narrow(x.ws)}
                               >
-                                <WorkspaceTile size="sm" className="size-5 text-[11px]" icon={ws.icon} name={ws.name} color={ws.color} seed={ws.root ?? ws.url} />
+                                <WorkspaceTile size="sm" className="size-5 text-[11px]" name={ws.name} seed={ws.root ?? ws.url} />
                                 {ws.name}
                               </button>
                             ))

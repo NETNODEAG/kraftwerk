@@ -3,7 +3,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useApi } from "./api";
 import { NextButton, useFocusRequest } from "./attention";
 import { EditModal, editScreenOf } from "./edit-modal";
-import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, workspaceColor, wsPalette, WorkspaceTile, setFeatures } from "./shared";
+import { COLUMN_PATH_EVENT, columnOf, isColumnsPath, Icon, PHONE, useMedia, navigate, thingAt, workpane, setBaseTitle, useHashPath, WorkspaceTile, setFeatures } from "./shared";
 
 import { COLUMNS_KEY, OVERVIEW_KEY, PlaceLocation, besideOf, chatOfPath, chatShows, isContextView, paneOf, parsePlace, placeHome, placeOf, placeViewOf, samePlace } from "./place";
 import { aboutOf, link, migratePairs, openOf } from "./about";
@@ -109,8 +109,6 @@ export function App() {
   // entries come and go (the 30 s interval).
   const meta = useApi("meta.get", {}, { interval: 30_000 });
   const workspaceName = meta?.workspaceName ?? "";
-  const workspaceIcon = meta?.workspaceIcon ?? "";
-  const configuredColor = meta?.workspaceColor ?? "";
   // What its colour is derived from where none is configured: the root, the same one other instances hash.
   const seed = meta?.workspaceRoot || workspaceName;
   useEffect(() => {
@@ -279,39 +277,23 @@ export function App() {
   useEffect(() => {
     setBaseTitle(workspaceName || "Kraftwerk AI");
   }, [workspaceName]);
-  useTab(workspaceIcon);
-
-  // The workspace colour is the accent: derive the primary roles from it and
-  // hand them to the stylesheet ([data-ws-accent] in tokens.css). Set only
-  // once the project is known, so the default accent shows until then instead
-  // of a colour derived from an empty seed.
-  useEffect(() => {
-    const el = document.documentElement;
-    const pal = seed ? wsPalette(workspaceColor(configuredColor, seed)) : null;
-    if (!pal) {
-      delete el.dataset.wsAccent;
-      return;
-    }
-    for (const [k, v] of Object.entries(pal)) el.style.setProperty(k, v);
-    el.dataset.wsAccent = "";
-  }, [configuredColor, seed]);
+  useTab();
 
   // The space's tile and name head the title row: the sidebar's head over the columns, the bar of a page that has none.
-  const tile = workspaceName ? <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={seed} /> : undefined;
+  const tile = workspaceName ? <WorkspaceTile size="sm" name={workspaceName} seed={seed} /> : undefined;
   const [barRow, setBarRow] = useState<HTMLElement | null>(null);
   const spaceHead = workspaceName ? <SpaceHead name={workspaceName} tile={tile} /> : null;
 
   return (
     <BarRow.Provider value={phone ? null : barRow}>
       <Topbar
-        color={workspaceColor(configuredColor, seed)}
         logo={
           <Pulse
             alert={phone && <GitAlert />}
             menu={(close) => (
               <>
                 {phone && <PhoneTools path={path} close={close} />}
-                {workspaceName && <SpaceMenu name={workspaceName} icon={workspaceIcon} color={configuredColor} named={meta?.workspaceNamed !== false} root={meta?.workspaceRootLabel ?? ""} seed={seed} entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []} close={close} />}
+                {workspaceName && <SpaceMenu name={workspaceName} named={meta?.workspaceNamed !== false} root={meta?.workspaceRootLabel ?? ""} seed={seed} entries={Array.isArray(meta?.switcher) ? (meta.switcher as SwitcherEntry[]) : []} close={close} />}
               </>
             )}
           />
@@ -360,7 +342,7 @@ export function App() {
           <PlaceTitle
             bare={!!boardUp || side === "over"}
             inline={side === "away" || side === "over"}
-            workspace={{ name: workspaceName, icon: workspaceIcon, tile }}
+            workspace={{ name: workspaceName, tile }}
             fold={canFold && side !== "over" ? { open: navOpen, toggle: toggleNav } : undefined}
             drawer={side === "out" || side === "open" ? drawerButton : undefined}
           />

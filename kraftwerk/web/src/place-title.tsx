@@ -100,7 +100,7 @@ export function PlaceTitle({
   inline,
 }: {
   /** The space: its name is the title of its own place (Home), its tile leads the title in every place. */
-  workspace: { name: string; icon: string; tile?: ReactNode };
+  workspace: { name: string; tile?: ReactNode };
   bare?: boolean;
   /** Not in the top bar: the columns are under a page, or only their sidebar shows. */
   inline?: boolean;

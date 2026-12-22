@@ -427,82 +427,9 @@ export function workspaceHue(key: string): number {
   return (h >>> 0) % 360;
 }
 
-/** The workspace accent: kraftwerk.yml `color`, else derived from the seed. */
-export function workspaceColor(color: string | undefined, seed: string): string {
-  return color || `hsl(${workspaceHue(seed)} 58% 46%)`;
-}
-
-type Rgb = [number, number, number];
-
-/** "#rgb", "#rrggbb" or "hsl(h s% l%)" (what workspaceColor returns) → sRGB 0–255; null for anything else. */
-function parseColor(c: string): Rgb | null {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
-  if (hex) {
-    const h = hex[1].length === 3 ? hex[1].split("").map((x) => x + x).join("") : hex[1];
-    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-  }
-  const hsl = /^hsl\(\s*([\d.]+)[ ,]+([\d.]+)%[ ,]+([\d.]+)%/i.exec(c.trim());
-  if (!hsl) return null;
-  const h = +hsl[1] / 360, sat = +hsl[2] / 100, l = +hsl[3] / 100;
-  const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, pp = 2 * l - q;
-  const f = (x: number) => {
-    x = (x + 1) % 1;
-    if (x < 1 / 6) return pp + (q - pp) * 6 * x;
-    if (x < 1 / 2) return q;
-    if (x < 2 / 3) return pp + (q - pp) * (2 / 3 - x) * 6;
-    return pp;
-  };
-  return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map((v) => Math.round(v * 255)) as Rgb;
-}
-const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => Math.round(v + (b[i] - v) * k)) as Rgb;
-const hex = (c: Rgb) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
-function luminance([r, g, b]: Rgb): number {
-  const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-}
-function contrast(a: Rgb, b: Rgb): number {
-  const la = luminance(a), lb = luminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-/** Mix `c` toward `to` in small steps until it reads at `min` contrast against `on`. */
-function settle(c: Rgb, on: Rgb, min: number, to: Rgb): Rgb {
-  let out = c;
-  for (let k = 0; k <= 1 && contrast(out, on) < min; k += 0.04) out = mix(c, to, k);
-  return out;
-}
-const WHITE: Rgb = [255, 255, 255], BLACK: Rgb = [0, 0, 0];
-const DARK_CARD: Rgb = [0x26, 0x25, 0x23];
-
-/**
- * M3 primary and secondary-container roles for both schemes, derived from the
- * workspace colour so every button, toggle, selected state and focus ring
- * carries it. Each text/ground pair is pushed until it reads at 4.5:1, so a
- * pastel or a near-black workspace colour still produces usable buttons.
- * Keys are the CSS custom properties tokens.css reads under [data-ws-accent].
- */
-export function wsPalette(color: string): Record<string, string> | null {
-  const ws = parseColor(color);
-  if (!ws) return null;
-  const lp = settle(ws, WHITE, 4.5, BLACK);
-  const lpc = mix(ws, WHITE, 0.84);
-  const lsc = mix(ws, WHITE, 0.88);
-  const dp = settle(mix(ws, WHITE, 0.4), DARK_CARD, 4.5, WHITE);
-  const dpc = mix(ws, BLACK, 0.42);
-  const dsc = mix(ws, BLACK, 0.6);
-  return {
-    "--wsp-l-primary": hex(lp),
-    "--wsp-l-on-primary": hex(WHITE),
-    "--wsp-l-primary-container": hex(lpc),
-    "--wsp-l-on-primary-container": hex(settle(mix(ws, BLACK, 0.6), lpc, 4.5, BLACK)),
-    "--wsp-l-secondary-container": hex(lsc),
-    "--wsp-l-on-secondary-container": hex(settle(mix(ws, BLACK, 0.65), lsc, 4.5, BLACK)),
-    "--wsp-d-primary": hex(dp),
-    "--wsp-d-on-primary": hex(settle(mix(ws, BLACK, 0.7), dp, 4.5, BLACK)),
-    "--wsp-d-primary-container": hex(dpc),
-    "--wsp-d-on-primary-container": hex(settle(mix(ws, WHITE, 0.8), dpc, 4.5, WHITE)),
-    "--wsp-d-secondary-container": hex(dsc),
-    "--wsp-d-on-secondary-container": hex(settle(mix(ws, WHITE, 0.85), dsc, 4.5, WHITE)),
-  };
+/** The colour of a workspace's tile: derived from the seed (its root or url), so every list shows the same one. The interface itself has one accent (tokens.css). */
+export function workspaceColor(seed: string): string {
+  return `hsl(${workspaceHue(seed)} 58% 46%)`;
 }
 
 /** "NETNODE Base Camp" → NB, "agent-playground" → AP, "Fireplace" → FI. */
@@ -514,50 +441,22 @@ export function monogram(name: string): string {
 }
 
 /**
- * The icon tile of a workspace: the emoji on a tinted square in the
- * workspace colour. No emoji → the monogram fills the tile; an emoji that
- * another listed workspace also uses gets the monogram as a corner badge
- * (`ambiguous`), so two ⚡ workspaces still tell apart at a glance.
+ * The tile of a workspace: its initials on a tinted square in the workspace's own colour (derived from where it is,
+ * `workspaceColor`), so several of them tell apart at a glance. It was an emoji and a colour picked in the settings.
  */
-export function WorkspaceTile({
-  icon,
-  name,
-  color,
-  seed,
-  ambiguous,
-  size = "md",
-  className,
-}: {
-  icon?: string;
-  name: string;
-  color?: string;
-  seed: string;
-  ambiguous?: boolean;
-  /** sm: the 32px home link in the top bar; md: the 40px list avatar. */
-  size?: "sm" | "md";
-  className?: string;
-}) {
-  const style = { "--ws-c": workspaceColor(color, seed) } as CSSProperties;
+export function WorkspaceTile({ name, seed, size = "md", className }: { name: string; seed: string; /** sm: the 32px home link in the top bar; md: the 40px list avatar. */ size?: "sm" | "md"; className?: string }) {
   return (
     <span
       className={cn(
-        "relative grid flex-none place-items-center rounded-full leading-none",
-        "bg-[color-mix(in_srgb,var(--ws-c,var(--text))_22%,var(--surface-2))]",
-        size === "sm" ? "size-8" : "size-10",
-        icon
-          ? size === "sm" ? "text-[18px]" : "text-[22px]"
-          : cn("font-sans font-medium tracking-[0.15px] text-[var(--ws-c,var(--text))]", size === "sm" ? "text-sm" : "text-base"),
+        "grid flex-none place-items-center leading-none font-sans font-semibold tracking-[0.2px] text-[var(--ws-c,var(--text))]",
+        "bg-[color-mix(in_srgb,var(--ws-c,var(--text))_18%,var(--surface-2))]",
+        size === "sm" ? "size-8 rounded-[9px] text-xs" : "size-10 rounded-[11px] text-sm",
         className
       )}
-      style={style}
+      style={{ "--ws-c": workspaceColor(seed) } as CSSProperties}
       aria-hidden
     >
-      {icon || monogram(name)}
-      {icon && ambiguous && (
-        <span className="absolute -right-[3px] -bottom-[3px] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--ws-c,var(--text))] px-1 font-sans text-3xs font-medium leading-none tracking-[0.4px] text-white shadow-[0_0_0_2px_var(--surface-1)]">
-          {monogram(name)}
-        </span>
-      )}
+      {monogram(name)}
     </span>
   );
 }

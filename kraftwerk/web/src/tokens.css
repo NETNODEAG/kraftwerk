@@ -1,6 +1,6 @@
 /*
  * The design tokens: a warm paper ground, white panels with hairlines, one
- * accent for what starts something (the workspace colour), colour otherwise
+ * accent for what starts something (the same violet in every workspace), colour otherwise
  * only for outcomes; the system sans for the interface and a reading serif
  * for what an agent says. Dark is the default of :root, light is
  * [data-theme="light"] (index.html sets it before the first paint).
@@ -120,27 +120,3 @@
   color-scheme: light;
 }
 
-/*
- * The accent is the workspace colour (kraftwerk.yml `color`, else derived
- * from the root): app.tsx derives the --wsp-* roles with wsPalette() in
- * shared.tsx, sets them inline on <html> together with data-ws-accent, and
- * they win over the fallback violet above.
- */
-:root[data-ws-accent] {
-  --accent: var(--wsp-d-primary);
-  --on-accent: var(--wsp-d-on-primary);
-  --accent-hover: color-mix(in srgb, var(--wsp-d-primary) 85%, white);
-  --accent-container: var(--wsp-d-primary-container);
-  --on-accent-container: var(--wsp-d-on-primary-container);
-  --accent-soft: var(--wsp-d-secondary-container);
-  --on-accent-soft: var(--wsp-d-on-secondary-container);
-}
-:root[data-ws-accent][data-theme="light"] {
-  --accent: var(--wsp-l-primary);
-  --on-accent: var(--wsp-l-on-primary);
-  --accent-hover: color-mix(in srgb, var(--wsp-l-primary) 85%, black);
-  --accent-container: var(--wsp-l-primary-container);
-  --on-accent-container: var(--wsp-l-on-primary-container);
-  --accent-soft: var(--wsp-l-secondary-container);
-  --on-accent-soft: var(--wsp-l-on-secondary-container);
-}

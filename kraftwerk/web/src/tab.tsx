@@ -27,13 +27,13 @@ function iconLink(): HTMLLinkElement {
  * place, or the kind its list shows; a chat names itself, chat/view.tsx),
  * and what that is doing — as a mark before the name ("●" at work, "!"
  * waits for you, "✓" through while the tab was not looked at) and in the
- * tab's icon, where the K of the top bar plays the same signal. At rest the
- * icon is the workspace's own (its emoji), or the K where it has none.
+ * tab's icon, where the K of the top bar plays the same signal; at rest the
+ * icon is the K, and the tab's name says which workspace it is.
  *
  * The tab's own thing is the chat open in it; with none open it is the
  * workspace, at work while anything in it is.
  */
-export function useTab(workspaceIcon: string): void {
+export function useTab(): void {
   const { place, chatId, kind } = usePlace();
   const chats = useApi("chats.list", {});
   const runs = useApi("runs.list", {}, { fast: true });
@@ -87,7 +87,7 @@ export function useTab(workspaceIcon: string): void {
   }, [state]);
   useEffect(() => () => setTabMark(""), []);
 
-  // The icon: the workspace's at rest, the K's signal while something is going on.
+  // The icon: the K, at rest or playing the signal of what is going on.
   useEffect(() => {
     const link = iconLink();
     const canvas = document.createElement("canvas");
@@ -95,12 +95,8 @@ export function useTab(workspaceIcon: string): void {
     // tab-signal: what the icon shows, for the tests (an icon cannot be looked at from a page).
     document.documentElement.dataset.tabSignal = state ?? "rest";
     if (!state) {
-      if (workspaceIcon) {
-        link.href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="0.9em" font-size="85">${workspaceIcon}</text></svg>`)}`;
-      } else {
-        paintSignal(canvas, { state: "idle" }, 0, true);
-        link.href = canvas.toDataURL("image/png");
-      }
+      paintSignal(canvas, { state: "idle" }, 0, true);
+      link.href = canvas.toDataURL("image/png");
       return;
     }
     const since = performance.now();
@@ -114,5 +110,5 @@ export function useTab(workspaceIcon: string): void {
     if (still) return;
     const id = setInterval(frame, FRAME_MS);
     return () => clearInterval(id);
-  }, [state, workspaceIcon]);
+  }, [state]);
 }

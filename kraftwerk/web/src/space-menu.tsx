@@ -1,10 +1,10 @@
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { LangSwitch, t, tr } from "./i18n";
 import { relaunchTo } from "./topbar";
 import type { RunListItem } from "./types";
 import { api } from "./api";
 import { Button, cn, Dot, Eyebrow } from "./ui";
-import { Icon, startWorkspace, workspaceColor, WorkspaceTile, workspaceHref } from "./shared";
+import { Icon, startWorkspace, WorkspaceTile, workspaceHref } from "./shared";
 import { kept } from "./storage";
 
 /** One workspace-switcher entry (kraftwerk.yml `switcher:` or auto-discovered). */
@@ -91,7 +91,6 @@ export async function openWhenReady(url: Promise<string>, newTab?: boolean): Pro
  */
 export function StoppedWorkspace({
   entry,
-  ambiguous,
   start: starter = startWorkspace,
   newTab,
   role = "menuitem",
@@ -99,7 +98,6 @@ export function StoppedWorkspace({
   selected,
 }: {
   entry: SwitcherEntry;
-  ambiguous: boolean;
   start?: (root: string) => Promise<string>;
   newTab?: boolean;
   role?: string;
@@ -132,9 +130,8 @@ export function StoppedWorkspace({
       data-start-root={entry.root}
       data-stopped=""
       data-missing={missing ? "" : undefined}
-      style={{ "--ws-c": workspaceColor(entry.color, entry.root ?? entry.url) } as CSSProperties}
     >
-      <WorkspaceTile className="opacity-60 grayscale-50" icon={entry.icon} name={entry.name} color={entry.color} seed={entry.root ?? entry.url} ambiguous={ambiguous} />
+      <WorkspaceTile className="opacity-60 grayscale-50" name={entry.name} seed={entry.root ?? entry.url} />
       <span className="flex min-w-0 flex-1 flex-col">
         <NameLine name={entry.name} named={entry.named} />
         {state === "error" ? (
@@ -190,7 +187,6 @@ function Port({ entry }: { entry: SwitcherEntry }) {
  */
 export function LinkedWorkspace({
   entry,
-  ambiguous,
   newTab,
   role = "menuitem",
   sub,
@@ -198,7 +194,6 @@ export function LinkedWorkspace({
   selected,
 }: {
   entry: SwitcherEntry;
-  ambiguous: boolean;
   newTab?: boolean;
   role?: string;
   sub?: ReactNode;
@@ -213,9 +208,8 @@ export function LinkedWorkspace({
       aria-selected={role === "option" ? !!selected : undefined}
       href={workspaceHref(entry)}
       {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
-      style={{ "--ws-c": workspaceColor(entry.color, seed) } as CSSProperties}
     >
-      <WorkspaceTile icon={entry.icon} name={entry.name} color={entry.color} seed={seed} ambiguous={ambiguous} />
+      <WorkspaceTile name={entry.name} seed={seed} />
       <span className="flex min-w-0 flex-1 flex-col">
         <NameLine name={entry.name} named={entry.named} />
         {sub !== undefined ? <span className={SUB}>{sub}</span> : <RootLine label={entry.rootLabel ?? (entry.root ? undefined : entry.url.replace(/^https?:\/\//, ""))} />}
@@ -241,13 +235,11 @@ export function LinkedWorkspace({
  * remembered (~/.kraftwerk/workspaces) and can be started from here, and
  * `switcher:` entries in kraftwerk.yml add manual/remote ones. Plain label
  * otherwise. Rows are grouped running / stopped / linked, each carries
- * its workspace colour (rail + tile) and its root path, so which is
+ * its tile in its own colour and its root path, so which is
  * which is readable without memorising ports.
  */
 export function SpaceMenu({
   name,
-  icon,
-  color,
   named,
   root,
   seed,
@@ -255,8 +247,6 @@ export function SpaceMenu({
   close,
 }: {
   name: string;
-  icon: string;
-  color: string;
   named: boolean;
   /** Root with ~ for display. */
   root: string;
@@ -266,12 +256,6 @@ export function SpaceMenu({
   /** Closes the menu it is in. */
   close: () => void;
 }) {
-  // An emoji shared by two listed workspaces (this one included) is no
-  // identifier — those tiles get the monogram badge.
-  const iconCount = new Map<string, number>();
-  for (const i of [icon, ...entries.map((e) => e.icon)]) if (i) iconCount.set(i, (iconCount.get(i) ?? 0) + 1);
-  const ambiguous = (i?: string) => !!i && (iconCount.get(i) ?? 0) > 1;
-
   const groups: { key: string; label: string; items: SwitcherEntry[] }[] = [
     { key: "running", label: t("running"), items: entries.filter((e) => e.live === true) },
     { key: "stopped", label: t("stopped"), items: entries.filter((e) => e.live === false) },
@@ -283,8 +267,8 @@ export function SpaceMenu({
     // space-menu: the tests find the workspaces in the K's panel by it.
     <div className="space-menu -mx-1.5 mt-1 border-t border-line pt-1.5" role="group" aria-label={t("Workspaces")}>
       <Eyebrow className="block px-4 pt-1 pb-1.5">{t("Workspaces")}</Eyebrow>
-      <span className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")} aria-current="true" style={{ "--ws-c": workspaceColor(color, selfSeed) } as CSSProperties}>
-        <WorkspaceTile icon={icon} name={name} color={color} seed={selfSeed} ambiguous={ambiguous(icon)} />
+      <span className={cn(ROW, "cursor-default bg-accent-soft text-on-accent-soft")} aria-current="true">
+        <WorkspaceTile name={name} seed={selfSeed} />
         <span className="flex min-w-0 flex-1 flex-col">
           <NameLine name={name} named={named} />
           {root ? <RootLine label={root} /> : <span className={SUB}>{t("This workspace")}</span>}
@@ -298,9 +282,9 @@ export function SpaceMenu({
           <Eyebrow className="block px-4 pt-2 pb-1">{g.label}</Eyebrow>
           {g.items.map((e) =>
             e.live === false && e.root ? (
-              <StoppedWorkspace key={e.root} entry={e} ambiguous={ambiguous(e.icon)} />
+              <StoppedWorkspace key={e.root} entry={e} />
             ) : (
-              <LinkedWorkspace key={e.root ?? e.url} entry={e} ambiguous={ambiguous(e.icon)} />
+              <LinkedWorkspace key={e.root ?? e.url} entry={e} />
             )
           )}
         </div>

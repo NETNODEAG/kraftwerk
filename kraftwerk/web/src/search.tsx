@@ -151,7 +151,7 @@ const ENTITY_ICON: Record<EntityHit["kind"], string> = { contacts: "person", pla
 const PROJECT_MARK: Record<ProjectHit["status"], string> = { active: "📁", paused: "⏸️", done: "✅", archived: "🗄️" };
 const emojiOf = (hit: Hit): React.ReactNode =>
   hit.kind === "workspace" ? (
-    hit.ws.icon || <Icon name="workspaces" className="text-[18px] text-fg-2" />
+    <Icon name="workspaces" className="text-[18px] text-fg-2" />
   ) : hit.kind === "agent" ? (
     hit.agent.emoji
   ) : hit.kind === "thing" ? (
@@ -440,7 +440,6 @@ function Palette({ onClose, start, source, initial = "" }: { onClose: () => void
               role="presentation"
               title={g.ws.current ? t("This workspace") : g.ws.url}
             >
-              {g.ws.icon && <span aria-hidden>{g.ws.icon}</span>}
               <span className="truncate">{g.ws.name}</span>
               {g.ws.current ? (
                 <span className="font-normal tracking-normal normal-case">{t("This workspace")}</span>

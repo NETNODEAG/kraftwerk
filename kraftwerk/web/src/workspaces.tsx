@@ -126,9 +126,6 @@ export function WorkspacesScreen() {
   };
 
   const running = rows?.filter((r) => r.live).length ?? 0;
-  const iconCount = new Map<string, number>();
-  for (const r of rows ?? []) if (r.icon) iconCount.set(r.icon, (iconCount.get(r.icon) ?? 0) + 1);
-  const ambiguous = (i?: string) => !!i && (iconCount.get(i) ?? 0) > 1;
 
   return (
     <Page>
@@ -175,7 +172,7 @@ export function WorkspacesScreen() {
                 w.state === "died" && "bg-ask-soft/30"
               )}
             >
-              <WorkspaceTile className={cn("size-10", TILE_FADE[w.state])} icon={w.icon} name={w.name} color={w.color} seed={w.root ?? w.url} ambiguous={ambiguous(w.icon)} />
+              <WorkspaceTile className={cn("size-10", TILE_FADE[w.state])} name={w.name} seed={w.root ?? w.url} />
               <div className="flex min-w-0 flex-col gap-[3px]">
                 <div className="flex flex-wrap items-center gap-2.5">
                   {w.live && !w.current ? (

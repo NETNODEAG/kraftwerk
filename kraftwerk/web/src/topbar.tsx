@@ -1,4 +1,4 @@
-import { createContext, type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Notification, NotificationKind, NotificationsView } from "./types";
 import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
 import { DiagnoseButton, useAttention } from "./attention";
@@ -19,12 +19,11 @@ export const BarRow = createContext<HTMLElement | null>(null);
  * the open chat, what the workpane shows; a phone has no room for it there and keeps it under the bar. The
  * machine's own screens name themselves in the middle (`place`, machine.tsx).
  */
-export function Topbar({ color, logo, place, row, tools }: { color?: string; logo: ReactNode; place?: ReactNode; row?: (el: HTMLElement | null) => void; tools: ReactNode }) {
+export function Topbar({ logo, place, row, tools }: { logo: ReactNode; place?: ReactNode; row?: (el: HTMLElement | null) => void; tools: ReactNode }) {
   return (
     // topbar: the global nav and the search button still style through it (workspace-tabs.tsx, search.tsx).
     <header
       className={cn("topbar sticky top-0 z-topbar flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 phone:gap-1.5 phone:px-3", !row && "not-phone:grid not-phone:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]")}
-      style={color ? ({ "--ws-c": color } as CSSProperties) : undefined}
     >
       {/* The logo as the workspace's pulse (pulse.tsx) on the left, the place in the middle of the bar:
           the two sides are columns of equal width wherever the tools on the right fit theirs, so the place is centred
