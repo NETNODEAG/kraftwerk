@@ -621,7 +621,7 @@ export function TaskPage({ project, board, task, embedded = false, onBoard = fal
                                   ? `${e.from} → ${e.to}`
                                   : who
                                     ? t("Assigned to {who}", { who })
-                                    : t("Unassigned")}
+                                    : t("Unassigned@@no longer assigned")}
                             </span>
                           ) : (
                             by.name && <span className="font-semibold text-fg" title={e.actor}>{by.name}</span>

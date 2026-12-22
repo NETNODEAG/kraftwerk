@@ -17,7 +17,7 @@ import { t, tn, tr } from "./i18n";
 const PROJECT_STATUS: Record<string, string> = { active: t("active"), paused: t("paused"), done: t("done"), archived: t("archived") };
 
 /** The head of the title row: the space's tile and the place's name beside it, in the title's type — at the head of the sidebar and of a page that has none. */
-export const PLACE_HEAD = "flex min-w-0 items-center gap-1 text-title leading-[1.15] font-[750] tracking-[-0.015em]";
+export const PLACE_HEAD = "flex min-w-0 items-center gap-1 text-title leading-[1.15] font-[750] tracking-[-0.015em] not-phone:text-md";
 
 /**
  * The name of the place you are in, at the head of the one sidebar: the space's tile, which leads Home, and the

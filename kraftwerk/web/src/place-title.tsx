@@ -1,10 +1,12 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useContext, type ComponentProps, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useApi } from "./api";
 import { Icon, Link } from "./shared";
 import { isPageView, placeViewOf, placeHome, placeNewChat, usePlace } from "./place";
 import { WorkpaneTabs } from "./workpane-tabs";
 import { SessionCrumb } from "./sessions";
 import { PLACE_HEAD, PlaceName } from "./rail";
+import { BarRow } from "./topbar";
 import { cn, IconButton } from "./ui";
 import { shortName } from "./board-shared";
 import { t } from "./i18n";
@@ -40,24 +42,27 @@ export function NavButtons({ fold, drawer, foldClassName }: { fold?: { open: boo
 }
 
 /**
- * The row under the top bar, the same on every screen: it starts with the space's tile and the name of where you
- * are. Over the columns it is the first row of their grid (`PlaceTitle`); a page that has no sidebar beside it has
- * it as a bar of its own (`bar`: the settings with their navigation, the trash, a thing at full width in
- * focus-bar.tsx), which stays under the top bar while the page scrolls. Its height and the room above and below it
- * are the same tokens either way (tokens.css: --title-pt, --title-h, --title-pb), so the tile and the name stand in
- * the same place whichever it is: the name does not move when a page opens.
+ * The title row, the same on every screen: it starts with the space's tile and the name of where you are. It stands
+ * in the top bar (`BarRow` in topbar.tsx), whichever screen writes it: the columns (`PlaceTitle`), a page (the
+ * settings, the trash), a thing at full width (focus-bar.tsx) — so the name does not move when a page opens. A
+ * phone's bar has no room for it: there it is a row of its own under the bar, over the columns the first of their
+ * grid, on a page a bar that stays while the page scrolls (`bar`). `inline`: where it is written on any screen, for
+ * the columns that wait under a page and the sidebar over a thing at full width.
  */
-export function TitleRow({ bar, as: Tag = "div", className, ...rest }: { bar?: boolean; as?: "div" | "nav" } & ComponentProps<"div">) {
-  return (
+export function TitleRow({ bar, inline, as: Tag = "div", className, ...rest }: { bar?: boolean; inline?: boolean; as?: "div" | "nav" } & ComponentProps<"div">) {
+  const into = useContext(BarRow);
+  const up = !!into && !inline;
+  const row = (
     <Tag
       className={cn(
         "flex min-h-[var(--title-h)] min-w-0 items-center",
-        bar && "sticky top-[var(--topbar-h)] z-bar h-[var(--bar-h)] bg-bg px-5 pt-[var(--title-pt)] pb-[var(--title-pb)] shadow-[inset_0_-1px_0_var(--line)] phone:px-3",
+        bar && !up && "sticky top-[var(--topbar-h)] z-bar h-[var(--bar-h)] bg-bg px-5 pt-[var(--title-pt)] pb-[var(--title-pb)] shadow-[inset_0_-1px_0_var(--line)] phone:px-3",
         className
       )}
       {...rest}
     />
   );
+  return up ? createPortal(row, into) : row;
 }
 
 /**
@@ -92,10 +97,13 @@ export function PlaceTitle({
   fold,
   drawer,
   bare,
+  inline,
 }: {
   /** The space: its name is the title of its own place (Home), its tile leads the title in every place. */
   workspace: { name: string; icon: string; tile?: ReactNode };
   bare?: boolean;
+  /** Not in the top bar: the columns are under a page, or only their sidebar shows. */
+  inline?: boolean;
   /** Absent where the window has no room for a list column anyway. */
   fold?: { open: boolean; toggle: () => void };
   /** Present while a list is out of the columns. */
@@ -124,30 +132,30 @@ export function PlaceTitle({
         ? [`${home}/info`, t("edit the agent: profile and settings")]
         : ["/settings", t("workspace settings")];
   return (
-    <TitleRow className="space-title group/title gap-2">
+    <TitleRow inline={inline} className="space-title group/title gap-2">
       {/* A sidebar that is out is brought back from the row's start. One that is in is hidden from the head's end (below): the head starts with the space's tile, on the list's edge. */}
       <NavButtons fold={fold?.open ? undefined : fold} drawer={drawer} />
-      <div className="place-head flex min-w-0 items-center gap-1">
+      <div className="place-head relative flex min-w-0 items-center gap-1">
         {/* Keyed by the name: a new place fades its title in. */}
         <h1 key={title} className={cn("m-0 flex-1 animate-fade [&>span]:min-w-0", PLACE_HEAD)}>
           <PlaceName title={title} href={home} over={place.kind === "workspace" ? undefined : workspace.name || undefined} lead={workspace.tile} home={place.kind === "workspace" && (state.location || "/") === "/"} />
         </h1>
-        {/* ctx-edit: the tests open the editor by it. */}
-        {/* The name has the row: a project's folder said nothing, and the pencil shows when the row is pointed at or focused. The space's own settings are the gear in the top bar: its name needs the room here. */}
-{place.kind !== "workspace" && (
-                  <Link href={editHref} className={cn(HEAD_BUTTON, "ctx-edit text-fg-2", QUIET)} title={editTitle} aria-label={editTitle}>
-            <Icon name="edit" className="ms-sm" />
-          </Link>
-        )}
-        {/* Hiding the sidebar is rare: its button shows when the row is pointed at or focused, like the pencil. */}
-        {fold?.open && <NavButtons fold={fold} foldClassName={QUIET} />}
+        {/* ctx-edit: the tests open the editor by it. The pencil and what hides the sidebar are rare: they lie over the name's end, there when the row is pointed at or focused, so the name has the room. The space's own settings are in the bar's menu. */}
+        <span className={cn("absolute right-8 flex items-center rounded-full bg-bg pointer-coarse:static", QUIET, "focus-within:opacity-100")}>
+          {place.kind !== "workspace" && (
+            <Link href={editHref} className={cn(HEAD_BUTTON, "ctx-edit text-fg-2", QUIET)} title={editTitle} aria-label={editTitle}>
+              <Icon name="edit" className="ms-sm" />
+            </Link>
+          )}
+          {fold?.open && <NavButtons fold={fold} />}
+        </span>
         <Link href={placeNewChat(place)} className={cn(HEAD_BUTTON, "place-new-chat text-fg-2")} title={t("start a new chat here")} aria-label={t("start a new chat")}>
           <Icon name="add_comment" className="ms-sm" />
         </Link>
       </div>
       {!bare && chatId && <SessionCrumb key={chatId} id={chatId} fallbackTitle={place.kind === "project" ? t("new session") : t("new chat")} backHref={home} />}
       {/* What the workpane shows, as tabs (workpane-tabs.tsx). The projects, the agents and the artifacts are not views of one place's work: the row ends with the name there. */}
-      <div className={cn("order-last ml-auto flex max-w-[62%] flex-none items-center gap-1 pl-2", (bare || isPageView(view)) && "hidden")}>
+      <div className={cn("order-last ml-auto flex max-w-[62%] min-w-0 flex-[0_0.3_auto] items-center gap-1 pl-2", (bare || isPageView(view)) && "hidden")}>
         <WorkpaneTabs />
       </div>
     </TitleRow>

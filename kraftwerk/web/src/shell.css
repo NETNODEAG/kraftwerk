@@ -15,6 +15,13 @@
 /* A page is under the top bar and its own bar (the title row as a bar, place-title.tsx): what sticks in it, and what takes the window's height, counts both. */
 .shell-global { --topbar-h: var(--page-top); }
 .shell-global > * { animation: var(--animate-rise); }
+/* The settings: their navigation is a list at the left, as wide as the room allows; the page beside it is a page like any. */
+.settings-frame { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start; }
+.settings-frame > .shell { width: 100%; }
+.settings-side { position: sticky; top: var(--page-top); height: calc(100vh - var(--page-top)); border-right: 1px solid var(--line); }
+/* No room for a list: a row under the bar. The page counts it as what is above it. */
+.settings-strip { position: sticky; top: var(--topbar-h); z-index: var(--z-bar); display: flex; align-items: center; height: 44px; padding: 0 20px; background: var(--bg); box-shadow: inset 0 -1px 0 var(--line); }
+.settings-strip ~ .contents > .shell-global { --topbar-h: calc(var(--page-top) + 44px); }
 
 /* ---------- the sidebar | chat | beside the chat; the place's title above them, its name heading the sidebar ---------- */
 /* The sidebar's width, known to the page beside it too. */
@@ -26,23 +33,23 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--list-w) minmax(0, 1fr) clamp(320px, var(--ctx-w, calc((100% - var(--nav-w)) * 0.58)), calc(100% - var(--nav-w) - 340px));
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas: "title title title" "list chat ctx";
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "list chat ctx";
   max-width: none;
   height: calc(100vh - var(--topbar-h));
   min-height: 0;
   margin: 0;
-  /* The title row and the room around it: the same as a page's bar (tokens.css). */
-  padding: var(--title-pt) 20px 20px;
-  row-gap: var(--title-pb);
+  padding: 14px 20px 20px;
   background: var(--bg);
 }
 .shell.cols[hidden] { display: none; }
 .shell.cols > * { min-width: 0; min-height: 0; }
 
-/* The place you are in (place-title.tsx): its name and its own views over the list, the open chat's name over the chat. */
-.space-title { grid-area: title; }
-.place-head { flex: 0 0 calc(var(--list-w) - 22px); }
+/* The place you are in (place-title.tsx), in the top bar: its name over the sidebar, the open chat's name where the
+   workpane begins (the bar's logo and its own room are the 80px). */
+.place-head { flex: 0 0 calc(var(--side-w) - 80px); }
+.topbar:has(~ .cols:is([data-side="out"], [data-side="open"])) .place-head { flex: 0 1 auto; max-width: 260px; }
+.shell.cols > .space-title { grid-area: title; }
 .col-list { grid-area: list; display: flex; flex-direction: column; min-height: 0; margin-right: 14px; }
 .col-chat { grid-area: chat; }
 .ctx { grid-area: ctx; }
@@ -57,10 +64,9 @@
 .shell.cols:is([data-side="out"], [data-side="open"]) {
   --list-w: 0px;
   grid-template-columns: minmax(0, 1fr) clamp(320px, var(--ctx-w, 58%), calc(100% - 340px));
-  grid-template-areas: "title title" "chat ctx";
+  grid-template-areas: "chat ctx";
 }
 .shell.cols:is([data-side="out"], [data-side="open"]) > .col-list { display: none; }
-.shell.cols:is([data-side="out"], [data-side="open"]) .place-head { flex: 0 1 auto; max-width: 340px; }
 .shell.cols[data-side="open"] > .col-list {
   position: absolute;
   top: 0;
@@ -98,7 +104,7 @@
  * under the board as they were.
  */
 .col-board { display: none; }
-.shell.cols[data-pane="board"] > .col-board { display: flex; gap: 14px; grid-column: chat-start / ctx-end; grid-row: 2; }
+.shell.cols[data-pane="board"] > .col-board { display: flex; gap: 14px; grid-column: chat-start / ctx-end; grid-row: 1; }
 .shell.cols[data-pane="board"] > .col-chat,
 .shell.cols[data-pane="board"] > .ctx { display: none; }
 .board-main { display: flex; flex: 1 1 0; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
@@ -133,7 +139,9 @@
   height: auto;
   padding-right: 0;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "title" "list";
+  row-gap: var(--title-pb);
   border-right: 1px solid var(--line);
   box-shadow: 12px 0 32px rgb(0 0 0 / 0.1);
 }
@@ -296,7 +304,9 @@ body.kw-resizing iframe { pointer-events: none; }
   .shell.cols,
   .shell.cols:is([data-side="out"], [data-side="open"]) {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "title" "main";
+    row-gap: var(--title-pb);
     height: calc(100vh - var(--topbar-h) - 52px);
   }
   .shell.cols > .col-list, .shell.cols > .col-chat, .shell.cols > .ctx { grid-area: main; display: none; margin: 0; }

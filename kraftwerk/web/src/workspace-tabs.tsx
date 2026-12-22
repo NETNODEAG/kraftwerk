@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useApi } from "./api";
 import { Icon, Link, setExpertMode, useExpertMode, useFeatures } from "./shared";
-import { cn, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
+import { cn, Eyebrow, IconButton, ListRow, Popover, SwitchTrack } from "./ui";
 import { t } from "./i18n";
 
 /** One entry of the settings navigation. */
@@ -10,6 +10,8 @@ interface NavItem {
   href: string;
   label: string;
   icon: string;
+  /** The part of the side list it stands in. */
+  group: "workspace" | "work" | "content";
   /** Keeps its label longest; the others are the first to show their icon only where the row is short of room (`fitLabels`). */
   main?: boolean;
 }
@@ -18,24 +20,24 @@ interface NavItem {
 function useNavItems(): NavItem[] {
   const features = useFeatures();
   return [
-    { id: "settings", main: true, href: "/settings", label: t("base settings"), icon: "settings" },
-    { id: "agents", main: true, href: "/settings/agents", label: t("agents"), icon: "smart_toy" },
-    ...(features.projects ? [{ id: "projects", main: true, href: "/settings/projects", label: t("projects"), icon: "folder_special" }] : []),
-    { id: "routines", main: true, href: "/settings/routines", label: t("routines"), icon: "schedule" },
-    { id: "workflows", main: true, href: "/settings/workflows", label: t("workflows"), icon: "account_tree" },
-    { id: "knowledge", main: true, href: "/settings/knowledge", label: t("knowledge"), icon: "menu_book" },
-    { id: "files", main: true, href: "/files", label: t("files"), icon: "folder_open" },
-    ...(features.boards ? [{ id: "boards", main: true, href: "/settings/boards", label: t("boards"), icon: "view_kanban" }] : []),
-    ...(features.presentations ? [{ id: "presentations", href: "/presentations", label: t("presentations"), icon: "slideshow" }] : []),
-    ...(features.whiteboards ? [{ id: "whiteboards", href: "/whiteboards", label: t("whiteboards"), icon: "draw" }] : []),
-    ...(features.vibeables ? [{ id: "vibeables", href: "/settings/apps", label: t("apps"), icon: "web" }] : []),
-    { id: "skills", main: true, href: "/settings/skills", label: t("skills"), icon: "extension" },
-    { id: "harnesses", href: "/settings/harnesses", label: t("harnesses"), icon: "key" },
-    ...(features.repos ? [{ id: "repos", href: "/repos", label: t("repositories"), icon: "source" }] : []),
-    ...(features.contacts ? [{ id: "contacts", href: "/contacts", label: t("contacts"), icon: "person" }] : []),
-    ...(features.places ? [{ id: "places", href: "/places", label: t("places"), icon: "location_on" }] : []),
-    ...(features.events ? [{ id: "events", href: "/events", label: t("events"), icon: "event" }] : []),
-    { id: "workspaces", href: "/workspaces", label: t("workspaces"), icon: "grid_view" },
+    { id: "settings", group: "workspace", main: true, href: "/settings", label: t("base settings"), icon: "settings" },
+    { id: "agents", group: "work", main: true, href: "/settings/agents", label: t("agents"), icon: "smart_toy" },
+    ...(features.projects ? [{ id: "projects", group: "work", main: true, href: "/settings/projects", label: t("projects"), icon: "folder_special" }] : []),
+    { id: "routines", group: "work", main: true, href: "/settings/routines", label: t("routines"), icon: "schedule" },
+    { id: "workflows", group: "work", main: true, href: "/settings/workflows", label: t("workflows"), icon: "account_tree" },
+    { id: "knowledge", group: "content", main: true, href: "/settings/knowledge", label: t("knowledge"), icon: "menu_book" },
+    { id: "files", group: "content", main: true, href: "/files", label: t("files"), icon: "folder_open" },
+    ...(features.boards ? [{ id: "boards", group: "work", main: true, href: "/settings/boards", label: t("boards"), icon: "view_kanban" }] : []),
+    ...(features.presentations ? [{ id: "presentations", group: "content", href: "/presentations", label: t("presentations"), icon: "slideshow" }] : []),
+    ...(features.whiteboards ? [{ id: "whiteboards", group: "content", href: "/whiteboards", label: t("whiteboards"), icon: "draw" }] : []),
+    ...(features.vibeables ? [{ id: "vibeables", group: "content", href: "/settings/apps", label: t("apps"), icon: "web" }] : []),
+    { id: "skills", group: "work", main: true, href: "/settings/skills", label: t("skills"), icon: "extension" },
+    { id: "harnesses", group: "workspace", href: "/settings/harnesses", label: t("harnesses"), icon: "key" },
+    ...(features.repos ? [{ id: "repos", group: "content", href: "/repos", label: t("repositories"), icon: "source" }] : []),
+    ...(features.contacts ? [{ id: "contacts", group: "content", href: "/contacts", label: t("contacts"), icon: "person" }] : []),
+    ...(features.places ? [{ id: "places", group: "content", href: "/places", label: t("places"), icon: "location_on" }] : []),
+    ...(features.events ? [{ id: "events", group: "content", href: "/events", label: t("events"), icon: "event" }] : []),
+    { id: "workspaces", group: "workspace", href: "/workspaces", label: t("workspaces"), icon: "grid_view" },
   ];
 }
 
@@ -65,15 +67,20 @@ function fitLabels(nav: HTMLElement): void {
   }
 }
 
+/** The parts of the side list, in order. */
+const NAV_GROUPS: Array<[NavItem["group"], string]> = [
+  ["workspace", t("Workspace")],
+  ["work", t("Work@@settings group")],
+  ["content", t("Content@@settings group")],
+];
+
 /**
- * The settings navigation, in the row under the top bar after the space's name (`SpaceBar` in app.tsx): the base
- * settings first, then every overview the workspace has (all workflows, all knowledge, …).
- * It is the way to those pages for everyone — the top bar has no
- * navigation of its own, and expert mode only decides how much a chat shows.
- * It stays on the overviews, so one leads to the next without going back.
- * It fits a laptop without scrolling sideways: see `fitLabels`.
+ * The settings navigation: the base settings, then every overview the workspace has (all workflows, all knowledge,
+ * …). It is the way to those pages for everyone, and stays on them, so one leads to the next without going back.
+ * `side`: a list beside the page, every entry by its name, in three parts. A window with no room for that has it as
+ * a row: under the bar, on a phone after the space's tile — see `fitLabels`.
  */
-export function SettingsNav({ path }: { path: string }) {
+export function SettingsNav({ path, side }: { path: string; side?: boolean }) {
   const items = useNavItems();
   const [first = "", second = ""] = path.split("?")[0].split("/").filter(Boolean);
   // The overviews live under the settings (#/settings/agents, …; apps are the vibeables); #/agents is the conversations.
@@ -85,7 +92,7 @@ export function SettingsNav({ path }: { path: string }) {
   // wider in the font that stands in, and an icon is its name in letters until its own is there.
   useLayoutEffect(() => {
     const nav = ref.current;
-    if (!nav) return;
+    if (!nav || side) return;
     const fit = () => fitLabels(nav);
     fit();
     const seen = new ResizeObserver(fit);
@@ -95,7 +102,20 @@ export function SettingsNav({ path }: { path: string }) {
       seen.disconnect();
       document.fonts?.removeEventListener("loadingdone", fit);
     };
-  }, [shown, here]);
+  }, [shown, here, side]);
+  if (side)
+    return (
+      <nav className="settings-nav settings-side flex flex-col gap-4 overflow-y-auto px-2.5 py-4" aria-label={t("Settings")}>
+        {NAV_GROUPS.map(([id, label]) => (
+          <div key={id} role="group" aria-label={label} className="flex flex-col gap-px">
+            <Eyebrow className="block px-2.5 pb-1">{label}</Eyebrow>
+            {items.filter((it) => it.group === id).map((it) => (
+              <ListRow key={it.id} size="sm" className="[&>a]:gap-2 [&>a]:pl-1.5" href={it.href} active={active(it.id)} leading={<Icon name={it.icon} className="ms-sm" />} title={it.label} />
+            ))}
+          </div>
+        ))}
+      </nav>
+    );
   return (
     // settings-nav: the tests find it by this name.
     <nav ref={ref} className="settings-nav flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]" aria-label={t("Settings")}>

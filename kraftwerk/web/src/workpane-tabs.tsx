@@ -179,7 +179,7 @@ export function WorkpaneTabs() {
         {views.map((v) => (
           <Link key={v.id} href={v.href} data-tab={v.id} aria-current={v.on ? "true" : undefined} title={v.label} className={cn(TAB, TAB_LINK, v.on ? TAB_ON : TAB_OFF)}>
             <Icon name={v.icon} fill={v.on} className="ms-sm" />
-            <span className="max-[1180px]:sr-only">{v.label}</span>
+            <span className="max-[1360px]:sr-only">{v.label}</span>
           </Link>
         ))}
         {more && <span aria-hidden className="mx-1 h-4 w-px flex-none bg-line" />}
@@ -193,7 +193,7 @@ export function WorkpaneTabs() {
             onClick={() => chatId && split && !view && closeBeside(chatId)}
           >
             <Icon name="forum" fill={chatOn} className="ms-sm" />
-            <span className="max-[1180px]:sr-only">{talking ? t("Chat") : t("New chat")}</span>
+            <span className="max-[1360px]:sr-only">{talking ? t("Chat") : t("New chat")}</span>
             {/* tab-live: what goes on in the chat while another tab is in front. */}
             {live && !chatOn && <span className="tab-live flex" data-live={live}><Dot tone={live === "waiting" ? "bad" : "working"} title={live === "waiting" ? t("waits for you") : t("working")} /></span>}
           </Link>

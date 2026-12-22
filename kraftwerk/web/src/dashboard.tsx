@@ -10,17 +10,14 @@ import { useApi } from "./api";
 import { Icon, Link, fmtAgo, useHashPath } from "./shared";
 import { attentionIcon, attentionLabel, nextItem, openAttention, ownerText, useAttention } from "./attention";
 import { Button, cn, Dot, Eyebrow, ListRow, Panel, Tag } from "./ui";
+import { ACTIVITY_KEY, usePlace } from "./place";
+import { ViewHead } from "./rail";
 import { locale, t, tn } from "./i18n";
 
 /**
- * Dashboard (#/): the work surface, not an admin panel. Quick actions to
- * start work (run a workflow, open a chat), the agents — each one
- * as a colleague card with a direct "chat" button and live working/idle
- * state — a failed-runs attention strip, plus one merged, filterable
- * activity feed (working items pinned first, grouped by day) across
- * runs, chats, and knowledge. Inventory counts and config live behind
- * the nav, not here. All composed client-side from the existing
- * endpoints, no dedicated API.
+ * What is open right now (`DashboardScreen`, on Home: what needs you, what is in progress) and what happened
+ * (`ActivityView`, a page of its own): one merged, filterable feed across runs, chats and knowledge, working items
+ * first, grouped by day. All composed client-side from the existing endpoints, no dedicated API.
  */
 
 type BusyChat = ChatMeta & { busy: boolean; awaitingApproval?: boolean };
@@ -58,7 +55,28 @@ function trimTitle(s: string): string {
   return s.length > 64 ? `${s.slice(0, 46)}…${s.slice(-14)}` : s;
 }
 
+/** What is open on Home; what happened is a page of its own (`ActivityView`), a link away. */
 export function DashboardScreen() {
+  const runs = useApi("runs.list", {})?.runs ?? [];
+  const chats = useApi("chats.list", {})?.chats ?? [];
+  const agents = useApi("agents.list", {})?.agents ?? [];
+  const workflows = useApi("workflows.list", {})?.workflows ?? [];
+  const projects = useApi("projects.list", {}, { interval: 30_000 })?.projects;
+  const now = usePlace();
+  return (
+    <div className="w-full px-7 pt-6 pb-2 phone:px-3 phone:pt-3">
+      <Today runs={runs} chats={chats} agents={agents} workflows={workflows} projectTitle={(slug) => projects?.find((p) => p.slug === slug)?.title ?? slug} />
+      <div className="flex justify-end">
+        <Button variant="quiet" size="sm" href={now.href({ view: ACTIVITY_KEY, path: "/" })}>
+          {t("All activity")} <Icon name="arrow_forward" className="ms-sm" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Everything that happened, filterable, newest first, and how much there is of each (`view=activity` on Home). */
+export function ActivityView() {
   const runsData = useApi("runs.list", {});
   const chatsData = useApi("chats.list", {});
   const knowData = useApi("knowledge.list", {});
@@ -87,16 +105,16 @@ export function DashboardScreen() {
   );
 
   return (
-    <div className="w-full px-7 pt-6 pb-10 phone:px-3 phone:pt-3">
-      <Today runs={runs} chats={chats} agents={agentsData?.agents ?? []} workflows={wfData?.workflows ?? []} projectTitle={projectTitle} />
-      {/* The inventory and the whole activity, filterable, below what is open. */}
-      <div className="mx-0.5 mb-3 flex flex-wrap justify-end gap-x-[18px] gap-y-1 text-xs text-fg-2 phone:justify-start phone:gap-x-3.5">
+    <div data-view="activity" className="places-view mx-auto w-full max-w-[900px] px-7 pt-5 pb-10 phone:px-3">
+      <ViewHead title={t("Activity")}>
+      <span className="flex flex-wrap gap-x-[18px] gap-y-1 text-xs text-fg-2 phone:gap-x-3.5">
         {mini.map(([count, label, href]) => (
           <Link key={label} href={href} className="group/mini text-inherit no-underline hover:text-accent hover:underline">
             <b className="font-semibold tabular-nums text-fg group-hover/mini:text-accent">{count ?? "…"}</b> {label}
           </Link>
         ))}
-      </div>
+      </span>
+      </ViewHead>
 
       {failed.length > 0 && filter !== "failed" && (
         <button
@@ -260,7 +278,7 @@ function ActivityFeed({
   return (
     <Panel
       className="activity-feed animate-rise"
-      title={t("all activity")}
+      title={t("Latest")}
       actions={
         <span className="flex flex-wrap gap-1.5">
           {FILTERS.map(([k, label]) => (

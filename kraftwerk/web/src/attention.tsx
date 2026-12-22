@@ -210,8 +210,8 @@ export function NextButton() {
             onClick={toggle}
           >
             <span className="next-n inline-grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1.5 text-2xs font-bold tabular-nums text-on-bad">{list.length}</span>
-            <span className="text-fg-2 max-[640px]:hidden">{t("waiting")}</span>
-            <Icon name="expand_more" className="ms-sm text-fg-2 max-[640px]:hidden" />
+            <span className="text-fg-2 max-[1600px]:hidden">{t("waiting")}</span>
+            <Icon name="expand_more" className="ms-sm text-fg-2 max-[1600px]:hidden" />
           </button>
         )}
       >

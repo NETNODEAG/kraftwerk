@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useApi } from "./api";
 import { AsIs, isColumnsPath, isEditPath, navigate, useFeatures, useHashPath } from "./shared";
-import { AGENTS_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
+import { AGENTS_KEY, ACTIVITY_KEY, ARTIFACTS_KEY, FILES_KEY, OVERVIEW_KEY, PROJECTS_KEY, ROUTINES_KEY, WORKFLOWS_KEY, isContextView, parsePlace, placeViewOf, usePlace } from "./place";
 import { VIBE_VIEW, closeBeside } from "./about";
-import { DashboardScreen } from "./dashboard";
+import { ActivityView, DashboardScreen } from "./dashboard";
 import { StartPanel } from "./start";
 import { AgentsView, ProjectsView, RoutinesView, WorkflowsView } from "./rail";
 import { ArtifactsView } from "./artifacts-view";
@@ -21,6 +21,7 @@ import { t } from "./i18n";
 /** The views by name, for the region's label (`current` is a view id). */
 const VIEW_LABEL: Record<string, string> = {
   overview: t("overview"),
+  activity: t("Activity"),
   files: t("files"),
   projects: t("projects"),
   agents: t("agents"),
@@ -252,6 +253,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
           {current === WORKFLOWS_KEY && <WorkflowsView />}
           {current === ROUTINES_KEY && <RoutinesView />}
           {current === ARTIFACTS_KEY && <ArtifactsView />}
+          {current === ACTIVITY_KEY && <ActivityView />}
 
           {current === "files" && (
             <FileBrowser

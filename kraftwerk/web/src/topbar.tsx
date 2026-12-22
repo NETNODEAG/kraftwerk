@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { createContext, type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Notification, NotificationKind, NotificationsView } from "./types";
 import { api, useApi, usePageOutdated, type ApiResponse, type ApiResult } from "./api";
 import { DiagnoseButton, useAttention } from "./attention";
@@ -10,26 +10,29 @@ import { t, tn } from "./i18n";
 /** The roles kraftwerk cloud gives a member, in words. */
 const ROLE: Record<string, string> = { owner: t("owner"), member: t("member") };
 
+/** Where the title row of the screen goes (`TitleRow` in place-title.tsx): into the top bar, between the logo and the tools. Null on a phone and before the bar is there: the row stands where it is written. */
+export const BarRow = createContext<HTMLElement | null>(null);
+
 /**
- * The bar at the top of every screen: the logo on the left, the place in the middle (the machine's own screens name
- * themselves there, machine.tsx; a workspace's is empty: its name is under the K), the tools on the right. The
- * workspace's UI and the machine's screens share it.
+ * The bar at the top of every screen, the only one: the logo on the left, the tools on the right. Between them a
+ * workspace has the title row of what is on screen (`row`: the element it renders into, `BarRow`) — where you are,
+ * the open chat, what the workpane shows; a phone has no room for it there and keeps it under the bar. The
+ * machine's own screens name themselves in the middle (`place`, machine.tsx).
  */
-export function Topbar({ color, logo, place, tools }: { color?: string; logo: ReactNode; place: ReactNode; tools: ReactNode }) {
+export function Topbar({ color, logo, place, row, tools }: { color?: string; logo: ReactNode; place?: ReactNode; row?: (el: HTMLElement | null) => void; tools: ReactNode }) {
   return (
     // topbar: the global nav and the search button still style through it (workspace-tabs.tsx, search.tsx).
     <header
-      className="topbar sticky top-0 z-topbar flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 not-phone:grid not-phone:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 phone:gap-1.5 phone:px-3"
+      className={cn("topbar sticky top-0 z-topbar flex h-[var(--topbar-h)] items-center gap-3.5 bg-bg px-5 shadow-[inset_0_-1px_0_var(--line)] max-[1520px]:gap-2.5 phone:gap-1.5 phone:px-3", !row && "not-phone:grid not-phone:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]")}
       style={color ? ({ "--ws-c": color } as CSSProperties) : undefined}
     >
       {/* The logo as the workspace's pulse (pulse.tsx) on the left, the place in the middle of the bar:
           the two sides are columns of equal width wherever the tools on the right fit theirs, so the place is centred
           there, and stands as near the middle as the tools allow where they do not. A phone keeps one row from the left. */}
       <span className="flex flex-none items-center">{logo}</span>
-      {/* topbar-place: the tests read what the middle of the bar says by it. */}
-      <span className="topbar-place flex min-w-0 flex-none items-center gap-2.5 phone:flex-[0_1_auto] phone:gap-1 phone:empty:hidden">{place}</span>
+      {row ? <div ref={row} className="min-w-0 flex-1 phone:hidden" /> : <span className="flex min-w-0 flex-none items-center gap-2.5 phone:flex-[0_1_auto] phone:gap-1">{place}</span>}
       <span className="hidden flex-[1_1_8px] phone:block" />
-      <span className="flex items-center justify-end gap-3.5 max-[1520px]:gap-2.5 phone:contents">{tools}</span>
+      <span className={cn("flex flex-none items-center justify-end phone:contents", row ? "ml-1 gap-1.5" : "gap-3.5 max-[1520px]:gap-2.5")}>{tools}</span>
     </header>
   );
 }

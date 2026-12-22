@@ -97,7 +97,7 @@ export function SessionCrumb({ id, fallbackTitle, backHref }: { id: string; fall
               aria-haspopup="menu"
               aria-expanded={open}
               aria-label={t("session menu")}
-              className="session-crumb inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-title font-semibold text-fg transition-colors hover:bg-surface-2"
+              className="session-crumb inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-title font-semibold not-phone:text-md text-fg transition-colors hover:bg-surface-2"
               title={title}
               onClick={() => {
                 setConfirming(false);

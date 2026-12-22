@@ -80,7 +80,7 @@ const d: Record<string, string> = {
   "Created in {column}, assigned to {who}": "Erstellt in {column}, zugewiesen an {who}",
   "Created in {column}": "Erstellt in {column}",
   "Assigned to {who}": "Zugewiesen an {who}",
-  "Unassigned": "Zuweisung entfernt",
+  "Unassigned@@no longer assigned": "Zuweisung entfernt",
   "open the session {name} worked in": "die Sitzung öffnen, in der {name} gearbeitet hat",
   "open session": "Sitzung öffnen",
   "sessions": "Sitzungen",

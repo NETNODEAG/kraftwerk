@@ -315,7 +315,7 @@ export function SearchPalette({ source = WORKSPACE_SOURCE, field }: { source?: P
         aria-label={t("search")}
       >
         <Icon name="search" />
-        <Kbd className="max-[1100px]:hidden">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
+        <Kbd className="max-[1600px]:hidden">{isMac ? "⌘K" : "Ctrl K"}</Kbd>
       </button>
       {palette}
     </>

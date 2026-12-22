@@ -21,7 +21,7 @@ import { BoardPlace } from "./boards";
 import { SearchPalette } from "./search";
 import { BarMenu, GitAlert, PhoneTools, SettingsNav } from "./workspace-tabs";
 import { ContextPanel } from "./context-panel";
-import { NotificationBell, PersonMenu, RelaunchNote, Topbar } from "./topbar";
+import { BarRow, NotificationBell, PersonMenu, RelaunchNote, Topbar } from "./topbar";
 import { SpaceMenu, type SwitcherEntry } from "./space-menu";
 import { kept, keptInTab } from "./storage";
 import { ArtifactPreview } from "./artifact-preview";
@@ -298,10 +298,11 @@ export function App() {
 
   // The space's tile and name head the title row: the sidebar's head over the columns, the bar of a page that has none.
   const tile = workspaceName ? <WorkspaceTile size="sm" icon={workspaceIcon} name={workspaceName} color={configuredColor} seed={seed} /> : undefined;
+  const [barRow, setBarRow] = useState<HTMLElement | null>(null);
   const spaceHead = workspaceName ? <SpaceHead name={workspaceName} tile={tile} /> : null;
 
   return (
-    <>
+    <BarRow.Provider value={phone ? null : barRow}>
       <Topbar
         color={workspaceColor(configuredColor, seed)}
         logo={
@@ -315,9 +316,8 @@ export function App() {
             )}
           />
         }
-        // The space says which one it is under the K, not in the bar: at the head of the title row (place-title.tsx),
-        // over the columns and on a page alike. The other spaces are under the K.
-        place={null}
+        // The title row of what is on screen — where you are, the open chat, the workpane's tabs — is in the bar (place-title.tsx).
+        row={setBarRow}
         tools={
           <>
         <SearchPalette />
@@ -331,19 +331,27 @@ export function App() {
           </>
         }
       />
-      {/* A page under the top bar: its bar — the space's name where the sidebar's head has it, then the settings' navigation on the pages of that section; a thing at full width has its own —, then the page, which counts both bars as what is above it (shell.css). */}
+      {/* A page: the space's name where the sidebar's head has it. The settings' navigation is beside the pages of that section (below); without the room for it, a row under the bar, and on a phone the end of this one. */}
       {layout === "page" && (
         // space-bar: the tests find the row by it.
         <TitleRow bar className="space-bar gap-3">
           {spaceHead}
-          {settingsNav && <SettingsNav path={path} />}
+          {settingsNav && phone && <SettingsNav path={path} />}
         </TitleRow>
+      )}
+      {settingsNav && !phone && !canFold && (
+        <div className="settings-strip">
+          <SettingsNav path={path} />
+        </div>
       )}
       {layout === "focus" && <FocusBar path={path} columns={colsAt} nav={<><NavButtons drawer={drawerButton} />{spaceHead}</>} />}
       {page && (
-        <main className="shell shell-global">
-          <ChatAsideHost>{screen}</ChatAsideHost>
-        </main>
+        <div className={settingsNav && canFold ? "settings-frame" : "contents"}>
+          {settingsNav && canFold && <SettingsNav side path={path} />}
+          <main className="shell shell-global">
+            <ChatAsideHost>{screen}</ChatAsideHost>
+          </main>
+        </div>
       )}
       {/* The sidebar as a drawer, over the columns or over a thing at full width: a click beside it closes it. */}
       {(side === "open" || side === "over") && <button type="button" className="side-scrim" aria-label={t("close the list")} onClick={() => setDrawer(false)} />}
@@ -351,6 +359,7 @@ export function App() {
         <PlaceLocation.Provider value={effLoc}>
           <PlaceTitle
             bare={!!boardUp || side === "over"}
+            inline={side === "away" || side === "over"}
             workspace={{ name: workspaceName, icon: workspaceIcon, tile }}
             fold={canFold && side !== "over" ? { open: navOpen, toggle: toggleNav } : undefined}
             drawer={side === "out" || side === "open" ? drawerButton : undefined}
@@ -393,6 +402,6 @@ export function App() {
           )}
         </nav>
       )}
-    </>
+    </BarRow.Provider>
   );
 }
