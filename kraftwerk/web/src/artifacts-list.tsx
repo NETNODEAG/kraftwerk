@@ -711,7 +711,7 @@ export function ArtifactsList() {
       <section className="flex flex-col" aria-label={t("Everything")}>
         {kinds.length === 0 && (
           <p className="m-0 px-2.5 py-3 text-sm text-fg-2">
-            {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-live" />)}
+            {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-link" />)}
           </p>
         )}
         {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && (
@@ -720,12 +720,12 @@ export function ArtifactsList() {
               t("Nothing matches “{q}”.", { q: q.trim() })
             ) : (filter === "boards" || filter === "tasks") && only && !items.some((i) => i.kind === "boards") ? (
               // A project's first board is its tasks board, made by opening it.
-              tr("No board yet. <1>Open the tasks board</1> — it is created on first use.", null, <Link href={`${at}/boards`} className="text-live" />)
+              tr("No board yet. <1>Open the tasks board</1> — it is created on first use.", null, <Link href={`${at}/boards`} className="text-link" />)
             ) : filter === "tasks" && items.some((i) => i.kind === "boards") ? (
               tr(
                 "No tasks yet. Add the first on <1/>.",
                 null,
-                <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-live">
+                <Link href={items.find((i) => i.kind === "boards")!.href ?? "/"} className="text-link">
                   {items.find((i) => i.kind === "boards")!.title}
                 </Link>,
               )

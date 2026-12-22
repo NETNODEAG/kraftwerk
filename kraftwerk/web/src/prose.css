@@ -22,7 +22,9 @@
 .md-body ul { list-style: disc; }
 .md-body ol { list-style: decimal; }
 .md-body li + li { margin-top: 0.2em; }
-.md-body a { color: var(--live); }
+/* As text-link (styles.css) */
+.md-body a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.md-body a:hover { text-decoration-color: currentColor; }
 .md-body code {
   padding: 1px 5px;
   border-radius: 4px;

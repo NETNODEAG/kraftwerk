@@ -15,7 +15,7 @@ export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 
 const base =
   "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition-colors " +
-  "disabled:cursor-default disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-live cursor-pointer no-underline";
+  "disabled:cursor-default disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-fg cursor-pointer no-underline";
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent hover:bg-accent-hover",
   secondary: "border border-line bg-transparent text-fg hover:bg-surface-2",

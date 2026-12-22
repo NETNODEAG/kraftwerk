@@ -1,7 +1,7 @@
 /*
  * The design tokens: a cool grey ground, white panels with hairlines, ink
  * (the accent) for what starts something, the logo's amber (the signal) for where you
- * are, what is new and what waits for you, colour otherwise only for outcomes and links; the system sans for the interface and a reading serif
+ * are, what is new and what waits for you, colour otherwise only for outcomes; a link in running text is ink with a line under it; the system sans for the interface and a reading serif
  * for what an agent says. Dark is the default of :root, light is
  * [data-theme="light"] (index.html sets it before the first paint).
  *

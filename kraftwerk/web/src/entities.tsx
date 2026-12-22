@@ -456,7 +456,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
             <code className="font-mono text-xs">{spec.singular}:{entity.slug}</code>
             {entity.updatedAt && <span>{t("changed {ago}", { ago: fmtAgo(entity.updatedAt) })}</span>}
             {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-live">
+              <a href={mapsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-link">
                 <Icon name="map" className="ms-sm" /> {t("Open in Google Maps")}
               </a>
             )}

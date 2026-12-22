@@ -319,7 +319,7 @@ function ActivityPanel({ name, log }: { name: string; log: string }) {
               {d.entries.map((e, i) => (
                 <div key={i} className="flex items-baseline gap-2.5 px-[18px] py-1">
                   <Tag tone={e.kind === "verification" ? "ok" : e.kind === "creation" || e.kind === "initialization" ? "accent" : "neutral"}>{e.kind}</Tag>
-                  <span className="min-w-0 text-sm leading-[1.55] break-words text-fg-2 [&_a]:text-live">{logText(name, e.text)}</span>
+                  <span className="min-w-0 text-sm leading-[1.55] break-words text-fg-2 [&_a]:text-link">{logText(name, e.text)}</span>
                 </div>
               ))}
             </Fragment>
@@ -756,7 +756,7 @@ function ConceptView({ bundle, conceptId }: { bundle: string; conceptId: string 
               <Facts>
                 {concept.sources.map((s, i) => (
                   <div key={i} className="flex flex-col gap-[3px] break-words px-[18px] py-2.5 text-sm">
-                    <span className="text-fg [&_a]:text-live">
+                    <span className="text-fg [&_a]:text-link">
                       {s.resource?.startsWith("http") ? (
                         <a href={s.resource} target="_blank" rel="noreferrer">
                           {s.title ?? s.resource}

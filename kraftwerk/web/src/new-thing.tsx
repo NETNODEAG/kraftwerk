@@ -276,7 +276,7 @@ function NewBoardForm({ project, onMade, onCancel }: { project?: string; onMade:
       {!project && local && (
         <p className="m-0 mt-3 text-xs text-fg-2">
           <Icon name="cloud" className="ms-sm align-[-3px] text-accent" />{" "}
-          {tr("Shared with others? Cloud boards need cloud mode — <1>switch to cloud</1>.", null, <a href="#/settings/cloud" className="text-live" />)}
+          {tr("Shared with others? Cloud boards need cloud mode — <1>switch to cloud</1>.", null, <a href="#/settings/cloud" className="text-link" />)}
         </p>
       )}
     </>
