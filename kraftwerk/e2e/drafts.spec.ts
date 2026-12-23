@@ -57,7 +57,7 @@ test.describe("a message not sent yet", () => {
     const beside = page.getByRole("region", { name: "Agent chat" }).locator(".composer textarea");
     await expect(beside).toHaveValue("half a thought");
     await beside.fill("a whole thought");
-    await page.locator(".thing-back").click();
+    await page.locator(".thing-close").click();
     await expect(box).toHaveValue("a whole thought");
 
     await box.press("Enter");

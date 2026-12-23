@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { useApi } from "./api";
-import { Icon, Link, broughtChat, focusOf, navigate } from "./shared";
+import { Icon, Link, PHONE, broughtChat, focusOf, navigate, useMedia } from "./shared";
 import { parsePlace, placeHome } from "./place";
 import { kindOfKey, useArtifacts } from "./artifacts";
-import { chatHref } from "./dashboard";
-import { FOCUS_TOOLS } from "./focus-page";
+import { chatAlone } from "./dashboard";
+import { FOCUS_TOOLS, useChatBeside } from "./focus-page";
 import { THING_TITLE } from "./thing-title";
-import { Button, PaneHead } from "./ui";
+import { Button, IconButton, PaneHead } from "./ui";
 import { t } from "./i18n";
 
 /**
@@ -17,20 +17,30 @@ export function useBack(hash: string, /** Where the columns are: they keep their
   const from = broughtChat(hash);
   const cols = parsePlace(columns);
   const meta = useApi("chats.list", from ? {} : null)?.chats.find((c) => c.id === from);
-  if (from) return { href: cols.chatId === from ? cols.href({ kind: cols.kind }) : meta ? chatHref(meta) : `/agents/chats/${from}`, label: t("Back to the chat"), chat: from };
+  if (from) return { href: chatAlone(from, columns, meta), label: t("Back to the chat"), chat: from };
   return { href: cols.location, label: cols.chatId ? t("Back to the chat") : t("Back") };
 }
 
 /**
  * The head of a thing's page, the same small row every pane has: the way back, what it is and whose, its name, and
  * at the row's end what the page switches (the chat beside the thing: `FOCUS_TOOLS`, filled by `FocusFrame`).
- * Escape goes back too, while nothing else wants the key.
+ * With a chat beside it, the thing is that chat's context, a panel to close (Lukas, 2026-12-23): the last button
+ * closes it and leaves the chat alone. Opened from the chat there is no other way back, so no "Back" then; opened
+ * from a list, "Back" leads there. A phone shows one of the two at a time: always "Back", nothing to close.
+ * Escape does what the way back does, while nothing else wants the key.
  */
 export function FocusBar({ hash, columns }: { hash: string; columns: string }) {
   const thing = focusOf(hash) ?? { kind: "", what: "", name: "" };
   const { project } = thing;
   const { all, projectTitle } = useArtifacts({ kind: "workspace" });
   const back = useBack(hash, columns);
+  const phone = useMedia(PHONE);
+  const beside = useChatBeside();
+  // The chat that stays when the thing is closed: the one that shows, else the one it was opened from.
+  const stays = phone ? undefined : (beside ?? back.chat);
+  const meta = useApi("chats.list", stays ? {} : null)?.chats.find((c) => c.id === stays);
+  const closed = stays ? chatAlone(stays, columns, meta) : undefined;
+  const leave = back.chat && closed ? closed : back.href;
   const spec = kindOfKey(thing.key ?? `${thing.kind}:`);
   const title = all.find((i) => i.key === thing.key)?.title ?? (thing.name === "new" ? spec?.made : thing.name);
 
@@ -43,11 +53,11 @@ export function FocusBar({ hash, columns }: { hash: string; columns: string }) {
       // Only what shows counts: the columns wait hidden under the page with their own expanded groups.
       const open = document.querySelectorAll<HTMLElement>("[role=dialog], [role=menu], [aria-haspopup][aria-expanded=true]");
       if ([...open].some((x) => x.getClientRects().length > 0)) return;
-      navigate(back.href);
+      navigate(leave);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [back.href]);
+  }, [leave]);
 
   return (
     // thing-bar: the tests find a thing's page by it.
@@ -55,9 +65,11 @@ export function FocusBar({ hash, columns }: { hash: string; columns: string }) {
       className="thing-bar"
       lead={
         <>
-          <Button variant="quiet" size="sm" icon="arrow_back" href={back.href} className="thing-back -ml-1.5 flex-none" title={`${back.label} (Esc)`}>
-            {t("Back")}
-          </Button>
+          {!(back.chat && closed) && (
+            <Button variant="quiet" size="sm" icon="arrow_back" href={back.href} className="thing-back -ml-1.5 flex-none" title={`${back.label} (Esc)`}>
+              {t("Back")}
+            </Button>
+          )}
           {spec && (
             <span className="grid size-6 flex-none place-items-center rounded-md" style={{ background: `color-mix(in srgb, ${spec.hue} 16%, var(--color-surface))`, color: spec.hue }} title={thing.what}>
               <Icon name={spec.icon} className="ms-sm" />
@@ -90,6 +102,8 @@ export function FocusBar({ hash, columns }: { hash: string; columns: string }) {
     >
       {/* What the page switches: its chat panel (focus-page.tsx renders into it). */}
       <span id={FOCUS_TOOLS} className="flex flex-none items-center gap-1" />
+      {/* thing-close: the tests close the thing beside a chat by it. */}
+      {closed && <IconButton size="sm" icon="close" label={back.chat ? `${t("Close context panel")} (Esc)` : t("Close context panel")} href={closed} className="thing-close" />}
     </PaneHead>
   );
 }

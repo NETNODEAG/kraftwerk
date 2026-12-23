@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, useApi } from "./api";
 import { link, thingsOf } from "./about";
@@ -94,6 +94,25 @@ export function useFocusChat(thing: string): FocusChat {
     },
   };
 }
+
+/* The chat that shows beside the thing, for the thing's head (`FocusBar`), which is a sibling above the page: closing the thing leaves that chat. */
+let beside: string | undefined;
+const besideWatchers = new Set<() => void>();
+function setBeside(id: string | undefined): void {
+  if (beside === id) return;
+  beside = id;
+  for (const fn of besideWatchers) fn();
+}
+
+/** The chat that shows beside the thing on its page; none while its panel is hidden or on its composer. */
+export const useChatBeside = (): string | undefined =>
+  useSyncExternalStore(
+    (fn) => {
+      besideWatchers.add(fn);
+      return () => void besideWatchers.delete(fn);
+    },
+    () => beside,
+  );
 
 /** Where the page's own chat window goes while the panel is on its composer, and whether the panel shows; absent outside a thing's page. */
 const Composer = createContext<{ slot: HTMLElement | null; open: boolean } | null>(null);
@@ -283,6 +302,11 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
   const phone = useMedia(PHONE);
   const shown = chat.open && !instead;
   const talking = shown || phone;
+  const besideId = shown ? chat.id : undefined;
+  useEffect(() => {
+    setBeside(besideId);
+    return () => setBeside(undefined);
+  }, [besideId]);
   const [chatW, setChatW] = useState(readChatW);
   // The thing's head is a sibling above the page: its slot is there once both are up.
   const [tools, setTools] = useState<HTMLElement | null>(null);

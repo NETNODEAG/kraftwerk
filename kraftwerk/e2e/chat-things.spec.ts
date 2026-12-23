@@ -12,7 +12,7 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
  * things are behind one button at the end of its head. What the agent makes
  * is linked to it and marked there — the chat stays as it is; a row of the
  * button's list leads to its thing's page and brings the chat along, and so
- * does a reference in the conversation. "Back" leads to the chat again.
+ * does a reference in the conversation. Closing the thing leaves the chat.
  * The agent is the scripted fake (test/helpers/fake-acp-agent.mjs):
  * "make workflow <slug>" writes the workflow and says so.
  */
@@ -28,13 +28,13 @@ test.describe("the things a chat works on", () => {
     for (const slug of [ONE, TWO]) rmSync(path.join(fixture(), "workflows", slug), { recursive: true, force: true });
   });
 
-  test("what the agent makes is linked and marked on the button; a row leads to its page and brings the chat along, back leads to the chat", async ({ page }) => {
+  test("what the agent makes is linked and marked on the button; a row leads to its page and brings the chat along, closing it leaves the chat", async ({ page }) => {
     await page.goto(`/#/agents/chats/${id}`);
     const shell = page.locator("main.shell");
     const chat = page.getByRole("region", { name: "Conversation" });
     const panel = page.getByRole("region", { name: "Agent chat" });
     const title = page.locator(".thing-bar").getByRole("heading", { level: 2 });
-    const back = page.locator(".thing-back");
+    const close = page.getByRole("link", { name: "Close context panel" });
     const button = page.locator(".chat-head .in-context");
     /** A thing's row in the button's list, which is opened for it. */
     const row = async (slug: string, head?: string) => (await inContext(page, head)).locator(`[data-thing='workflows:${slug}']`);
@@ -75,10 +75,21 @@ test.describe("the things a chat works on", () => {
     // The sidebar stays where it is.
     await expect(page.getByRole("region", { name: "Contents" })).toBeVisible();
 
-    // Back leads to the chat, alone; the workflow stays one of its things.
-    await back.click();
+    // Opened from the chat there is nothing to go back to but the chat: the thing is closed, and stays one of the chat's things.
+    await expect(page.locator(".thing-back")).toHaveCount(0);
+    await close.click();
     await alone();
     await expect(button).toHaveAttribute("data-count", "1");
+    // The current row of the list closes it too, and so does Escape.
+    await (await row(ONE)).getByRole("menuitem").click();
+    await beside(ONE);
+    await (await row(ONE, PANEL)).getByRole("menuitem").click();
+    await alone();
+    await expect(button).toHaveAttribute("data-count", "1");
+    await (await row(ONE)).getByRole("menuitem").click();
+    await beside(ONE);
+    await page.locator("body").press("Escape");
+    await alone();
     await expect(button.locator(".in-context-mark")).toHaveCount(0);
 
     // A second thing: a second row, the one worked on last is last, and only the new one is marked.
@@ -103,11 +114,11 @@ test.describe("the things a chat works on", () => {
     await say(panel, `make workflow ${TWO}`);
     await expect(page.locator(`${PANEL} .in-context-mark`)).toBeVisible();
     await beside(ONE);
-    // The thing's tabs keep the chat, and back still leads to it.
+    // The thing's tabs keep the chat, and closing still leads to it.
     await page.getByRole("region", { name: `Workflow ${ONE}` }).getByRole("tab", { name: "Details" }).click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${ONE}/details`));
     await expect(panel).toHaveAttribute("data-chat", id);
-    await back.click();
+    await close.click();
     await alone();
 
     // An older link with the thing beside the chat leads to the thing's page, with the chat.

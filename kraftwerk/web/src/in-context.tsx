@@ -1,8 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api, useApi } from "./api";
 import { TOUCHED_EVENT, isGiven, link, ownApp, thingsOf, unlink, type Touched } from "./about";
+import { chatAlone } from "./dashboard";
 import { kindOfKey, useArtifacts } from "./artifacts";
 import { Icon, Link, thingHref, thingOn } from "./shared";
+import { COLUMNS_KEY } from "./place";
+import { keptInTab } from "./storage";
 import { cn, Dot, Eyebrow, IconButton, Popover } from "./ui";
 import { t, tn } from "./i18n";
 
@@ -63,7 +66,8 @@ export function ChatWatch({ chatId }: { chatId: string }) {
 /**
  * The things a chat works on, behind one button: how many there are, a dot when the agent changed one that was not
  * looked at since, and under it the list. `shown` is the thing the chat is beside: its row is the current one, and
- * where it is not one of the chat's things yet, its row links it. Nothing where there is nothing to list.
+ * where it is not one of the chat's things yet, its row links it. A press on the current row closes the thing: the
+ * chat alone, which keeps it in context. Nothing where there is nothing to list.
  */
 export function InContext({ chatId, shown }: { chatId: string; shown?: string }) {
   const chat = useApi("chats.list", {})?.chats.find((c) => c.id === chatId);
@@ -79,6 +83,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
   }, [chatId, shown]);
 
   if (linked.length === 0 && !looking) return null;
+  const hrefOf = (key: string): string => (key === shown ? chatAlone(chatId, keptInTab.get(COLUMNS_KEY) ?? "/", chat) : thingHref(key, chatId));
   const changed = linked.filter((k) => marks.has(k) && k !== shown).length;
   const label = tn(linked.length, "{n} in context", "{n} in context", { n: linked.length });
   return (
@@ -118,7 +123,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
             const title = titleOf(key);
             const app = !!chat && key === ownApp(chat);
             return (
-              <Row key={key} k={key} title={title} sub={kindOfKey(key)?.one ?? t("Thing")} on={key === shown} mark={marks.has(key) && key !== shown} href={thingHref(key, chatId)}>
+              <Row key={key} k={key} title={title} sub={kindOfKey(key)?.one ?? t("Thing")} on={key === shown} mark={marks.has(key) && key !== shown} href={hrefOf(key)}>
                 {chat && (app || !isGiven(chat, key)) && (
                   <IconButton
                     size="sm"
@@ -138,7 +143,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
             );
           })}
           {looking && (
-            <Row k={looking} title={titleOf(looking)} sub={t("{kind} · open for a look, not linked to the chat", { kind: kindOfKey(looking)?.one ?? t("Thing") })} on looking href={thingHref(looking, chatId)}>
+            <Row k={looking} title={titleOf(looking)} sub={t("{kind} · open for a look, not linked to the chat", { kind: kindOfKey(looking)?.one ?? t("Thing") })} on looking href={hrefOf(looking)}>
               {/* thing-link: the tests link the thing to the chat by it. */}
               <IconButton size="sm" icon="push_pin" label={t("Link {title} to the chat", { title: titleOf(looking) })} title={t("Link to this chat: one of the things it works on, kept with it")} className="thing-link mr-1" onClick={() => void link(chatId, looking)} />
             </Row>
@@ -149,12 +154,12 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
   );
 }
 
-/** One thing in the list: its kind's icon, its name, its kind under it; a link to its page. */
+/** One thing in the list: its kind's icon, its name, its kind under it; a link to its page, or away from it while it is open (`on`). */
 function Row({ k, title, sub, on, looking, mark, href, children }: { k: string; title: string; sub: string; on: boolean; looking?: boolean; mark?: boolean; href: string; children?: React.ReactNode }) {
   return (
     // data-thing: the tests find a thing's row by it.
     <div data-thing={k} data-looking={looking ? "" : undefined} className={cn("group/thing flex items-center rounded-md transition-colors hover:bg-surface-2", on && "bg-accent-soft text-on-accent-soft hover:bg-accent-soft")}>
-      <Link href={href} role="menuitem" aria-current={on ? "true" : undefined} title={t("Open {title}, with this chat beside it", { title })} className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-inherit no-underline">
+      <Link href={href} role="menuitem" aria-current={on ? "true" : undefined} title={on ? t("Close context panel") : t("Open {title}, with this chat beside it", { title })} className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-inherit no-underline">
         <Icon name={kindOfKey(k)?.icon ?? "draft"} fill={on} className="ms-sm flex-none" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={cn("truncate text-sm", looking && "italic")}>{title}</span>

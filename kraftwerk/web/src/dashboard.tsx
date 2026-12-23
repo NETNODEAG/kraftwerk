@@ -3,7 +3,7 @@ import type { Agent, ChatMeta } from "./types";
 import { Icon, fmtAgo, useHashPath } from "./shared";
 import { attentionIcon, attentionLabel, nextItem, openAttention, ownerText, useAttention } from "./attention";
 import { Button, cn, ListRow, Panel, ProjectName } from "./ui";
-import { ACTIVITY_KEY, usePlace } from "./place";
+import { ACTIVITY_KEY, parsePlace, usePlace } from "./place";
 import { t } from "./i18n";
 
 /** Home under its composer (`DashboardScreen`): what needs you, and the way to what happened (`ActivityView`, activity.tsx). */
@@ -11,6 +11,13 @@ import { t } from "./i18n";
 export function chatHref(c: ChatMeta): string {
   if (c.scope.kind === "project") return `/projects/${c.scope.slug}/chat/${c.id}`;
   return c.scope.kind === "agent" ? `/agents/${c.scope.slug}/chat/${c.id}` : `/agents/chats/${c.id}`;
+}
+
+/** A chat alone in the workpane, what was beside it closed: in the columns as they are (`columns`), if they have it, else at its own address. */
+export function chatAlone(id: string, columns: string, meta?: ChatMeta): string {
+  const cols = parsePlace(columns);
+  if (cols.chatId === id) return cols.href({ kind: cols.kind });
+  return meta ? chatHref(meta) : `/agents/chats/${id}`;
 }
 
 /** Whose a chat is, the way a person says it: "🐻 Max", "🎩 Ralv". A project's own chat is its assistant's: the caller says so. */

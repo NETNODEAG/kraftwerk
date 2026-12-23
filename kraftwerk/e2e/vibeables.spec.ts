@@ -133,8 +133,8 @@ test.describe("vibeables", () => {
     await page.reload();
     await expect(page.locator(".col-page .vibeable-pane[data-vibe=demo]")).toBeVisible();
 
-    // Back to the chat it was opened from; taken off the chat there, the agent is back in its own folder.
-    await page.locator(".thing-back").click();
+    // Closed, the chat it was opened from is alone; taken off the chat there, the agent is back in its own folder.
+    await page.locator(".thing-close").click();
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/${chatId}$`));
     await (await inContext(page)).getByRole("button", { name: "Take demo off this chat" }).click();
     await expect(page.locator(".chat-head .in-context")).toHaveCount(0);

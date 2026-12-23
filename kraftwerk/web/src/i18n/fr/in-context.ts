@@ -11,6 +11,7 @@ const d: Record<string, string> = {
   "Open {title}, with this chat beside it": "Ouvrir {title}, avec ce chat à côté",
   "The agent is working in the app — take it off when the turn is done": "L'agent travaille dans l'app : retire-la quand il a terminé",
   "What this chat works on": "Ce sur quoi ce chat travaille",
+  "Close context panel": "Fermer le contexte",
 };
 
 export default d;

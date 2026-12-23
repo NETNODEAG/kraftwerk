@@ -42,6 +42,7 @@ test.describe("the shell", () => {
     const crumb = page.locator(".chat-head .session-crumb");
     const bar = page.locator(".thing-bar");
     const back = page.locator(".thing-back");
+    const close = page.locator(".thing-close");
     const deck = list.locator(`.artifact-row[data-key='presentations:${PROJECT}:shell-deck']`);
     const shell = page.locator("main.shell");
     const PANEL = ".chat-panel-head";
@@ -78,6 +79,8 @@ test.describe("the shell", () => {
     await expect(rows).toHaveCount(3);
     await expect(panel).toBeVisible();
     await expect(panel).not.toHaveAttribute("data-chat");
+    // No chat beside it: nothing to close it to.
+    await expect(close).toHaveCount(0);
     await back.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
 
@@ -91,8 +94,8 @@ test.describe("the shell", () => {
     await expect(page.locator(`${PANEL} .in-context`)).toHaveAttribute("data-count", "1");
     await expect.poll(linked).toEqual([KEY]);
     await page.keyboard.press("Escape");
-    // Back leads to that chat, which counts it.
-    await back.click();
+    // Closed, that chat is alone and counts it.
+    await close.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(button).toHaveAttribute("data-count", "1");
 
@@ -106,6 +109,11 @@ test.describe("the shell", () => {
     // Not brought along, it is not where back leads: that is where the deck was opened.
     await back.click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${second}$`));
+    // Closing the deck leaves the chat that shows beside it.
+    await deck.click();
+    await expect(panel).toHaveAttribute("data-chat", first);
+    await close.click();
+    await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
 
     // The row's × takes the deck off the chat: nothing is in its context, and the deck is without a chat.
     await rows.filter({ hasText: "First talk" }).click();
@@ -354,8 +362,8 @@ test.describe("the shell", () => {
     expect(await x(side)).toBeLessThan(await x(panel));
     expect(await x(panel)).toBeLessThan(await x(page.locator(".focus-main")));
 
-    // Back: the chat it came with, alone.
-    await bar.locator(".thing-back").click();
+    // Closed: the chat it came with, alone.
+    await bar.locator(".thing-close").click();
     await expect(page).toHaveURL(new RegExp(`#/projects/${PROJECT}/chat/${first}$`));
     await expect(page.locator(".chat-head .session-crumb")).toContainText("First talk");
     await expect(bar).toHaveCount(0);

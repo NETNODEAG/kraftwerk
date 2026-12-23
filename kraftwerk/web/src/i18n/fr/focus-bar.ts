@@ -3,6 +3,7 @@ const d: Record<string, string> = {
   "Close": "Fermer",
   "Back to the chat": "Retour au chat",
   "Back": "Retour",
+  "Close context panel": "Fermer le contexte",
 };
 
 export default d;
