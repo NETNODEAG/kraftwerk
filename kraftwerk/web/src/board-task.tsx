@@ -5,10 +5,10 @@ import { ChatCard, startChat, useOpen } from "./chat-card";
 import { RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { fmtAgo, Icon, Link, navigate, PROJECT_ASSISTANT, useFeatures } from "./shared";
 import { Button, cn, Eyebrow, Hint, IconButton, Notice, Select, Tag, TextArea, TextField, Loading, Field } from "./ui";
-import { readLog, span, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent } from "./task-state";
+import { readLog, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent } from "./task-state";
 import type { TaskSession } from "./types";
-import { locale, t, tn, tr } from "./i18n";
-import { BoardAt, queryOf, boardHref, workText, editorHelpers, render, doneColumn, assigneeLabel, today, taskHref, dayOf, whenOf, renderInline, DocEditor } from "./board-shared";
+import { t } from "./i18n";
+import { BoardAt, queryOf, boardHref, workText, editorHelpers, render, doneColumn, assigneeLabel, today, taskHref, dayOf, whenOf, DocEditor } from "./board-shared";
 import { useDraft } from "./drafts";
 
 /**
@@ -24,12 +24,14 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  /** The hand-over window in "next": what to tell the agent, and which one ("": the project's assistant, or Ralv; null: not picked, so the agent that has the task). */
+  /** The answer window: what to tell the agent, and which one ("": the project's assistant, or Ralv; null: not picked, so the agent that has the task, else the one that last wrote on it). */
   const [ask, setAsk] = useDraft(`tasks:${project ?? ""}:${board}:${task}`);
   const [picked, setWho] = useState<string | null>(null);
-  const who = picked ?? (agents?.agents.some((a) => !a.archived && a.slug === detail?.assignee) ? detail?.assignee ?? "" : "");
-  /** Whether that window is up where it is not the next thing to do anyway; null: not said, so it is up when something is already written in it. */
-  const [asking, setAsking] = useState<boolean | null>(null);
+  const events = useMemo(() => readLog(detail?.log ?? ""), [detail?.log]);
+  const onTeam = (slug?: string) => !!slug && !!agents?.agents.some((a) => !a.archived && a.slug === slug);
+  const who = picked ?? [detail?.assignee ?? undefined, ...events.map((e) => e.actor?.split("/")[0])].find(onTeam) ?? "";
+  /** A finished task has no answer window until it is asked for. */
+  const [asking, setAsking] = useState(false);
   const on = useStartSettings(useOwner(who || undefined, project));
   const open = useOpen();
   // Edited in place; null = showing the server's value.
@@ -178,7 +180,6 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
     setEditing(false);
   };
 
-  const events = useMemo(() => readLog(detail?.log ?? ""), [detail?.log]);
   const sessions: TaskSession[] = detail?.sessions ?? [];
   // A log actor is "<agent>/<harness>" for an agent's session, "kraftwerk-chat/<harness>" for a project chat; the newest session of that agent is where it worked.
   const sessionOf = (actor: string): TaskSession | undefined => {
@@ -200,11 +201,12 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   // The description as read, its checklist live: marked writes the boxes disabled.
   const read = useMemo(() => render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag), [notesNow]);
   const [milestones, setMilestones] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
 
   if (!detail) return <Loading />;
   const done = doneColumn(columns);
-  const column = columns.find((c) => c.slug === detail.status);
+  const found = columns.find((c) => c.slug === detail.status);
+  // A board that marks no review column has the one called "review" — the server's rule too (reviewColumn in core/boards.ts).
+  const column = found && !found.review && found.slug === "review" && !columns.some((c) => c.review) ? { ...found, review: true } : found;
   const commit = (field: "title" | "due" | "tags", value: string | null) => {
     if (value === null) return;
     if (field === "title") {
@@ -245,9 +247,6 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   /* Where it stands: the way through the board, whose move it is, what was done. All read from the task's own text (task-state.ts). */
   const now = Date.now();
   const stages = stagesOf(columns, detail.status, events);
-  const here = stages.findIndex((s) => s.state === "current");
-  const since = stages[here]?.since;
-  const following = here >= 0 && !column?.done && !column?.review ? columns[here + 1] : undefined;
   const working = sessions.find((s) => s.busy);
   const holder = !detail.assignee
     ? undefined
@@ -258,41 +257,14 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
         : { name: team.find((a) => a.slug === detail.assignee)?.name ?? detail.assignee, agent: true };
   const standing = standingOf({ column, assignee: holder, working: working ? working.name ?? working.agent : undefined, stale: detail.stale, lastAt: events[0]?.at, now });
   const stepsDone = steps.filter((s) => s.done).length;
-  const nextStep = column?.done ? -1 : steps.findIndex((s) => !s.done);
   const overdue = !!detail.due && !column?.done && detail.due < today();
-  const last = events[0];
-  // What was said when it was handed over for review is what there is to decide.
+  // What was said last is what there is to answer: with the hand-over for review if there is one, else the newest entry that says something.
   const handover = column?.review ? events.find((e) => e.kind === "moved" && e.to?.toLowerCase() === column.label.toLowerCase() && !!e.note) : undefined;
-  const toneIcon = { live: "bolt", ask: "front_hand", ok: "check_circle", neutral: "arrow_forward" }[standing.tone];
-  const toneColor = { live: "text-accent", ask: "text-ask", ok: "text-ok", neutral: "text-fg-2" }[standing.tone];
-  // Nobody has it: handing it over is what comes next, so its window is up. Else a button in "next" opens it in place.
-  const handing = standing.act === "start" && !holder;
-  const askOpen = handing || (asking ?? !!ask.trim());
-  const askButton = { "aria-expanded": askOpen, onClick: () => setAsking(!askOpen) };
-  const sendText = standing.act === "review" ? t("Send") : who && who !== detail.assignee ? t("Hand over") : t("Start");
-  const handOver = (
-    <ChatCard
-      label={t("Work on this task")}
-      value={ask}
-      onChange={setAsk}
-      minRows={1}
-      inputLabel={t("What to do on the task")}
-      placeholder={standing.act === "review" ? t("What should change?") : t("Add what matters (optional)")}
-      onSend={workOn}
-      sendLabel={sendText}
-      sendText={sendText}
-      hint={t("Starts a chat about this task")}
-      busy={busy}
-      autoFocus={!handing && asking === true}
-      skills
-      who={who}
-      onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
-      attach
-      controls={<WhoPicker label={t("Work with")} value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />}
-      expert={on.line}
-    />
-  );
-  const toHistory = () => rootRef.current?.querySelector(`[aria-label="${t("Activity")}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const said = handover ?? events.find((e) => !!e.note);
+  const review = standing.act === "review";
+  /** Nobody has it: sending is handing it over, and the button says so. */
+  const fresh = standing.act === "start" && !holder;
+  const sendText = fresh && who ? t("Hand over") : undefined;
   const tick = async (n: number) => {
     const next = toggleStep(notesNow, n);
     if (next === notesNow) return;
@@ -321,25 +293,10 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const shown = milestones ? events.filter((e) => e.kind !== "note") : events;
   const mixed = events.some((e) => e.kind === "note") && events.some((e) => e.kind !== "note");
   const H3 = "m-0 text-sm font-semibold text-fg";
-  const historyLink = <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-fg underline decoration-dotted hover:text-accent" onClick={toHistory} />;
-  const entriesSince =
-    events.length === 1
-      ? tr("<1>{n} entry</1> since {date}", { n: events.length, date: detail.created }, historyLink)
-      : tr("<1>{n} entries</1> since {date}", { n: events.length, date: detail.created }, historyLink);
-  /** "Last 3h ago, Developer:" — whichever of when and who is known. */
-  const lastBy = (e: LogEvent): string => {
-    const name = actorOf(e.actor).name;
-    const when = Number.isNaN(e.at) ? "" : whenOf(e.at, now);
-    if (when && name) return t("Last {when}, {name}:", { when, name });
-    if (when) return t("Last {when}:", { when });
-    if (name) return t("Last, {name}:", { name });
-    return t("Last:");
-  };
-  const LABEL = "m-0 pt-0.5 text-2xs font-semibold text-fg-2";
 
   return (
     // One column at every width: the order is the hierarchy — what it is, where it stands and what to do, then what it says, what happened, and its facts.
-    <div ref={rootRef} className={cn("task-page min-h-0", !onBoard && "overflow-y-auto", !onBoard && "chat-main")}>
+    <div className={cn("task-page min-h-0", !onBoard && "overflow-y-auto", !onBoard && "chat-main")}>
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
         <header className="flex flex-col gap-1.5">
           <div className="flex min-h-7 items-center gap-2 text-sm text-fg-2">
@@ -349,6 +306,19 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
               </Link>
             )}
             <span className="font-mono">#{detail.number}</span>
+            <Select value={detail.assignee ?? ""} aria-label={t("Assignee")} title={t("Who has it")} className="h-7 w-auto max-w-[190px] [field-sizing:content] border-transparent bg-transparent px-1.5 text-sm shadow-none hover:bg-surface-2" disabled={busy} onChange={(e) => void save({ assignee: e.target.value || null })}>
+              <option value="">{t("Unassigned")}</option>
+              {me && <option value={me.actor}>👤 {t("{handle} (me)", { handle: me.handle })}</option>}
+              {/* A cloud board: everyone on the workspace can take it. */}
+              {people.filter((p) => `human:${p.handle}` !== me?.actor).map((p) => (
+                <option key={p.id} value={`human:${p.handle}`}>👤 {p.handle}</option>
+              ))}
+              {detail.assignee && detail.assignee !== me?.actor && !people.some((p) => `human:${p.handle}` === detail.assignee) && !team.some((a) => a.slug === detail.assignee) && <option value={detail.assignee}>{assigneeLabel(detail.assignee)}</option>}
+              {team.map((a) => (
+                <option key={a.slug} value={a.slug}>{a.emoji ? `${a.emoji} ` : ""}{a.name}</option>
+              ))}
+            </Select>
+            {detail.due && <Tag tone={overdue ? "bad" : "neutral"}>{overdue ? t("overdue {date}", { date: detail.due }) : t("due {date}", { date: detail.due })}</Tag>}
             {detail.stale && <Tag tone="ask">{t("stale@@task")}</Tag>}
             {detail.configError && <Tag tone="bad" title={detail.configError}>{t("unreadable frontmatter")}</Tag>}
             <span className="flex-1" />
@@ -379,7 +349,8 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
         </header>
         {error && <Notice tone="bad">{error}</Notice>}
 
-        <section className="task-standing flex flex-col gap-4 rounded-card border border-line p-3.5" aria-label={t("Where it stands")} data-tone={standing.tone}>
+        {/* Where it is, what was said last, and the answer to it: the three things one comes here for, in that order. */}
+        <section className="flex flex-col gap-5" aria-label={t("Where it stands")} data-tone={standing.tone}>
           {/* The way through the board: a column is a step, pressed to move the task there. */}
           {columns.length > 0 && (
             <div className="flex gap-1" role="radiogroup" aria-label={t("Status")}>
@@ -392,13 +363,13 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
                     role="radio"
                     aria-checked={current}
                     disabled={busy}
-                    title={current ? (s.since ? t("In {column} since {day}", { column: s.column.label, day: dayOf(s.since) }) : t("In {column}", { column: s.column.label })) : t("Move to {column}", { column: s.column.label })}
+                    title={s.since && s.state !== "ahead" ? t("In {column} since {day}", { column: s.column.label, day: dayOf(s.since) }) : current ? t("In {column}", { column: s.column.label }) : t("Move to {column}", { column: s.column.label })}
                     className="group flex min-w-0 flex-1 cursor-pointer flex-col gap-1 border-0 bg-transparent p-0 text-left font-[inherit] disabled:cursor-default"
                     onClick={() => !current && void save({ status: s.column.slug })}
                   >
                     <span className={cn("h-1.5 rounded-full transition-colors", current ? (s.column.done ? "bg-ok" : s.column.review ? "bg-ask" : "bg-accent") : s.state === "passed" ? "bg-accent/35" : "bg-surface-3 group-hover:bg-line-strong")} />
                     <span className={cn("truncate text-xs", current ? "font-semibold text-fg" : "text-fg-2 group-hover:text-fg")}>{s.column.label}</span>
-                    <span className="-mt-1 truncate text-2xs text-fg-2 tabular-nums">{s.since && s.state !== "ahead" ? dayOf(s.since) : "\u00a0"}</span>
+                    {current && s.since !== undefined && <span className="-mt-1 truncate text-2xs text-fg-2">{whenOf(s.since, now)}</span>}
                   </button>
                 );
               })}
@@ -406,108 +377,68 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
           )}
           {!column && <Tag tone="ask" title={t("The task's status names no column of this board")}>{detail.status || t("no column")}</Tag>}
 
-          <dl className="m-0 grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 gap-y-3.5 text-sm">
-            <dt className={LABEL}>{t("Now")}</dt>
-            <dd className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-semibold">{column?.label ?? (detail.status || t("no column"))}</span>
-              {since !== undefined && <span className="text-fg-2" title={t("Since {when}", { when: new Date(since).toLocaleString(locale) })}>{t("for {span}", { span: span(Math.max(0, now - since)) })}</span>}
-              {detail.due && <Tag tone={overdue ? "bad" : "neutral"}>{overdue ? t("overdue {date}", { date: detail.due }) : t("due {date}", { date: detail.due })}</Tag>}
-              <span className="flex-1" />
-              <Select value={detail.assignee ?? ""} aria-label={t("Assignee")} title={t("Who has it")} className="h-7 w-auto max-w-[190px] border-transparent bg-surface-2 px-2 text-sm shadow-none hover:bg-surface-3" disabled={busy} onChange={(e) => void save({ assignee: e.target.value || null })}>
-                <option value="">{t("Unassigned")}</option>
-                {me && <option value={me.actor}>👤 {t("{handle} (me)", { handle: me.handle })}</option>}
-                {/* A cloud board: everyone on the workspace can take it. */}
-                {people.filter((p) => `human:${p.handle}` !== me?.actor).map((p) => (
-                  <option key={p.id} value={`human:${p.handle}`}>👤 {p.handle}</option>
-                ))}
-                {detail.assignee && detail.assignee !== me?.actor && !people.some((p) => `human:${p.handle}` === detail.assignee) && !team.some((a) => a.slug === detail.assignee) && <option value={detail.assignee}>{assigneeLabel(detail.assignee)}</option>}
-                {team.map((a) => (
-                  <option key={a.slug} value={a.slug}>{a.emoji ? `${a.emoji} ` : ""}{a.name}</option>
-                ))}
-              </Select>
-            </dd>
 
-            <dt className={LABEL}>{t("Next")}</dt>
-            <dd className="m-0 flex min-w-0 flex-col gap-2" aria-label={t("Next")}>
-              <p className="m-0 flex items-start gap-1.5 text-md leading-snug font-semibold text-fg">
-                <Icon name={toneIcon} className={cn("ms-sm mt-0.5 flex-none", toneColor)} />
-                <span className="min-w-0">{standing.text}</span>
-              </p>
-              {handover && (
-                <div className="flex min-w-0 flex-col gap-0.5 rounded-control border border-line bg-surface px-2.5 py-2" aria-label={t("Handed over with")}>
-                  <span className="text-2xs font-semibold text-fg-2">
-                    {actorOf(handover.actor).name || t("Handed over")}{Number.isNaN(handover.at) ? "" : ` · ${whenOf(handover.at, now)}`}
-                  </span>
-                  <LogText text={handover.note} lines={5} />
-                </div>
-              )}
-              {nextStep >= 0 && (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-line bg-surface px-2.5 py-2">
-                  <input type="checkbox" className="mt-[3px] flex-none" checked={false} aria-label={t("Tick off the next step")} onChange={() => void tick(nextStep)} />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-2xs font-semibold text-fg-2">{t("Next open step")}</span>
-                    <span className="task-step line-clamp-3 [overflow-wrap:anywhere]" dangerouslySetInnerHTML={{ __html: renderInline(steps[nextStep].text) }} />
-                  </span>
-                </label>
-              )}
-              {/* Handing it over, where it is the next thing: what to add, who, send. */}
-              {handing && handOver}
-              <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                {standing.act === "watch" && working && (
-                  <Button size="sm" variant="primary" icon="forum" onClick={() => open(working.href)}>{t("Watch it work")}</Button>
-                )}
-                {standing.act === "review" && done && (
-                  <Button size="sm" variant="primary" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={t("Move to {column}", { column: done.label })}>{t("Approve · mark {column}", { column: done.label.toLowerCase() })}</Button>
-                )}
-                {standing.act === "review" && <Button size="sm" icon="edit_note" {...askButton}>{t("Ask for changes")}</Button>}
-                {handing && me && <Button size="sm" icon="person" disabled={busy} onClick={() => void save({ assignee: me.actor })}>{t("Take it myself")}</Button>}
-                {standing.act === "continue" && sessions[0] && <Button size="sm" variant="primary" icon="forum" onClick={() => open(sessions[0].href)}>{t("Open its chat")}</Button>}
-                {standing.act === "continue" && <Button size="sm" icon="play_arrow" {...askButton}>{t("Say what to do next")}</Button>}
-                {!handing && standing.act !== "review" && standing.act !== "continue" && <Button size="sm" variant={holder?.me && standing.act === "start" ? "secondary" : "quiet"} icon="play_arrow" {...askButton}>{t("Get an agent's help")}</Button>}
-                {following && standing.act !== "watch" && (
-                  <Button size="sm" variant="quiet" icon="arrow_forward" disabled={busy} onClick={() => void move(following.slug)} title={t("Move to {column}", { column: following.label })}>{following.label}</Button>
-                )}
-              </div>
-              {!handing && askOpen && handOver}
-            </dd>
-
-            <dt className={LABEL}>{t("So far")}</dt>
-            <dd className="m-0 flex min-w-0 flex-col gap-1.5" aria-label={t("So far")}>
-              {steps.length > 0 && (
-                <div className="flex items-center gap-2.5">
-                  <span className="h-1.5 w-28 flex-none overflow-hidden rounded-full bg-surface-3" aria-hidden>
-                    <span className="block h-full rounded-full bg-ok" style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
-                  </span>
-                  <span>{tr("<1>{done} of {total}</1> steps done", { done: stepsDone, total: steps.length }, <b className="font-semibold" />)}</span>
-                </div>
-              )}
-              {last && last !== handover ? (
-                <div className="flex min-w-0 flex-col gap-0.5 text-fg-2">
-                  <span>
-                    {entriesSince}
-                    {sessions.length > 0 && ` · ${tn(sessions.length, "{n} chat", "{n} chats")}`}
-                    {!detail.cloud && detail.files > 0 && ` · ${tn(detail.files, "{n} file", "{n} files")}`}
-                  </span>
-                  <span className="line-clamp-2 [overflow-wrap:anywhere]">
-                    <span className="text-fg">{lastBy(last)}</span> {last.text}
-                  </span>
-                </div>
-              ) : last ? (
-                <span className="text-fg-2">
-                  {entriesSince}
-                  {sessions.length > 0 && ` · ${tn(sessions.length, "{n} chat", "{n} chats")}`}
-                  {!detail.cloud && detail.files > 0 && ` · ${tn(detail.files, "{n} file", "{n} files")}`}
+          {said && (
+            <div className="flex items-start gap-2.5" aria-label={t("Said last")} role="group">
+              <span className="grid size-7 flex-none place-items-center rounded-full bg-surface-2 text-[14px] leading-none" aria-hidden>{actorOf(said.actor).emoji}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
+                <span className="text-xs text-fg-2">
+                  <b className="font-semibold text-fg">{actorOf(said.actor).name}</b> {Number.isNaN(said.at) ? "" : whenOf(said.at, now)}
                 </span>
-              ) : (
-                <span className="text-fg-2">{t("Nothing happened yet. Created {date}.", { date: detail.created })}</span>
-              )}
-            </dd>
-          </dl>
+                <LogText text={said.note} lines={5} />
+              </div>
+            </div>
+          )}
+
+          {/* The short answer, under what it answers. */}
+          {review && done && (
+            <div className={cn("-mt-2", said && "pl-[38px]")}>
+              <Button size="sm" variant={ask.trim() ? "secondary" : "primary"} icon="check" disabled={busy} onClick={() => void move(done.slug)} title={t("Move to {column}", { column: done.label })}>{t("Approve")}</Button>
+            </div>
+          )}
+
+          {standing.act === "watch" && working ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Icon name="bolt" className="ms-sm flex-none text-accent" />
+              <span className="min-w-0 flex-1">{standing.text}</span>
+              <Button size="sm" variant="primary" icon="forum" onClick={() => open(working.href)}>{t("Watch it work")}</Button>
+            </div>
+          ) : column?.done && !asking ? (
+            <div>
+              <Button size="sm" variant="quiet" icon="play_arrow" onClick={() => setAsking(true)}>{t("Get an agent's help")}</Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {standing.tone === "ask" && !review && <p className="m-0 text-sm text-ask">{standing.text}</p>}
+              <ChatCard
+                label={t("Work on this task")}
+                value={ask}
+                onChange={setAsk}
+                minRows={1}
+                inputLabel={t("What to do on the task")}
+                placeholder={review ? t("Or say what should change") : fresh ? t("Add what matters (optional)") : t("Say what to do next")}
+                onSend={workOn}
+                sendLabel={sendText ?? t("Send")}
+                sendText={sendText}
+                sendQuiet={review && !ask.trim()}
+                hint={t("Starts a chat about this task")}
+                busy={busy}
+                autoFocus={asking}
+                skills
+                who={who}
+                onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
+                attach
+                controls={<WhoPicker label={t("Work with")} value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />}
+                expert={on.line}
+              />
+            </div>
+          )}
         </section>
 
         <section className="flex flex-col gap-2" aria-label={t("Description")}>
           <div className="flex min-h-7 items-center gap-2">
             <h3 className={H3}>{t("Description")}</h3>
+            {steps.length > 0 && <span className="text-xs text-fg-2 tabular-nums">{t("{done} of {total} steps done", { done: stepsDone, total: steps.length })}</span>}
             {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? t("Saving…") : state === "unsaved" ? t("Unsaved") : t("Not saved")}</span>}
             <span className="flex-1" />
             {editing && markdown === null && (

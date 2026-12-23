@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * Handing a task over from its panel beside the board (`TaskPage` in web/src/board-task.tsx): with nobody on it the
- * start window is what "next" shows; on a task somebody has, a button in "next" opens it in place.
+ * Handing a task over from its panel beside the board (`TaskPage` in web/src/board-task.tsx): what was said last, and
+ * under it the one window that answers it; in review "Approve" is the other answer.
  */
 test.describe("handing a task over", () => {
   const project = "lamp-shop";
@@ -29,7 +29,7 @@ test.describe("handing a task over", () => {
     await request.put("/api/settings", { data: { projects: { enabled: false }, boards: { enabled: false } } });
   });
 
-  test("nobody has it: the window is in \"next\", and the agent picked there gets the task and starts on it", async ({ page, request }) => {
+  test("nobody has it: the agent picked in the window gets the task and starts on it", async ({ page, request }) => {
     await page.goto(at("1-wire-the-lamps"));
     const standing = page.getByRole("region", { name: "Where it stands" });
     const window = standing.getByRole("region", { name: "Work on this task" });
@@ -47,26 +47,25 @@ test.describe("handing a task over", () => {
     expect(task.assignee).toBe("nils");
   });
 
-  test("taken by oneself, the window folds into a button that opens and closes it", async ({ page }) => {
-    await page.goto(at("2-paint-the-wall"));
-    const standing = page.getByRole("region", { name: "Where it stands" });
-    await standing.getByRole("button", { name: "Take it myself" }).click();
-    const help = standing.getByRole("button", { name: "Get an agent's help" });
-    const field = standing.getByLabel("What to do on the task");
-    await expect(help).toBeVisible();
-    await expect(field).toHaveCount(0);
-    await help.click();
-    await expect(field).toBeFocused();
-    await help.click();
-    await expect(field).toHaveCount(0);
-  });
-
-  test("in review, asking for changes opens the window in place", async ({ page }) => {
+  test("in review: approve, or write what should change — whichever one does is the button that stands out", async ({ page, request }) => {
+    expect((await request.post(`/api/boards/tasks/tasks/3-check-the-sign/log${q}`, { data: { entry: "Two questions, I would say yes to both" } })).ok()).toBe(true);
     await page.goto(at("3-check-the-sign"));
     const standing = page.getByRole("region", { name: "Where it stands" });
+    await expect(standing.getByRole("group", { name: "Said last" })).toContainText("Two questions");
+    const approve = standing.getByRole("button", { name: "Approve" });
+    const send = standing.getByRole("button", { name: "Send", exact: true });
+    const paint = (l: typeof send) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const [strong, quiet] = [await paint(approve), await paint(send)];
+    expect(strong).not.toBe(quiet);
+    await standing.getByLabel("What to do on the task").fill("Yes to the first only");
+    await expect.poll(() => paint(send)).toBe(strong);
+    await expect.poll(() => paint(approve)).not.toBe(strong);
+    await standing.getByLabel("What to do on the task").fill("");
+    await approve.click();
+    // Finished: the window is out of the way, and one press away.
+    await expect(standing.getByRole("radio", { name: "Done" })).toHaveAttribute("aria-checked", "true");
     await expect(standing.getByLabel("What to do on the task")).toHaveCount(0);
-    await standing.getByRole("button", { name: "Ask for changes" }).click();
+    await standing.getByRole("button", { name: "Get an agent's help" }).click();
     await expect(standing.getByLabel("What to do on the task")).toBeFocused();
-    await expect(standing.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   });
 });

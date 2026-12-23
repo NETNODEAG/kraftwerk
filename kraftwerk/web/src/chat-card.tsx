@@ -18,8 +18,10 @@ export const CARD = "rounded-[18px] border border-line bg-surface shadow-[0_1px_
 export const CARD_CHIP = "mt-px inline-flex flex-none items-center gap-1 rounded-control bg-accent-soft px-2 py-0.5 text-sm font-medium text-on-accent-soft";
 const FIELD =
   "block max-h-[40vh] w-full resize-none border-0 bg-transparent p-0 font-[inherit] text-base text-fg shadow-none outline-none focus:shadow-none focus:outline-none focus-visible:outline-none placeholder:text-fg-2 [field-sizing:content]";
-export const CARD_SEND =
-  "inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 bg-accent p-0 text-on-accent transition-[filter] hover:enabled:brightness-110 disabled:cursor-default disabled:opacity-60";
+const SEND = "inline-grid size-8 flex-none cursor-pointer place-items-center rounded-full border-0 p-0 disabled:cursor-default disabled:opacity-60";
+export const CARD_SEND = `${SEND} bg-accent text-on-accent transition-[filter] hover:enabled:brightness-110`;
+/** The same where sending is not what one most likely does here (a task that waits for an OK). */
+const CARD_SEND_QUIET = `${SEND} bg-surface-3 text-fg-2 hover:enabled:text-fg`;
 const FILE_CHIP = "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-2xs text-fg-2";
 
 export function ChatCard({
@@ -36,6 +38,7 @@ export function ChatCard({
   onSend,
   sendLabel,
   sendText,
+  sendQuiet,
   sendIcon = "arrow_upward",
   busy,
   disabled,
@@ -69,6 +72,8 @@ export function ChatCard({
   sendLabel: string;
   /** Said on the send button beside its arrow, where sending does more than start a chat (a task is handed over). */
   sendText?: string;
+  /** The send button in grey: something else on the page is the likelier answer. */
+  sendQuiet?: boolean;
   sendIcon?: string;
   busy?: boolean;
   disabled?: boolean;
@@ -257,7 +262,7 @@ export function ChatCard({
               />
             </>
           )}
-          <button type="button" aria-label={sendLabel} title={hint ? t("{label} — {hint} (Enter)", { label: sendLabel, hint }) : t("{label} (Enter)", { label: sendLabel })} className={cn(CARD_SEND, sendText && "ml-1 w-auto grid-flow-col gap-1.5 pr-2.5 pl-3.5 font-[inherit] text-sm font-medium")} disabled={busy || disabled} onClick={() => void send()}>
+          <button type="button" aria-label={sendLabel} title={hint ? t("{label} — {hint} (Enter)", { label: sendLabel, hint }) : t("{label} (Enter)", { label: sendLabel })} className={cn(sendQuiet ? CARD_SEND_QUIET : CARD_SEND, sendText && "ml-1 w-auto grid-flow-col gap-1.5 pr-2.5 pl-3.5 font-[inherit] text-sm font-medium")} disabled={busy || disabled} onClick={() => void send()}>
             {sendText}
             <Icon name={busy ? "progress_activity" : sendIcon} className="ms-sm" />
           </button>

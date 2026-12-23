@@ -137,28 +137,24 @@ test.describe("boards", () => {
     const log = () => readFileSync(path.join(boardDir(), "tasks", "1-write-a-press-release", "log.md"), "utf8");
     await expect.poll(log).toMatch(/draft is on its way \(human:[a-z0-9._-]+\)/);
 
-    // Where it stands, read from the task's own text: its way through the board, whose move it is, what was done.
+    // Where it stands, read from the task's own text: its way through the board, what was said last, and the window to answer it.
     const stands = page.getByRole("region", { name: "Where it stands" });
     await expect(stands.getByRole("radio", { name: "Todo" })).toHaveAttribute("aria-checked", "true");
-    await expect(stands).toContainText("Nobody has it yet");
-    await expect(stands).toContainText("2 entries");
+    await expect(stands.getByRole("group", { name: "Said last" })).toContainText("draft is on its way");
+    await expect(stands.getByRole("region", { name: "Work on this task" })).toBeVisible();
     // The description is read first; its checklist is the task's steps, ticked where they are read.
     const taskMd = () => readFileSync(path.join(boardDir(), "tasks", "1-write-a-press-release", "task.md"), "utf8");
     expect((await request.put(`/api/boards/tasks/tasks/1?project=${project}`, { data: { notes: "## Steps\n\n- [ ] Draft the **text**\n- [ ] Send it out\n" } })).ok()).toBe(true);
-    await expect(stands).toContainText("0 of 2 steps done");
-    await expect(stands.getByText("Next open step")).toBeVisible();
-    await expect(stands).toContainText("Draft the text");
-    await stands.getByRole("checkbox", { name: "Tick off the next step" }).click();
-    await expect.poll(taskMd).toMatch(/^- \[x\] Draft the \*\*text\*\*$/m);
-    await expect(stands).toContainText("1 of 2 steps done");
-    await expect(stands).toContainText("Send it out");
     const description = page.getByRole("region", { name: "Description" });
+    await expect(description).toContainText("0 of 2 steps done");
+    await description.getByRole("checkbox").first().click();
+    await expect.poll(taskMd).toMatch(/^- \[x\] Draft the \*\*text\*\*$/m);
+    await expect(description).toContainText("1 of 2 steps done");
     await expect(description.getByRole("heading", { name: "Steps" })).toBeVisible();
     await expect(description.getByRole("checkbox").first()).toBeChecked();
     await description.getByRole("checkbox").nth(1).click();
     await expect.poll(taskMd).toMatch(/^- \[x\] Send it out$/m);
-    await expect(stands).toContainText("2 of 2 steps done");
-    await expect(stands.getByText("Next open step")).toHaveCount(0);
+    await expect(description).toContainText("2 of 2 steps done");
     // Asked for, the description is the editor.
     await expect(description.locator(".task-doc")).toHaveCount(0);
     await description.getByRole("button", { name: "Edit", exact: true }).click();
@@ -172,8 +168,7 @@ test.describe("boards", () => {
     await expect.poll(taskMd).toMatch(/^status: review$/m);
     await expect.poll(log).toMatch(/Moved Todo → Review \(human:[a-z0-9._-]+\)/);
     await expect(stands.getByRole("radio", { name: "Review" })).toHaveAttribute("aria-checked", "true");
-    await expect(stands).toContainText("It waits for your review");
-    await expect(stands.getByRole("button", { name: "Approve · mark done" })).toBeVisible();
+    await expect(stands.getByRole("button", { name: "Approve" })).toBeVisible();
     // The history tells a move from what somebody wrote down; "milestones" leaves only the moves.
     const history = page.getByRole("region", { name: "Activity" });
     await expect(history).toContainText("Todo → Review");
