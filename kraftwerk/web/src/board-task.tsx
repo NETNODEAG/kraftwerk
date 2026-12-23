@@ -1,10 +1,10 @@
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { api, failure, useApi } from "./api";
 import { FileBrowser } from "./files";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
 import { fmtAgo, Icon, Link, navigate, PROJECT_ASSISTANT, useFeatures } from "./shared";
-import { Button, cn, Eyebrow, Hint, IconButton, Notice, Select, Tag, TextArea, TextField, Loading, Field } from "./ui";
+import { Button, cn, Eyebrow, Hint, IconButton, Notice, Select, Tabs, Tag, TextArea, TextField, Loading, Field } from "./ui";
 import { readLog, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent } from "./task-state";
 import type { TaskSession } from "./types";
 import { t } from "./i18n";
@@ -201,6 +201,14 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   // The description as read, its checklist live: marked writes the boxes disabled.
   const read = useMemo(() => render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag), [notesNow]);
   const [milestones, setMilestones] = useState(false);
+  const [view, setView] = useState<"description" | "history">("description");
+  const frameRef = useRef<HTMLDivElement>(null);
+  // Turned to while the tabs stick at the top: what comes up starts at its beginning, not where the other one was read.
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    const head = frame?.firstElementChild;
+    if (frame && head && head.getBoundingClientRect().top > frame.getBoundingClientRect().top + 2) frame.scrollIntoView({ block: "start" });
+  }, [view, editing]);
 
   if (!detail) return <Loading />;
   const done = doneColumn(columns);
@@ -435,144 +443,155 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
           )}
         </section>
 
-        <section className="flex flex-col gap-2" aria-label={t("Description")}>
-          <div className="flex min-h-7 items-center gap-2">
-            <h3 className={H3}>{t("Description")}</h3>
-            {steps.length > 0 && <span className="text-xs text-fg-2 tabular-nums">{t("{done} of {total} steps done", { done: stepsDone, total: steps.length })}</span>}
+        {/* What it says and what happened, in one frame: the history is one press away however long the text is, and the tabs stay in sight while it scrolls. */}
+        <div ref={frameRef} className="rounded-card border border-line bg-surface">
+          <div className="sticky -top-4 z-10 flex min-h-9 items-center gap-2 rounded-t-card border-b border-line bg-surface pr-2 pl-4">
+            <Tabs
+              bare
+              label={t("Description or history")}
+              className="self-end"
+              value={view}
+              onChange={setView}
+              items={[
+                { id: "description", label: <>{t("Description")}{steps.length > 0 && <span className="text-2xs tabular-nums opacity-70" title={t("{done} of {total} steps done", { done: stepsDone, total: steps.length })}>{stepsDone}/{steps.length}</span>}</> },
+                { id: "history", label: t("History"), count: events.length || undefined },
+              ]}
+            />
             {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? t("Saving…") : state === "unsaved" ? t("Unsaved") : t("Not saved")}</span>}
             <span className="flex-1" />
-            {editing && markdown === null && (
-              <Button size="sm" variant="quiet" icon="code" title={t("Edit the text as markdown")} onClick={() => setMarkdown(notesNow)}>
-                {t("Markdown")}
-              </Button>
-            )}
-            {editing ? (
-              markdown === null && <Button size="sm" icon="check" onClick={() => void closeEditor()}>{t("Done")}</Button>
+            {view === "description" ? (
+              <>
+                {editing && markdown === null && (
+                  <Button size="sm" variant="quiet" icon="code" title={t("Edit the text as markdown")} onClick={() => setMarkdown(notesNow)}>
+                    {t("Markdown")}
+                  </Button>
+                )}
+                {editing ? (
+                  markdown === null && <Button size="sm" icon="check" onClick={() => void closeEditor()}>{t("Done")}</Button>
+                ) : (
+                  notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" onClick={() => setEditing(true)}>{t("Edit")}</Button>
+                )}
+              </>
             ) : (
-              notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" onClick={() => setEditing(true)}>{t("Edit")}</Button>
+              mixed && (
+                <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? t("Show every entry") : t("Only where it was made, moved and handed over")} onClick={() => setMilestones((v) => !v)}>
+                  {t("Milestones")}
+                </Button>
+              )
             )}
           </div>
-          {!editing ? (
-            notesNow.trim() ? (
-              <div
-                className="md-body task-read h-auto overflow-visible p-0 text-sm"
-                // onClick, not onChange: the boxes are not React's own (the HTML is set as text), and React hands a change only to an element it made.
-                onClick={(e) => {
-                  const box = e.target;
-                  if (!(box instanceof HTMLInputElement) || box.type !== "checkbox") return;
-                  void tick([...e.currentTarget.querySelectorAll('input[type="checkbox"]')].indexOf(box));
-                }}
-                dangerouslySetInnerHTML={{ __html: read }}
-              />
-            ) : (
-              <button type="button" className="cursor-pointer rounded-card border border-dashed border-line bg-transparent px-3 py-3 text-left font-[inherit] text-sm text-fg-2 hover:border-line-strong hover:text-fg" onClick={() => setEditing(true)}>
-                {t("Add a description: what it is about, its steps as a checklist, when it is done.")}
-              </button>
-            )
-          ) : (
-            <div className="overflow-hidden rounded-card border border-line bg-surface">
-              {markdown !== null ? (
-                <>
-                  <TextArea value={markdown} aria-label={t("Task markdown")} rows={14} className="rounded-none border-0 font-mono text-sm" onChange={(e) => setMarkdown(e.target.value)} />
-                  <div className="flex items-center gap-2 border-t border-line px-[18px] py-2">
-                    <Button size="sm" variant="primary" busy={busy} onClick={() => void saveMarkdown()}>{t("Save")}</Button>
-                    <Button size="sm" variant="quiet" onClick={() => { setMarkdown(null); lastNotesRef.current = null; }}>{t("Cancel")}</Button>
-                  </div>
-                </>
-              ) : (
+          <section className={cn("flex-col", view === "description" ? "flex" : "hidden")} aria-label={t("Description")}>
+            {!editing ? (
+              notesNow.trim() ? (
                 <div
-                  className="task-doc"
-                  onPointerDownCapture={() => (touchedRef.current = true)}
-                  onKeyDownCapture={() => (touchedRef.current = true)}
-                  onPasteCapture={() => (touchedRef.current = true)}
-                  onDropCapture={() => (touchedRef.current = true)}
-                >
-                  {doc ? (
-                    <Suspense fallback={<Hint className="px-[18px] py-2">{t("Loading the editor…")}</Hint>}>
-                      <DocEditor key={doc.key} markdown={doc.body} autoFocus onChange={schedule} onError={() => setMarkdown(detail.notes)} />
-                    </Suspense>
-                  ) : (
-                    <Hint className="px-[18px] py-2">{t("Loading…")}</Hint>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className="flex flex-col gap-2" aria-label={t("Activity")}>
-          <div className="flex min-h-7 items-center gap-2">
-            <h3 className={H3}>{t("History")}</h3>
-            {events.length > 0 && <span className="text-xs text-fg-2 tabular-nums">{events.length}</span>}
-            <span className="flex-1" />
-            {mixed && (
-              <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? t("Show every entry") : t("Only where it was made, moved and handed over")} onClick={() => setMilestones((v) => !v)}>
-                {t("Milestones")}
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <TextField value={comment} placeholder={t("Add a comment…")} aria-label={t("Log entry")} disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
-            <Button icon="send" busy={busy} disabled={!comment.trim()} onClick={() => void log()}>
-              {t("Comment")}
-            </Button>
-          </div>
-          {events.length === 0 ? (
-            <Hint className="py-2">{t("Nothing happened yet")}</Hint>
-          ) : (
-            <ol className="task-history m-0 flex list-none flex-col p-0">
-              {shown.map((e, i) => {
-                const s = e.actor ? sessionOf(e.actor) : undefined;
-                const by = actorOf(e.actor);
-                const mark = e.kind === "note" ? null : markOf(e);
-                const who = e.who ? team.find((a) => a.slug === e.who)?.name ?? assigneeLabel(e.who) : "";
-                return (
-                  <Fragment key={i}>
-                    {(i === 0 || shown[i - 1].day !== e.day) && (
-                      <li className="pt-3 pb-1">
-                        <Eyebrow>{e.day}</Eyebrow>
-                      </li>
+                  className="md-body task-read h-auto overflow-visible px-4 py-3.5 text-sm"
+                  // onClick, not onChange: the boxes are not React's own (the HTML is set as text), and React hands a change only to an element it made.
+                  onClick={(e) => {
+                    const box = e.target;
+                    if (!(box instanceof HTMLInputElement) || box.type !== "checkbox") return;
+                    void tick([...e.currentTarget.querySelectorAll('input[type="checkbox"]')].indexOf(box));
+                  }}
+                  dangerouslySetInnerHTML={{ __html: read }}
+                />
+              ) : (
+                <button type="button" className="cursor-pointer rounded-b-card border-0 bg-transparent px-4 py-3.5 text-left font-[inherit] text-sm text-fg-2 hover:text-fg" onClick={() => setEditing(true)}>
+                  {t("Add a description: what it is about, its steps as a checklist, when it is done.")}
+                </button>
+              )
+            ) : (
+              <div className="overflow-hidden rounded-b-card">
+                {markdown !== null ? (
+                  <>
+                    <TextArea value={markdown} aria-label={t("Task markdown")} rows={14} className="rounded-none border-0 font-mono text-sm" onChange={(e) => setMarkdown(e.target.value)} />
+                    <div className="flex items-center gap-2 border-t border-line px-[18px] py-2">
+                      <Button size="sm" variant="primary" busy={busy} onClick={() => void saveMarkdown()}>{t("Save")}</Button>
+                      <Button size="sm" variant="quiet" onClick={() => { setMarkdown(null); lastNotesRef.current = null; }}>{t("Cancel")}</Button>
+                    </div>
+                  </>
+                ) : (
+                  <div
+                    className="task-doc"
+                    onPointerDownCapture={() => (touchedRef.current = true)}
+                    onKeyDownCapture={() => (touchedRef.current = true)}
+                    onPasteCapture={() => (touchedRef.current = true)}
+                    onDropCapture={() => (touchedRef.current = true)}
+                  >
+                    {doc ? (
+                      <Suspense fallback={<Hint className="px-[18px] py-2">{t("Loading the editor…")}</Hint>}>
+                        <DocEditor key={doc.key} markdown={doc.body} autoFocus onChange={schedule} onError={() => setMarkdown(detail.notes)} />
+                      </Suspense>
+                    ) : (
+                      <Hint className="px-[18px] py-2">{t("Loading…")}</Hint>
                     )}
-                    <li className="task-entry flex gap-3 py-2" data-kind={e.kind}>
-                      {mark ? (
-                        <span className={cn("grid size-7 flex-none place-items-center rounded-full", mark.cls)} aria-hidden><Icon name={mark.icon} className="ms-sm" /></span>
-                      ) : (
-                        <span className="grid size-7 flex-none place-items-center rounded-full bg-surface-2 text-[14px] leading-none" aria-hidden>{by.emoji}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+          <section className={cn("flex-col gap-2 px-4 py-3.5", view === "history" ? "flex" : "hidden")} aria-label={t("Activity")}>
+            <div className="flex items-center gap-2">
+              <TextField value={comment} placeholder={t("Add a comment…")} aria-label={t("Log entry")} disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
+              <Button icon="send" busy={busy} disabled={!comment.trim()} onClick={() => void log()}>
+                {t("Comment")}
+              </Button>
+            </div>
+            {events.length === 0 ? (
+              <Hint className="py-2">{t("Nothing happened yet")}</Hint>
+            ) : (
+              <ol className="task-history m-0 flex list-none flex-col p-0">
+                {shown.map((e, i) => {
+                  const s = e.actor ? sessionOf(e.actor) : undefined;
+                  const by = actorOf(e.actor);
+                  const mark = e.kind === "note" ? null : markOf(e);
+                  const who = e.who ? team.find((a) => a.slug === e.who)?.name ?? assigneeLabel(e.who) : "";
+                  return (
+                    <Fragment key={i}>
+                      {(i === 0 || shown[i - 1].day !== e.day) && (
+                        <li className="pt-3 pb-1">
+                          <Eyebrow>{e.day}</Eyebrow>
+                        </li>
                       )}
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <div className="flex min-h-7 flex-wrap items-baseline gap-x-2 text-xs text-fg-2">
-                          {mark ? (
-                            <span className="text-sm font-semibold text-fg">
-                              {e.kind === "created"
-                                ? who
-                                  ? t("Created in {column}, assigned to {who}", { column: e.to ?? "", who })
-                                  : t("Created in {column}", { column: e.to ?? "" })
-                                : e.kind === "moved"
-                                  ? `${e.from} → ${e.to}`
-                                  : who
-                                    ? t("Assigned to {who}", { who })
-                                    : t("Unassigned@@no longer assigned")}
-                            </span>
-                          ) : (
-                            by.name && <span className="font-semibold text-fg" title={e.actor}>{by.name}</span>
-                          )}
-                          {mark && by.name && <span title={e.actor}>{by.name}</span>}
-                          <span className="tabular-nums">{e.time}</span>
-                          {s && (
-                            <Link href={s.href} className="text-fg-2 underline decoration-dotted hover:text-fg" title={t("Open the session {name} worked in", { name: s.name ?? s.agent })}>
-                              {t("Open session")}
-                            </Link>
-                          )}
+                      <li className="task-entry flex gap-3 py-2" data-kind={e.kind}>
+                        {mark ? (
+                          <span className={cn("grid size-7 flex-none place-items-center rounded-full", mark.cls)} aria-hidden><Icon name={mark.icon} className="ms-sm" /></span>
+                        ) : (
+                          <span className="grid size-7 flex-none place-items-center rounded-full bg-surface-2 text-[14px] leading-none" aria-hidden>{by.emoji}</span>
+                        )}
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <div className="flex min-h-7 flex-wrap items-baseline gap-x-2 text-xs text-fg-2">
+                            {mark ? (
+                              <span className="text-sm font-semibold text-fg">
+                                {e.kind === "created"
+                                  ? who
+                                    ? t("Created in {column}, assigned to {who}", { column: e.to ?? "", who })
+                                    : t("Created in {column}", { column: e.to ?? "" })
+                                  : e.kind === "moved"
+                                    ? `${e.from} → ${e.to}`
+                                    : who
+                                      ? t("Assigned to {who}", { who })
+                                      : t("Unassigned@@no longer assigned")}
+                              </span>
+                            ) : (
+                              by.name && <span className="font-semibold text-fg" title={e.actor}>{by.name}</span>
+                            )}
+                            {mark && by.name && <span title={e.actor}>{by.name}</span>}
+                            <span className="tabular-nums">{e.time}</span>
+                            {s && (
+                              <Link href={s.href} className="text-fg-2 underline decoration-dotted hover:text-fg" title={t("Open the session {name} worked in", { name: s.name ?? s.agent })}>
+                                {t("Open session")}
+                              </Link>
+                            )}
+                          </div>
+                          {e.note && <LogText text={e.note} quiet={!!mark} />}
                         </div>
-                        {e.note && <LogText text={e.note} quiet={!!mark} />}
-                      </div>
-                    </li>
-                  </Fragment>
-                );
-              })}
-            </ol>
-          )}
-        </section>
+                      </li>
+                    </Fragment>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        </div>
 
         {sessions.length > 0 && (
           <section className="flex flex-col gap-1" aria-label={t("Sessions")}>

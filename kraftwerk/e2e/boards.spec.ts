@@ -111,6 +111,7 @@ test.describe("boards", () => {
       await page.keyboard.press("k");
       await expect(task.getByRole("textbox", { name: "Task title" })).toHaveValue("Book the hall");
       // A j typed into a field is typing, not going on.
+      await task.getByRole("tab", { name: /History/ }).click();
       await task.getByRole("textbox", { name: "Log entry" }).pressSequentially("jk");
       await expect(task.locator(".task-where")).toHaveText("2 of 3 · Todo");
       await task.getByRole("textbox", { name: "Log entry" }).fill("");
@@ -130,6 +131,7 @@ test.describe("boards", () => {
   test("the task says where it stands, logs a comment and a status change; the list of boards leads to the board, the task a card in its column", async ({ page, request }) => {
     await page.goto(`/#/projects/${project}/boards/tasks/1-write-a-press-release`);
     await expect(page.getByRole("textbox", { name: "Task title" })).toHaveValue("Write a press release");
+    await page.getByRole("tab", { name: /History/ }).click();
     await page.getByRole("textbox", { name: "Log entry" }).fill("draft is on its way");
     await page.keyboard.press("Enter");
     // In the task's activity (and, as its last line, on its card).
@@ -145,21 +147,24 @@ test.describe("boards", () => {
     // The description is read first; its checklist is the task's steps, ticked where they are read.
     const taskMd = () => readFileSync(path.join(boardDir(), "tasks", "1-write-a-press-release", "task.md"), "utf8");
     expect((await request.put(`/api/boards/tasks/tasks/1?project=${project}`, { data: { notes: "## Steps\n\n- [ ] Draft the **text**\n- [ ] Send it out\n" } })).ok()).toBe(true);
-    const description = page.getByRole("region", { name: "Description" });
-    await expect(description).toContainText("0 of 2 steps done");
+    const description = page.getByRole("region", { name: "Description", exact: true });
+    const tabs = page.getByRole("tablist", { name: "Description or history" });
+    await expect(description).toBeHidden();
+    await tabs.getByRole("tab", { name: /Description/ }).click();
+    await expect(tabs).toContainText("0/2");
     await description.getByRole("checkbox").first().click();
     await expect.poll(taskMd).toMatch(/^- \[x\] Draft the \*\*text\*\*$/m);
-    await expect(description).toContainText("1 of 2 steps done");
+    await expect(tabs).toContainText("1/2");
     await expect(description.getByRole("heading", { name: "Steps" })).toBeVisible();
     await expect(description.getByRole("checkbox").first()).toBeChecked();
     await description.getByRole("checkbox").nth(1).click();
     await expect.poll(taskMd).toMatch(/^- \[x\] Send it out$/m);
-    await expect(description).toContainText("2 of 2 steps done");
+    await expect(tabs).toContainText("2/2");
     // Asked for, the description is the editor.
     await expect(description.locator(".task-doc")).toHaveCount(0);
-    await description.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.locator(".task-page").getByRole("button", { name: "Edit", exact: true }).click();
     await expect(description.locator(".task-doc")).toBeVisible();
-    await description.getByRole("button", { name: "Done", exact: true }).click();
+    await page.locator(".task-page").getByRole("button", { name: "Done", exact: true }).click();
     await expect(description.locator(".task-doc")).toHaveCount(0);
     expect(taskMd()).toMatch(/^- \[x\] Send it out$/m);
 
@@ -171,8 +176,9 @@ test.describe("boards", () => {
     await expect(stands.getByRole("button", { name: "Approve" })).toBeVisible();
     // The history tells a move from what somebody wrote down; "milestones" leaves only the moves.
     const history = page.getByRole("region", { name: "Activity" });
+    await tabs.getByRole("tab", { name: /History/ }).click();
     await expect(history).toContainText("Todo → Review");
-    await history.getByRole("button", { name: "Milestones" }).click();
+    await page.locator(".task-page").getByRole("button", { name: "Milestones" }).click();
     await expect(history.getByText("draft is on its way")).toHaveCount(0);
     await expect(history).toContainText("Created in Todo");
     // The board is a row of the project's stream; every board is the list filtered to boards, and a row there goes to the board.

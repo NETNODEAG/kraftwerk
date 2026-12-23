@@ -38,6 +38,7 @@ const d: Record<string, string> = {
   "Or say what should change": "Oder sag, was sich ändern soll",
   "Say what to do next": "Sag, was als Nächstes zu tun ist",
   "{done} of {total} steps done": "{done} von {total} Schritten erledigt",
+  "Description or history": "Beschreibung oder Verlauf",
   "Description": "Beschreibung",
   "Saving…": "Speichert…",
   "Unsaved": "Nicht gespeichert",

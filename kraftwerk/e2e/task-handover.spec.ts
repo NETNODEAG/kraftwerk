@@ -68,4 +68,18 @@ test.describe("handing a task over", () => {
     await standing.getByRole("button", { name: "Get an agent's help" }).click();
     await expect(standing.getByLabel("What to do on the task")).toBeFocused();
   });
+
+  test("the history is a tab beside the description, in reach while a long text scrolls, and starts at its top", async ({ page, request }) => {
+    const notes = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the text.`).join("\n\n");
+    expect((await request.put(`/api/boards/tasks/tasks/2-paint-the-wall${q}`, { data: { notes } })).ok()).toBe(true);
+    await page.goto(at("2-paint-the-wall"));
+    await page.getByText("Line 60 of the text.").scrollIntoViewIfNeeded();
+    const tab = page.getByRole("tab", { name: /History/ });
+    await expect(tab).toBeInViewport();
+    await tab.click();
+    await expect(page.getByText("Line 60 of the text.")).toBeHidden();
+    const head = (await page.getByRole("tablist", { name: "Description or history" }).boundingBox())!;
+    const comment = (await page.getByRole("textbox", { name: "Log entry" }).boundingBox())!;
+    expect(comment.y).toBeGreaterThanOrEqual(head.y + head.height);
+  });
 });
