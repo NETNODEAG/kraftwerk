@@ -38,7 +38,7 @@ const d: Record<string, string> = {
   "Get an agent's help": "Demander l'aide d'un agent",
   "Open its chat": "Ouvrir son chat",
   "Say what to do next": "Dire quoi faire ensuite",
-  "Send back": "Renvoyer",
+  "Send": "Envoyer",
   "Hand over": "Confier",
   "Start": "Démarrer",
   "Take it myself": "La prendre moi-même",

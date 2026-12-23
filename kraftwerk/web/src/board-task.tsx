@@ -269,7 +269,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const handing = standing.act === "start" && !holder;
   const askOpen = handing || (asking ?? !!ask.trim());
   const askButton = { "aria-expanded": askOpen, onClick: () => setAsking(!askOpen) };
-  const sendText = standing.act === "review" ? t("Send back") : who && who !== detail.assignee ? t("Hand over") : t("Start");
+  const sendText = standing.act === "review" ? t("Send") : who && who !== detail.assignee ? t("Hand over") : t("Start");
   const handOver = (
     <ChatCard
       label={t("Work on this task")}

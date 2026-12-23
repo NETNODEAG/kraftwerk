@@ -257,7 +257,7 @@ export function ChatCard({
               />
             </>
           )}
-          <button type="button" aria-label={sendLabel} title={hint ? t("{label} — {hint} (Enter)", { label: sendLabel, hint }) : t("{label} (Enter)", { label: sendLabel })} className={cn(CARD_SEND, sendText && "ml-1 inline-flex w-auto items-center gap-1.5 pr-2.5 pl-3.5 font-[inherit] text-sm font-medium")} disabled={busy || disabled} onClick={() => void send()}>
+          <button type="button" aria-label={sendLabel} title={hint ? t("{label} — {hint} (Enter)", { label: sendLabel, hint }) : t("{label} (Enter)", { label: sendLabel })} className={cn(CARD_SEND, sendText && "ml-1 w-auto grid-flow-col gap-1.5 pr-2.5 pl-3.5 font-[inherit] text-sm font-medium")} disabled={busy || disabled} onClick={() => void send()}>
             {sendText}
             <Icon name={busy ? "progress_activity" : sendIcon} className="ms-sm" />
           </button>
