@@ -266,10 +266,10 @@ test.describe("workflows screen", () => {
     await expect(page.locator(".run-card")).toHaveCount(7);
   });
 
-  test("the workflow page has overview, details and runs tabs on their own routes", async ({ page }) => {
+  test("the workflow page has overview, steps and runs tabs on their own routes", async ({ page }) => {
     await page.goto("/#/workflows/triage");
     const tabs = page.locator(".col-page").getByRole("tablist", { name: "Workflow sections" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Overview", "Details", "Runs (3)"]);
+    await expect(tabs).toHaveText(["Overview", "Steps", "Runs (3)"]);
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
     // Overview: what to act on — the trigger and the board, nothing about how it is built.
     await expect(page.locator(".run-panel")).toBeVisible();
@@ -280,7 +280,7 @@ test.describe("workflows screen", () => {
     await expect(page).toHaveURL(/#\/workflows\/triage\/details$/);
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".pipeline .step-node")).toHaveCount(3);
-    await expect(page.locator(".agent-card")).toContainText("Writer");
+    await expect(page.locator(".step-node").nth(1)).toContainText("Writer");
     await expect(page.locator(".board")).toHaveCount(0);
 
     await tabs.nth(2).click();
@@ -299,6 +299,117 @@ test.describe("workflows screen", () => {
     // A direct link lands on the tab.
     await page.goto("/#/workflows/tick/runs");
     await expect(page.locator(".col-page .runs-main")).toContainText("No runs of this workflow yet");
+  });
+
+  test("the designer: a step reads in words, is changed, added, moved and saved to its files in one go", async ({ page }) => {
+    const dir = path.join(fixture(), "workflows", "letter");
+    mkdirSync(path.join(dir, "prompts"), { recursive: true });
+    const yml = path.join(dir, "workflow.yml");
+    writeFileSync(yml, "name: letter\ndescription: writes a letter\nagents:\n  w:\n    name: Writer\n    model: haiku\n    tools: [Read]\n    persona: You write.\nsteps:\n  # keep me\n  - name: collect\n    run: |\n      set -e\n      echo facts > facts.md\n    gates:\n      - file_non_empty: facts.md\n  - name: draft\n    agent: w\n    prompt: prompts/draft.md\n");
+    writeFileSync(path.join(dir, "prompts", "draft.md"), "Draft a letter about ${{ request }}\n");
+    await page.setViewportSize({ width: 1900, height: 1000 });
+    await page.goto("/#/workflows/letter/details");
+    const cards = page.locator(".step-node");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText("facts.md is there and not empty");
+    await expect(cards.nth(1)).toContainText("Draft a letter about");
+    await expect(page.getByRole("list", { name: "Steps" })).toContainText("You type in what this run is about");
+    // Nothing picked: the workflow itself.
+    await expect(page.getByRole("region", { name: "About this workflow" }).getByLabel("What it is for")).toHaveValue("writes a letter");
+
+    // A step is picked and changed; nothing is on disk before the save.
+    await cards.nth(1).getByRole("button", { name: /draft/ }).click();
+    const step = page.getByRole("region", { name: "Step 2" });
+    await step.getByLabel("What it does").fill("Writes the letter");
+    await step.getByRole("textbox", { name: "Instructions" }).fill("Write a friendly letter.");
+    await expect(cards.nth(1)).toContainText("Writes the letter");
+    const changes = page.getByRole("region", { name: "Your changes" });
+    await expect(changes).toContainText("Unsaved changes");
+    expect(readFileSync(yml, "utf8")).not.toContain("Writes the letter");
+
+    // They stay while another tab is looked at, which says that a run has not got them.
+    await page.getByRole("tab", { name: "Overview" }).click();
+    await expect(page.locator(".run-panel")).toContainText("unsaved changes");
+    await page.getByRole("tab", { name: "Steps" }).click();
+
+    // A new step in between needs its text before anything can be saved; undo takes it back, redo brings it.
+    await page.getByRole("button", { name: "Add a step here" }).nth(1).click();
+    await page.getByRole("menuitem", { name: /Agent step/ }).click();
+    await expect(cards).toHaveCount(3);
+    await expect(changes).toContainText("Something is still missing");
+    await changes.getByRole("button", { name: /Undo/ }).click();
+    await expect(cards).toHaveCount(2);
+    await changes.getByRole("button", { name: /Redo/ }).click();
+    await cards.nth(1).getByRole("button", { name: /New agent step/ }).click();
+    const added = page.getByRole("region", { name: "Step 2" });
+    await added.getByLabel("Name of the step").fill("outline");
+    await added.getByRole("textbox", { name: "Instructions" }).fill("Read facts.md, write outline.md.");
+    await added.getByRole("button", { name: "Add a check" }).click();
+    await added.getByLabel("File", { exact: true }).fill("outline.md");
+
+    // Moved from its menu, then saved with the keyboard.
+    await cards.nth(1).getByRole("button", { name: "Step actions" }).click();
+    await page.getByRole("menuitem", { name: "Move up" }).click();
+    await expect(cards.nth(0)).toContainText("outline");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(changes).toBeHidden();
+    const saved = readFileSync(yml, "utf8");
+    expect(saved.indexOf("name: outline")).toBeLessThan(saved.indexOf("name: collect"));
+    expect(saved).toContain("# keep me");
+    expect(saved).toContain("description: Writes the letter");
+    expect(saved).toContain("file_non_empty: outline.md");
+    expect(readFileSync(path.join(dir, "prompts", "draft.md"), "utf8")).toBe("Write a friendly letter.\n");
+    expect(readFileSync(path.join(dir, "prompts", "outline.md"), "utf8")).toBe("Read facts.md, write outline.md.\n");
+
+    // Dragged: the last card before the first.
+    await cards.nth(2).dragTo(cards.nth(0), { targetPosition: { x: 80, y: 6 } });
+    await expect(cards.nth(0)).toContainText("Writes the letter");
+    await changes.getByRole("button", { name: "Discard" }).click();
+    await expect(cards.nth(0)).toContainText("outline");
+
+    // Changed on disk meanwhile (an agent beside it): untouched it follows, with edits it says so and keeps them.
+    writeFileSync(yml, saved.replace("name: collect", "name: gather"));
+    await expect(cards.nth(1)).toContainText("gather", { timeout: 15_000 });
+    await cards.nth(1).getByRole("button", { name: /gather/ }).click();
+    await page.getByRole("region", { name: "Step 2" }).getByLabel("What it does").fill("Mine");
+    writeFileSync(yml, saved.replace("name: collect", "name: fetch"));
+    await expect(changes).toContainText("changed in the meantime", { timeout: 15_000 });
+    await expect(cards.nth(1)).toContainText("Mine");
+    await changes.getByRole("button", { name: "Load the new version" }).click();
+    await expect(cards.nth(1)).toContainText("fetch");
+  });
+
+  test("the files of a workflow can be read: from its list, from the step that runs one, and the ones a script calls", async ({ page }) => {
+    const dir = path.join(fixture(), "workflows", "pyflow");
+    mkdirSync(path.join(dir, "scripts"), { recursive: true });
+    writeFileSync(path.join(dir, "workflow.yml"), "name: pyflow\ndescription: calls python\nsteps:\n  - name: go\n    run: scripts/go.sh\n");
+    writeFileSync(path.join(dir, "scripts", "go.sh"), "set -e\npython3 \"$WORKFLOW_DIR/scripts/worker.py\"\n");
+    writeFileSync(path.join(dir, "scripts", "worker.py"), "print('from the worker')\n");
+    await page.setViewportSize({ width: 1900, height: 1000 });
+    await page.goto("/#/workflows/pyflow/details");
+    await page.getByRole("region", { name: "About this workflow" }).getByRole("button", { name: /^Files/ }).click();
+    await page.getByRole("button", { name: "workflow.yml" }).click();
+    const files = page.getByRole("dialog", { name: "Files of pyflow" });
+    await expect(files.locator(".repo-code")).toContainText("calls python");
+    await files.getByRole("button", { name: "scripts/go.sh" }).click();
+    await expect(files.locator(".repo-code")).toContainText("WORKFLOW_DIR");
+    await page.keyboard.press("Escape");
+    await expect(files).toBeHidden();
+    // From the step: its script names worker.py.
+    await page.locator(".step-node").first().getByRole("button", { name: /go/ }).click();
+    await page.getByRole("group", { name: "Files the script uses" }).getByRole("button", { name: "scripts/worker.py" }).click();
+    await expect(files.locator(".repo-code")).toContainText("from the worker");
+  });
+
+  test("a change to a step can be asked for: it goes to the chat beside the workflow", async ({ page }) => {
+    await page.setViewportSize({ width: 1900, height: 1000 });
+    await page.goto("/#/workflows/triage/details");
+    await page.locator(".step-node").nth(1).getByRole("button", { name: /draft/ }).click();
+    await page.getByLabel("Ask for a change to this step").fill("make it shorter");
+    await page.getByRole("button", { name: "Send to the agent" }).click();
+    const chat = page.getByRole("region", { name: "Agent chat" });
+    await expect(chat).toContainText("make it shorter");
+    await expect(chat).toContainText('step 2, "draft"');
   });
 
   test("running from the overview stays on the overview and the new run appears on the board", async ({ page }) => {
@@ -361,11 +472,12 @@ test.describe("workflows screen", () => {
     await expect(card.locator("[data-ui=decision]")).toHaveCount(0);
   });
 
-  test("a workflow is deleted from its details, into the trash", async ({ page }) => {
+  test("a workflow is deleted from its steps page, into the trash", async ({ page }) => {
     const dir = path.join(fixture(), "workflows", "scrap");
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "workflow.yml"), "name: scrap\ndescription: here to be deleted\nsteps:\n  - name: s\n    run: echo\n");
     await page.goto("/#/workflows/scrap/details");
+    await page.getByRole("button", { name: /About this workflow/ }).click();
     await page.getByRole("button", { name: "Delete workflow" }).click();
     await page.getByRole("button", { name: "Confirm delete" }).click();
     // Back on the list of workflows, where it is no longer.

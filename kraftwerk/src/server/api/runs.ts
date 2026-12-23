@@ -5,7 +5,8 @@ import { decide } from "../../core/decisions.js";
 import { adoptRoutine, adoptUnassigned, allRoutines, deleteRoutine, listRoutines, runRoutineNow, saveRoutine, WORKSPACE_ROUTINES, type SaveRoutineInput } from "../../core/routines.js";
 import { dockerStatus, stopRun, triggerRun } from "../../core/runner.js";
 import { deleteRun, getRun, listRuns, readRunFile, safeRunDir } from "../../core/runs.js";
-import { deleteWorkflow, getWorkflow, listWorkflows } from "../../core/workflows.js";
+import { saveWorkflow, StaleWorkflowError } from "../../core/workflow-edit.js";
+import { deleteWorkflow, getWorkflow, listWorkflows, readWorkflowFile } from "../../core/workflows.js";
 import { storedMime } from "./mime.js";
 import { ApiError, fail, route } from "./router.js";
 import { withoutRuns } from "../private.js";
@@ -52,12 +53,65 @@ const WorkspaceRoutine = z.object({
   agent: z.string().nullable().optional(),
 });
 
+const Check = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("file"), file: z.string() }),
+  z.object({ kind: z.literal("slots"), file: z.string() }),
+  z.object({ kind: z.literal("contains"), file: z.string(), text: z.string(), label: z.string().optional() }),
+  z.object({ kind: z.literal("script"), text: z.string(), sourceRef: z.string().optional(), label: z.string().optional() }),
+  z.object({ kind: z.literal("other"), raw: z.unknown() }),
+]);
+
+/** A whole workflow as its designer sends it (core/workflow-edit.ts writes what differs). */
+const WorkflowBody = z.object({
+  version: z.string(),
+  description: z.string(),
+  workspace: z.string().optional(),
+  agents: z.array(
+    z.object({
+      id: z.string().regex(/^[A-Za-z0-9_-]+$/),
+      name: z.string().optional(),
+      model: z.string(),
+      harness: z.string().optional(),
+      effort: z.string().optional(),
+      tools: z.array(z.string()),
+      persona: z.string(),
+    }),
+  ),
+  steps: z.array(
+    z.object({
+      from: z.number().int().nonnegative().optional(),
+      name: z.string(),
+      description: z.string().optional(),
+      kind: z.enum(["agent", "script"]),
+      agent: z.string().optional(),
+      text: z.string(),
+      checks: z.array(Check),
+      when: z.array(Check),
+    }),
+  ),
+});
+
 /** Workflows, their runs, and the routines that start them. */
 export const runRoutes = [
   route({ name: "workflows.list", method: "GET", path: "/api/workflows", summary: "every workflow, with validation errors" }, async () => listWorkflows()),
   route({ name: "workflows.get", method: "GET", path: "/api/workflows/:slug", summary: "one workflow: agents, steps, gates" }, async (c) =>
     (await getWorkflow(c.params.slug)) ?? fail(404, "not found"),
   ),
+  route(
+    { name: "workflows.save", method: "PUT", path: "/api/workflows/:slug", summary: "save it from the designer: the whole workflow {version, description, workspace?, agents, steps}; 409 when it changed since `version`, 400 when the runner would refuse it", errors: 400, body: WorkflowBody },
+    async (c) => {
+      try {
+        return (await saveWorkflow(c.params.slug, await c.body())) ?? fail(404, "not found");
+      } catch (err) {
+        if (err instanceof StaleWorkflowError) fail(409, err.message);
+        throw err;
+      }
+    },
+  ),
+  route({ name: "workflows.file", method: "GET", path: "/api/workflows/:slug/file", summary: "the text of one file of its folder ?name=, capped" }, async (c) => {
+    const text = (await readWorkflowFile(c.params.slug, c.query.get("name") ?? "")) ?? fail(404, "not found");
+    return { content: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
+  }),
   route({ name: "workflows.delete", method: "DELETE", path: "/api/workflows/:slug", summary: "move it to the trash; refused while a run is running" }, async (c) => {
     const outcome = await deleteWorkflow(c.params.slug);
     if (outcome === "missing") fail(404, "not found");

@@ -1,0 +1,32 @@
+/** Deutsch: src/workflow-design.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "The workflow was changed in the meantime. Load the new version, then make your change again.": "Der Workflow wurde inzwischen geändert. Lade die neue Version und mach deine Änderung dann nochmals.",
+  "Finish or discard your changes first: the agent works on the saved workflow.": "Schliess deine Änderungen zuerst ab oder verwirf sie: Der Agent arbeitet am gespeicherten Workflow.",
+  "New agent step": "Neuer Agent-Schritt",
+  "New script step": "Neuer Skript-Schritt",
+  "This workflow cannot run yet.": "Dieser Workflow kann noch nicht laufen.",
+  "Your changes": "Deine Änderungen",
+  "A workflow needs at least one step": "Ein Workflow braucht mindestens einen Schritt",
+  "Something is still missing": "Es fehlt noch etwas",
+  "Load the new version": "Neue Version laden",
+  "You type in what this run is about": "Du gibst ein, worum es in diesem Lauf geht",
+  "Runs without any input": "Läuft ohne Eingabe",
+  "Remove step": "Schritt entfernen",
+  "The files the steps wrote stay with the run": "Die Dateien aus den Schritten bleiben beim Lauf",
+  "Let an agent describe them": "Von einem Agenten beschreiben lassen",
+  "Add a step": "Schritt hinzufügen",
+  "Add a step here": "Hier einen Schritt hinzufügen",
+  "Agent step": "Agent-Schritt",
+  "An AI agent follows your instructions: research, write, judge": "Ein KI-Agent folgt deinen Anweisungen: recherchieren, schreiben, beurteilen",
+  "Script step": "Skript-Schritt",
+  "Runs commands, exactly the same every time: fetch, convert, send": "Führt Befehle aus, jedes Mal genau gleich: holen, umwandeln, senden",
+  "Runs {file}": "Führt {file} aus",
+  "No name yet": "Noch kein Name",
+  "Only if {check}": "Nur wenn: {check}",
+  "Step actions": "Aktionen für den Schritt",
+  "{n} step does not say what it does.": "{n} Schritt sagt nicht, was er tut.",
+  "{n} steps do not say what they do.": "{n} Schritte sagen nicht, was sie tun.",
+  "Start@@beginning": "Start",
+};
+
+export default d;

@@ -82,7 +82,7 @@ test.describe("a thing's page", () => {
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}$`));
     // The workflow's tabs stay on the page, the chat stays beside them.
-    await thing.getByRole("tab", { name: "Details" }).click();
+    await thing.getByRole("tab", { name: "Steps" }).click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${WF}/details$`));
     await expect(chat.locator(".chat-thread")).toContainText("add a review step");
 

@@ -75,6 +75,7 @@ nothing to register.
        persona: prompts/writer-persona.md   # single line = file in this folder
    steps:
      - name: measure                        # deterministic step: bash, no agent
+       description: Measures how fast the site loads   # what it does, one plain sentence for people: every step gets one
        run: scripts/measure.sh              # single line = file; or inline multiline bash
        gates:
          - file_non_empty: metrics.md

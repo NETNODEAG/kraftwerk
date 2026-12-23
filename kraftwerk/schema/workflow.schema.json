@@ -229,6 +229,10 @@
           "minLength": 1,
           "description": "Step/phase name; also the envelope phase the agent must report"
         },
+        "description": {
+          "type": "string",
+          "description": "What the step does, in one sentence for people: shown on the step in the workflow's designer. Informational only"
+        },
         "agent": {
           "type": "string",
           "minLength": 1,
@@ -268,6 +272,10 @@
           "type": "string",
           "minLength": 1,
           "description": "Step/phase name; also the envelope phase of the script step"
+        },
+        "description": {
+          "type": "string",
+          "description": "What the step does, in one sentence for people: shown on the step in the workflow's designer. Informational only"
         },
         "run": {
           "type": "string",

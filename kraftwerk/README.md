@@ -2199,6 +2199,7 @@ agents:
       Du analysierst Marken ...
 steps:
   - name: analysieren
+    description: Liest die Website und beschreibt die Marke   # optional: what the step does, for people
     agent: analyst
     prompt: prompts/analysieren.md   # single-line value = file in the folder
     gates:

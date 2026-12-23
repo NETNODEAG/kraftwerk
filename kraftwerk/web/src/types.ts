@@ -11,6 +11,7 @@ export type {
 } from "../../src/core/runs";
 export type {
   AgentInfo,
+  CheckInfo,
   StepInfo,
   WorkflowSummary,
   WorkflowDetail,

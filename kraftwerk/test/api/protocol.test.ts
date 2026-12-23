@@ -130,6 +130,7 @@ const ROUTES = [
   "GET /api/whiteboards/:name/svg whiteboards.svg",
   "GET /api/workflows workflows.list",
   "GET /api/workflows/:slug workflows.get",
+  "GET /api/workflows/:slug/file workflows.file",
   "GET /api/workflows/:slug/run workflows.runner",
   "GET /api/workspace/cloud workspace.cloud.get",
   "GET /api/workspace/people workspace.people",
@@ -248,6 +249,7 @@ const ROUTES = [
   "PUT /api/repos/:slug/file repos.save",
   "PUT /api/settings settings.save",
   "PUT /api/whiteboards/:name whiteboards.save",
+  "PUT /api/workflows/:slug workflows.save",
 ];
 
 describe("protocol", () => {

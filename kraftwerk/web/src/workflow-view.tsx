@@ -1,23 +1,26 @@
 import { useState } from "react";
-import type { WorkflowDetail, AgentInfo, StepInfo, RunListItem } from "./types";
+import type { RunListItem } from "./types";
 import { api, useApi } from "./api";
 import { Link, navigate, fmtDuration, fmtCost, fmtWhen, Elapsed } from "./shared";
 import { RunForm } from "./run-launcher";
-import { WorkflowBoard, StepIndex, agentColour } from "./workflow-board";
-import { DecisionTag, RunStatus, STATS, TIMELINE_ROW, runStateWord, runTone } from "./runs";
+import { WorkflowBoard } from "./workflow-board";
+import { useDesigner, WorkflowDesign } from "./workflow-design";
+import { DecisionTag, RunStatus, runStateWord, runTone } from "./runs";
 import { t, tr } from "./i18n";
-import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Pre, Stat, Tabs, Tag, Loading } from "./ui";
+import { Button, cn, Dot, EmptyState, Hint, Notice, Panel, Tabs, Tag, Loading } from "./ui";
 
 export type WorkflowTab = "overview" | "details" | "runs";
 
 /**
  * One workflow, three tabs on their own routes: overview (trigger + board —
- * what to act on), details (agents, pipeline, folder — how it is built),
- * runs (every run of this workflow, newest first). Details ends with the
- * delete (into the trash), as does a broken workflow's page.
+ * what to act on), steps (how it works, to be read and changed:
+ * workflow-design.tsx), runs (every run of this workflow, newest first). The
+ * steps end with the delete (into the trash), as does a broken workflow's
+ * page. `tell` says something to the agent in the chat beside it.
  */
-export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) {
+export function WorkflowView({ slug, tab, tell }: { slug: string; tab: WorkflowTab; tell: (text: string) => Promise<void> }) {
   const wf = useApi("workflows.get", { slug });
+  const designer = useDesigner(wf);
   // A launch from this page stays here; the poll tightens until the new
   // run is on the board (and stays tight while any run of this workflow is live).
   const [launchedAt, setLaunchedAt] = useState(0);
@@ -45,21 +48,21 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
 
   return (
     <>
-      <header className="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
-        <span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere] text-fg-2">{wf.dir}</span>
-        <span className="flex-1" />
+      <header className="mb-5 flex flex-wrap items-start gap-x-6 gap-y-2.5">
+        {/* The steps have the description as a field of its own. */}
+        {tab !== "details" && wf.description && <p className="m-0 max-w-[90ch] min-w-[240px] flex-1 text-base text-fg-2">{wf.description}</p>}
+        <span className="ml-auto" />
         <Tabs
           bare
           label={t("Workflow sections")}
           value={tab}
           items={[
             { id: "overview", href: base, label: t("Overview") },
-            { id: "details", href: `${base}/details`, label: t("Details") },
+            { id: "details", href: `${base}/details`, label: t("Steps") },
             { id: "runs", href: `${base}/runs`, label: tr("Runs <1>({n})</1>", { n: runs.length }, <span className="tabular-nums" />) },
           ]}
         />
       </header>
-      {wf.description && <p className="mb-5 max-w-[90ch] text-base text-fg-2">{wf.description}</p>}
 
       {tab === "overview" && (
         <>
@@ -72,6 +75,11 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
               // Entering a workflow is to run it (Lukas, 2026-12-17): the request is ready to be typed.
               autoFocus
             />
+            {designer?.dirty && (
+              <Hint className="mt-2 block px-2">
+                {tr("A run uses the saved workflow: your <1>unsaved changes</1> are not in it.", {}, <Link href={`${base}/details`} className="text-fg underline" />)}
+              </Hint>
+            )}
           </div>
 
           <Panel
@@ -93,66 +101,9 @@ export function WorkflowView({ slug, tab }: { slug: string; tab: WorkflowTab }) 
         </>
       )}
 
-      {tab === "details" && <Details wf={wf} agentIdx={agentIdx} />}
+      {tab === "details" && designer && <WorkflowDesign d={designer} tell={tell} footer={<DeleteWorkflow slug={wf.slug} />} />}
 
       {tab === "runs" && <RunList runs={runs} />}
-    </>
-  );
-}
-
-function Details({ wf, agentIdx }: { wf: WorkflowDetail; agentIdx: Map<string, number> }) {
-  return (
-    <>
-      <div className={STATS}>
-        <Stat label={t("Agents")}>{wf.agents.length}</Stat>
-        <Stat label={t("Steps")}>
-          {wf.steps.length}{" "}
-          <span className="font-normal text-fg-2">
-            {t("({agents} agent · {scripts} script)", { agents: wf.steps.filter((s) => s.kind === "agent").length, scripts: wf.steps.filter((s) => s.kind === "script").length })}
-          </span>
-        </Stat>
-        {wf.workspace && (
-          <Stat label={t("Workspace")} className="max-w-[420px]">
-            <span className="text-xs font-normal whitespace-pre-wrap text-fg-2">{wf.workspace}</span>
-          </Stat>
-        )}
-      </div>
-
-      <Panel title={t("Agents")} className="mb-[18px]">
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
-          {wf.agents.map((a) => (
-            <AgentCard key={a.id} a={a} idx={agentIdx.get(a.id) ?? 0} />
-          ))}
-          {wf.agents.length === 0 && <Hint className="px-[18px] py-3">{t("No agents — script-only workflow")}</Hint>}
-        </div>
-      </Panel>
-
-      <div className="grid items-start gap-[18px] grid-cols-[minmax(430px,5fr)_minmax(360px,4fr)] @max-[820px]:grid-cols-1">
-        <Panel title={t("Pipeline")}>
-          <div className="pipeline py-2">
-            {wf.steps.map((s, i) => (
-              <StepNode key={s.name} s={s} i={i} idx={s.agent ? agentIdx.get(s.agent) ?? 0 : null} />
-            ))}
-          </div>
-        </Panel>
-
-        <Panel
-          title={
-            tr("Folder <1>({n} files)</1>", { n: wf.files.length }, <span className="tabular-nums" />)
-          }
-        >
-          <div className="max-h-[300px] overflow-auto">
-            {wf.files.map((f) => (
-              <div key={f} className="truncate border-b border-line/55 px-[18px] py-2 font-mono text-sm text-fg-2 last:border-b-0">
-                {f}
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </div>
-      <div className="mt-[18px]">
-        <DeleteWorkflow slug={wf.slug} />
-      </div>
     </>
   );
 }
@@ -230,75 +181,6 @@ function RunList({ runs }: { runs: RunListItem[] }) {
           </Link>
         );
       })}
-    </div>
-  );
-}
-
-const ROW_LINE = "border-line/55";
-
-function AgentCard({ a, idx }: { a: AgentInfo; idx: number }) {
-  return (
-    <div className={cn("agent-card border-r border-b px-[18px] py-3.5", ROW_LINE)}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="size-2.5 rounded-full" style={{ background: agentColour(idx) }} />
-        <b className="text-base font-medium text-fg">{a.name ?? a.id}</b>
-        <code className="text-2xs text-fg-2">[{a.id}]</code>
-        <span className="flex-1" />
-        <Tag>
-          {a.model ?? t("default")}
-          {a.effort ? ` · ${a.effort}` : ""}
-          {a.protocol === "acp" ? " · acp" : ""}
-        </Tag>
-      </div>
-      {a.tools.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-[5px]">
-          {a.tools.map((t) => (
-            <span key={t} className="rounded-md bg-surface-2 px-2 py-px font-mono text-2xs text-fg-2">
-              {t}
-            </span>
-          ))}
-        </div>
-      )}
-      {a.persona && <p className="mt-2 mb-0 text-xs leading-[1.55] whitespace-pre-wrap text-fg-2">{a.persona}</p>}
-    </div>
-  );
-}
-
-function StepNode({ s, i, idx }: { s: StepInfo; i: number; idx: number | null }) {
-  const body = s.kind === "script" ? s.script : s.prompt;
-  return (
-    <div className={cn("step-node flex gap-3.5 px-[18px] py-3 first:before:top-[18px] last:before:h-[18px] before:left-[31px]", TIMELINE_ROW)}>
-      <StepIndex colour={agentColour(idx)}>{i + 1}</StepIndex>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline gap-2.5">
-          <span className="text-base font-medium text-fg">{s.name}</span>
-          {s.kind === "agent" ? (
-            <span
-              className="inline-flex h-5 items-center rounded-full border px-2 text-2xs font-semibold"
-              style={{ color: agentColour(idx ?? 0), borderColor: `color-mix(in srgb, ${agentColour(idx ?? 0)} 50%, var(--line))` }}
-            >
-              {t("agent · {name}", { name: s.agent ?? "" })}
-            </span>
-          ) : (
-            <Tag>{s.sourceRef ? t("script · {ref}", { ref: s.sourceRef }) : t("script")}</Tag>
-          )}
-        </div>
-        {body && (
-          <details className="mt-1.5">
-            <summary className="cursor-pointer text-xs font-medium text-fg-2 select-none hover:text-accent">{s.kind === "agent" ? t("Prompt") : t("Script")}</summary>
-            <Pre boxed className="mt-1.5 max-h-[360px]">{body}</Pre>
-          </details>
-        )}
-        {s.gates.length > 0 && (
-          <div className="mt-[5px] flex flex-wrap gap-1.5">
-            {s.gates.map((g) => (
-              <span key={g} className="inline-flex items-center gap-[5px] rounded-lg bg-surface-2 px-2.5 py-0.5 font-mono text-2xs text-fg-2">
-                ⛨ {g}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }

@@ -115,7 +115,7 @@ test.describe("the things a chat works on", () => {
     await expect(page.locator(`${PANEL} .in-context-mark`)).toBeVisible();
     await beside(ONE);
     // The thing's tabs keep the chat, and closing still leads to it.
-    await page.getByRole("region", { name: `Workflow ${ONE}` }).getByRole("tab", { name: "Details" }).click();
+    await page.getByRole("region", { name: `Workflow ${ONE}` }).getByRole("tab", { name: "Steps" }).click();
     await expect(page).toHaveURL(new RegExp(`#/workflows/${ONE}/details`));
     await expect(panel).toHaveAttribute("data-chat", id);
     await close.click();

@@ -1,0 +1,32 @@
+/** Français: src/workflow-design.tsx. The key is the English text as the code has it. */
+const d: Record<string, string> = {
+  "The workflow was changed in the meantime. Load the new version, then make your change again.": "Le workflow a été modifié entre-temps. Charge la nouvelle version, puis refais ta modification.",
+  "Finish or discard your changes first: the agent works on the saved workflow.": "Termine ou annule d'abord tes modifications : l'agent travaille sur le workflow enregistré.",
+  "New agent step": "Nouvelle étape d'agent",
+  "New script step": "Nouvelle étape de script",
+  "This workflow cannot run yet.": "Ce workflow ne peut pas encore s'exécuter.",
+  "Your changes": "Tes modifications",
+  "A workflow needs at least one step": "Un workflow a besoin d'au moins une étape",
+  "Something is still missing": "Il manque encore quelque chose",
+  "Load the new version": "Charger la nouvelle version",
+  "You type in what this run is about": "Tu indiques le sujet de cette exécution",
+  "Runs without any input": "S'exécute sans aucune saisie",
+  "Remove step": "Retirer l'étape",
+  "The files the steps wrote stay with the run": "Les fichiers écrits par les étapes restent avec l'exécution",
+  "Let an agent describe them": "Les faire décrire par un agent",
+  "Add a step": "Ajouter une étape",
+  "Add a step here": "Ajouter une étape ici",
+  "Agent step": "Étape d'agent",
+  "An AI agent follows your instructions: research, write, judge": "Un agent IA suit tes instructions : rechercher, écrire, évaluer",
+  "Script step": "Étape de script",
+  "Runs commands, exactly the same every time: fetch, convert, send": "Exécute des commandes, toujours à l'identique : récupérer, convertir, envoyer",
+  "Runs {file}": "Exécute {file}",
+  "No name yet": "Pas encore de nom",
+  "Only if {check}": "Seulement si : {check}",
+  "Step actions": "Actions de l'étape",
+  "{n} step does not say what it does.": "{n} étape ne dit pas ce qu'elle fait.",
+  "{n} steps do not say what they do.": "{n} étapes ne disent pas ce qu'elles font.",
+  "Start@@beginning": "Début",
+};
+
+export default d;

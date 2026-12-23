@@ -133,10 +133,14 @@ export const missingEnv = (requires: string[]): string[] =>
   requires.filter((name) => !process.env[name]);
 
 /**
+ * `over`: texts that are not on disk yet, by absolute path: they are read
+ * instead of the files (a save is checked before it is written).
+ *
  * Load a workflow from a folder (`<dir>/workflow.yml` + referenced files)
  * or from a single `.yml`/`.yaml` file (everything inline).
  */
-export async function loadWorkflow(givenPath: string): Promise<LoadedWorkflow> {
+export async function loadWorkflow(givenPath: string, opts: { over?: ReadonlyMap<string, string> } = {}): Promise<LoadedWorkflow> {
+  const read = async (file: string): Promise<string> => opts.over?.get(file) ?? readFile(file, "utf8");
   const stats = await stat(givenPath).catch(() => null);
   if (!stats) throw new Error(`${givenPath}: not found`);
 
@@ -163,7 +167,7 @@ export async function loadWorkflow(givenPath: string): Promise<LoadedWorkflow> {
 
   let raw: any;
   try {
-    raw = parse(await readFile(yamlPath, "utf8"));
+    raw = parse(await read(yamlPath));
   } catch (err) {
     return fail(`unreadable YAML: ${(err as Error).message}`);
   }
@@ -182,7 +186,7 @@ export async function loadWorkflow(givenPath: string): Promise<LoadedWorkflow> {
     if (!candidate.startsWith(path.resolve(baseDir) + path.sep)) {
       return fail(`${field}: "${line}" is outside the workflow folder`);
     }
-    const content = await readFile(candidate, "utf8").catch(() => null);
+    const content = await read(candidate).catch(() => null);
     if (content !== null) return content.trim();
     if (line.includes("/") || /\.(md|txt|sh)$/.test(line)) {
       return fail(`${field}: referenced file "${line}" not found`);
