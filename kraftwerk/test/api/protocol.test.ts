@@ -180,6 +180,7 @@ const ROUTES = [
   "POST /api/dictation/:id/audio dictation.push",
   "POST /api/dictation/:id/stop dictation.stop",
   "POST /api/events events.create",
+  "POST /api/files/copy files.copy",
   "POST /api/files/folder files.mkdir",
   "POST /api/files/move files.move",
   "POST /api/files/upload files.upload",

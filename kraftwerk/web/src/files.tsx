@@ -6,6 +6,7 @@ import { api, failure } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
 import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
 import type { FileEntry, FilesListing, FilesScopeInfo } from "./types";
+import { canShare, copyAs, copyFile, shareFile } from "./file-handoff";
 import { kept } from "./storage";
 import { t, tn, tr } from "./i18n";
 
@@ -16,7 +17,7 @@ import { t, tn, tr } from "./i18n";
  * down is a column, a folder picked in one opens the next, a file picked
  * shows in the last. The keyboard does what it does there — arrows walk the
  * columns, space is Quick Look, return renames, ⌘⌫ moves to the trash,
- * letters jump to a name. Drop files anywhere on it to upload into the
+ * ⌘C copies the file, letters jump to a name. Drop files anywhere on it to upload into the
  * folder that is open. The same browser is the "Files" view of a place.
  *
  * Routes: #/files/<scope>/<folder path>[?file=<path>] — scope is
@@ -43,6 +44,22 @@ function Crumb({ here, onClick, children }: { here: boolean; onClick: () => void
     >
       {children}
     </button>
+  );
+}
+
+/** What became of a share or a copy: said where the file is shown, for the file it was about. */
+type Said = { path: string; text: string; bad?: boolean };
+/** A file's share and copy, as the preview and Quick Look offer them; one that is not possible here is missing. */
+type Handoff = { share?: () => void; copy?: () => void; said?: Said };
+
+/** Hand the file on: the system's share menu, the clipboard, a download. */
+function HandoffActions({ scope, path: p, handoff }: { scope: string; path: string; handoff: Handoff }) {
+  return (
+    <>
+      {handoff.share && <IconButton icon="ios_share" size="sm" label={t("Share")} title={t("Share…")} onClick={handoff.share} />}
+      {handoff.copy && <IconButton icon="content_copy" size="sm" label={t("Copy")} title={t("Copy (⌘C)")} onClick={handoff.copy} />}
+      <a className={LINK_ICON} href={raw(scope, p, true)} title={t("Download")} aria-label={t("Download")}><Icon name="download" className="ms-sm" /></a>
+    </>
   );
 }
 
@@ -227,9 +244,27 @@ export function FileBrowser({
   const typed = useRef({ text: "", at: 0 });
   const error = failed || loadError;
 
+  const [said, setSaid] = useState<Said | null>(null);
+  useEffect(() => {
+    if (!said || said.bad) return;
+    const timer = setTimeout(() => setSaid(null), 4000);
+    return () => clearTimeout(timer);
+  }, [said]);
+  // A file read for the share menu when the click had run out by then: the next click has it at once.
+  const ready = useRef<{ key: string; file: File } | null>(null);
+
   const entriesOf = (p: string): FileEntry[] => by[p]?.entries ?? [];
   const sel = file ?? (dir || undefined);
   const selected = sel ? entriesOf(parentOf(sel)).find((e) => e.path === sel) : undefined;
+  // The browser is on the Mac kraftwerk runs on: a copy is the file itself.
+  const clipboardHere = !!by[""]?.clipboard;
+  const handoff: Handoff = selected
+    ? {
+        share: canShare(selected) ? () => void share(selected) : undefined,
+        copy: copyAs(selected, clipboardHere) ? () => void copy(selected) : undefined,
+        said: said?.path === selected.path ? said : undefined,
+      }
+    : {};
   const rootLabel = by[""]?.label ?? (scope === WORKSPACE ? t("Workspace") : (project?.label ?? scope.replace(/^project:/, "")));
   /** What a column lists: the folder's entries, and after the workspace's own the projects' files. */
   const itemsOf = (s: string, p: string): Item[] => {
@@ -321,6 +356,35 @@ export function FileBrowser({
     await changed();
   }
 
+  async function share(e: FileEntry) {
+    const key = `${scope}:${e.path}:${e.modifiedAt}`;
+    setSaid(null);
+    try {
+      if (ready.current?.key !== key) ready.current = { key, file: await shareFile(e, raw(scope, e.path)) };
+      // The browser opens the menu only shortly after a click; a large file may have taken longer to read.
+      if (navigator.userActivation && !navigator.userActivation.isActive) return setSaid({ path: e.path, text: t("Ready. Click Share again.") });
+      const { file } = ready.current;
+      ready.current = null;
+      await navigator.share({ files: [file] });
+    } catch (err) {
+      // Closing the menu without choosing is not a failure.
+      if ((err as Error).name === "AbortError") return;
+      setSaid({ path: e.path, bad: true, text: t("Could not share: {error}", { error: (err as Error).message }) });
+    }
+  }
+
+  async function copy(e: FileEntry, s: string = scope) {
+    const as = copyAs(e, clipboardHere);
+    if (!as) return;
+    setSaid(null);
+    try {
+      await copyFile(e, s, raw(s, e.path), as);
+      setSaid({ path: e.path, text: as === "file" ? t("File copied. Paste it with ⌘V.") : as === "picture" ? t("Copied as a picture.") : t("Text copied.") });
+    } catch (err) {
+      setSaid({ path: e.path, bad: true, text: t("Could not copy: {error}", { error: (err as Error).message }) });
+    }
+  }
+
   // The keyboard, as in the Finder's column view.
   const onKey = (ev: KeyboardEvent): void => {
     if (renaming || newFolder !== null) return;
@@ -362,6 +426,13 @@ export function FileBrowser({
       }
     } else if ((ev.key === "Backspace" && mod) || ev.key === "Delete") {
       if (sel) void remove(sel);
+    } else if (ev.key.toLowerCase() === "c" && mod && !ev.shiftKey && !ev.altKey) {
+      // Text marked in the preview is what ⌘C copies then, as anywhere.
+      // From `at`, as every key: right after another file was picked it is that one, not the one still on screen.
+      const e = list[i];
+      if (e && !e.root && copyAs(e, clipboardHere) && !String(window.getSelection() ?? "")) {
+        if (!ev.repeat) void copy(e, s);
+      } else took = false;
     } else if (ev.key.length === 1 && !mod && !ev.altKey) {
       // Letters jump to the first name that starts with them.
       const now = Date.now();
@@ -590,7 +661,7 @@ export function FileBrowser({
             </Fragment>
           );
         })}
-        {file && <FilePreview scope={scope} path={file} entry={selected} />}
+        {file && <FilePreview scope={scope} path={file} entry={selected} handoff={handoff} />}
       </div>
 
       <div className="@container flex min-h-5 items-center gap-3 px-1.5 text-2xs text-fg-2">
@@ -603,6 +674,7 @@ export function FileBrowser({
         <span className="hidden items-center gap-1.5 whitespace-nowrap @min-[640px]:flex" aria-hidden>
           <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> {t("Browse")}
           <Kbd className="ml-2">{t("space")}</Kbd> {t("Quick Look")}
+          {handoff.copy && <><Kbd className="ml-2">⌘C</Kbd> {t("Copy")}</>}
           <Kbd className="ml-2">↵</Kbd> {t("Rename")}
           <Kbd className="ml-2">⌘⌫</Kbd> {t("Trash")}
         </span>
@@ -616,11 +688,11 @@ export function FileBrowser({
             <span className="shrink-0 text-xs tabular-nums text-fg-2">
               {selected.type === "dir" ? tn(selected.count ?? 0, "{n} item", "{n} items") : fmtSize(selected.size ?? 0)}
             </span>
-            <span className="flex-1" />
+            <span className={cn("min-w-0 flex-1 truncate text-right text-xs", handoff.said?.bad ? "text-bad" : "text-fg-2")} role="status" title={handoff.said?.text}>{handoff.said?.text}</span>
             {selected.type === "file" && (
               <>
                 <a className={LINK_ICON} href={raw(scope, sel)} target="_blank" rel="noopener" title={t("Open in a new tab")} aria-label={t("Open in a new tab")}><Icon name="open_in_new" className="ms-sm" /></a>
-                <a className={LINK_ICON} href={raw(scope, sel, true)} title={t("Download")} aria-label={t("Download")}><Icon name="download" className="ms-sm" /></a>
+                <HandoffActions scope={scope} path={sel} handoff={handoff} />
               </>
             )}
           </div>
@@ -762,7 +834,7 @@ function ColumnEdge({ label, width, onResize }: { label: string; width: number; 
 }
 
 /** The last column: the selected file, what it looks like and what it is. */
-function FilePreview({ scope, path: p, entry }: { scope: string; path: string; entry?: FileEntry }) {
+function FilePreview({ scope, path: p, entry, handoff }: { scope: string; path: string; entry?: FileEntry; handoff: Handoff }) {
   const name = nameOf(p);
   return (
     <section className="files-preview flex min-h-0 min-w-80 flex-1 flex-col overflow-hidden" aria-label={t("Preview of {name}", { name })}>
@@ -773,13 +845,18 @@ function FilePreview({ scope, path: p, entry }: { scope: string; path: string; e
         <div className="flex flex-none items-center gap-3 border-t border-line px-3 py-2">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold text-fg" title={p}>{name}</div>
-            <div className="truncate text-xs text-fg-2">
-              {kindOf(entry)} · {fmtSize(entry.size ?? 0)} · {t("changed {ago}", { ago: fmtAgo(entry.modifiedAt) })}
-              {entry.local && ` · ${t("local only")}`}
+            {/* What the file is; for a moment, what became of a share or a copy. */}
+            <div className={cn("truncate text-xs", handoff.said?.bad ? "text-bad" : "text-fg-2")} role="status" title={handoff.said?.text}>
+              {handoff.said?.text ?? (
+                <>
+                  {kindOf(entry)} · {fmtSize(entry.size ?? 0)} · {t("changed {ago}", { ago: fmtAgo(entry.modifiedAt) })}
+                  {entry.local && ` · ${t("local only")}`}
+                </>
+              )}
             </div>
           </div>
           <a className={LINK_ICON} href={raw(scope, p)} target="_blank" rel="noopener" title={t("Open in a new tab")} aria-label={t("Open in a new tab")}><Icon name="open_in_new" className="ms-sm" /></a>
-          <a className={LINK_ICON} href={raw(scope, p, true)} title={t("Download")} aria-label={t("Download")}><Icon name="download" className="ms-sm" /></a>
+          <HandoffActions scope={scope} path={p} handoff={handoff} />
         </div>
       )}
     </section>

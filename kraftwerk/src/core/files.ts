@@ -58,6 +58,8 @@ export interface FilesListing {
   /** The root relative to the workspace, for the agent and the UI. */
   root: string;
   entries: FileEntry[];
+  /** Whoever asks may put a file on this machine's clipboard (`files.copy`); the server adds it. */
+  clipboard?: boolean;
 }
 
 export interface FilesScopeInfo {
@@ -230,11 +232,16 @@ export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListi
 }
 
 /** A file to stream to the browser. */
+/** Where a file of a scope is on this machine; throws when there is none, or when it leads out of the root. */
+export async function filePath(scope: FilesScope, rel: string): Promise<string> {
+  const abs = await inside((await scopeRoot(scope)).abs, rel);
+  if (!(await fs.stat(abs).catch(() => null))?.isFile()) throw new Error(`no file "${rel}"`);
+  return abs;
+}
+
 export async function openFile(scope: FilesScope, rel: string): Promise<{ stream: Readable; size: number; mime: string; name: string }> {
-  const root = await scopeRoot(scope);
-  const abs = await inside(root.abs, rel);
-  const st = await fs.stat(abs).catch(() => null);
-  if (!st?.isFile()) throw new Error(`no file "${rel}"`);
+  const abs = await filePath(scope, rel);
+  const st = await fs.stat(abs);
   return { stream: createReadStream(abs), size: st.size, mime: mimeOf(abs), name: path.basename(abs) };
 }
 

@@ -79,6 +79,7 @@ export const ROUTES = {
   "events.get": ["GET", "/api/events/:slug"],
   "events.list": ["GET", "/api/events"],
   "events.save": ["PUT", "/api/events/:slug"],
+  "files.copy": ["POST", "/api/files/copy"],
   "files.delete": ["DELETE", "/api/files"],
   "files.list": ["GET", "/api/files/list"],
   "files.mkdir": ["POST", "/api/files/folder"],

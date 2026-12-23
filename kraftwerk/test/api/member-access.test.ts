@@ -27,6 +27,7 @@ const REFUSED = [
   "devices.revoke",
   "devices.setPush",
   "devices.setRelay",
+  "files.copy",
   "harnesses.list",
   "harnesses.removeCredential",
   "harnesses.setCredential",

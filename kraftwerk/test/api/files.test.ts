@@ -7,6 +7,9 @@ import { makeProject, startServer, type Fixture, type RunningServer } from "../h
 import type { FilesListing, FilesScopeInfo } from "../../src/core/files.js";
 import type { TrashEntry } from "../../src/core/trash.js";
 import { projectContext } from "../../src/core/projects.js";
+import { clipboard } from "../../src/core/clipboard.js";
+import { createPairCode, redeemPairCode } from "../../src/core/devices.js";
+import { mayCopyFiles } from "../../src/server/api/files.js";
 import { agentFilesContext } from "../../src/core/chat/sessions.js";
 
 /**
@@ -145,6 +148,67 @@ describe("files API", () => {
     // A whole folder too.
     assert.equal((await send("/api/files?scope=project:relaunch&path=archive", "DELETE")).status, 200);
     assert.ok(((await (await fetch(srv.url + "/api/trash")).json()) as { entries: TrashEntry[] }).entries.some((x) => x.id === "files/projects/relaunch/archive"));
+  });
+
+  /** The clipboard is stood in for: the tests leave the person's own alone. */
+  it("copy: a file goes on the Mac's clipboard, for the browser on that Mac only, and never one from outside the root", async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const as = (value: NodeJS.Platform) => Object.defineProperty(process, "platform", { ...platform, value });
+    const real = clipboard.putFile;
+    const put: string[] = [];
+    clipboard.putFile = async (abs) => void put.push(abs);
+    const outside = path.join(fx.root, "copy-secret.txt");
+    await writeFile(outside, "secret\n");
+    await mkdir(ws("offers"), { recursive: true });
+    await writeFile(ws("offers/it's an \"offer\".pdf"), "%PDF-1.4\n");
+    await symlink(outside, ws("copy-link.txt"));
+    const file = { scope: "workspace", path: "offers/it's an \"offer\".pdf" };
+    const copy = (body: unknown, more: Record<string, string> = {}) =>
+      fetch(`${srv.url}/api/files/copy`, { method: "POST", headers: { ...headers(), ...more }, body: JSON.stringify(body) });
+    try {
+      as("darwin");
+      assert.equal((await list("workspace")).clipboard, true);
+      assert.equal((await copy(file)).status, 200);
+      assert.deepEqual(put.splice(0), [ws(file.path)]);
+
+      for (const p of ["copy-link.txt", "../../copy-secret.txt", outside, ".gitignore", "offers", "missing.pdf", ""]) {
+        const r = await copy({ scope: "workspace", path: p });
+        assert.ok(r.status === 400 || r.status === 404, `${p}: ${r.status}`);
+      }
+      assert.equal((await copy(file, { origin: "http://localhost:3000" })).status, 403, "another site's page");
+
+      // A paired phone reads the files, and has no say over this machine's clipboard.
+      const proxied = { "x-forwarded-for": "10.0.0.9" };
+      assert.equal((await copy(file, proxied)).status, 401);
+      const phone = { ...proxied, authorization: `Bearer ${(await redeemPairCode((await createPairCode()).code, "a phone")).token}` };
+      assert.equal((await copy(file, phone)).status, 403);
+      const seen = (await (await fetch(`${srv.url}/api/files/list?scope=workspace`, { headers: phone })).json()) as FilesListing;
+      assert.equal(seen.clipboard, false, "and is told so");
+
+      // Where the network counts as this machine, whoever asks need not sit at it.
+      process.env.KRAFTWERK_UI_TRUST_NETWORK = "1";
+      assert.equal((await copy(file)).status, 403);
+      delete process.env.KRAFTWERK_UI_TRUST_NETWORK;
+      assert.equal(mayCopyFiles({ kind: "local", outside: true }), false);
+
+      as("linux");
+      assert.equal((await copy(file)).status, 403);
+      assert.equal((await list("workspace")).clipboard, false);
+      assert.deepEqual(put, [], "nothing refused was copied");
+
+      as("darwin");
+      clipboard.putFile = async () => Promise.reject(new Error("could not copy the file: no clipboard"));
+      const failed = await copy(file);
+      assert.equal(failed.status, 400);
+      assert.match(((await failed.json()) as { error: string }).error, /no clipboard/);
+    } finally {
+      delete process.env.KRAFTWERK_UI_TRUST_NETWORK;
+      Object.defineProperty(process, "platform", platform);
+      clipboard.putFile = real;
+      await rm(ws("offers"), { recursive: true, force: true });
+      await rm(ws("copy-link.txt"), { force: true });
+      await rm(outside, { force: true });
+    }
   });
 
   it("marking a big file leaves the folder's own .gitignore lines alone — also when the last big file goes", async () => {

@@ -57,6 +57,16 @@ const d: Record<string, string> = {
   "Preview of {name}": "Aperçu de {name}",
   "local only": "local uniquement",
   "Open in a new tab": "Ouvrir dans un nouvel onglet",
+  "Share": "Partager",
+  "Share…": "Partager…",
+  "Copy": "Copier",
+  "Copy (⌘C)": "Copier (⌘C)",
+  "Ready. Click Share again.": "Prêt. Clique encore une fois sur Partager.",
+  "Could not share: {error}": "Partage impossible : {error}",
+  "File copied. Paste it with ⌘V.": "Fichier copié. Colle-le avec ⌘V.",
+  "Copied as a picture.": "Copié comme image.",
+  "Text copied.": "Texte copié.",
+  "Could not copy: {error}": "Copie impossible : {error}",
 };
 
 export default d;

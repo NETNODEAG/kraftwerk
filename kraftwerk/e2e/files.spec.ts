@@ -155,6 +155,87 @@ test.describe("files", () => {
     await expect(option("plans")).toHaveAttribute("data-hot", "true");
   });
 
+  /** The routes and the browser's share and clipboard are stood in for: no test touches the person's own. */
+  test("a file is handed on: shared, copied as a file on the Mac itself, as a picture or text elsewhere", async ({ page, request }) => {
+    const put = async (name: string, data: Buffer) =>
+      expect((await request.post("/api/files/upload?scope=workspace&path=handoff", { headers: { "x-file-name": name, "content-type": "application/octet-stream" }, data })).status()).toBe(201);
+    await put("offer.pdf", Buffer.from("%PDF-1.4\n"));
+    await put("brief.docx", Buffer.from("PK"));
+    await put("minutes.txt", Buffer.from("Budget agreed."));
+    await put("dot.gif", Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
+
+    let onMac = true;
+    let refuse = false;
+    const copied: unknown[] = [];
+    await page.route("**/api/files/list?*", async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, json: { ...(await r.json()), clipboard: onMac } });
+    });
+    await page.route("**/api/files/copy", async (route) => {
+      copied.push(route.request().postDataJSON());
+      await route.fulfill(refuse ? { status: 400, json: { error: "no clipboard here" } } : { json: { ok: true } });
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { shared: string[]; clip: string[] };
+      w.shared = [];
+      w.clip = [];
+      Object.assign(Navigator.prototype, {
+        canShare: () => true,
+        share: async ({ files }: { files: File[] }) => void w.shared.push(`${files[0].name} ${files[0].type} ${files[0].size}`),
+      });
+      navigator.clipboard.write = async (items) => {
+        for (const type of items[0].types) {
+          const b = await items[0].getType(type);
+          w.clip.push(type === "text/plain" ? await b.text() : `${type} ${b.size > 0}`);
+        }
+      };
+    });
+    const got = (key: "shared" | "clip") => page.evaluate((k) => (window as unknown as Record<string, string[]>)[k], key);
+
+    await page.goto("/#/files/workspace/handoff?file=handoff%2Foffer.pdf");
+    const files = page.locator(".files-screen");
+    const preview = files.locator(".files-preview");
+    const option = (name: string) => files.getByRole("option", { name, exact: true });
+    await preview.getByRole("button", { name: "Copy" }).click();
+    await expect(preview.getByRole("status")).toHaveText("File copied. Paste it with ⌘V.");
+    expect(copied).toEqual([{ scope: "workspace", path: "handoff/offer.pdf" }]);
+    await preview.getByRole("button", { name: "Share" }).click();
+    await expect.poll(() => got("shared")).toEqual(["offer.pdf application/pdf 9"]);
+    await expect(preview.getByRole("link", { name: "Download" })).toBeVisible();
+
+    // ⌘C on the selection, also under Quick Look; a failure is said there.
+    refuse = true;
+    await files.locator(".files-columns").focus();
+    await page.keyboard.press("Space");
+    const look = page.locator(".files-look");
+    await expect(look.getByRole("button", { name: "Share" })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+c");
+    await expect(look.getByRole("status")).toHaveText("Could not copy: no clipboard here");
+    expect(copied).toHaveLength(2);
+    await page.keyboard.press("Escape");
+
+    // Chrome's share menu refuses a Word file: no button. The Mac's clipboard takes any file.
+    await option("brief.docx").click();
+    await expect(preview.getByRole("button", { name: "Copy" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Share" })).toHaveCount(0);
+
+    // Away from the Mac the browser copies: a picture, a text; nothing else.
+    onMac = false;
+    await page.reload();
+    await expect(preview).toContainText("brief.docx");
+    await expect(preview.getByRole("link", { name: "Download" })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Copy" })).toHaveCount(0);
+    await option("dot.gif").click();
+    await preview.getByRole("button", { name: "Copy" }).click();
+    await expect(preview.getByRole("status")).toHaveText("Copied as a picture.");
+    await option("minutes.txt").click();
+    await files.locator(".files-columns").focus();
+    await page.keyboard.press("ControlOrMeta+c");
+    await expect(preview.getByRole("status")).toHaveText("Text copied.");
+    expect(await got("clip")).toEqual(["image/png true", "Budget agreed."]);
+    expect(copied).toHaveLength(2);
+  });
+
   test("a project's files from the sidebar's last button, in place of the chat", async ({ page, request }) => {
     const up = await request.post("/api/files/upload?scope=project:files-probe&path=briefing", {
       headers: { "x-file-name": "brief.txt", "content-type": "text/plain" },

@@ -1684,7 +1684,11 @@ and text), arrows to walk, space for Quick Look, return to rename, ⌘⌫ for th
 trash. Drag a column's right edge to make it wider or narrower, or
 double-click the edge to fit the column to its longest file name; the widths
 are remembered in the browser. Drop files anywhere on it to upload into the
-open folder. It is the
+open folder. A selected file can be shared through the system's share menu
+(where the browser has one for that kind of file), copied, and downloaded. On
+the Mac kraftwerk runs on, copy (or ⌘C) puts the file itself on the clipboard,
+to paste into Slack, Mail or the Finder; elsewhere the browser copies pictures
+and text. It is the
 "Files" view of a place: the workspace's (`#/?view=files`) lists its own
 files and, under "Project files", every project's files as a folder by the
 project's name; a project's shows that project's files. The **files** page
