@@ -3,7 +3,6 @@ import { api, failure, useApi } from "./api";
 import { FileBrowser } from "./files";
 import { ChatCard, startChat, useOpen } from "./chat-card";
 import { RALV, useOwner, useStartSettings, WhoPicker } from "./start-settings";
-import { FocusComposer, useFocused } from "./focus-page";
 import { fmtAgo, Icon, Link, navigate, PROJECT_ASSISTANT, useFeatures } from "./shared";
 import { Button, cn, Eyebrow, Hint, IconButton, Notice, Select, Tag, TextArea, TextField, Loading, Field } from "./ui";
 import { readLog, span, stagesOf, standingOf, stepsOf, toggleStep, type LogEvent } from "./task-state";
@@ -25,13 +24,14 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  /** The "work on this" window: what to tell the agent, and which one (none: the project's assistant, or Ralv). */
+  /** The hand-over window in "next": what to tell the agent, and which one ("": the project's assistant, or Ralv; null: not picked, so the agent that has the task). */
   const [ask, setAsk] = useDraft(`tasks:${project ?? ""}:${board}:${task}`);
-  const [who, setWho] = useState("");
+  const [picked, setWho] = useState<string | null>(null);
+  const who = picked ?? (agents?.agents.some((a) => !a.archived && a.slug === detail?.assignee) ? detail?.assignee ?? "" : "");
+  /** Whether that window is up where it is not the next thing to do anyway; null: not said, so it is up when something is already written in it. */
+  const [asking, setAsking] = useState<boolean | null>(null);
   const on = useStartSettings(useOwner(who || undefined, project));
   const open = useOpen();
-  // In focus mode "work on this" is the chat panel's composer.
-  const focused = useFocused();
   // Edited in place; null = showing the server's value.
   const [title, setTitle] = useState<string | null>(null);
   const [due, setDue] = useState<string | null>(null);
@@ -265,12 +265,33 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const handover = column?.review ? events.find((e) => e.kind === "moved" && e.to?.toLowerCase() === column.label.toLowerCase() && !!e.note) : undefined;
   const toneIcon = { live: "bolt", ask: "front_hand", ok: "check_circle", neutral: "arrow_forward" }[standing.tone];
   const toneColor = { live: "text-accent", ask: "text-ask", ok: "text-ok", neutral: "text-fg-2" }[standing.tone];
-  /** The "work on this" window is where an agent is told what to do: the buttons of "next" lead into it. */
-  const toAsk = () => {
-    const field = rootRef.current?.querySelector<HTMLTextAreaElement>(`[aria-label="${t("What to do on the task")}"]`);
-    field?.scrollIntoView({ block: "center", behavior: "smooth" });
-    field?.focus({ preventScroll: true });
-  };
+  // Nobody has it: handing it over is what comes next, so its window is up. Else a button in "next" opens it in place.
+  const handing = standing.act === "start" && !holder;
+  const askOpen = handing || (asking ?? !!ask.trim());
+  const askButton = { "aria-expanded": askOpen, onClick: () => setAsking(!askOpen) };
+  const sendText = standing.act === "review" ? t("Send back") : who && who !== detail.assignee ? t("Hand over") : t("Start");
+  const handOver = (
+    <ChatCard
+      label={t("Work on this task")}
+      value={ask}
+      onChange={setAsk}
+      minRows={1}
+      inputLabel={t("What to do on the task")}
+      placeholder={standing.act === "review" ? t("What should change?") : t("Add what matters (optional)")}
+      onSend={workOn}
+      sendLabel={sendText}
+      sendText={sendText}
+      hint={t("Starts a chat about this task")}
+      busy={busy}
+      autoFocus={!handing && asking === true}
+      skills
+      who={who}
+      onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
+      attach
+      controls={<WhoPicker label={t("Work with")} value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />}
+      expert={on.line}
+    />
+  );
   const toHistory = () => rootRef.current?.querySelector(`[aria-label="${t("Activity")}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
   const tick = async (n: number) => {
     const next = toggleStep(notesNow, n);
@@ -429,6 +450,8 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
                   </span>
                 </label>
               )}
+              {/* Handing it over, where it is the next thing: what to add, who, send. */}
+              {handing && handOver}
               <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {standing.act === "watch" && working && (
                   <Button size="sm" variant="primary" icon="forum" onClick={() => open(working.href)}>{t("Watch it work")}</Button>
@@ -436,14 +459,16 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
                 {standing.act === "review" && done && (
                   <Button size="sm" variant="primary" icon="check" disabled={busy} onClick={() => void move(done.slug)} title={t("Move to {column}", { column: done.label })}>{t("Approve · mark {column}", { column: done.label.toLowerCase() })}</Button>
                 )}
-                {standing.act === "review" && <Button size="sm" icon="edit_note" onClick={toAsk}>{t("Ask for changes")}</Button>}
-                {standing.act === "start" && <Button size="sm" variant="primary" icon="play_arrow" onClick={toAsk}>{holder?.me ? t("Get an agent's help") : t("Hand it to an agent")}</Button>}
+                {standing.act === "review" && <Button size="sm" icon="edit_note" {...askButton}>{t("Ask for changes")}</Button>}
+                {handing && me && <Button size="sm" icon="person" disabled={busy} onClick={() => void save({ assignee: me.actor })}>{t("Take it myself")}</Button>}
                 {standing.act === "continue" && sessions[0] && <Button size="sm" variant="primary" icon="forum" onClick={() => open(sessions[0].href)}>{t("Open its chat")}</Button>}
-                {standing.act === "continue" && <Button size="sm" icon="play_arrow" onClick={toAsk}>{t("Say what to do next")}</Button>}
+                {standing.act === "continue" && <Button size="sm" icon="play_arrow" {...askButton}>{t("Say what to do next")}</Button>}
+                {!handing && standing.act !== "review" && standing.act !== "continue" && <Button size="sm" variant={holder?.me && standing.act === "start" ? "secondary" : "quiet"} icon="play_arrow" {...askButton}>{t("Get an agent's help")}</Button>}
                 {following && standing.act !== "watch" && (
                   <Button size="sm" variant="quiet" icon="arrow_forward" disabled={busy} onClick={() => void move(following.slug)} title={t("Move to {column}", { column: following.label })}>{following.label}</Button>
                 )}
               </div>
+              {!handing && askOpen && handOver}
             </dd>
 
             <dt className={LABEL}>{t("So far")}</dt>
@@ -479,32 +504,6 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
             </dd>
           </dl>
         </section>
-
-        {/* Work on it: the chat window — the task where the message starts, what to add, who, send. */}
-        <FocusComposer><ChatCard
-          label={t("Work on this task")}
-          chip={
-            <>
-              <Icon name="task_alt" className="ms-sm" /> #{detail.number}
-            </>
-          }
-          chipTitle={t("The chat starts with this task")}
-          value={ask}
-          onChange={setAsk}
-          minRows={1}
-          inputLabel={t("What to do on the task")}
-          placeholder={t("Work on this — add what to do or look at (optional)")}
-          onSend={workOn}
-          sendLabel={t("Work on this")}
-          busy={busy}
-          skills
-          who={who}
-          onWho={(slug) => team.some((a) => a.slug === slug) && setWho(slug)}
-          attach
-          controls={<WhoPicker label={t("Work with")} value={who} onChange={setWho} agents={team} byDefault={project ? { ...PROJECT_ASSISTANT, sub: t("The project's assistant") } : RALV} />}
-          expert={on.line}
-          hint={focused || onBoard ? undefined : t("Starts a chat about this task")}
-        /></FocusComposer>
 
         <section className="flex flex-col gap-2" aria-label={t("Description")}>
           <div className="flex min-h-7 items-center gap-2">
