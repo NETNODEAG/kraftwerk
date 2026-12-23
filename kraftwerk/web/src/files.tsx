@@ -593,14 +593,14 @@ export function FileBrowser({
         {file && <FilePreview scope={scope} path={file} entry={selected} />}
       </div>
 
-      <div className="flex min-h-5 items-center gap-3 px-1.5 text-2xs text-fg-2">
-        <span className="tabular-nums">
+      <div className="@container flex min-h-5 items-center gap-3 px-1.5 text-2xs text-fg-2">
+        <span className="whitespace-nowrap tabular-nums">
           {tn(count, "{n} item", "{n} items")}
           {selected && ` · ${t("{name} selected", { name: selected.name })}`}
         </span>
         <span className="flex-1" />
-        {/* What the keyboard does here; no room for it on a phone. */}
-        <span className="flex items-center gap-1.5 max-[900px]:hidden" aria-hidden>
+        {/* What the keyboard does here; shown where the browser is wide enough for it. */}
+        <span className="hidden items-center gap-1.5 whitespace-nowrap @min-[640px]:flex" aria-hidden>
           <Kbd>↑</Kbd><Kbd>↓</Kbd><Kbd>←</Kbd><Kbd>→</Kbd> {t("Browse")}
           <Kbd className="ml-2">{t("space")}</Kbd> {t("Quick Look")}
           <Kbd className="ml-2">↵</Kbd> {t("Rename")}

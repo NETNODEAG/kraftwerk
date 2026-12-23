@@ -201,7 +201,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   // The description as read, its checklist live: marked writes the boxes disabled.
   const read = useMemo(() => render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag), [notesNow]);
   const [milestones, setMilestones] = useState(false);
-  const [view, setView] = useState<"description" | "history">("description");
+  const [view, setView] = useState<"description" | "history" | "files">("description");
   const frameRef = useRef<HTMLDivElement>(null);
   // Turned to while the tabs stick at the top: what comes up starts at its beginning, not where the other one was read.
   useLayoutEffect(() => {
@@ -400,7 +400,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
 
           {/* The short answer, under what it answers. */}
           {review && done && (
-            <div className={cn("-mt-2", said && "pl-[38px]")}>
+            <div className={cn(said && "-mt-2 pl-[38px]")}>
               <Button size="sm" variant={ask.trim() ? "secondary" : "primary"} icon="check" disabled={busy} onClick={() => void move(done.slug)} title={t("Move to {column}", { column: done.label })}>{t("Approve")}</Button>
             </div>
           )}
@@ -443,18 +443,19 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
           )}
         </section>
 
-        {/* What it says and what happened, in one frame: the history is one press away however long the text is, and the tabs stay in sight while it scrolls. */}
-        <div ref={frameRef} className="rounded-card border border-line bg-surface">
-          <div className="sticky -top-4 z-10 flex min-h-9 items-center gap-2 rounded-t-card border-b border-line bg-surface pr-2 pl-4">
+        {/* What it says, what happened and what it has: a level of its own over what each tab shows, in sight while a long text scrolls. */}
+        <div ref={frameRef} className="flex flex-col gap-4">
+          <div className="sticky -top-4 z-10 -mx-4 flex min-h-10 items-center gap-2 border-b border-line bg-surface px-4">
             <Tabs
               bare
-              label={t("Description or history")}
+              label={t("Parts of the task")}
               className="self-end"
               value={view}
               onChange={setView}
               items={[
                 { id: "description", label: <>{t("Description")}{steps.length > 0 && <span className="text-2xs tabular-nums opacity-70" title={t("{done} of {total} steps done", { done: stepsDone, total: steps.length })}>{stepsDone}/{steps.length}</span>}</> },
                 { id: "history", label: t("History"), count: events.length || undefined },
+                ...(detail.cloud ? [] : [{ id: "files" as const, label: t("Files"), count: detail.files || undefined }]),
               ]}
             />
             {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? t("Saving…") : state === "unsaved" ? t("Unsaved") : t("Not saved")}</span>}
@@ -473,14 +474,14 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
                 )}
               </>
             ) : (
-              mixed && (
+              view === "history" && mixed && (
                 <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? t("Show every entry") : t("Only where it was made, moved and handed over")} onClick={() => setMilestones((v) => !v)}>
                   {t("Milestones")}
                 </Button>
               )
             )}
           </div>
-          <section className={cn("flex-col", view === "description" ? "flex" : "hidden")} aria-label={t("Description")}>
+          <section className={cn("flex-col rounded-card border border-line bg-surface", view === "description" ? "flex" : "hidden")} aria-label={t("Description")}>
             {!editing ? (
               notesNow.trim() ? (
                 <div
@@ -494,12 +495,12 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
                   dangerouslySetInnerHTML={{ __html: read }}
                 />
               ) : (
-                <button type="button" className="cursor-pointer rounded-b-card border-0 bg-transparent px-4 py-3.5 text-left font-[inherit] text-sm text-fg-2 hover:text-fg" onClick={() => setEditing(true)}>
+                <button type="button" className="cursor-pointer rounded-card border-0 bg-transparent px-4 py-3.5 text-left font-[inherit] text-sm text-fg-2 hover:text-fg" onClick={() => setEditing(true)}>
                   {t("Add a description: what it is about, its steps as a checklist, when it is done.")}
                 </button>
               )
             ) : (
-              <div className="overflow-hidden rounded-b-card">
+              <div className="overflow-hidden rounded-card">
                 {markdown !== null ? (
                   <>
                     <TextArea value={markdown} aria-label={t("Task markdown")} rows={14} className="rounded-none border-0 font-mono text-sm" onChange={(e) => setMarkdown(e.target.value)} />
@@ -528,7 +529,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
               </div>
             )}
           </section>
-          <section className={cn("flex-col gap-2 px-4 py-3.5", view === "history" ? "flex" : "hidden")} aria-label={t("Activity")}>
+          <section className={cn("flex-col gap-2", view === "history" ? "flex" : "hidden")} aria-label={t("Activity")}>
             <div className="flex items-center gap-2">
               <TextField value={comment} placeholder={t("Add a comment…")} aria-label={t("Log entry")} disabled={busy} onChange={(e) => setComment(e.target.value)} onKeyDown={onEnter(() => void log())} />
               <Button icon="send" busy={busy} disabled={!comment.trim()} onClick={() => void log()}>
@@ -591,6 +592,11 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
               </ol>
             )}
           </section>
+          {view === "files" && !detail.cloud && (
+            <section className="-mx-1.5" aria-label={t("Files")} title={t("The task's folder: drop files on the list")}>
+              <FileBrowser key={detail.ref} compact scope={`task:${detail.ref}`} dir={filesAt.dir} file={filesAt.file} onOpen={(dir, file) => setFilesAt({ dir, file })} />
+            </section>
+          )}
         </div>
 
         {sessions.length > 0 && (
@@ -607,13 +613,6 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
             </div>
           </section>
         )}
-
-        {!detail.cloud && <section className="flex flex-col gap-2" aria-label={t("Files")}>
-          <h3 className={H3}>{t("Files")}</h3>
-          <div className="rounded-card border border-line bg-surface px-2 py-1" title={t("The task's folder: drop files on the list")}>
-            <FileBrowser key={detail.ref} compact scope={`task:${detail.ref}`} dir={filesAt.dir} file={filesAt.file} onOpen={(dir, file) => setFilesAt({ dir, file })} />
-          </div>
-        </section>}
 
         {/* The facts, last: looked up, not read. */}
         <section className="flex flex-col gap-2" aria-label={t("Details")}>

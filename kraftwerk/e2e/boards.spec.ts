@@ -148,7 +148,7 @@ test.describe("boards", () => {
     const taskMd = () => readFileSync(path.join(boardDir(), "tasks", "1-write-a-press-release", "task.md"), "utf8");
     expect((await request.put(`/api/boards/tasks/tasks/1?project=${project}`, { data: { notes: "## Steps\n\n- [ ] Draft the **text**\n- [ ] Send it out\n" } })).ok()).toBe(true);
     const description = page.getByRole("region", { name: "Description", exact: true });
-    const tabs = page.getByRole("tablist", { name: "Description or history" });
+    const tabs = page.getByRole("tablist", { name: "Parts of the task" });
     await expect(description).toBeHidden();
     await tabs.getByRole("tab", { name: /Description/ }).click();
     await expect(tabs).toContainText("0/2");

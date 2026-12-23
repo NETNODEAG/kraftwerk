@@ -78,8 +78,21 @@ test.describe("handing a task over", () => {
     await expect(tab).toBeInViewport();
     await tab.click();
     await expect(page.getByText("Line 60 of the text.")).toBeHidden();
-    const head = (await page.getByRole("tablist", { name: "Description or history" }).boundingBox())!;
+    const head = (await page.getByRole("tablist", { name: "Parts of the task" }).boundingBox())!;
     const comment = (await page.getByRole("textbox", { name: "Log entry" }).boundingBox())!;
     expect(comment.y).toBeGreaterThanOrEqual(head.y + head.height);
+  });
+
+  test("the files are the third tab, with how many there are, and stay inside their frame", async ({ page, request }) => {
+    const up = await request.post(`/api/files/upload?scope=${encodeURIComponent(`task:${project}/tasks/2-paint-the-wall`)}&path=colours.txt`, { data: "white" });
+    expect(up.ok(), await up.text()).toBe(true);
+    await page.goto(at("2-paint-the-wall"));
+    const tab = page.getByRole("tab", { name: /Files/ });
+    await expect(tab).toHaveText(/1$/);
+    await expect(page.getByRole("option", { name: "colours.txt" })).toHaveCount(0);
+    await tab.click();
+    await expect(page.getByRole("option", { name: "colours.txt" })).toBeVisible();
+    const files = page.locator(".task-page").getByRole("region", { name: "Files" });
+    expect(await files.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 });
