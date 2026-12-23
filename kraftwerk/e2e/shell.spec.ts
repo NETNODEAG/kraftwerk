@@ -361,6 +361,10 @@ test.describe("the shell", () => {
     const x = async (el: typeof panel) => (await el.boundingBox())!.x;
     expect(await x(side)).toBeLessThan(await x(panel));
     expect(await x(panel)).toBeLessThan(await x(page.locator(".focus-main")));
+    // Each has a head of its own, side by side: the deck's, with what closes it, is over the deck alone.
+    const [chatBox, barBox] = [(await panel.boundingBox())!, (await bar.boundingBox())!];
+    expect(barBox.x).toBeGreaterThanOrEqual(chatBox.x + chatBox.width - 1);
+    expect(Math.abs(barBox.y - chatBox.y)).toBeLessThan(2);
 
     // Closed: the chat it came with, alone.
     await bar.locator(".thing-close").click();

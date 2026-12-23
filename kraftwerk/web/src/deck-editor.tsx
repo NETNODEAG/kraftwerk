@@ -68,7 +68,7 @@ function useWidths(ref: React.RefObject<HTMLElement | null>, on: boolean): { own
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const page = el.closest<HTMLElement>(".focus-page") ?? el;
+    const page = el.closest<HTMLElement>(".col-page") ?? el;
     const read = () => setW((cur) => (cur.own === el.clientWidth && cur.page === page.clientWidth ? cur : { own: el.clientWidth, page: page.clientWidth }));
     const ro = new ResizeObserver(read);
     ro.observe(el);

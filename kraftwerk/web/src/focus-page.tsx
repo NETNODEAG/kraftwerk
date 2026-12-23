@@ -95,6 +95,9 @@ export function useFocusChat(thing: string): FocusChat {
   };
 }
 
+/** The shell's column for the chat beside a thing (app.tsx). */
+export const ChatColumn = createContext<HTMLElement | null>(null);
+
 /* The chat that shows beside the thing, for the thing's head (`FocusBar`), which is a sibling above the page: closing the thing leaves that chat. */
 let beside: string | undefined;
 const besideWatchers = new Set<() => void>();
@@ -298,6 +301,7 @@ export function AgentChat({
 /** The frame itself, for a page that needs the chat in hand (a deck sends to it from under the slide). */
 export function FocusFrame({ thing, label, children, className, chat, project, about, start, controls, own, linked, hint, empty, placeholder, inputLabel, instead, wrap }: FocusFrameProps & { chat: FocusChat }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const column = useContext(ChatColumn);
   // On a phone the bar at the bottom picks the thing or its chat (shell.css): both are there.
   const phone = useMedia(PHONE);
   const shown = chat.open && !instead;
@@ -323,41 +327,43 @@ export function FocusFrame({ thing, label, children, className, chat, project, a
     chat.pick(id);
     return true;
   };
+  // Beside the thing and its head, not under it: the shell has the column (app.tsx).
+  const aside = talking && (
+    <aside className="focus-chat" role="region" aria-label={t("Agent chat")} data-chat={chat.id} style={chatW ? ({ "--chat-w": `${chatW}px` } as CSSProperties) : undefined}>
+      <AgentChat
+        thing={thing}
+        chat={chat}
+        project={project}
+        about={about}
+        start={start}
+        controls={controls}
+        own={own}
+        linked={linked}
+        hint={hint}
+        empty={empty}
+        placeholder={placeholder}
+        inputLabel={inputLabel}
+        wrap={wrap}
+        onSlot={setSlot}
+        onClose={phone ? undefined : () => chat.setOpen(false)}
+      />
+      <SplitHandle
+        onResize={(px) => {
+          setChatW(px);
+          keepChatW(px);
+        }}
+      />
+    </aside>
+  );
   return (
     <Composer.Provider value={{ slot, open: talking }}>
       <OpenHere.Provider value={take}>
-        {/* focus-page: the chat and the thing, each scrolling on its own (shell.css). */}
-        <div className="focus-page" data-thing={thing} data-chat={talking ? "open" : "closed"} style={chatW ? ({ "--chat-w": `${chatW}px` } as CSSProperties) : undefined}>
+        {/* focus-page: the thing, scrolling on its own (shell.css). */}
+        <div className="focus-page" data-thing={thing} data-chat={talking ? "open" : "closed"}>
           <div className={cn("runs-main focus-main", className)} role="region" aria-label={label}>
             {children}
           </div>
-          {talking && (
-            <aside className="focus-chat" role="region" aria-label={t("Agent chat")} data-chat={chat.id}>
-              <AgentChat
-                thing={thing}
-                chat={chat}
-                project={project}
-                about={about}
-                start={start}
-                controls={controls}
-                own={own}
-                linked={linked}
-                hint={hint}
-                empty={empty}
-                placeholder={placeholder}
-                inputLabel={inputLabel}
-                wrap={wrap}
-                onSlot={setSlot}
-                onClose={phone ? undefined : () => chat.setOpen(false)}
-              />
-              <SplitHandle
-                onResize={(px) => {
-                  setChatW(px);
-                  keepChatW(px);
-                }}
-              />
-            </aside>
-          )}
+          {column ? createPortal(aside, column) : null}
         </div>
         {tools &&
           !phone &&

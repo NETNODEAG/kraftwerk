@@ -13,6 +13,7 @@ import { ChatHead } from "./chat-head";
 import { PlaceTitle, SpaceHead, TitleRow } from "./place-title";
 import { chatScreenOf, routeOf } from "./routes";
 import { FocusBar } from "./focus-bar";
+import { ChatColumn } from "./focus-page";
 import { CloudAlert } from "./cloud-mode";
 import { useRemember } from "./recent";
 import { Pulse } from "./pulse";
@@ -112,6 +113,7 @@ export function App() {
   // which the title row opens over the columns (`side` below; shell.css lays the grid out by it).
   const canFold = !useMedia(NO_LIST);
   const listIn = canFold && navOpen;
+  const [chatColumn, setChatColumn] = useState<HTMLElement | null>(null);
   const [pageHead, setPageHead] = useState<HTMLElement | null>(null);
   // Out of the columns it waits in a drawer. Under a page it is away.
   const [drawer, setDrawer] = useState(false);
@@ -279,14 +281,20 @@ export function App() {
           {side !== "in" && placeTitle}
           {/* A board is up: its columns take the workpane's room, the open task is beside them. The chat and what is beside it wait under it as they were. */}
           {boardUp && <BoardPlace key={`${boardUp.project ?? ""}/${boardUp.board}`} {...boardUp} from={colsAt} />}
-          {/* A thing on its own page: its head, the thing and its chat. What is in it reads the address, not where the columns are. */}
+          {/* A thing on its own page: its chat, and beside it the thing under its head. What is in it reads the address, not where the columns are. */}
           {thingUp && (
             <section className="col-page" aria-label={focusOf(path)?.what}>
-              <FocusBar hash={hash} columns={colsAt} />
-              <div className="page-body">
-                <PlaceLocation.Provider value={null}>
-                  <ChatAsideHost>{screen}</ChatAsideHost>
-                </PlaceLocation.Provider>
+              {/* The chat's column, filled by the thing's frame (focus-page.tsx): it stands beside the thing and its head, with a head of its own. */}
+              <div ref={setChatColumn} className="contents" />
+              <div className="page-thing">
+                <FocusBar hash={hash} columns={colsAt} />
+                <div className="page-body">
+                  <PlaceLocation.Provider value={null}>
+                    <ChatColumn.Provider value={chatColumn}>
+                      <ChatAsideHost>{screen}</ChatAsideHost>
+                    </ChatColumn.Provider>
+                  </PlaceLocation.Provider>
+                </div>
               </div>
             </section>
           )}

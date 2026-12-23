@@ -121,12 +121,11 @@
 }
 
 /*
- * A thing's page (data-pane="page", focus-page.tsx): its head, and under it the chat and the thing, each scrolling
- * on its own, with a line between them that can be dragged. The sidebar stays beside it.
+ * A thing's page (data-pane="page", focus-page.tsx): the chat, and beside it the thing, each under a head of its
+ * own and scrolling on its own, with a line between them that can be dragged. The sidebar stays beside it.
  */
 .col-page {
   display: flex;
-  flex-direction: column;
   overflow: hidden;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -136,13 +135,12 @@
 }
 .shell.cols[data-pane="page"] > .col-chat,
 .shell.cols[data-pane="page"] > .ctx { display: none; }
-.col-page > .pane-head { background: var(--surface-1); }
+.page-thing { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.page-thing > .pane-head { background: var(--surface-1); }
 .page-body { flex: 1; min-height: 0; overflow-y: auto; }
-.focus-page { display: grid; grid-template-rows: minmax(0, 1fr); height: 100%; }
-.focus-page[data-chat="closed"] { grid-template-columns: minmax(0, 1fr); }
-.focus-page[data-chat="open"] { grid-template-columns: clamp(300px, var(--chat-w, 38%), calc(100% - 320px)) minmax(0, 1fr); }
+.focus-page { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: 100%; }
 .focus-main { min-height: 0; overflow-y: auto; }
-.focus-chat { position: relative; order: -1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-1); border-right: 1px solid var(--line); }
+.focus-chat { position: relative; flex: 0 0 clamp(300px, var(--chat-w, 38%), calc(100% - 320px)); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface-1); border-right: 1px solid var(--line); }
 /* An editor, a canvas, an app: it takes the page's height and scrolls inside. */
 .focus-main:has(> .repo-page), .focus-main:has(> .wb-page) { display: flex; flex-direction: column; padding-bottom: 12px; }
 .focus-main > .chat-main { height: 100%; padding: 14px 16px; }
@@ -289,9 +287,11 @@ body.kw-resizing iframe { pointer-events: none; }
   /* A thing's page on a phone: the thing or its chat, one at a time, under the one head. */
   .shell.cols[data-pane="page"] > :is(.col-chat, .ctx):not([hidden]) { display: none; }
   .shell.cols[data-pane="page"]:not([data-focus="list"]) > .col-page { display: flex; }
-  .focus-page[data-chat] { grid-template-columns: minmax(0, 1fr); }
+  .col-page { flex-direction: column; }
+  .focus-chat { flex: 1 1 0; order: 1; border-right: 0; }
   .shell.cols[data-focus="context"] .focus-chat { display: none; }
-  .shell.cols[data-focus="chat"] .focus-page:has(> .focus-chat) > .focus-main { display: none; }
+  .shell.cols[data-focus="chat"] .col-page:has(.focus-chat) > .page-thing { flex: none; }
+  .shell.cols[data-focus="chat"] .col-page:has(.focus-chat) .page-body { display: none; }
   .session-home { margin-block: 0; padding: 16px 12px 32px; }
   .shell.cols .place-head { flex: 1 1 auto; max-width: none; }
   .split-handle { display: none; }

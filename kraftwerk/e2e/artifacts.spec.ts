@@ -103,7 +103,7 @@ test.describe("artifacts", () => {
     await page.locator(".artifact-row", { hasText: "Erika Muster" }).click();
     await expect(page).toHaveURL(/#\/contacts\/erika-muster$/);
     await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Erika Muster" })).toBeVisible();
-    await expect(page.locator(".col-page input").first()).toBeVisible();
+    await expect(page.locator(".page-thing input").first()).toBeVisible();
     await page.locator(".thing-back").click();
     await expect(page).toHaveURL(/#\/$/);
     await expect(page.getByRole("complementary", { name: "Context" })).toBeVisible();
