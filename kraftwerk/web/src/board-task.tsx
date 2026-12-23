@@ -201,7 +201,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   // The description as read, its checklist live: marked writes the boxes disabled.
   const read = useMemo(() => render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag), [notesNow]);
   const [milestones, setMilestones] = useState(false);
-  const [view, setView] = useState<"description" | "history" | "files">("description");
+  const [view, setView] = useState<"description" | "history" | "files" | "chats">("description");
   const frameRef = useRef<HTMLDivElement>(null);
   // Turned to while the tabs stick at the top: what comes up starts at its beginning, not where the other one was read.
   useLayoutEffect(() => {
@@ -445,17 +445,18 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
 
         {/* What it says, what happened and what it has: a level of its own over what each tab shows, in sight while a long text scrolls. */}
         <div ref={frameRef} className="flex flex-col gap-4">
-          <div className="sticky -top-4 z-10 -mx-4 flex min-h-10 items-center gap-2 border-b border-line bg-surface px-4">
+          <div className="@container sticky -top-4 z-10 -mx-4 flex min-h-10 items-center gap-2 border-b border-line bg-surface px-4">
             <Tabs
               bare
               label={t("Parts of the task")}
-              className="self-end"
+              className="min-w-0 self-end phone:gap-x-2.5"
               value={view}
               onChange={setView}
               items={[
-                { id: "description", label: <>{t("Description")}{steps.length > 0 && <span className="text-2xs tabular-nums opacity-70" title={t("{done} of {total} steps done", { done: stepsDone, total: steps.length })}>{stepsDone}/{steps.length}</span>}</> },
+                { id: "description", label: <>{t("Description")}{steps.length > 0 && <span className="text-2xs tabular-nums opacity-70 phone:hidden" title={t("{done} of {total} steps done", { done: stepsDone, total: steps.length })}>{stepsDone}/{steps.length}</span>}</> },
                 { id: "history", label: t("History"), count: events.length || undefined },
                 ...(detail.cloud ? [] : [{ id: "files" as const, label: t("Files"), count: detail.files || undefined }]),
+                ...(sessions.length > 0 ? [{ id: "chats" as const, label: t("Chats"), count: sessions.length }] : []),
               ]}
             />
             {state !== "saved" && <span className={cn("text-xs", state === "error" ? "text-bad" : "text-fg-2")}>{state === "saving" ? t("Saving…") : state === "unsaved" ? t("Unsaved") : t("Not saved")}</span>}
@@ -463,20 +464,20 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
             {view === "description" ? (
               <>
                 {editing && markdown === null && (
-                  <Button size="sm" variant="quiet" icon="code" title={t("Edit the text as markdown")} onClick={() => setMarkdown(notesNow)}>
-                    {t("Markdown")}
+                  <Button size="sm" variant="quiet" icon="code" aria-label={t("Markdown")} title={t("Edit the text as markdown")} onClick={() => setMarkdown(notesNow)}>
+                    <span className="hidden @min-[600px]:inline">{t("Markdown")}</span>
                   </Button>
                 )}
                 {editing ? (
-                  markdown === null && <Button size="sm" icon="check" onClick={() => void closeEditor()}>{t("Done")}</Button>
+                  markdown === null && <Button size="sm" icon="check" aria-label={t("Done")} title={t("Done")} onClick={() => void closeEditor()}><span className="hidden @min-[600px]:inline">{t("Done")}</span></Button>
                 ) : (
-                  notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" onClick={() => setEditing(true)}>{t("Edit")}</Button>
+                  notesNow.trim() && <Button size="sm" variant="quiet" icon="edit" aria-label={t("Edit")} title={t("Edit")} onClick={() => setEditing(true)}><span className="hidden @min-[600px]:inline">{t("Edit")}</span></Button>
                 )}
               </>
             ) : (
               view === "history" && mixed && (
-                <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-pressed={milestones} title={milestones ? t("Show every entry") : t("Only where it was made, moved and handed over")} onClick={() => setMilestones((v) => !v)}>
-                  {t("Milestones")}
+                <Button size="sm" variant={milestones ? "secondary" : "quiet"} icon="flag" aria-label={t("Milestones")} aria-pressed={milestones} title={milestones ? t("Show every entry") : t("Only where it was made, moved and handed over")} onClick={() => setMilestones((v) => !v)}>
+                  <span className="hidden @min-[600px]:inline">{t("Milestones")}</span>
                 </Button>
               )
             )}
@@ -597,22 +598,21 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
               <FileBrowser key={detail.ref} compact scope={`task:${detail.ref}`} dir={filesAt.dir} file={filesAt.file} onOpen={(dir, file) => setFilesAt({ dir, file })} />
             </section>
           )}
+          {view === "chats" && (
+            <section className="flex flex-col gap-1" aria-label={t("Chats")}>
+              <div className="-mx-2 flex flex-col">
+                {sessions.map((s) => (
+                  <Link key={s.id} href={s.href} className="flex items-center gap-2 rounded-control px-2 py-2 text-sm text-fg no-underline hover:bg-surface-2" title={s.title || s.id}>
+                    <span className="flex-none">{s.emoji || "💬"}</span>
+                    <span className="flex-none font-semibold">{s.name ?? s.agent}</span>
+                    <span className="min-w-0 flex-1 truncate text-fg-2">{s.title}</span>
+                    <span className={cn("flex-none text-xs", s.busy ? "font-semibold text-accent" : "text-fg-2")}>{s.busy ? t("working") : fmtAgo(s.updatedAt)}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
-
-        {sessions.length > 0 && (
-          <section className="flex flex-col gap-1" aria-label={t("Sessions")}>
-            <h3 className={H3}>{t("Chats")}</h3>
-            <div className="-mx-2 flex flex-col">
-              {sessions.map((s) => (
-                <Link key={s.id} href={s.href} className="flex items-center gap-2 rounded-control px-2 py-1 text-sm text-fg no-underline hover:bg-surface-2" title={s.title || s.id}>
-                  <span className="flex-none">{s.emoji || "💬"}</span>
-                  <span className="min-w-0 flex-1 truncate">{s.name ?? s.agent}</span>
-                  <span className={cn("flex-none text-xs", s.busy ? "font-semibold text-accent" : "text-fg-2")}>{s.busy ? t("working") : fmtAgo(s.updatedAt)}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
 
         {/* The facts, last: looked up, not read. */}
         <section className="flex flex-col gap-2" aria-label={t("Details")}>

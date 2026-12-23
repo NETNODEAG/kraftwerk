@@ -66,7 +66,6 @@ const d: Record<string, string> = {
   "Unassigned@@no longer assigned": "Assignation retirée",
   "Open the session {name} worked in": "Ouvrir la session où {name} a travaillé",
   "Open session": "Ouvrir la session",
-  "Sessions": "Sessions",
   "Chats": "Chats",
   "working": "en cours",
   "Files": "Fichiers",

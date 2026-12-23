@@ -45,6 +45,13 @@ test.describe("handing a task over", () => {
     await expect(page.locator(".board-task")).toContainText("Start with the hall");
     const task = await (await request.get(`/api/boards/tasks/tasks/1-wire-the-lamps${q}`)).json();
     expect(task.assignee).toBe("nils");
+    // Its chats are a tab of the task, and one of them opens in the panel.
+    await page.goto(at("1-wire-the-lamps"));
+    await page.getByRole("tablist", { name: "Task or its chat" }).getByRole("tab", { name: "Task" }).click();
+    await page.getByRole("tab", { name: "Chats 1" }).click();
+    await page.getByRole("region", { name: "Chats" }).getByRole("link", { name: /Nils/ }).click();
+    await expect(page.locator(".task-page")).toHaveCount(0);
+    await expect(page.locator(".board-task")).toContainText("Start with the hall");
   });
 
   test("in review: approve, or write what should change — whichever one does is the button that stands out", async ({ page, request }) => {
