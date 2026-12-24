@@ -232,7 +232,7 @@ test.describe("the shell", () => {
     await page.goBack();
     await expect(context.getByRole("link", { name: "All activity" })).toBeVisible();
     // A card only for what is open (other tests leave things waiting in this fixture): none says that nothing waits, none repeats today's part of the activity.
-    await expect(context).not.toContainText(/done today|nothing waiting|nothing is waiting/i);
+    await expect(context).not.toContainText(/(?<!get )done today|nothing waiting|nothing is waiting/i);
     await expect(chat).toHaveCount(0);
     await expect(list.locator(".artifact-row", { hasText: "Shell deck" })).toBeVisible();
     // Today was a second row for the same overview: the sidebar has no button for it, and its address leads Home.

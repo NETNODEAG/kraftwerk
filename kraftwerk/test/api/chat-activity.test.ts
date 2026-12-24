@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { ChatMeta, StoredChatEvent } from "../../src/core/chat/types.js";
 import type { ChatRow } from "../../src/core/chat/sessions.js";
+import { permissionAbout } from "../../src/core/chat/acp.js";
 import { activityOf, lastActivity } from "../../src/core/chat/activity.js";
 
 /**
@@ -74,6 +75,19 @@ describe("chats API: what the agent is doing", () => {
     assert.deepEqual((await events(id)).filter((e) => e.type === "thought" || e.type === "tool_call").map((e) => e.type), ["thought", "tool_call"]);
     assert.equal(mid.activity, "working");
     assert.equal((await allow(id)).activity, undefined);
+  });
+
+  it("an approval says what will run, in full, and what it is for", async () => {
+    const { id } = await asked("ask to push");
+    const request = (await events(id)).find((e) => e.type === "permission_request");
+    assert.ok(request?.type === "permission_request");
+    assert.equal(request.command, "cd /srv/playbooks; git push -q origin HEAD:master 2>&1 | tail -3; ./check.sh web1 1");
+    assert.equal(request.note, "Push the commit and check web1");
+    await allow(id);
+    const long = "x".repeat(5000);
+    assert.deepEqual(permissionAbout({ rawInput: { command: long } }), { command: long }, "never clipped");
+    assert.deepEqual(permissionAbout({ rawInput: { command: ["ls"] }, locations: [{ path: "/a.md" }] }), { paths: ["/a.md"] });
+    assert.deepEqual(permissionAbout({}), {});
   });
 
   it("reads the activity off an event: thought, text, a tool that runs or is through, a subagent", () => {

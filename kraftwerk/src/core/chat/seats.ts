@@ -7,7 +7,7 @@ import { startPiBackend } from "./pi.js";
 import { UNATTENDED_PERMISSION_TIMEOUT_MS, declineOption, unattendedTimeoutLabel } from "./permissions.js";
 import { chatHref, dismissKey, pushNotification } from "../notifications.js";
 import type { BackendTuning, ChatBackend } from "./backend.js";
-import type { ChatEvent, ChatMeta, ElicitationAnswer, ElicitationField } from "./types.js";
+import type { ChatEvent, ChatMeta, ElicitationAnswer, ElicitationField, PermissionAbout } from "./types.js";
 import { writeMeta } from "./store.js";
 import { availableSkills } from "./context.js";
 import { effectiveCwd } from "./sessions.js";
@@ -86,7 +86,8 @@ async function startBackend(state: ChatState): Promise<ChatBackend> {
     titled: (title: string) => void (stale() || agentTitled(state, title)),
     askPermission: (
       title: string,
-      options: Array<{ optionId: string; name: string; kind?: string }>
+      options: Array<{ optionId: string; name: string; kind?: string }>,
+      about: PermissionAbout = {}
     ): Promise<string | null> => {
       // The harness already judged this call worth asking about, so the
       // question always goes to a human — routine sessions included. The
@@ -107,7 +108,7 @@ async function startBackend(state: ChatState): Promise<ChatBackend> {
           void dismissKey(notifyKey);
           resolve(optionId);
         });
-        emit(state, { type: "permission_request", requestId, title, options });
+        emit(state, { type: "permission_request", requestId, title, options, ...about });
         // The bell: a question is waiting. Answered -> the item goes away again.
         // The owner lookup is async: answered meanwhile, there is nothing to notify about (and a late item is taken back).
         void ownerLabel(state.meta).then(async (who) => {

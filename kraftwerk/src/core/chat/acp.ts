@@ -37,6 +37,7 @@ import type {
   ElicitationField,
   PlanEntry,
   SessionFailure,
+  PermissionAbout,
 } from "./types.js";
 import { noteHarnessAuth } from "../harness-status.js";
 
@@ -133,6 +134,14 @@ export function toolNote(rawInput: unknown): string | undefined {
   const line = d.split("\n")[0].trim();
   if (!line) return undefined;
   return line.length > NOTE_MAX ? `${line.slice(0, NOTE_MAX - 1)}…` : line;
+}
+
+/** What a permission request is about: the command in full, never clipped, what it is for, and the files it names. */
+export function permissionAbout(u: { rawInput?: unknown; locations?: Array<{ path?: unknown }> | null; content?: Array<{ type?: unknown; path?: unknown }> | null }): PermissionAbout {
+  const command = u.rawInput && typeof u.rawInput === "object" ? (u.rawInput as { command?: unknown }).command : undefined;
+  const note = toolNote(u.rawInput);
+  const paths = toolPaths(u);
+  return { ...(typeof command === "string" && command.trim() ? { command } : {}), ...(note ? { note } : {}), ...(paths ? { paths } : {}) };
 }
 
 const PLAN_PRIORITIES = new Set(["high", "medium", "low"]);
@@ -469,7 +478,8 @@ export async function startAcpBackend(
     ): Promise<RequestPermissionResponse> {
       const optionId = await hooks.askPermission(
         params.toolCall.title ?? params.toolCall.toolCallId,
-        params.options.map((o) => ({ optionId: o.optionId, name: o.name, kind: o.kind }))
+        params.options.map((o) => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
+        permissionAbout(params.toolCall)
       );
       return optionId
         ? { outcome: { outcome: "selected", optionId } }

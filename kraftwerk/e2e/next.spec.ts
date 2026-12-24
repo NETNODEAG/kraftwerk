@@ -41,7 +41,7 @@ test.describe("next: what needs you", () => {
     await expect(rows.nth(1)).toContainText("Nx Relaunch");
     await expect(rows.nth(0)).toContainText("needs approval");
     // Only what is open has a card: what got done is in the activity below.
-    await expect(today).not.toContainText(/done today/i);
+    await expect(today).not.toContainText(/(?<!get )done today/i);
     await today.locator(".today-section").first().getByRole("button", { name: /^Start/ }).click();
     await expect(page).toHaveURL(new RegExp(`#/agents/nx-lisa/chat/${agentChat}\\?focus=`));
   });

@@ -13,6 +13,9 @@ const d: Record<string, string> = {
   "Always allow": "Toujours autoriser",
   "Don't allow": "Ne pas autoriser",
   "Never allow": "Ne jamais autoriser",
+  "{name} wants to run a command": "{name} veut exécuter une commande",
+  "Show all {n} lines": "Afficher les {n} lignes",
+  "Recommended": "Recommandé",
 };
 
 export default d;

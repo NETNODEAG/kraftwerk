@@ -243,16 +243,26 @@ export type ChatEvent =
       summary?: string;
       outputFilePath?: string;
     }
-  | {
+  | ({
       type: "permission_request";
       requestId: string;
       title: string;
       options: Array<{ optionId: string; name: string; kind?: string }>;
-    }
+    } & PermissionAbout)
   | { type: "permission_resolved"; requestId: string; optionId: string | null }
   | { type: "turn_end"; stopReason: string }
   /** The chat goes on with another harness from here (chats.setAgent); it read the conversation so far. */
   | { type: "agent_switched"; agent: ChatAgentId; from: ChatAgentId }
   | { type: "error"; message: string };
+
+/**
+ * What a permission request is about, as far as the harness says. `command` is what will run, in
+ * full; `note` is what it is for in the agent's own words. The note is a claim: never show it alone.
+ */
+export interface PermissionAbout {
+  command?: string;
+  note?: string;
+  paths?: string[];
+}
 
 export type StoredChatEvent = ChatEvent & { seq: number; ts: string };

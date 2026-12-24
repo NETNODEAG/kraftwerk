@@ -26,6 +26,10 @@ export type Block =
       requestId: string;
       title: string;
       options: Array<{ optionId: string; name: string; kind?: string }>;
+      /** What will run, in full, and what it is for in the agent's words. */
+      command?: string;
+      note?: string;
+      paths?: string[];
       resolved: string | null | undefined; // undefined = pending
       key: string;
     }
@@ -144,17 +148,23 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
         }
         break;
       }
-      case "permission_request":
+      case "permission_request": {
+        // A chat from before the request said what it runs: the call it asks about was announced under the same title.
+        const call = ev.command ? undefined : [...toolIndex.values()].reverse().find((c) => c.title === ev.title && c.toolKind === "execute");
         permIndex.set(ev.requestId, blocks.length);
         blocks.push({
           kind: "permission",
           requestId: ev.requestId,
           title: ev.title,
           options: ev.options,
+          command: ev.command ?? call?.title,
+          note: ev.note ?? call?.note,
+          paths: ev.paths,
           resolved: undefined,
           key: `e${ev.seq}`,
         });
         break;
+      }
       case "permission_resolved": {
         const i = permIndex.get(ev.requestId);
         if (i != null) (blocks[i] as Extract<Block, { kind: "permission" }>).resolved = ev.optionId;

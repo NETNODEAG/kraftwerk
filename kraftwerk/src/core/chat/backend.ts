@@ -5,6 +5,7 @@ import type {
   ConfigOption,
   ElicitationAnswer,
   ElicitationField,
+  PermissionAbout,
   SessionFailure,
 } from "./types.js";
 
@@ -29,7 +30,8 @@ export interface BackendHooks {
    */
   askPermission(
     title: string,
-    options: Array<{ optionId: string; name: string; kind?: string }>
+    options: Array<{ optionId: string; name: string; kind?: string }>,
+    about?: PermissionAbout
   ): Promise<string | null>;
   /** The agent asks the user a question (form); resolves with the answer, or a decline/cancel. */
   askElicitation(message: string, fields: ElicitationField[]): Promise<ElicitationAnswer>;

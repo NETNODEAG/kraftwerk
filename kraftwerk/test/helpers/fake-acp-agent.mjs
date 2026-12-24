@@ -14,6 +14,8 @@
 // reads a file, starts a command it describes ("Run the tests") and stays at
 // it until a file `.steps-done` appears in the session's folder: a turn that
 // works, for what the thread says about the steps (web/src/chat/thread.tsx).
+// "ask to push" asks about a shell command with its description; "ask me to
+// choose" is a question whose answers each say what they mean (web/src/chat/asks.tsx).
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -113,6 +115,29 @@ agent({ name: "fake-acp-agent" })
       rmSync(done, { force: true });
       await update({ sessionUpdate: "tool_call_update", toolCallId: "s-run", status: "completed" });
       said = "steps done";
+    } else if (/ask me to choose/i.test(text)) {
+      // As the Claude adapter sends AskUserQuestion: a line that says nothing, the question in the field, its "Other".
+      const r = await client.request(methods.client.elicitation.create, {
+        sessionId: params.sessionId,
+        mode: "form",
+        message: "Please answer the following questions.",
+        requestedSchema: {
+          type: "object",
+          properties: {
+            question_0: {
+              type: "string",
+              title: "Access",
+              description: "How should I get access to Moco?",
+              oneOf: [
+                { const: "Set the key (Recommended)", title: "Set the key (Recommended)", description: "You set it in your shell, I use the API." },
+                { const: "Use your Chrome", title: "Use your Chrome", description: "I click through the dialogs. Slower." },
+              ],
+            },
+            question_0_custom: { type: "string", title: "Other", description: "Type your own answer", _meta: { claudeCode: { isCustomAnswer: true } } },
+          },
+        },
+      });
+      said = `answer: ${JSON.stringify(r?.content ?? null)}`;
     } else if (/ask a question/i.test(text)) {
       const r = await client.request(methods.client.elicitation.create, {
         sessionId: params.sessionId,
@@ -127,11 +152,21 @@ agent({ name: "fake-acp-agent" })
         await update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "what to install" } });
         await update({ sessionUpdate: "tool_call", toolCallId: `r${Date.now()}`, title: "npm view", kind: "execute", status: "in_progress" });
       }
+      // As the Claude adapter asks about a shell call: the title is the command, what it is for is in the input's description.
+      const shell = /ask to push/i.test(text);
+      const command = "cd /srv/playbooks; git push -q origin HEAD:master 2>&1 | tail -3; ./check.sh web1 1";
       const r = await client.request(methods.client.session.requestPermission, {
         sessionId: params.sessionId,
-        toolCall: { toolCallId: `t${Date.now()}`, title: "Run npm install", kind: "execute", status: "pending" },
+        toolCall: {
+          toolCallId: `t${Date.now()}`,
+          title: shell ? command : "Run npm install",
+          kind: "execute",
+          status: "pending",
+          ...(shell ? { rawInput: { command, description: "Push the commit and check web1" } } : {}),
+        },
         options: [
           { optionId: "allow", name: "Allow", kind: "allow_once" },
+          ...(shell ? [{ optionId: "always", name: "Yes, and don't ask again for git push", kind: "allow_always" }] : []),
           { optionId: "reject", name: "Reject", kind: "reject_once" },
         ],
       });
