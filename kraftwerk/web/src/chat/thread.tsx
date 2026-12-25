@@ -10,7 +10,7 @@ import type {
   StoredChatEvent,
 } from "../types";
 import { api, withBase } from "../api";
-import { Icon, Link, fileOfKey, fmtDuration, thingHref, useExpertMode } from "../shared";
+import { Icon, Link, chatFilesKey, fileOfKey, fmtDuration, thingHref, useExpertMode } from "../shared";
 import { fileUrl, iconOfName } from "../files";
 import { Button, cn, Dot, EmptyState, Eyebrow, type DotTone } from "../ui";
 import { awaitsAnswer, useSpeaker } from "./helpers";
@@ -435,7 +435,7 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
   }
 }
 
-/** The files a turn made or changed: a card each, which opens the file with this chat beside it. */
+/** The files a turn made or changed: a card each, which opens the chat's files at it, with this chat beside them. */
 function MadeFiles({ files, chatId }: { files: string[]; chatId: string }) {
   return (
     // made-files: the tests find the cards by it.
@@ -447,7 +447,7 @@ function MadeFiles({ files, chatId }: { files: string[]; chatId: string }) {
         return (
           <Link
             key={key}
-            href={thingHref(key, chatId)}
+            href={`${thingHref(chatFilesKey(chatId), chatId)}&file=${encodeURIComponent(key)}`}
             data-file={key}
             title={t("Open {name} beside the chat", { name: f.name })}
             className="flex max-w-[min(320px,100%)] min-w-0 items-center gap-2.5 rounded-control border border-line bg-surface py-1.5 pr-3 pl-1.5 text-fg no-underline transition-colors hover:bg-surface-2"

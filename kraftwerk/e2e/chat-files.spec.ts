@@ -8,9 +8,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
 
 /**
- * The files a chat makes: a card under the reply opens the file with the
- * chat beside it, the chat has it in context, and Files lists it under
- * "Chats", in a folder by the chat's title, to look at only. The agent is
+ * The files a chat makes: a card under the reply opens the chat's files at
+ * it, with the chat beside them; they are one thing in the chat's context,
+ * "Files", however many there are. Files lists them under "Chats", in a
+ * folder by the chat's title, to look at only. The agent is
  * the scripted fake (test/helpers/fake-acp-agent.mjs): "write file <path>".
  */
 test.describe("the files of a chat", () => {
@@ -36,13 +37,27 @@ test.describe("the files of a chat", () => {
     await expect(page).toHaveURL(new RegExp(`#/agents/chats/${id}$`));
 
     await card.click();
-    await expect(page).toHaveURL(/#\/file\/chats\//);
-    const file = page.getByRole("region", { name: "File offer.md" });
+    await expect(page).toHaveURL(new RegExp(`#/chat-files/${id}\\?chat=${id}&file=`));
+    const file = page.getByRole("region", { name: "Files of the chat" });
+    await expect(file.getByRole("option", { name: "offer.md" })).toHaveAttribute("aria-selected", "true");
     await expect(file.locator(".files-md h1")).toHaveText("offer.md");
     await expect(page.getByRole("region", { name: "Agent chat" })).toHaveAttribute("data-chat", id);
-    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2 })).toHaveText("offer.md");
-    await expect((await inContext(page, ".chat-panel-head")).getByRole("menuitem", { name: /offer\.md/ })).toHaveAttribute("aria-current", "true");
+    await expect(page.locator(".thing-bar").getByRole("heading", { level: 2 })).toHaveText("Files");
+
+    // A second file: still one thing in the context, and both are in the browser.
+    const side = page.getByRole("region", { name: "Agent chat" }).getByRole("textbox").last();
+    await side.fill("write file chat/notes.md");
+    await side.press("Enter");
+    await expect(file.getByRole("option")).toHaveCount(2);
+    const things = await inContext(page, ".chat-panel-head");
+    await expect(things.locator("[data-thing^='chatfiles:']")).toHaveCount(1);
+    await expect(things.locator("[data-thing^='files:']")).toHaveCount(0);
+    await expect(things.getByRole("menuitem", { name: /Files/ })).toHaveAttribute("aria-current", "true");
+    await expect(things).toContainText("2 files");
     await page.keyboard.press("Escape");
+    await file.getByRole("option", { name: "notes.md" }).click();
+    await expect(file.locator(".files-md h1")).toHaveText("notes.md");
+    await file.getByRole("option", { name: "offer.md" }).click();
 
     // Written again, it is shown anew.
     const listed = (await (await page.request.get(`/api/files/list?scope=chats&path=${id}`)).json()) as { root: string };

@@ -170,6 +170,11 @@ export interface FocusThing {
 
 const FOCUS_KINDS: Record<string, string> = { routines: t("Routine"), workflows: t("Workflow"), runs: t("Workflow run"), knowledge: t("Knowledge bundle"), skills: t("Skill"), repos: t("Repository"), contacts: t("Contact"), places: t("Place"), events: t("Event"), vibeables: t("App") };
 
+/** The key of a chat's files: they are one thing in the chat's context, however many there are. */
+export const chatFilesKey = (chatId: string): string => `chatfiles:${chatId}`;
+/** A file's key (`fileKey` in src/core/things.ts). */
+export const fileKeyOf = (scope: string, path: string): string => `files:${encodeURIComponent(scope)}:${encodeURIComponent(path)}`;
+
 /** The file a key names (`files:<scope>:<path>`, both encoded; `fileKey` in src/core/things.ts). */
 export function fileOfKey(key: string): { scope: string; path: string; name: string } | undefined {
   const [kind, scope, at] = key.split(":");
@@ -202,11 +207,8 @@ export function focusOf(path: string): FocusThing | undefined {
   const kind = inProject ? seg[2] : seg[0];
   const [a] = inProject ? seg.slice(3) : seg.slice(1);
   if (kind === "boards") return undefined;
-  // One file (#/file/<scope>/<path>, the path as one part); #/files is the browser.
-  if (kind === "file") {
-    if (!a || !seg[2]) return undefined;
-    return { key: `files:${encodeURIComponent(a)}:${encodeURIComponent(seg[2])}`, kind: "files", what: t("File"), name: seg[2].split("/").pop() ?? seg[2], project: /^project:(.+)$/.exec(a)?.[1] };
-  }
+  // A chat's files (#/chat-files/<chat id>): one thing of the chat, a browser of them all; #/files is every file.
+  if (kind === "chat-files") return a ? { key: chatFilesKey(a), kind: "files", what: t("Chat files"), name: t("Files") } : undefined;
   if (kind === "presentations") {
     if (!a || a === "new") return project ? { kind, what: t("Presentations"), name: "", project } : undefined;
     return { key: `presentations:${project ?? ""}:${a}`, kind, what: t("Slides"), name: a, project };
@@ -237,9 +239,8 @@ export function thingHref(key: string, chat?: string): string {
       ? `${a ? `/projects/${enc(a)}` : ""}/${kind === "tasks" ? "boards" : kind}/${enc(b)}${c ? `/${enc(c)}` : ""}`
       : kind === "routines"
         ? `/routines/${enc(a)}/${enc(b)}`
-        : kind === "files"
-          ? // The key has both encoded already.
-            `/file/${a}/${b}`
+        : kind === "chatfiles"
+          ? `/chat-files/${enc(a)}`
         : `/${kind}/${enc(a)}`;
   return chat ? `${at}?chat=${enc(chat)}` : at;
 }

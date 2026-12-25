@@ -1,9 +1,11 @@
 /** Deutsch: src/file-page.tsx. The key is the English text as the code has it. */
 const d: Record<string, string> = {
-  "File {name}": "Datei {name}",
-  "This chat is about the file {path}.": "In diesem Chat geht es um die Datei {path}.",
-  "Show the folder": "Ordner anzeigen",
-  "This file is not here any more: it was moved, renamed or deleted.": "Diese Datei ist nicht mehr hier: Sie wurde verschoben, umbenannt oder gelöscht.",
+  "Files of the chat": "Dateien des Chats",
+  "This chat has no files yet.": "Dieser Chat hat noch keine Dateien.",
+  "In this chat": "In diesem Chat",
+  "Workspace files": "Workspace-Dateien",
+  "Project {name}": "Projekt {name}",
+  "{name} is not here any more: it was moved, renamed or deleted.": "{name} ist nicht mehr hier: Die Datei wurde verschoben, umbenannt oder gelöscht.",
 };
 
 export default d;

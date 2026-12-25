@@ -3,7 +3,7 @@ import { api, useApi } from "./api";
 import { TOUCHED_EVENT, isGiven, link, ownApp, thingsOf, unlink, type Touched } from "./about";
 import { chatAlone } from "./dashboard";
 import { kindOfKey, useArtifacts } from "./artifacts";
-import { Icon, Link, fileOfKey, thingHref, thingOn } from "./shared";
+import { Icon, Link, chatFilesKey, thingHref, thingOn } from "./shared";
 import { COLUMNS_KEY } from "./place";
 import { keptInTab } from "./storage";
 import { cn, Dot, Eyebrow, IconButton, Popover } from "./ui";
@@ -47,12 +47,23 @@ function useUnseen(chatId?: string): ReadonlySet<string> {
   );
 }
 
+/** A chat's files are one thing of it: its key stands for every file key, where the last of them was. */
+function grouped(keys: string[], chatId: string): string[] {
+  const out = new Map<string, true>();
+  for (const k of keys) {
+    const g = k.startsWith("files:") ? chatFilesKey(chatId) : k;
+    out.delete(g);
+    out.set(g, true);
+  }
+  return [...out.keys()];
+}
+
 /** What the agent makes or changes in the chat that is on screen (`touched` in the chat's events) is marked, unless it is what is looked at. */
 export function ChatWatch({ chatId }: { chatId: string }) {
   useEffect(() => {
     const onTouched = (e: Event) => {
       const { chatId: id, things } = (e as CustomEvent<Touched>).detail;
-      const key = things.at(-1);
+      const key = grouped(things, chatId).at(-1);
       if (id === chatId && key && thingOn(window.location.hash.slice(1)) !== key) setUnseen(chatId, key, true);
     };
     window.addEventListener(TOUCHED_EVENT, onTouched);
@@ -73,9 +84,10 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
   const chat = useApi("chats.list", {})?.chats.find((c) => c.id === chatId);
   const { all } = useArtifacts({ kind: "workspace" });
   const marks = useUnseen(chatId);
-  const linked = chat ? thingsOf(chat) : [];
+  const files = chat ? thingsOf(chat).filter((k) => k.startsWith("files:")) : [];
+  const linked = chat ? grouped(thingsOf(chat), chatId) : [];
   const looking = chat && shown && !linked.includes(shown) ? shown : undefined;
-  const titleOf = (key: string): string => all.find((i) => i.key === key)?.title ?? fileOfKey(key)?.name ?? key.split(":").filter(Boolean).at(-1) ?? key;
+  const titleOf = (key: string): string => all.find((i) => i.key === key)?.title ?? (key.startsWith("chatfiles:") ? t("Files") : undefined) ?? key.split(":").filter(Boolean).at(-1) ?? key;
 
   // Looked at: the thing that is open loses its dot.
   useEffect(() => {
@@ -123,7 +135,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
             const title = titleOf(key);
             const app = !!chat && key === ownApp(chat);
             return (
-              <Row key={key} k={key} title={title} sub={kindOfKey(key)?.one ?? t("Thing")} on={key === shown} mark={marks.has(key) && key !== shown} href={hrefOf(key)}>
+              <Row key={key} k={key} title={title} sub={key.startsWith("chatfiles:") ? tn(files.length, "{n} file", "{n} files") : (kindOfKey(key)?.one ?? t("Thing"))} on={key === shown} mark={marks.has(key) && key !== shown} href={hrefOf(key)}>
                 {chat && (app || !isGiven(chat, key)) && (
                   <IconButton
                     size="sm"
@@ -134,7 +146,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
                     className="mr-1 opacity-0 group-hover/thing:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     onClick={() => {
                       // Without its app the agent is back in the folder it started in.
-                      void (app ? api.request("chats.setVibeable", { id: chatId, body: { slug: null } }).catch(() => null) : unlink(chatId, key));
+                      void (app ? api.request("chats.setVibeable", { id: chatId, body: { slug: null } }).catch(() => null)  : key.startsWith("chatfiles:") ? Promise.all(files.map((f) => unlink(chatId, f))) : unlink(chatId, key));
                       if (linked.length === 1 && !looking) close();
                     }}
                   />

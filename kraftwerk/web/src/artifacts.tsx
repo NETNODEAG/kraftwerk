@@ -187,7 +187,9 @@ export const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
 /** The kind a list key names (`presentations:<project>:<name>`), if it is one the list knows. */
 /** A file is a chat's thing too, but no kind of the sidebar's: the files have a view of their own (files.tsx). */
 const FILE_KIND: Omit<(typeof KINDS)[number], "id"> = { group: "results", label: t("Files"), one: t("File"), add: "", made: "", icon: "draft", hue: "#475569", newHref: "/files" };
-export const kindOfKey = (key: string): Omit<(typeof KINDS)[number], "id"> | undefined => (key.startsWith("files:") ? FILE_KIND : undefined) ?? KINDS.find((x) => key.startsWith(`${x.id}:`));
+const CHAT_FILES_KIND: Omit<(typeof KINDS)[number], "id"> = { ...FILE_KIND, one: t("Files"), icon: "folder_open" };
+export const kindOfKey = (key: string): Omit<(typeof KINDS)[number], "id"> | undefined =>
+  (key.startsWith("files:") ? FILE_KIND : key.startsWith("chatfiles:") ? CHAT_FILES_KIND : undefined) ?? KINDS.find((x) => key.startsWith(`${x.id}:`));
 
 export type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => string;
 
