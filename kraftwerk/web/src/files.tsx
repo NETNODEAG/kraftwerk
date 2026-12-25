@@ -112,6 +112,7 @@ export function FilesScreen({ scope, dir, file }: { scope: string; dir: string; 
           {(scopes ?? []).filter((s) => s.scope === "workspace").map((s) => (
             <ScopeRow key={s.scope} s={s} active={scope === s.scope} icon="home_storage" />
           ))}
+          {(scopes ?? []).some((s) => s.scope === CHATS) && <SideHead title={t("Chat files")} divided />}
           {(scopes ?? []).filter((s) => s.scope === CHATS).map((s) => (
             <ScopeRow key={s.scope} s={{ ...s, label: t("Chats") }} active={scope === s.scope} icon="forum" />
           ))}
@@ -601,6 +602,12 @@ export function FileBrowser({
           const adding = own && newFolder !== null && p === dir;
           // The workspace's first column ends with the projects' files, under their own heading.
           const firstRoot = items.findIndex((e) => e.root && e.scope !== CHATS);
+          const chatsRoot = items.findIndex((e) => e.root && e.scope === CHATS);
+          // The headings in the workspace's first column, by the row they stand over.
+          const dividers: Record<number, { id: string; text: string }> = {
+            ...(chatsRoot >= 0 ? { [chatsRoot]: { id: "chats", text: t("Chat files") } } : {}),
+            ...(firstRoot >= 0 ? { [firstRoot]: { id: "projects", text: t("Project files") } } : {}),
+          };
           const label = p ? labelAt(p) : own ? rootLabel : (home.by[""]?.label ?? t("Workspace"));
           const width = widths[at] || COL_W;
           return (
@@ -693,11 +700,12 @@ export function FileBrowser({
                       {e.type === "dir" && <Icon name="chevron_right" className={cn("ms-sm flex-none", hot ? "text-on-accent/80" : "text-fg-2")} />}
                     </div>
                   );
-                  return k === firstRoot ? (
-                    <div key="project-files" className="contents">
-                      {/* files-divider: where the workspace's own files end. */}
-                      <div className="files-divider mx-3 mt-2 mb-1 flex-none border-t border-line pt-2 text-2xs font-semibold text-fg-2" role="presentation">
-                        {t("Project files")}
+                  const divider = dividers[k];
+                  return divider ? (
+                    <div key={`${divider.id}-files`} className="contents">
+                      {/* files-divider: where the workspace's own files end, and the chats' and the projects' begin. */}
+                      <div data-divider={divider.id} className="files-divider mx-3 mt-2 mb-1 flex-none border-t border-line pt-2 text-2xs font-semibold text-fg-2" role="presentation">
+                        {divider.text}
                       </div>
                       {row}
                     </div>

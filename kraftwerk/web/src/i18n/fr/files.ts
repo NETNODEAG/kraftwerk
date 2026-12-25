@@ -42,6 +42,7 @@ const d: Record<string, string> = {
   "{name} · project files ({path}/)": "{name} · fichiers du projet ({path}/)",
   "Over 25 MB: kept out of git, stays on this machine": "Plus de 25 Mo : hors de git, reste sur cette machine",
   "local": "local",
+  "Chat files": "Fichiers des chats",
   "Project files": "Fichiers des projets",
   "{n} item": "{n} élément",
   "{n} items": "{n} éléments",

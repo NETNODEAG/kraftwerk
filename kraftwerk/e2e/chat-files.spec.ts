@@ -55,6 +55,8 @@ test.describe("the files of a chat", () => {
     // Under Files.
     await navButton(page, "files").click();
     const files = page.locator(".files-browser");
+    // The chats' files under a heading of their own, between the workspace's files and the projects'.
+    await expect(files.locator(".files-divider[data-divider=chats]")).toHaveText("Chat files");
     await files.getByRole("option", { name: "Chats", exact: true }).click();
     const folder = files.locator(`[data-path="${id}"]`);
     await expect(folder).not.toContainText(id);

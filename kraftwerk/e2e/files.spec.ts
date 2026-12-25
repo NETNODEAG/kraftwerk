@@ -250,7 +250,7 @@ test.describe("files", () => {
     const ctx = page.locator(".ctx .files-browser");
     // The workspace's explorer, open at the project: its row is the selection, its files the next column.
     const project = ctx.locator("[data-root='project:files-probe']");
-    await expect(ctx.locator(".files-divider")).toHaveText("Project files");
+    await expect(ctx.locator(".files-divider[data-divider=projects]")).toHaveText("Project files");
     await expect(project).toHaveAttribute("data-hot", "true");
     await expect(ctx.getByRole("listbox")).toHaveCount(2);
     await ctx.getByRole("option", { name: "briefing" }).click();
@@ -292,13 +292,13 @@ test.describe("files", () => {
     // One column: the workspace's own files, then the divider, then a folder per project, by the project's name.
     await expect(columns).toHaveCount(1);
     await expect(option("house-rules.txt")).toBeVisible();
-    await expect(ctx.locator(".files-divider")).toHaveText("Project files");
+    await expect(ctx.locator(".files-divider[data-divider=projects]")).toHaveText("Project files");
     const project = ctx.locator("[data-root='project:files-probe']");
     await expect(project).toHaveAccessibleName("Files probe");
     // The projects come after the workspace's own files.
     expect(await ctx.locator(".files-col").first().locator(".files-row, .files-divider").evaluateAll((els) => {
       const at = (sel: string) => els.findIndex((el) => el.matches(sel));
-      return at("[data-path='house-rules.txt']") < at(".files-divider") && at(".files-divider") < at("[data-root='project:files-probe']");
+      return at("[data-path='house-rules.txt']") < at(".files-divider[data-divider=projects]") && at(".files-divider[data-divider=projects]") < at("[data-root='project:files-probe']");
     })).toBe(true);
 
     // Picked, the project's files are the next column; the path says where that is.
