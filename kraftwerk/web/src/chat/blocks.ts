@@ -8,6 +8,7 @@ import type {
   SessionFailure,
   StoredChatEvent,
 } from "../types";
+import { fileOfKey } from "../shared";
 
 /** Rendered thread block. */
 export type Block =
@@ -41,6 +42,8 @@ export type Block =
   /** The agent's plan, updated in place; `removed` once the agent dropped it. */
   | { kind: "plan"; entries: PlanEntry[]; removed: boolean; key: string }
   | { kind: "files"; paths: string[]; complete: boolean; note?: string; key: string }
+  /** The files a turn made or changed, by their list key, under what the agent said: cards that open them. */
+  | { kind: "made"; files: string[]; key: string }
   | {
       kind: "question";
       requestId: string;
@@ -61,6 +64,17 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
   const permIndex = new Map<string, number>();
   let lastUserText: string | undefined;
   let plan: Extract<Block, { kind: "plan" }> | undefined;
+  // The turn's files are told once, at its end; while it runs they are the thread's last block.
+  let made: Extract<Block, { kind: "made" }> | undefined;
+  let turnFrom = 0;
+  const tellMade = (): void => {
+    if (!made) return;
+    // One the agent put into its reply (`chats show`) is there already.
+    const said = root.slice(turnFrom).map((b) => (b.kind === "agent" ? b.text : "")).join("\n");
+    const files = made.files.filter((k) => !said.includes(`/attachments/${encodeURIComponent(fileOfKey(k)?.name ?? "")}`));
+    if (files.length) root.push({ ...made, files });
+    made = undefined;
+  };
   for (const ev of events) {
     // A subagent's events nest under its card; an unknown child falls back to the thread.
     const owner = "subagent" in ev && ev.subagent ? subIndex.get(ev.subagent) : undefined;
@@ -69,6 +83,10 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
     switch (ev.type) {
       case "user_message":
         lastUserText = ev.text;
+        if (!ev.steered) {
+          tellMade();
+          turnFrom = root.length;
+        }
         blocks.push({ kind: "user", text: ev.text, steered: ev.steered, attachments: ev.attachments, key: `e${ev.seq}`, by: ev.by });
         break;
       case "text":
@@ -197,7 +215,15 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
       }
       case "turn_end":
         for (const b of failIndex.values()) b.resolved = true;
+        tellMade();
         break;
+      case "touched": {
+        const files = ev.things.filter((k) => fileOfKey(k));
+        if (!files.length) break;
+        made ??= { kind: "made", files: [], key: `e${ev.seq}` };
+        made.files = [...made.files.filter((k) => !files.includes(k)), ...files];
+        break;
+      }
       case "plan":
         // One plan card per agent, in place: it first appears where the
         // agent wrote it and keeps updating there.
@@ -235,5 +261,6 @@ export function toBlocks(events: StoredChatEvent[]): Block[] {
       // usage, commands, config, auth render nothing here (see liveState).
     }
   }
+  tellMade();
   return root;
 }

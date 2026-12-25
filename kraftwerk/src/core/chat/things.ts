@@ -6,6 +6,7 @@ import { slugify } from "../slug.js";
 import { isThingKey, thingsOnDisk } from "../things.js";
 import { perWorkspace } from "../workspace.js";
 import { emit, loadState, type ChatState } from "./state.js";
+import { followFiles } from "./made-files.js";
 import { writeMeta } from "./store.js";
 import type { ChatMeta, StoredChatEvent } from "./types.js";
 
@@ -78,7 +79,8 @@ async function changedAt(p: string): Promise<number> {
  * call or the file change report, its path or its name in a command — and
  * a new thing also when this was the only turn running in the workspace,
  * since some harnesses name no paths. Each thing is reported once per turn,
- * as a `touched` event; reading a thing links nothing.
+ * as a `touched` event; reading a thing links nothing. The files it makes
+ * are found beside them (made-files.ts) and are things like the others.
  */
 export function watchTurn(state: ChatState, fromSeq: number): { settle(): Promise<void> } {
   const startedAt = Date.now();
@@ -93,6 +95,7 @@ export function watchTurn(state: ChatState, fromSeq: number): { settle(): Promis
     () => null,
   );
   const found = new Set<string>();
+  const madeFiles = followFiles(state.meta.id);
 
   const look = async (last: boolean): Promise<void> => {
     const known = await before;
@@ -123,9 +126,10 @@ export function watchTurn(state: ChatState, fromSeq: number): { settle(): Promis
       if (!made && (await changedAt(t.path)) < Math.floor(startedAt / 1000) * 1000) continue;
       hits.push(t.key);
     }
-    if (!hits.length) return;
     for (const k of hits) found.add(k);
-    touch(state, hits);
+    // The files first: the last of a chat's things is the one worked on, and a deck or an app says more than a file.
+    const all = [...(await madeFiles({ files, said }, last && !turn.shared)), ...hits];
+    if (all.length) touch(state, all);
   };
 
   // One look at a time, a moment after the tool activity that asked for it.

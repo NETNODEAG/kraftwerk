@@ -4,6 +4,7 @@ import { getOutputDir } from "../context.js";
 import { readParsed } from "../file-cache.js";
 import type { ChatMeta, ChatScope, StoredChatEvent } from "./types.js";
 import { replaceFile } from "../replace-file.js";
+import { noteGiven } from "../given-files.js";
 
 /**
  * Chats live on disk under <output>/chats/<chat-id>/ as meta.json plus an
@@ -11,7 +12,7 @@ import { replaceFile } from "../replace-file.js";
  * across server restarts, like run folders.
  */
 
-const chatsDir = (): string => path.join(getOutputDir(), "chats");
+export const chatsDir = (): string => path.join(getOutputDir(), "chats");
 
 export function safeChatDir(id: string): string {
   if (!/^chat-[0-9a-z-]+$/.test(id)) throw new Error("invalid chat id");
@@ -71,7 +72,7 @@ export async function readMetaAt(dir: string): Promise<ChatMeta> {
   return readParsed(path.join(dir, "meta.json"), (text) => JSON.parse(text) as ChatMeta, (m) => structuredClone(m));
 }
 
-/** Where a chat keeps the files dropped into it. */
+/** Where a chat keeps its files: the ones dropped into it, the ones shown in it, and what the agent makes in it. */
 export function attachmentsDir(id: string): string {
   return path.join(safeChatDir(id), "attachments");
 }
@@ -95,6 +96,8 @@ export async function saveAttachment(id: string, originalName: string, data: Buf
   let name = `${stamp}-${stem}${ext}`;
   for (let n = 2; ; n++) {
     try {
+      // From the daemon this is a person's upload; what an agent shows comes through the CLI, a process of its own.
+      noteGiven(path.join(dir, name));
       await fs.writeFile(path.join(dir, name), data, { flag: "wx" });
       return name;
     } catch (err) {

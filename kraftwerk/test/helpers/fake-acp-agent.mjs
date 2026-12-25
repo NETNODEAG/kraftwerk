@@ -14,6 +14,7 @@
 // reads a file, starts a command it describes ("Run the tests") and stays at
 // it until a file `.steps-done` appears in the session's folder: a turn that
 // works, for what the thread says about the steps (web/src/chat/thread.tsx).
+// "write file <path>" writes one, into the chat's own folder for "chat/<name>".
 // "ask to push" asks about a shell command with its description; "ask me to
 // choose" is a question whose answers each say what they mean (web/src/chat/asks.tsx).
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -104,6 +105,14 @@ agent({ name: "fake-acp-agent" })
       mkdirSync(path.join(cwd, "knowledge", name), { recursive: true });
       writeFileSync(path.join(cwd, "knowledge", name, "index.md"), `# ${name}\n`);
       said = `made: ${name}`;
+    } else if (/write file (\S+)( quietly)?/.test(text)) {
+      // A file as an agent makes one: "chat/<name>" goes into the chat's own folder, anything else is a path of the workspace. "quietly": no tool call names it.
+      const [, rel, quiet] = /write file (\S+)( quietly)?/.exec(text);
+      const file = rel.startsWith("chat/") ? path.join(process.env.FAKE_CHATS_DIR ?? path.join(cwd, "output", "chats"), process.env.KRAFTWERK_CHAT ?? "", "attachments", rel.slice(5)) : path.join(cwd, rel);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, `# ${path.basename(file)}\n\nwritten at ${Date.now()}\n`);
+      if (!quiet) await client.notify(methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "tool_call", toolCallId: `f${Date.now()}`, title: "Write", kind: "edit", status: "completed", locations: [{ path: file }] } });
+      said = `wrote: ${path.basename(file)}`;
     } else if (/work in steps/i.test(text)) {
       const update = (u) => client.notify(methods.client.session.update, { sessionId: params.sessionId, update: u });
       const done = path.join(cwd, ".steps-done");

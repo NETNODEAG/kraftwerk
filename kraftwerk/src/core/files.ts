@@ -9,6 +9,8 @@ import { listProjects, openProjects, safeProjectSlug } from "./projects.js";
 import { moveToTrash } from "./trash.js";
 import { largeFilesSynced } from "./git.js";
 import { reallyInside, resolveInside } from "./inside.js";
+import { attachmentsDir, chatsDir, listChatMetas, readMeta } from "./chat/store.js";
+import { noteGiven } from "./given-files.js";
 
 /**
  * Files: the material of the work, any format, as plain folders. Two
@@ -23,6 +25,12 @@ import { reallyInside, resolveInside } from "./inside.js";
  * LOCAL_OVER_BYTES stay out of git: listed in the root's own .gitignore,
  * shown as "local only". Knowledge is separate: a file becomes evidence in
  * a bundle's references/ through "learn from this" (later).
+ *
+ * What belongs to a chat stays with the chat (Lukas, 2026-12-25): the files
+ * attached to it, shown in it and made in it are in the chat's own folder.
+ * The scope "chats" shows them here, a folder per chat that has any
+ * (`<chat id>/<file>`), to look at and hand on — never to change: the
+ * conversation points at them.
  */
 
 export const WORKSPACE_FILES_DIR = "kraftwerk-data/files";
@@ -33,7 +41,10 @@ export const LOCAL_OVER_BYTES = 25 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 const IGNORE_HEAD = "# kraftwerk: files over 25 MB stay local (not in git)";
 
-/** "workspace", "project:<slug>" or "task:<board>/<task>" / "task:<project>/<board>/<task>" (a task's folder). */
+/** The files of every chat, a folder per chat: read-only. */
+export const CHATS_SCOPE = "chats";
+
+/** "workspace", "chats", "project:<slug>" or "task:<board>/<task>" / "task:<project>/<board>/<task>" (a task's folder). */
 export type FilesScope = string;
 
 export interface FileEntry {
@@ -48,6 +59,8 @@ export interface FileEntry {
   mime?: string;
   /** Over the size limit: kept out of git. */
   local?: boolean;
+  /** A chat's folder: its title (`name` stays the folder's, the chat's id). */
+  title?: string;
 }
 
 export interface FilesListing {
@@ -58,6 +71,8 @@ export interface FilesListing {
   /** The root relative to the workspace, for the agent and the UI. */
   root: string;
   entries: FileEntry[];
+  /** To look at only: no upload, folder, rename or delete (the chats' files). */
+  readOnly?: boolean;
   /** Whoever asks may put a file on this machine's clipboard (`files.copy`); the server adds it. */
   clipboard?: boolean;
 }
@@ -112,6 +127,10 @@ export async function scopeRoot(scope: FilesScope): Promise<{ abs: string; rel: 
     const abs = path.join(workspace, WORKSPACE_FILES_DIR);
     return { abs, rel: WORKSPACE_FILES_DIR, label: "Workspace", workspace };
   }
+  if (scope === CHATS_SCOPE) {
+    const abs = chatsDir();
+    return { abs, rel: toPosix(path.relative(workspace, abs)), label: "Chats", workspace };
+  }
   const task = /^task:(.+)$/.exec(scope);
   if (task) {
     const t = await findTask(task[1]);
@@ -135,6 +154,21 @@ async function inside(root: string, rel: string): Promise<string> {
   const abs = await resolveInside(root, rel, { hidden: false });
   if (!abs) throw new Error("invalid path");
   return abs;
+}
+
+/** The chat a path of the scope "chats" is in. */
+export const chatOfFile = (scope: FilesScope, rel: string): string | undefined => (scope === CHATS_SCOPE ? rel.split("/")[0] || undefined : undefined);
+
+/** The folder of a chat's files, and the path inside it, for a path of the scope "chats". */
+async function inChat(rel: string): Promise<{ id: string; root: string; rest: string }> {
+  const [id, ...rest] = rel.split("/");
+  // readMeta refuses a malformed id before any path is made of it.
+  if (!(await readMeta(id))) throw new Error(`no folder "${id}"`);
+  return { id, root: attachmentsDir(id), rest: rest.join("/") };
+}
+
+function writable(scope: FilesScope): void {
+  if (scope === CHATS_SCOPE) throw new Error("a chat's files are read-only here");
 }
 
 const toPosix = (p: string) => p.split(path.sep).join("/");
@@ -185,9 +219,50 @@ async function markLocal(root: string, rel: string, on: boolean): Promise<void> 
 
 /* ---------- reading ---------- */
 
-export async function listScopes(): Promise<FilesScopeInfo[]> {
+/** The chats that have files, the one used last first. `hidden`: chats the caller is not told about. */
+async function chatFolders(hidden: ReadonlySet<string>): Promise<FileEntry[]> {
+  const metas = (await listChatMetas()).filter((m) => !hidden.has(m.id)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const all = await Promise.all(
+    metas.map(async (m): Promise<FileEntry> => ({ name: m.id, path: m.id, type: "dir", modifiedAt: m.updatedAt, count: await countFiles(attachmentsDir(m.id), 1000), title: m.title || m.id })),
+  );
+  return all.filter((e) => e.count);
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+async function listChatFiles(rel: string, hidden: ReadonlySet<string>): Promise<FilesListing> {
+  const { rel: root, label } = await scopeRoot(CHATS_SCOPE);
+  const head = { scope: CHATS_SCOPE, label, path: rel, root, readOnly: true };
+  if (!rel) return { ...head, entries: await chatFolders(hidden) };
+  const chat = await inChat(rel);
+  if (hidden.has(chat.id)) throw new Error(`no folder "${rel}"`);
+  const dir = await inside(chat.root, chat.rest);
+  if (chat.rest && !(await fs.stat(dir).catch(() => null))?.isDirectory()) throw new Error(`no folder "${rel}"`);
+  const entries: FileEntry[] = [];
+  for (const k of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const abs = path.join(dir, k.name);
+    if (k.name.startsWith(".") || (k.isSymbolicLink() && !(await reallyInside(chat.root, abs)))) continue;
+    const s = await fs.stat(abs).catch(() => null);
+    if (!s) continue;
+    const at = { name: k.name, path: `${chat.id}/${toPosix(path.relative(chat.root, abs))}`, modifiedAt: s.mtime.toISOString() };
+    if (s.isDirectory()) entries.push({ ...at, type: "dir", count: await countFiles(abs, 1000) });
+    else if (s.isFile()) entries.push({ ...at, type: "file", size: s.size, mime: mimeOf(k.name) });
+  }
+  entries.sort(byName);
+  return { ...head, entries };
+}
+
+/** Folders first, then by name. */
+const byName = (a: FileEntry, b: FileEntry): number => (a.type === b.type ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.type === "dir" ? -1 : 1);
+
+export async function listScopes(hidden: ReadonlySet<string> = NONE): Promise<FilesScopeInfo[]> {
   const ws = await scopeRoot("workspace");
   const out: FilesScopeInfo[] = [{ scope: "workspace", label: ws.label, root: ws.rel, count: await countFiles(ws.abs) }];
+  const chats = await chatFolders(hidden);
+  if (chats.length) {
+    const c = await scopeRoot(CHATS_SCOPE);
+    out.push({ scope: CHATS_SCOPE, label: c.label, root: c.rel, count: chats.length });
+  }
   const projects = await listProjects().catch(() => ({ projects: [] }));
   for (const p of projects.projects) {
     const r = await scopeRoot(`project:${p.slug}`).catch(() => null);
@@ -197,7 +272,8 @@ export async function listScopes(): Promise<FilesScopeInfo[]> {
   return out;
 }
 
-export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListing> {
+export async function listFiles(scope: FilesScope, rel = "", hidden: ReadonlySet<string> = NONE): Promise<FilesListing> {
+  if (scope === CHATS_SCOPE) return listChatFiles(rel, hidden);
   const root = await scopeRoot(scope);
   const dir = await inside(root.abs, rel);
   const st = await fs.stat(dir).catch(() => null);
@@ -227,14 +303,15 @@ export async function listFiles(scope: FilesScope, rel = ""): Promise<FilesListi
       entries.push({ name: k.name, path: p, type: "file", size: s.size, modifiedAt: s.mtime.toISOString(), mime: mimeOf(k.name), ...(big ? { local: true } : {}) });
     }
   }
-  entries.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.type === "dir" ? -1 : 1));
+  entries.sort(byName);
   return { scope, label: root.label, path: toPosix(path.relative(root.abs, dir)), root: root.rel, entries };
 }
 
 /** A file to stream to the browser. */
 /** Where a file of a scope is on this machine; throws when there is none, or when it leads out of the root. */
 export async function filePath(scope: FilesScope, rel: string): Promise<string> {
-  const abs = await inside((await scopeRoot(scope)).abs, rel);
+  const chat = scope === CHATS_SCOPE ? await inChat(rel) : undefined;
+  const abs = chat ? await inside(chat.root, chat.rest) : await inside((await scopeRoot(scope)).abs, rel);
   if (!(await fs.stat(abs).catch(() => null))?.isFile()) throw new Error(`no file "${rel}"`);
   return abs;
 }
@@ -265,6 +342,7 @@ async function freeName(dir: string, name: string): Promise<string> {
 
 /** Stream an upload into a folder; a name already taken gets " (2)". */
 export async function saveUpload(scope: FilesScope, dirRel: string, name: string, body: Readable): Promise<FileEntry> {
+  writable(scope);
   const root = await scopeRoot(scope);
   const dir = await inside(root.abs, dirRel);
   await fs.mkdir(dir, { recursive: true });
@@ -279,6 +357,7 @@ export async function saveUpload(scope: FilesScope, dirRel: string, name: string
   try {
     await pipeline(body, createWriteStream(tmp));
     if (size === 0) throw new Error("empty file");
+    noteGiven(abs);
     await fs.rename(tmp, abs);
   } catch (err) {
     await fs.rm(tmp, { force: true });
@@ -292,6 +371,7 @@ export async function saveUpload(scope: FilesScope, dirRel: string, name: string
 }
 
 export async function makeFolder(scope: FilesScope, rel: string): Promise<FileEntry> {
+  writable(scope);
   const root = await scopeRoot(scope);
   const abs = await inside(root.abs, rel);
   if (abs === root.abs) throw new Error("folder name is required");
@@ -302,6 +382,7 @@ export async function makeFolder(scope: FilesScope, rel: string): Promise<FileEn
 
 /** Rename or move inside the scope. Refused when the target exists. */
 export async function moveFile(scope: FilesScope, fromRel: string, toRel: string): Promise<void> {
+  writable(scope);
   const root = await scopeRoot(scope);
   const from = await inside(root.abs, fromRel);
   const to = await inside(root.abs, toRel);
@@ -311,6 +392,7 @@ export async function moveFile(scope: FilesScope, fromRel: string, toRel: string
   if (await fs.stat(to).catch(() => null)) throw new Error(`"${toRel}" already exists`);
   if (st.isDirectory() && (to + path.sep).startsWith(from + path.sep)) throw new Error("cannot move a folder into itself");
   await fs.mkdir(path.dirname(to), { recursive: true });
+  noteGiven(to);
   await fs.rename(from, to);
   if (st.isFile() && st.size > LOCAL_OVER_BYTES) {
     await markLocal(root.abs, toPosix(path.relative(root.abs, from)), false);
@@ -320,6 +402,7 @@ export async function moveFile(scope: FilesScope, fromRel: string, toRel: string
 
 /** Move a file or folder to the trash (trash/files/<workspace | projects/slug>/<path>). */
 export async function deleteFile(scope: FilesScope, rel: string): Promise<void> {
+  writable(scope);
   const root = await scopeRoot(scope);
   const abs = await inside(root.abs, rel);
   if (abs === root.abs) throw new Error("invalid path");
@@ -333,11 +416,57 @@ export async function deleteFile(scope: FilesScope, rel: string): Promise<void> 
   if (scope.startsWith("task:")) await noteTaskFile(scope.slice(5), "removed", p).catch(() => {});
 }
 
+/* ---------- what a turn makes ---------- */
+
+/** A file of the files folders on disk, as a turn is followed by it (chat/made-files.ts). */
+export interface FileOnDisk {
+  scope: FilesScope;
+  path: string;
+  abs: string;
+  changedAt: number;
+}
+
+/** What a build leaves in a folder is nobody's result. */
+const NO_RESULT = /^(node_modules|vendor|dist|build|target|__pycache__)$/;
+/** A folder with more than this is not followed to its end. */
+const FOLLOWED = 5000;
+
+/** The files of the workspace, of every project, and of one chat. */
+export async function filesOnDisk(chatId: string): Promise<FileOnDisk[]> {
+  const out: FileOnDisk[] = [];
+  const walk = async (scope: FilesScope, root: string, prefix: string): Promise<void> => {
+    let left = FOLLOWED;
+    const into = async (dir: string): Promise<void> => {
+      for (const k of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+        if (left <= 0) return;
+        if (k.name.startsWith(".")) continue;
+        const abs = path.join(dir, k.name);
+        if (k.isDirectory()) {
+          if (!NO_RESULT.test(k.name)) await into(abs);
+        } else if (k.isFile()) {
+          left--;
+          const s = await fs.stat(abs).catch(() => null);
+          if (s) out.push({ scope, path: prefix + toPosix(path.relative(root, abs)), abs, changedAt: s.mtimeMs });
+        }
+      }
+    };
+    await into(root);
+  };
+  await walk("workspace", (await scopeRoot("workspace")).abs, "");
+  await walk(CHATS_SCOPE, attachmentsDir(chatId), `${chatId}/`);
+  const opened = await openProjects().catch(() => null);
+  if (opened?.root)
+    for (const k of await fs.readdir(opened.root, { withFileTypes: true }).catch(() => []))
+      if (k.isDirectory() && !k.name.startsWith(".")) await walk(`project:${k.name}`, path.join(opened.root, k.name, PROJECT_FILES_DIR), "");
+  return out;
+}
+
 /* ---------- context for agents ---------- */
 
 /** "files/ (23 files; recent: designs/home-v3.png 2026-10-05, …)" — where the files are, not every file. */
 export async function filesSummary(scope: FilesScope, recent = 5): Promise<{ root: string; count: number; recent: { path: string; at: string }[] } | null> {
-  const root = await scopeRoot(scope).catch(() => null);
+  // The chats' folder holds their transcripts too: it is browsed (listChatFiles), never walked.
+  const root = scope === CHATS_SCOPE ? null : await scopeRoot(scope).catch(() => null);
   if (!root) return null;
   const all: { path: string; at: string }[] = [];
   const walk = async (d: string): Promise<void> => {

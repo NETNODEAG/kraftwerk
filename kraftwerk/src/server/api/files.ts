@@ -1,16 +1,25 @@
 import * as z from "zod";
 import { clipboard } from "../../core/clipboard.js";
-import { deleteFile, filePath, filesSummary, listFiles, listScopes, makeFolder, moveFile, openFile, saveUpload } from "../../core/files.js";
+import { chatOfFile, deleteFile, filePath, filesSummary, listFiles, listScopes, makeFolder, moveFile, openFile, saveUpload } from "../../core/files.js";
 import { cleanTemp, listTemp } from "../../core/temp.js";
 import { tildify } from "../../core/instances.js";
 import type { Trust } from "../trust.js";
 import { mayUseTerminals } from "../terminal-access.js";
 import { fail, reply, route, type Ctx } from "./router.js";
 import { inert } from "./mime.js";
+import { hiddenChat, hiddenChats } from "../private.js";
 
 const errors = (message: string): number => (/^no (file|folder|project)/.test(message) ? 404 : 400);
 /** The scope (workspace, or a project's folder) and the path inside it, from the query. */
 const where = (c: Ctx): [string, string] => [c.query.get("scope") ?? "workspace", c.query.get("path") ?? ""];
+
+/** A private routine's run is not there for a caller from afar (../private.ts), and so neither are its files. */
+async function mayRead(c: Ctx): Promise<[string, string]> {
+  const [scope, rel] = where(c);
+  const chat = chatOfFile(scope, rel);
+  if (chat && (await hiddenChat(c.trust, chat))) fail(404, "not found");
+  return [scope, rel];
+}
 
 /** A folder to create; the scope falls back to the query's. Paths are checked by the domain. */
 const Folder = z.object({ scope: z.string().optional(), path: z.string().default("") });
@@ -25,15 +34,15 @@ const Copy = z.object({ scope: z.string().default("workspace"), path: z.string()
  */
 export const mayCopyFiles = (trust: Trust, platform: NodeJS.Platform = process.platform): boolean => platform === "darwin" && mayUseTerminals(trust);
 
-/** Files: the workspace's folder and one per project, browsed by scope and path. */
+/** Files: the workspace's folder, one per project and the chats' own (read-only), browsed by scope and path. */
 export const fileRoutes = [
-  route({ name: "files.scopes", method: "GET", path: "/api/files", summary: "the roots: the workspace and one per project", errors }, async () => ({ scopes: await listScopes() })),
-  route({ name: "files.list", method: "GET", path: "/api/files/list", summary: "a folder's entries ?scope&path", errors }, async (c) => ({ ...(await listFiles(...where(c))), clipboard: mayCopyFiles(c.trust) })),
+  route({ name: "files.scopes", method: "GET", path: "/api/files", summary: "the roots: the workspace and one per project, and the chats that have files", errors }, async (c) => ({ scopes: await listScopes(await hiddenChats(c.trust)) })),
+  route({ name: "files.list", method: "GET", path: "/api/files/list", summary: "a folder's entries ?scope&path", errors }, async (c) => ({ ...(await listFiles(...(await mayRead(c)), await hiddenChats(c.trust))), clipboard: mayCopyFiles(c.trust) })),
   route({ name: "files.recent", method: "GET", path: "/api/files/recent", summary: "the scope's file count and latest files ?scope", errors }, async (c) =>
     (await filesSummary(where(c)[0], 5)) ?? { root: "", count: 0, recent: [] },
   ),
   route({ name: "files.raw", method: "GET", path: "/api/files/raw", summary: "the file itself ?scope&path[&download=1]", errors, raw: true }, async (c) => {
-    const f = await openFile(...where(c));
+    const f = await openFile(...(await mayRead(c)));
     c.res.writeHead(200, {
       "content-type": f.mime,
       "content-length": f.size,

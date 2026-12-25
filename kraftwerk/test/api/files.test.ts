@@ -252,5 +252,9 @@ describe("files API", () => {
     const agent = await agentFilesContext({ files: ["brand"] });
     assert.match(agent, /in kraftwerk-data\/files\/ \(\d+ files?\)/);
     assert.match(agent, /- kraftwerk-data\/files\/brand\//);
+    // What an agent makes without a project stays with its chat.
+    const inChat = await agentFilesContext({}, "chat-2026-01-02-0304-05-abcd");
+    assert.match(inChat, /stays with this chat: write it to \S+\/chats\/chat-2026-01-02-0304-05-abcd\/attachments\//);
+    assert.doesNotMatch(inChat, /inbox/);
   });
 });

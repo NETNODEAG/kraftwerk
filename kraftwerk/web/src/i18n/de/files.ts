@@ -67,6 +67,9 @@ const d: Record<string, string> = {
   "Copied as a picture.": "Als Bild kopiert.",
   "Text copied.": "Text kopiert.",
   "Could not copy: {error}": "Kopieren ging nicht: {error}",
+  "Open the chat": "Chat öffnen",
+  "No files here.": "Hier sind keine Dateien.",
+  "What was attached, shown and made in the chats": "Was in den Chats angehängt, gezeigt und erstellt wurde",
 };
 
 export default d;

@@ -185,7 +185,9 @@ export const enc = encodeURIComponent;
 export const on = (f: Features, k: Kind) => k === "chats" || k === "workflows" || k === "runs" || k === "routines" || k === "knowledge" || k === "skills" || !!f[k === "tasks" ? "boards" : k];
 export const specOf = (k: Kind) => KINDS.find((x) => x.id === k)!;
 /** The kind a list key names (`presentations:<project>:<name>`), if it is one the list knows. */
-export const kindOfKey = (key: string): (typeof KINDS)[number] | undefined => KINDS.find((x) => key.startsWith(`${x.id}:`));
+/** A file is a chat's thing too, but no kind of the sidebar's: the files have a view of their own (files.tsx). */
+const FILE_KIND: Omit<(typeof KINDS)[number], "id"> = { group: "results", label: t("Files"), one: t("File"), add: "", made: "", icon: "draft", hue: "#475569", newHref: "/files" };
+export const kindOfKey = (key: string): Omit<(typeof KINDS)[number], "id"> | undefined => (key.startsWith("files:") ? FILE_KIND : undefined) ?? KINDS.find((x) => key.startsWith(`${x.id}:`));
 
 export type HrefOf = (o: { kind?: Kind | "all"; open?: string; path?: string }) => string;
 

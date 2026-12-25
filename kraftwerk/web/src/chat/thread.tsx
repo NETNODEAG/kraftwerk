@@ -10,7 +10,8 @@ import type {
   StoredChatEvent,
 } from "../types";
 import { api, withBase } from "../api";
-import { Icon, fmtDuration, useExpertMode } from "../shared";
+import { Icon, Link, fileOfKey, fmtDuration, thingHref, useExpertMode } from "../shared";
+import { fileUrl, iconOfName } from "../files";
 import { Button, cn, Dot, EmptyState, Eyebrow, type DotTone } from "../ui";
 import { awaitsAnswer, useSpeaker } from "./helpers";
 import { toBlocks, type Block } from "./blocks";
@@ -111,7 +112,7 @@ export function Thread({ id, events, busy }: { id: string; events: StoredChatEve
       )}
       {blocks.map((b, i) => (
         <div key={b.key} className="contents">
-          {b.kind === "steps" ? <Steps g={b} live={busy && i === blocks.length - 1} /> : <BlockView b={b} chatId={id} />}
+          {b.kind === "steps" ? <Steps g={b} live={busy && blocks.slice(i + 1).every((x) => x.kind === "made")} /> : <BlockView b={b} chatId={id} />}
         </div>
       ))}
       {busy && waiting && (
@@ -409,6 +410,8 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
           {(!b.complete || b.note) && <span className="opacity-70"> · {b.note ?? t("list may be incomplete")}</span>}
         </Activity>
       );
+    case "made":
+      return <MadeFiles files={b.files} chatId={chatId} />;
     case "question":
       return <QuestionCard b={b} chatId={chatId} />;
     case "permission":
@@ -430,6 +433,34 @@ function BlockView({ b, chatId, nested }: { b: Block; chatId: string; nested?: b
         </div>
       );
   }
+}
+
+/** The files a turn made or changed: a card each, which opens the file with this chat beside it. */
+function MadeFiles({ files, chatId }: { files: string[]; chatId: string }) {
+  return (
+    // made-files: the tests find the cards by it.
+    <div className="made-files flex max-w-full flex-wrap gap-2 self-start" role="group" aria-label={t("Files from this turn")}>
+      {files.map((key) => {
+        const f = fileOfKey(key);
+        if (!f) return null;
+        const icon = iconOfName(f.name);
+        return (
+          <Link
+            key={key}
+            href={thingHref(key, chatId)}
+            data-file={key}
+            title={t("Open {name} beside the chat", { name: f.name })}
+            className="flex max-w-[min(320px,100%)] min-w-0 items-center gap-2.5 rounded-control border border-line bg-surface py-1.5 pr-3 pl-1.5 text-fg no-underline transition-colors hover:bg-surface-2"
+          >
+            <span className="grid size-9 flex-none place-items-center overflow-hidden rounded-md bg-surface-2 text-fg-2">
+              {icon === "image" ? <img src={fileUrl(f.scope, f.path)} alt="" loading="lazy" className="size-full object-cover" /> : <Icon name={icon} />}
+            </span>
+            <span className="min-w-0 truncate text-sm font-medium">{f.name}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
 }
 
 const FAILURE_ACTION_LABEL: Record<SessionFailure["actions"][number], string> = {

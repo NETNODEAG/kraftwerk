@@ -121,6 +121,21 @@ describe("a private routine's run, for a caller from afar", { timeout: 60_000 },
     assert.ok(!JSON.stringify(there).includes(privateChat));
   });
 
+  it("Files does not have its files", async () => {
+    type Listing = { entries: Array<{ path: string }> };
+    for (const id of [privateChat, publicChat])
+      assert.equal((await lan(`/w/alpha/api/chats/${id}/attachments`, { method: "POST", headers: { "x-file-name": "figures.txt", "content-type": "text/plain" }, body: "42" })).status, 200);
+    const folders = async (as: typeof lan) => (await json<Listing>(as("/w/alpha/api/files/list?scope=chats"))).entries.map((e) => e.path).sort();
+    assert.deepEqual(await folders(lan), [privateChat, publicChat].sort());
+    assert.deepEqual(await folders(afar), [publicChat]);
+    const [file] = (await json<Listing>(lan(`/w/alpha/api/files/list?scope=chats&path=${privateChat}`))).entries;
+    const raw = `/w/alpha/api/files/raw?scope=chats&path=${encodeURIComponent(file.path)}`;
+    assert.equal((await lan(raw)).status, 200);
+    for (const p of [raw, `/w/alpha/api/files/list?scope=chats&path=${privateChat}`, `/w/alpha/api/files/list?scope=chats&path=.%2F${privateChat}`]) assert.ok((await afar(p)).status >= 400, p);
+    const scopes = (await json<{ scopes: Array<{ scope: string; count: number }> }>(afar("/w/alpha/api/files"))).scopes;
+    assert.equal(scopes.find((s) => s.scope === "chats")?.count, 1);
+  });
+
   it("the routine's row does not name its run", async () => {
     type Rows = { routines: Array<{ id: string; private?: boolean; lastChatId?: string; awaitingApproval?: boolean; lastRunAt?: string }> };
     for (const p of ["/w/alpha/api/routines", "/w/alpha/api/agents/lisa/routines"]) {

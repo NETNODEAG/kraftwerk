@@ -1670,12 +1670,25 @@ kraftwerk-data/files/                    # workspace files: shared, outlive any 
 kraftwerk-data/projects/<slug>/files/    # a project's files: archived and trashed with the project
 ```
 
+What belongs to a chat stays with the chat, in `<output>/chats/<id>/attachments/`:
+what you attached, what the agent showed, and what it made in a chat without a
+project. The browser lists these under **Chats**, a folder per chat by its
+title, to look at, copy and download; nothing is changed there, since the
+conversation points at them. They are part of the chat: not in git, and in the
+trash with it when the chat is deleted.
+
+A file an agent makes or changes in a chat — in the chat's own folder, the
+workspace's files or a project's — shows as a card under its reply. A click
+opens it on its own page (`#/file/<scope>/<path>`) with the chat beside it, and
+it is one of the things the chat has in context. A turn shows at most twelve;
+source code in a repository and the scratch folder are left out.
+
 Agents own no files. They work in the project's files when they work on
 a project, and may link workspace folders in `agent.yml` (`files: [contracts]`)
 the way they link knowledge. Every session's context names the folders, the
 file count and the latest changes, not every file, and tells the agent to put
-what it produces in `files/deliverables/` (or `files/inbox/` without a
-project). Because they are plain folders, agents read and write them like any
+what it produces in the project's `files/deliverables/`; without a project it
+stays with the chat, in the chat's own folder. Because they are plain folders, agents read and write them like any
 directory, and you can drop files in with Finder.
 
 The file browser works like the Finder's column view: one column per folder,

@@ -20,15 +20,20 @@ import { workflowPaths } from "./workflows.js";
  *   runs:<id>                    repos:<slug>                routines:<owner>:<id>
  *   contacts:<slug>              places:<slug>               events:<slug>
  *   whiteboards:<project>:<name>      (project empty for the workspace's own)
+ *   files:<scope>:<path>         a file (core/files.ts), scope and path URI-encoded (`fileKey`)
  *
  * A chat keeps the keys of the things it works on (`ChatMeta.things`), and a
  * client opens a thing by its key.
  */
-export const THING_KINDS: readonly string[] = ["workflows", "knowledge", "skills", "vibeables", "presentations", "boards", "tasks", "runs", "repos", "routines", "contacts", "places", "events", "whiteboards"];
+export const THING_KINDS: readonly string[] = ["workflows", "knowledge", "skills", "vibeables", "presentations", "boards", "tasks", "runs", "repos", "routines", "contacts", "places", "events", "whiteboards", "files"];
+
+/** A file's key. */
+export const fileKey = (scope: string, rel: string): string => `files:${encodeURIComponent(scope)}:${encodeURIComponent(rel)}`;
 
 /** Whether a string is a thing's key: a known kind, then what names the thing. */
 export function isThingKey(key: string): boolean {
-  if (key.length > 240 || /[\s/\\]/.test(key)) return false;
+  // A file's path is long once encoded.
+  if (key.length > (key.startsWith("files:") ? 2000 : 240) || /[\s/\\]/.test(key)) return false;
   const cut = key.indexOf(":");
   return cut > 0 && THING_KINDS.includes(key.slice(0, cut)) && key.slice(cut + 1).replace(/:/g, "") !== "";
 }

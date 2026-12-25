@@ -170,6 +170,18 @@ export interface FocusThing {
 
 const FOCUS_KINDS: Record<string, string> = { routines: t("Routine"), workflows: t("Workflow"), runs: t("Workflow run"), knowledge: t("Knowledge bundle"), skills: t("Skill"), repos: t("Repository"), contacts: t("Contact"), places: t("Place"), events: t("Event"), vibeables: t("App") };
 
+/** The file a key names (`files:<scope>:<path>`, both encoded; `fileKey` in src/core/things.ts). */
+export function fileOfKey(key: string): { scope: string; path: string; name: string } | undefined {
+  const [kind, scope, at] = key.split(":");
+  if (kind !== "files" || !scope || !at) return undefined;
+  try {
+    const path = decodeURIComponent(at);
+    return { scope: decodeURIComponent(scope), path, name: path.split("/").pop() ?? path };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The focus page at `path`, if it is one. Every thing's own address is its focus page: a workflow, a run, a
  * knowledge bundle, a skill, a routine (#/routines/<owner>/<id>), a repository, a contact, place or event, an app, a deck or a whiteboard — the
@@ -190,6 +202,11 @@ export function focusOf(path: string): FocusThing | undefined {
   const kind = inProject ? seg[2] : seg[0];
   const [a] = inProject ? seg.slice(3) : seg.slice(1);
   if (kind === "boards") return undefined;
+  // One file (#/file/<scope>/<path>, the path as one part); #/files is the browser.
+  if (kind === "file") {
+    if (!a || !seg[2]) return undefined;
+    return { key: `files:${encodeURIComponent(a)}:${encodeURIComponent(seg[2])}`, kind: "files", what: t("File"), name: seg[2].split("/").pop() ?? seg[2], project: /^project:(.+)$/.exec(a)?.[1] };
+  }
   if (kind === "presentations") {
     if (!a || a === "new") return project ? { kind, what: t("Presentations"), name: "", project } : undefined;
     return { key: `presentations:${project ?? ""}:${a}`, kind, what: t("Slides"), name: a, project };
@@ -220,6 +237,9 @@ export function thingHref(key: string, chat?: string): string {
       ? `${a ? `/projects/${enc(a)}` : ""}/${kind === "tasks" ? "boards" : kind}/${enc(b)}${c ? `/${enc(c)}` : ""}`
       : kind === "routines"
         ? `/routines/${enc(a)}/${enc(b)}`
+        : kind === "files"
+          ? // The key has both encoded already.
+            `/file/${a}/${b}`
         : `/${kind}/${enc(a)}`;
   return chat ? `${at}?chat=${enc(chat)}` : at;
 }

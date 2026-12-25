@@ -65,6 +65,8 @@ const d: Record<string, string> = {
   "{n} tokens": "{n} Tokens",
   "manual": "manuell",
   "automatic": "automatisch",
+  "Files from this turn": "Dateien aus dieser Antwort",
+  "Open {name} beside the chat": "{name} neben dem Chat öffnen",
 };
 
 export default d;

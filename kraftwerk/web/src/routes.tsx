@@ -14,6 +14,7 @@ import { SettingsScreen } from "./settings";
 import { CloudScreen } from "./cloud-mode";
 import { TrashScreen } from "./trash";
 import { FilesScreen } from "./files";
+import { FilePage } from "./file-page";
 import { UiGallery } from "./ui-gallery";
 import { SignalLab } from "./signal-lab";
 import { WorkspacesScreen } from "./workspaces";
@@ -94,6 +95,8 @@ const PAGES: Record<string, (seg: string[], at: { path: string; hash: string }) 
   files: (seg, { hash }) => (
     <FilesScreen scope={seg[1] ? dec(seg[1]) : "workspace"} dir={seg.slice(2).map(dec).join("/")} file={new URLSearchParams(hash.split("?")[1] ?? "").get("file") ?? undefined} />
   ),
+  // One file on its own page, with the chat it was made in beside it; its path is one part of the address.
+  file: (seg) => (seg[2] ? <FilePage key={`${seg[1]}/${seg[2]}`} scope={dec(seg[1])} path={dec(seg[2])} /> : <FilesScreen scope="workspace" dir="" />),
   workspaces: () => <WorkspacesScreen />,
   git: () => <GitScreen />,
   repos: (seg) => <ReposScreen slug={seg[1] ? dec(seg[1]) : undefined} />,

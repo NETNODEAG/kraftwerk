@@ -3,7 +3,7 @@ import { api, useApi } from "./api";
 import { TOUCHED_EVENT, isGiven, link, ownApp, thingsOf, unlink, type Touched } from "./about";
 import { chatAlone } from "./dashboard";
 import { kindOfKey, useArtifacts } from "./artifacts";
-import { Icon, Link, thingHref, thingOn } from "./shared";
+import { Icon, Link, fileOfKey, thingHref, thingOn } from "./shared";
 import { COLUMNS_KEY } from "./place";
 import { keptInTab } from "./storage";
 import { cn, Dot, Eyebrow, IconButton, Popover } from "./ui";
@@ -75,7 +75,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
   const marks = useUnseen(chatId);
   const linked = chat ? thingsOf(chat) : [];
   const looking = chat && shown && !linked.includes(shown) ? shown : undefined;
-  const titleOf = (key: string): string => all.find((i) => i.key === key)?.title ?? key.split(":").filter(Boolean).at(-1) ?? key;
+  const titleOf = (key: string): string => all.find((i) => i.key === key)?.title ?? fileOfKey(key)?.name ?? key.split(":").filter(Boolean).at(-1) ?? key;
 
   // Looked at: the thing that is open loses its dot.
   useEffect(() => {

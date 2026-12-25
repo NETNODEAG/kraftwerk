@@ -13,6 +13,7 @@ import { unattendedTimeoutLabel } from "./permissions.js";
 import type { ChatAgentId, ChatMeta, ChatScope, StoredChatEvent } from "./types.js";
 import { JOURNAL_FILE, journalExcerpt, readJournal } from "../journal.js";
 import { filesSummary } from "../files.js";
+import { attachmentsDir } from "./store.js";
 import { sessionTemp, tempContext } from "../temp.js";
 
 /** The presentations code (templates, slide HTML) loads when decks are first asked for, not with every command that can name one. */
@@ -149,14 +150,19 @@ Add to it when something should outlive this session, one line each:
  * it linked to the agent. An agent owns no files; in a project it works
  * with the project's (the project block says where).
  */
-export async function agentFilesContext(def: { files?: string[] }): Promise<string> {
+export async function agentFilesContext(def: { files?: string[] }, chatId?: string): Promise<string> {
   const ws = await filesSummary("workspace").catch(() => null);
   if (!ws) return "";
   const linked = (def.files ?? []).map((f) => `- ${ws.root}/${f}/`).join("\n");
   return (
     `## Files\nThe workspace's shared files (any format: brand assets, templates, contracts, …) are in ${ws.root}/ (${ws.count} file${ws.count === 1 ? "" : "s"}). ` +
     (linked ? `The folders that are part of your job:\n${linked}\n` : "") +
-    `Work you do for a project belongs in that project's files folder, not here. What you produce in a direct session goes to ${ws.root}/inbox/. ` +
+    `Work you do for a project belongs in that project's files folder, not here. ` +
+    (chatId
+      ? `What you produce in a direct session stays with this chat: write it to ${attachmentsDir(chatId)}/ (make the folder if it is not there), under a name that says what it is. ` +
+        `The user sees a file you write there, or into a files folder, as a card under your reply and opens it beside the chat, so there is no need to run \`chats show\` for it too. ` +
+        `Write into ${ws.root}/ only what the user wants kept there. `
+      : "") +
     `Only finished work and the user's own material belong in these folders — scratch, intermediate and downloaded files go to your ` +
     `temp folder (below), never here. Delete nothing there unless asked.\n\n`
   );
@@ -285,7 +291,7 @@ const unattendedNote = (startedBy: string): string =>
   `not retry it another way. End with a clear, self-contained summary of what you did and found.`;
 
 /** Base context per scope; scopeContext() appends the shared skills block. */
-async function baseScopeContext(scope: ChatScope, agent: ChatAgentId): Promise<string> {
+async function baseScopeContext(scope: ChatScope, agent: ChatAgentId, chatId: string): Promise<string> {
   if (scope.kind === "agent") {
     const def = await getAgent(scope.slug).catch(() => null);
     if (!def) {
@@ -318,7 +324,7 @@ async function baseScopeContext(scope: ChatScope, agent: ChatAgentId): Promise<s
       (await agentKnowledgeContext(def)) +
       (await agentVibeablesContext(def)) +
       (await agentJournalContext(def)) +
-      (await agentFilesContext(def)) +
+      (await agentFilesContext(def, chatId)) +
       `The working directory is the project root. Stay within your role; if a request is clearly outside it, ` +
       `say so and suggest which agent or tool fits better.` +
       (scope.task ? `\n\n${await taskContext(scope.task)}` : "") +
@@ -399,7 +405,7 @@ async function baseScopeContext(scope: ChatScope, agent: ChatAgentId): Promise<s
       `## Agents\n${agentLines || "(none)"}\n` +
       `These are persistent agents (defined under agents/); the user talks to them on the ` +
       `Agents screen. Point the user there when a request clearly belongs to one of them.\n\n` +
-      (await agentFilesContext({})) +
+      (await agentFilesContext({}, chatId)) +
       `Answer questions about workflows and runs by reading the files above. Do not modify run outputs unless asked.` +
       (scope.routine ? unattendedNote(`the workspace's scheduled routine "${scope.routine}"`) : "")
     );
@@ -444,7 +450,7 @@ export async function scopeContext(meta: ChatMeta): Promise<string> {
   // The repositories block reads every clone from git, so it runs alongside
   // the rest instead of adding its spawns to the first prompt's latency.
   const [base, repos, vibe, skills, entities, boards, decks, whiteboards] = await Promise.all([
-    baseScopeContext(scope, agent),
+    baseScopeContext(scope, agent, meta.id),
     scope.kind === "agent" || scope.kind === "kraftwerk" ? reposContext() : Promise.resolve(""),
     meta.vibeable ? vibeableContext(meta.vibeable, meta.cwd) : Promise.resolve(""),
     availableSkills(scope),
