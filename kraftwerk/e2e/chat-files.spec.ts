@@ -39,7 +39,7 @@ test.describe("the files of a chat", () => {
     await card.click();
     await expect(page).toHaveURL(new RegExp(`#/chat-files/${id}\\?chat=${id}&file=`));
     const file = page.getByRole("region", { name: "Files of the chat" });
-    await expect(file.getByRole("option", { name: "offer.md" })).toHaveAttribute("aria-selected", "true");
+    await expect(file.getByRole("treeitem", { name: "offer.md" })).toHaveAttribute("aria-selected", "true");
     await expect(file.locator(".files-md h1")).toHaveText("offer.md");
     await expect(page.getByRole("region", { name: "Agent chat" })).toHaveAttribute("data-chat", id);
     await expect(page.locator(".thing-bar").getByRole("heading", { level: 2 })).toHaveText("Files");
@@ -48,16 +48,41 @@ test.describe("the files of a chat", () => {
     const side = page.getByRole("region", { name: "Agent chat" }).getByRole("textbox").last();
     await side.fill("write file chat/notes.md");
     await side.press("Enter");
-    await expect(file.getByRole("option")).toHaveCount(2);
+    await expect(file.getByRole("treeitem")).toHaveCount(2);
     const things = await inContext(page, ".chat-panel-head");
     await expect(things.locator("[data-thing^='chatfiles:']")).toHaveCount(1);
     await expect(things.locator("[data-thing^='files:']")).toHaveCount(0);
     await expect(things.getByRole("menuitem", { name: /Files/ })).toHaveAttribute("aria-current", "true");
     await expect(things).toContainText("2 files");
     await page.keyboard.press("Escape");
-    await file.getByRole("option", { name: "notes.md" }).click();
+    await file.getByRole("treeitem", { name: "notes.md" }).click();
     await expect(file.locator(".files-md h1")).toHaveText("notes.md");
-    await file.getByRole("option", { name: "offer.md" }).click();
+
+    // A folder in the chat: closed, opened, the file in it picked.
+    await side.fill("write file chat/drafts/v2.md");
+    await side.press("Enter");
+    const drafts = file.getByRole("treeitem", { name: "drafts" });
+    await expect(drafts).toHaveAttribute("aria-expanded", "false");
+    await drafts.click();
+    await file.getByRole("treeitem", { name: "v2.md" }).click();
+    await expect(file.locator(".files-md h1")).toHaveText("v2.md");
+    await expect(drafts).toHaveAttribute("aria-expanded", "true");
+    // The arrows: left closes the folder the file is in, up and down walk the rows, right opens a folder and goes into it.
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(drafts).toHaveAttribute("aria-expanded", "false");
+    await expect(drafts).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(file.getByRole("treeitem", { name: "v2.md" })).toHaveAttribute("aria-selected", "true");
+    // Folders first: drafts, v2.md in it, then notes.md and offer.md. Down picks the next file, up walks back to the folder.
+    await page.keyboard.press("ArrowDown");
+    await expect(file.getByRole("treeitem", { name: "notes.md" })).toHaveAttribute("aria-selected", "true");
+    await expect(file.locator(".files-md h1")).toHaveText("notes.md");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(drafts).toHaveAttribute("aria-selected", "true");
+    await file.getByRole("treeitem", { name: "offer.md" }).click();
 
     // Written again, it is shown anew.
     const listed = (await (await page.request.get(`/api/files/list?scope=chats&path=${id}`)).json()) as { root: string };

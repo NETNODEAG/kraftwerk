@@ -6,6 +6,7 @@ const d: Record<string, string> = {
   "Workspace files": "Workspace-Dateien",
   "Project {name}": "Projekt {name}",
   "{name} is not here any more: it was moved, renamed or deleted.": "{name} ist nicht mehr hier: Die Datei wurde verschoben, umbenannt oder gelöscht.",
+  "Changed elsewhere": "Woanders geändert",
 };
 
 export default d;
