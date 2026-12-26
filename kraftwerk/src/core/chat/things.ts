@@ -21,9 +21,15 @@ import type { ChatMeta, StoredChatEvent } from "./types.js";
 /** A chat keeps this many; the ones linked longest ago go first. */
 const MAX_THINGS = 40;
 
-/** Put keys at the end of the chat's things, each once: the one worked on last is last. */
+/**
+ * Put keys at the end of the chat's things, each once: the one worked on last is last. Files are kept apart
+ * (up to MAX_THINGS of their own), so the files of a few busy turns never push out its decks, apps and tasks.
+ */
 function keep(meta: ChatMeta, keys: string[]): void {
-  meta.things = [...(meta.things ?? []).filter((k) => !keys.includes(k)), ...keys].slice(-MAX_THINGS);
+  const all = [...(meta.things ?? []).filter((k) => !keys.includes(k)), ...keys];
+  const isFile = (k: string) => k.startsWith("files:");
+  const kept = new Set([...all.filter(isFile).slice(-MAX_THINGS), ...all.filter((k) => !isFile(k)).slice(-MAX_THINGS)]);
+  meta.things = all.filter((k) => kept.has(k));
 }
 
 /** Link a thing to a chat by its key; one already linked moves to the end. */

@@ -2,13 +2,17 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { marked } from "marked";
 import { safeHtml } from "./safe-html";
-import { api, failure } from "./api";
+import { api, failure, useApi } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
 import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
-import type { FileEntry, FilesListing, FilesScopeInfo } from "./types";
+import type { ChatMeta, FileEntry, FilesListing, FilesScopeInfo } from "./types";
 import { canShare, copyAs, copyFile, shareFile } from "./file-handoff";
 import { kept } from "./storage";
 import { t, tn, tr } from "./i18n";
+
+/** A chat's own address: a project's or an agent's chat lives there (as dashboard.tsx chatHref). */
+const chatAt = (c: ChatMeta): string =>
+  c.scope.kind === "project" ? `/projects/${encodeURIComponent(c.scope.slug)}/chat/${c.id}` : c.scope.kind === "agent" ? `/agents/${encodeURIComponent(c.scope.slug)}/chat/${c.id}` : `/agents/chats/${c.id}`;
 
 /**
  * Files (#/files): the material of the work, any format, as plain folders.
@@ -337,6 +341,8 @@ export function FileBrowser({
   // A chat's folder goes by the chat's title.
   const labelAt = (p: string): string => entriesOf(parentOf(p)).find((e) => e.path === p)?.title ?? nameOf(p);
   const chatHere = scope === CHATS && dir ? dir.split("/")[0] : undefined;
+  // Its own address: a project's or an agent's chat lives there, not in the workspace's chats.
+  const chatMeta = useApi("chats.list", chatHere ? {} : null)?.chats.find((c) => c.id === chatHere);
   const rootLabel = scope === CHATS ? t("Chats") : by[""]?.label ?? (scope === WORKSPACE ? t("Workspace") : (project?.label ?? scope.replace(/^project:/, "")));
   /** What a column lists: the folder's entries, and after the workspace's own the projects' files. */
   const itemsOf = (s: string, p: string): Item[] => {
@@ -554,7 +560,7 @@ export function FileBrowser({
           </span>
         )}
         {chatHere && (
-          <Button variant="quiet" size="sm" icon="forum" href={`/agents/chats/${encodeURIComponent(chatHere)}`}>
+          <Button variant="quiet" size="sm" icon="forum" href={chatMeta ? chatAt(chatMeta) : `/agents/chats/${encodeURIComponent(chatHere)}`}>
             {t("Open the chat")}
           </Button>
         )}

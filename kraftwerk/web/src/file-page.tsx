@@ -37,6 +37,8 @@ export function ChatFilesPage({ chatId, file }: { chatId: string; file?: string 
   const empty = by[chatId] !== undefined && by[chatId]!.entries.length === 0 && elsewhere.length === 0;
   // Where the keyboard is: the file picked, or a folder moved onto.
   const [cursor, setCursor] = useState<string | undefined>();
+  // Another file picked from outside (a card in the chat): the keyboard is there again.
+  useEffect(() => setCursor(undefined), [file]);
   const here = cursor ?? picked;
   const box = useRef<HTMLDivElement>(null);
   const pick = (key: string) => {

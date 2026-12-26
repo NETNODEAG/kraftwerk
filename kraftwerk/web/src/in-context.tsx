@@ -146,7 +146,7 @@ export function InContext({ chatId, shown }: { chatId: string; shown?: string })
                     className="mr-1 opacity-0 group-hover/thing:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                     onClick={() => {
                       // Without its app the agent is back in the folder it started in.
-                      void (app ? api.request("chats.setVibeable", { id: chatId, body: { slug: null } }).catch(() => null)  : key.startsWith("chatfiles:") ? Promise.all(files.map((f) => unlink(chatId, f))) : unlink(chatId, key));
+                      void (app ? api.request("chats.setVibeable", { id: chatId, body: { slug: null } }).catch(() => null)  : key.startsWith("chatfiles:") ? files.reduce<Promise<unknown>>((one, f) => one.then(() => unlink(chatId, f)), Promise.resolve()) : unlink(chatId, key));
                       if (linked.length === 1 && !looking) close();
                     }}
                   />

@@ -72,6 +72,18 @@ describe("chats API: the things a chat works on", () => {
     assert.equal((await listed(id))?.things, undefined);
   });
 
+  it("files have a limit of their own: many of them never push out the chat's other things", async () => {
+    const id = await newChat();
+    const link = async (thing: string) => send(`/api/chats/${id}/things`, "POST", { thing });
+    assert.equal((await link("workflows:alpha")).status, 200);
+    let last: ChatMeta | undefined;
+    for (let i = 0; i < 45; i++) last = (await (await link(`files:workspace:f${i}.md`)).json()) as ChatMeta;
+    const things = last?.things ?? [];
+    assert.ok(things.includes("workflows:alpha"), "the workflow stays");
+    assert.equal(things.filter((k) => k.startsWith("files:")).length, 40);
+    assert.ok(things.includes("files:workspace:f44.md") && !things.includes("files:workspace:f0.md"), "the oldest file goes");
+  });
+
   it("refuses what is no thing's key, and a chat that is not there", async () => {
     const id = await newChat();
     for (const thing of ["", "alpha", "nonsense:alpha", "workflows:", "workflows:a b", "workflows:../x"]) {
