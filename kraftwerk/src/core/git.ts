@@ -578,6 +578,9 @@ const gitState = perWorkspace(() => ({
   timer: null as ReturnType<typeof setTimeout> | null,
   ticking: false,
   lastRun: 0,
+  /** Background pushes that failed in a row, and when the next one may run (autoPush). */
+  pushFailures: 0,
+  pushAfter: 0,
   /** A commit asked for a sync while a tick was in flight: run one more right after it. */
   again: false,
   /** Set when the workspace closes: a tick in flight does not schedule the next one. */
@@ -1101,6 +1104,8 @@ async function pushNow(): Promise<{ ok: boolean; error?: string }> {
   touched();
   if (!r.ok) return { ok: false, error: failed("push", r.stderr || "push failed") };
   gitState().lastPush = new Date().toISOString();
+  gitState().pushFailures = 0;
+  gitState().pushAfter = 0;
   worked("push");
   return { ok: true };
 }
@@ -1306,6 +1311,23 @@ async function selfRepair(repo: Repo): Promise<void> {
   }
 }
 
+/** The longest wait after background pushes that failed in a row: from the interval, doubled each time. */
+const PUSH_WAIT_MAX_MS = 60 * 60_000;
+
+/**
+ * The timer's push. One that fails is not tried again at every interval: a
+ * push the server never takes (over its size limit) would send the same
+ * hundreds of MB each minute, for days. Commits, fetches and pulls go on
+ * meanwhile, the error stays on the git screen, and a push by hand runs at once.
+ */
+async function autoPush(repo: Repo): Promise<void> {
+  const s = gitState();
+  if (Date.now() < s.pushAfter) return;
+  if ((await gitPush()).ok) return;
+  s.pushAfter = Date.now() + Math.min(PUSH_WAIT_MAX_MS, repo.cfg.interval * 1000 * 2 ** s.pushFailures);
+  s.pushFailures++;
+}
+
 async function sync(repo: Repo): Promise<void> {
   if (repo.cfg.autosync === "sync") {
     await syncNow(repo);
@@ -1330,7 +1352,7 @@ async function sync(repo: Repo): Promise<void> {
   // of it and not behind. A diverged branch would be rejected every
   // interval; it is reported on the git screen instead.
   if (st.error || !st.upstream || !st.ahead || st.behind) return;
-  await gitPush();
+  await autoPush(repo);
 }
 
 /* ---------- autosync: sync ---------- */
@@ -1434,7 +1456,7 @@ async function syncNow(repo: Repo): Promise<void> {
   await largeFilesRound(repo, "down", (await gitStatus(true)).files ?? []);
   const after = await gitStatus(true);
   if (after.error) return;
-  if (!after.upstream || after.ahead) await gitPush();
+  if (!after.upstream || after.ahead) await autoPush(repo);
 }
 
 /**
