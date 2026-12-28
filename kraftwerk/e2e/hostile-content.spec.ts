@@ -88,14 +88,14 @@ test.describe("what somebody wrote, on every page that shows it", () => {
     test.setTimeout(120_000);
     const away: string[] = [];
     const missing: string[] = [];
-    const sent: string[] = []; // but for "somebody looks at this deck", which is said, not saved
+    const sent: string[] = []; // but for "somebody looks at this deck", which is said, not saved, and "I have read this chat", which is the reader's own mark
     let at = "";
     await page.route(`${AWAY}/**`, (r) => {
       away.push(`${at}: ${r.request().url()}`);
       return r.abort();
     });
     page.on("request", (r) => {
-      if (r.url().startsWith(HERE) && !["GET", "HEAD"].includes(r.method()) && !/\/presence\?/.test(r.url())) sent.push(`${at}: ${r.method()} ${r.url().slice(HERE.length)}`);
+      if (r.url().startsWith(HERE) && !["GET", "HEAD"].includes(r.method()) && !/\/presence\?|\/api\/chats\/[^/]+\/seen$/.test(r.url())) sent.push(`${at}: ${r.method()} ${r.url().slice(HERE.length)}`);
     });
     page.on("response", (r) => {
       if (r.status() >= 400 && r.url().startsWith(HERE)) missing.push(`${at}: ${r.status()} ${r.url().slice(HERE.length)}`);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { makeProject, type Fixture } from "../helpers/project.js";
+import { quiet } from "../helpers/until.js";
 import { apiRouter } from "../../src/server/api/index.js";
 import { Workspace } from "../../src/core/workspace.js";
 import type { Trust } from "../../src/server/trust.js";
@@ -59,7 +60,7 @@ describe("read marks and pins of chats", () => {
   it("what happens later is new, on this machine and on the phone; read on the phone, it is read here", async () => {
     await chat("chat-mine", at(50));
     assert.deepEqual([(await row(here, "chat-mine"))?.unread, (await row(phone, "chat-mine"))?.unread], [true, true]);
-    await new Promise((r) => setTimeout(r, 80));
+    await quiet(80, "the clock moves past what happened, dated 50 ms ahead above");
     assert.equal((await call(phone, "chats.seen", { id: "chat-mine", body: {} })).status, 200);
     assert.deepEqual([(await row(here, "chat-mine"))?.unread, (await row(phone, "chat-mine"))?.unread], [false, false]);
   });
