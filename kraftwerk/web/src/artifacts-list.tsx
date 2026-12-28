@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { useApi } from "./api";
+import { api, useApi } from "./api";
 import { Elapsed, Icon, Link, navigate, thingHref, thingOn, useFeatures, useHashPath } from "./shared";
 import { ACTIVITY_KEY, isEntityKind, placeHome, placeNewChat, placeOf, samePlace, type Place } from "./place";
 import { link, thingsOf } from "./about";
@@ -370,8 +370,10 @@ export function ArtifactsList() {
   const started = (i: Item): boolean => filter !== "all" && TRIGGER_KINDS.includes(filter) && startedBy(i, filter) && (!!i.live || (i.kind !== "chats" && openKey === i.key));
   // Unfiltered, the boards and their tasks are not rows of the stream: they are above it (`groups`).
   const grouping = folding;
+  // Your pinned chats stand above it too, the newest pin first — a chat's traces fold away, a pinned one does not.
+  const pinned = !needle && (filter === "all" || filter === "chats") ? items.filter((i) => i.pinnedAt).sort((a, b) => b.pinnedAt!.localeCompare(a.pinnedAt!)) : [];
   const shown = items.filter(
-    (i) => (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.no ?? ""} ${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i) && !(grouping && (i.kind === "boards" || i.kind === "tasks")),
+    (i) => !pinned.includes(i) && (filter === "all" || i.kind === filter || started(i)) && (!needle || `${i.no ?? ""} ${i.title} ${projectTitle(i.project) ?? ""}`.toLowerCase().includes(needle)) && !folded(i) && !(grouping && (i.kind === "boards" || i.kind === "tasks")),
   );
   const loading = kinds.length > 0 && none;
   // What is going on right now leads the stream: what waits for you first, then what is working.
@@ -462,6 +464,8 @@ export function ArtifactsList() {
     const marked = inCtx(i);
     const about = `${k.one}${i.sub ? ` · ${i.sub}` : ""}${project ? ` · ${project}` : ""}${marked && ctx?.kind === "agent" ? ` · ${ctxName}` : ""}${i.broken && i.kind !== "runs" ? ` · ${i.brokenWhy ?? (i.kind === "routines" ? t("last run failed") : t("unreadable"))}` : ""}`;
     const foldable = !!g && g.tasks.length > 0;
+    // News is what waits to be read: not the chat you are in, nor one that is still at it.
+    const fresh = !!i.unread && !i.live && !current(i);
     // Hovered, a row says more than fits on it, a line each: a task who has it and what was logged last, a board its tasks by column and how many of them are listed.
     const more = [...(i.hover ?? []), ...(g?.all ? [g.all > g.tasks.length ? t("{n} worked on in the last {h} hours, the {listed} most at hand listed", { n: g.all, h: TASK_ACTIVE_MS / 3_600_000, listed: g.tasks.length }) : t("{n} worked on in the last {h} hours", { n: g.all, h: TASK_ACTIVE_MS / 3_600_000 })] : [])];
     return (
@@ -500,10 +504,12 @@ export function ArtifactsList() {
           />
           {/* task-no: the tests read a task's number by it. Small and before the title, as on the board's cards: it is how a task is named. */}
           {i.no && <span className="task-no -mr-0.5 flex-none font-mono text-2xs tabular-nums text-fg-2">{i.no}</span>}
-          <span className={cn("min-w-0 truncate text-sm", !g && "flex-1", i.broken && "text-on-bad-soft")}>{i.title}</span>
+          <span className={cn("min-w-0 truncate text-sm", !g && "flex-1", i.broken && "text-on-bad-soft", fresh && "font-semibold")}>{i.title}</span>
           {/* Every project's first board is named "Tasks": the board that heads its tasks says whose it is. */}
           {g && <span className="min-w-0 flex-1 truncate text-2xs text-fg-2">{project}</span>}
-          <span className="sr-only"> {about}{i.plain && ` · ${i.when}`} </span>
+          <span className="sr-only"> {about}{i.plain && ` · ${i.when}`}{fresh && ` · ${t("new")}`} </span>
+          {/* row-new: the tests read by it that a chat has something you have not seen. */}
+          {fresh && <span aria-hidden className="row-new size-1.5 flex-none rounded-full bg-accent group-hover/row:hidden" />}
           {when && (
             // When it last changed is under the pointer: the dividers say it well enough (Lukas, 2026-12-22). What waits, went wrong or comes next stays, and a run's step; that something is at work the glyph shows by moving.
             <span className={cn("row-when flex-none text-2xs tabular-nums text-fg-2", i.live === "waiting" && "text-ask", (i.plain || !(i.live || i.signal || i.broken || (i.kind === "routines" && i.when))) && "hidden group-hover/row:inline group-focus-within/row:inline")} title={i.kind === "routines" ? (i.updatedAt ? t("Last run {at}", { at: i.updatedAt }) : t("Never ran")) : i.updatedAt}>
@@ -528,6 +534,19 @@ export function ArtifactsList() {
               void link(chatHere, i.key);
               navigate(thingHref(i.key, chatHere));
             }}
+          >
+            <Icon name="push_pin" className="text-[16px]" />
+          </button>
+        )}
+        {i.kind === "chats" && (
+          // row-pin: the tests pin a chat by it. Yours alone, on every device you use.
+          <button
+            type="button"
+            aria-pressed={!!i.pinnedAt}
+            aria-label={i.pinnedAt ? t("Unpin {title}", { title: i.title }) : t("Pin {title}", { title: i.title })}
+            title={i.pinnedAt ? t("Take the pin off") : t("Pin it to the top of your list, here and on your phone")}
+            className="row-pin absolute top-1/2 right-1 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-surface p-0 text-fg-2 opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 hover:text-accent focus-visible:opacity-100 aria-pressed:text-accent"
+            onClick={() => void api.request("chats.pin", { id: i.key.slice("chats:".length), body: { pinned: !i.pinnedAt } }).catch(() => null)}
           >
             <Icon name="push_pin" className="text-[16px]" />
           </button>
@@ -689,6 +708,14 @@ export function ArtifactsList() {
         </button>
       )}
 
+      {pinned.length > 0 && (
+        // list-pinned: the tests find the pinned chats by it.
+        <section className="list-pinned -mb-1 flex flex-col" aria-label={t("Pinned")}>
+          <Eyebrow className="block px-2.5 pt-1 pb-1">{t("Pinned")}</Eyebrow>
+          {pinned.map((i) => <Fragment key={i.key}>{row(i)}</Fragment>)}
+        </section>
+      )}
+
       {groups.length > 0 && (
         // list-boards: the tests find the boards above the stream by it.
         <section className="list-boards -mb-1 flex flex-col" aria-label={t("Boards")}>
@@ -714,7 +741,7 @@ export function ArtifactsList() {
             {tr("Nothing to list yet: turn on apps, presentations, whiteboards, boards, contacts, places or events in <1>settings</1>.", null, <Link href="/settings" className="text-link" />)}
           </p>
         )}
-        {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && (
+        {!loading && kinds.length > 0 && shown.length === 0 && groups.length === 0 && pinned.length === 0 && (
           <p className="m-0 px-2.5 py-3 text-sm text-fg-2">
             {needle ? (
               t("Nothing matches “{q}”.", { q: q.trim() })
@@ -740,7 +767,7 @@ export function ArtifactsList() {
           const head = byBoard ? undefined : n === 0 || dayOf(visible[n - 1]) !== dayOf(i) ? dayOf(i) : undefined;
           const board = byBoard && i.board && (n === 0 || visible[n - 1].board?.key !== i.board.key) ? i.board : undefined;
           // The boards are above: the stream's first divider sets it off from them.
-          const set = n > 0 || groups.length > 0;
+          const set = n > 0 || groups.length > 0 || pinned.length > 0;
           return (
             <Fragment key={i.key}>
             {/* list-day: the tests read the dividers by it. */}

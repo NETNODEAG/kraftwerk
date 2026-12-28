@@ -123,6 +123,14 @@ export function SessionCrumb({ id, fallbackTitle, backHref, before }: { id: stri
                   }}
                 />
                 <MenuItem
+                  icon="push_pin"
+                  title={c?.pinnedAt ? t("Unpin") : t("Pin")}
+                  onClick={() => {
+                    close();
+                    void api.request("chats.pin", { id, body: { pinned: !c?.pinnedAt } }).catch(() => null);
+                  }}
+                />
+                <MenuItem
                   icon="delete"
                   title={confirming ? t("Confirm delete") : t("Delete")}
                   danger

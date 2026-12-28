@@ -162,6 +162,10 @@ export interface Item {
   about?: string;
   /** A chat: the chat itself, for the things linked to it (`thingsOf`), by which a thing finds its chat. */
   chat?: ChatLike;
+  /** A chat: something happened in it since you last looked (core/chat/marks.ts). */
+  unread?: boolean;
+  /** A chat you pinned, and when: it stands above the stream. */
+  pinnedAt?: string;
   /** More about it on the row's second line ("12 concepts"). */
   sub?: string;
   /** A task: its number on its board (`#13`), the short handle people and agents name it by. The row has it before the title. */
@@ -317,6 +321,8 @@ export function useArtifacts(place: Place) {
       updatedAt: c.updatedAt,
       live: c.awaitingApproval ? ("waiting" as const) : c.busy ? ("working" as const) : undefined,
       signal: chatSignal(c),
+      unread: c.unread,
+      pinnedAt: c.pinnedAt,
       when: c.awaitingApproval ? t("needs approval") : c.busy ? (c.activity ? (CHAT_DOES[c.activity] ?? c.activity) : t("working")) : undefined,
       plain: !!c.busy && !c.awaitingApproval,
       // The project is on the row already: here only who is talked to.

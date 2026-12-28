@@ -315,6 +315,12 @@ const d: Record<string, string> = {
   "Show {n} older": "{n} ältere zeigen",
   "Everything that happened, to the beginning": "Alles, was passiert ist, bis zum Anfang",
   "Show older": "Ältere anzeigen",
+  "new": "neu",
+  "Pin {title}": "{title} anheften",
+  "Unpin {title}": "{title} nicht mehr anheften",
+  "Take the pin off": "Nicht mehr anheften",
+  "Pin it to the top of your list, here and on your phone": "Oben in deiner Liste anheften, hier und auf deinem Telefon",
+  "Pinned": "Angeheftet",
 };
 
 export default d;

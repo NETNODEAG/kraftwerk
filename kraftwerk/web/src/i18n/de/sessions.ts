@@ -9,6 +9,8 @@ const d: Record<string, string> = {
   "Rename": "Umbenennen",
   "Confirm delete": "Löschen bestätigen",
   "Delete": "Löschen",
+  "Pin": "Anheften",
+  "Unpin": "Nicht mehr anheften",
 };
 
 export default d;
