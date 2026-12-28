@@ -18,8 +18,9 @@ import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import { CANVAS, DEFAULT_CSS, DEFAULT_TEMPLATE, defaultSlotOf, templateColors, defaultTemplateYaml, loadWorkspaceTemplates, templateSummary, TEMPLATES_DIR, TEMPLATE_FILE, type SlotKind, type Template, type TemplateSummary } from "./template.js";
-import { resolveInside } from "../inside.js";
+import { needRecord, readRecord, resolveInside } from "../inside.js";
 import { DECK_FILE, PRESENTATIONS_DIR } from "./names.js";
+import { replaceFile } from "../replace-file.js";
 
 export { parseDeck, serializeDeck, type DeckDoc, type SlideDef } from "./deck.js";
 export { slotsOf, joinSlots, getSlot, setSlot, DEFAULT_SLOT } from "./slots.js";
@@ -304,7 +305,7 @@ async function deckSlugsIn(dir: string): Promise<string[]> {
 
 async function readSummary(ref: PresentationRef, dir: string): Promise<PresentationSummary> {
   const file = path.join(dir, DECK_FILE);
-  const raw = await fs.readFile(file, "utf8");
+  const raw = await needRecord(path.dirname(file), path.basename(file));
   const st = await fs.stat(file).catch(() => null);
   const base = { ...ref, path: dir, ...(st ? { updatedAt: new Date(st.mtimeMs).toISOString() } : {}) };
   try {
@@ -350,7 +351,7 @@ async function filesIn(dir: string): Promise<string[]> {
 /* ---------- comments ---------- */
 
 async function readComments(dir: string): Promise<DeckComment[]> {
-  const raw = await fs.readFile(path.join(dir, COMMENTS_FILE), "utf8").catch(() => null);
+  const raw = await readRecord(dir, COMMENTS_FILE);
   if (!raw) return [];
   try {
     const data = JSON.parse(raw) as { comments?: DeckComment[] };
@@ -361,7 +362,7 @@ async function readComments(dir: string): Promise<DeckComment[]> {
 }
 
 const writeComments = async (dir: string, comments: DeckComment[]): Promise<void> => {
-  await fs.writeFile(path.join(dir, COMMENTS_FILE), `${JSON.stringify({ comments: comments.map(({ n: _n, ...c }) => c) }, null, 2)}\n`);
+  await replaceFile(path.join(dir, COMMENTS_FILE), `${JSON.stringify({ comments: comments.map(({ n: _n, ...c }) => c) }, null, 2)}\n`);
   changed();
 };
 
@@ -379,7 +380,7 @@ export async function addComment(ref: PresentationRef, input: { slide: number; s
   if (!text) throw new Error("a comment needs text");
   const dir = await deckDir(ref);
   const file = path.join(dir, DECK_FILE);
-  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  const raw = await readRecord(path.dirname(file), path.basename(file));
   if (raw === null) throw new Error(`no presentation "${deckKey(ref)}"`);
   const deck = parseDeck(raw);
   const slide = deck.slides[input.slide - 1];
@@ -388,7 +389,7 @@ export async function addComment(ref: PresentationRef, input: { slide: number; s
   if (!id) {
     id = `s${newId()}`;
     slide.extra = { id, ...slide.extra };
-    await fs.writeFile(file, serializeDeck(deck));
+    await replaceFile(file, serializeDeck(deck));
   }
   const comment: DeckComment = { id: `c${newId()}`, slide: id, ...(input.slot ? { slot: input.slot } : {}), author: input.author, text, at: new Date().toISOString(), replies: [] };
   await writeComments(dir, [...(await readComments(dir)), comment]);
@@ -425,7 +426,7 @@ export async function deckVersion(ref: PresentationRef, id: string) {
 
 export async function listComments(ref: PresentationRef): Promise<DeckComment[]> {
   const dir = await deckDir(ref);
-  const raw = await fs.readFile(path.join(dir, DECK_FILE), "utf8").catch(() => null);
+  const raw = await readRecord(dir, DECK_FILE);
   if (raw === null) throw new Error(`no presentation "${deckKey(ref)}"`);
   return numbered(await readComments(dir), parseDeck(raw));
 }
@@ -433,7 +434,7 @@ export async function listComments(ref: PresentationRef): Promise<DeckComment[]>
 export async function getDeck(ref: PresentationRef): Promise<PresentationDetail | null> {
   const dir = await deckDir(ref);
   const file = path.join(dir, DECK_FILE);
-  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  const raw = await readRecord(path.dirname(file), path.basename(file));
   if (raw === null) return null;
   const summary = await readSummary(ref, dir);
   const templates = await listTemplates();
@@ -503,6 +504,7 @@ const assetsOf = (dir: string) => ({
     if (/^[a-z]+:/i.test(clean) || clean.startsWith("/") || clean.split(/[\\/]/).includes("..")) return null;
     const abs = await resolveInside(dir, clean);
     if (!abs) return null;
+    // oxlint-disable-next-line kw/record-reads -- resolveInside() above says it is in the deck's folder
     const bytes = await fs.readFile(abs).catch(() => null);
     return bytes ? new Uint8Array(bytes) : null;
   },
@@ -511,7 +513,7 @@ const assetsOf = (dir: string) => ({
 /** The deck rendered into its PowerPoint model, cached until deck.md, an asset or the template changes. */
 export async function render(ref: PresentationRef): Promise<RenderEntry> {
   const dir = await deckDir(ref);
-  const raw = await fs.readFile(path.join(dir, DECK_FILE), "utf8").catch(() => null);
+  const raw = await readRecord(dir, DECK_FILE);
   if (raw === null) throw new Error(`no presentation "${deckKey(ref)}"`);
   const deck = parseDeck(raw);
   const { template, warning } = await templateFor(deck.template);
@@ -548,6 +550,7 @@ export interface ExportResult {
   warnings: RenderWarning[];
 }
 
+// oxlint-disable-next-line kw/record-reads -- its callers resolve `abs` inside the deck or the template first
 const dataUrl = async (abs: string): Promise<string> => `data:${mimeOf(abs)};base64,${(await fs.readFile(abs)).toString("base64")}`;
 
 /** The deck as one self-contained HTML file: pictures and the theme's fonts inlined. */
@@ -635,18 +638,18 @@ export async function exportDeck(ref: PresentationRef, format: ExportFormat, opt
   if (format === "pptx") {
     const file = path.join(out, `${ref.name}.pptx`);
     const p = await pptxBytes(ref);
-    await fs.writeFile(file, p.bytes);
+    await replaceFile(file, p.bytes);
     warnings = p.warnings;
     files.push(file);
   } else if (format === "html") {
     const file = path.join(out, `${ref.name}.html`);
-    await fs.writeFile(file, (await deckHtml(ref)).html);
+    await replaceFile(file, (await deckHtml(ref)).html);
     files.push(file);
   } else if (format === "pdf") {
     const file = path.join(out, `${ref.name}.pdf`);
     const pdf = await browserPdf(ref);
     if (!pdf) warnings = [fallback("PDF"), ...warnings];
-    await fs.writeFile(file, pdf ?? (await exporter()).toPdf(r.pres, r.deck.size ?? r.template.size, opts.width));
+    await replaceFile(file, pdf ?? (await exporter()).toPdf(r.pres, r.deck.size ?? r.template.size, opts.width));
     files.push(file);
   } else {
     const slides = path.join(out, "slides");
@@ -657,7 +660,7 @@ export async function exportDeck(ref: PresentationRef, format: ExportFormat, opt
     const pngs = shots ?? (await exporter()).slidePngs(r.pres, opts.width ?? 1280);
     for (const [i, png] of pngs.entries()) {
       const file = path.join(slides, `${String(i + 1).padStart(2, "0")}.png`);
-      await fs.writeFile(file, png);
+      await replaceFile(file, png);
       files.push(file);
     }
   }
@@ -719,7 +722,7 @@ export interface SaveDeckInput {
 export async function saveDeck(ref: PresentationRef, input: SaveDeckInput): Promise<PresentationDetail> {
   const dir = await deckDir(ref);
   const file = path.join(dir, DECK_FILE);
-  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  const raw = await readRecord(path.dirname(file), path.basename(file));
   if (raw === null) throw new Error(`no presentation "${deckKey(ref)}"`);
   if (input.base) {
     const st = await fs.stat(file);
@@ -756,7 +759,7 @@ export async function saveDeck(ref: PresentationRef, input: SaveDeckInput): Prom
     next = serializeDeck(deck);
   }
   if (next !== raw) await snapshot(dir, raw);
-  await fs.writeFile(file, next);
+  await replaceFile(file, next);
   changed();
   return (await getDeck(ref))!;
 }

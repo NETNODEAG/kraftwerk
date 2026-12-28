@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import { ApiRequestError, createClient, createLive, PROTOCOL, type Client, type ServerHello } from "../../src/client/index.js";
 import { clientRoutesSource } from "../../scripts/gen-client-routes.js";
+import { quiet } from "../helpers/until.js";
 
 async function waitFor(ok: () => boolean, ms = 5000): Promise<void> {
   const until = Date.now() + ms;
@@ -133,7 +134,7 @@ describe("client", () => {
       const d: List[] = [];
       const stopD = live.watch("knowledge.list", undefined, { interval: 60_000 }, (x) => d.push(x as unknown as List));
       await waitFor(() => d.length > 0);
-      await new Promise((r) => setTimeout(r, 300));
+      await quiet(300, "the others are not told again");
       assert.deepEqual([a.length, b.length, c.length], [heardA + 1, heardB + 1, 1]);
       stopD();
 

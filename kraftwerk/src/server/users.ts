@@ -165,7 +165,7 @@ function recheck(key: string, s: Session, workspaceId: string): Promise<void> {
     await save();
   })();
   rechecks.set(k, run);
-  void run.finally(() => rechecks.delete(k));
+  void run.catch(() => {}).finally(() => rechecks.delete(k));
   return run;
 }
 

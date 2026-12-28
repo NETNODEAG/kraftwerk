@@ -9,6 +9,7 @@ import path from "node:path";
 import { startStubCloud, type StubCloud } from "../helpers/cloud.js";
 import { makeProject, type Fixture } from "../helpers/project.js";
 import type { Hub, OpenWorkspace } from "../../src/server/server.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * One kraftwerk serving several workspaces (the daemon's hub), in-process:
@@ -184,7 +185,7 @@ describe("hub: one kraftwerk, several workspaces", () => {
     await waitFor(() => msgs.some((m) => m.watch === "k"));
     const before = msgs.filter((m) => m.watch === "k").length;
     assert.equal((await post("/w/beta/api/knowledge", { name: "beta-only" })).status, 200);
-    await new Promise((r) => setTimeout(r, 400));
+    await quiet(400, "nothing is pushed across workspaces");
     assert.equal(msgs.filter((m) => m.watch === "k").length, before, "a change in beta pushed nothing to alpha's watcher");
     assert.equal((await post("/w/alpha/api/knowledge", { name: "alpha-two" })).status, 200);
     await waitFor(() => msgs.some((m) => m.watch === "k" && JSON.stringify(m.data).includes("alpha-two")));
@@ -383,7 +384,7 @@ describe("hub: one kraftwerk, several workspaces", () => {
       if (name !== "hub.activity") return (invoke as (...a: unknown[]) => unknown)(name, ...rest);
       calls++;
       most = Math.max(most, ++running);
-      await new Promise((resolve) => setTimeout(resolve, 1600));
+      await quiet(1600, "a slow answer, longer than the interval");
       running--;
       return { status: 200, data: { calls } };
     }) as typeof apiRouter.invoke;
@@ -391,7 +392,7 @@ describe("hub: one kraftwerk, several workspaces", () => {
     await new Promise<void>((resolve) => (ws.onopen = () => resolve()));
     try {
       ws.send(JSON.stringify({ watch: "slow", name: "hub.activity", interval: 1000 }));
-      await new Promise((resolve) => setTimeout(resolve, 4500));
+      await quiet(4500, "several intervals pass");
     } finally {
       ws.close();
       apiRouter.invoke = invoke;
@@ -629,7 +630,7 @@ describe("hub: one kraftwerk, several workspaces", () => {
       assert.equal(res.status, 200);
       await res.body!.getReader().read();
       ac.abort();
-      await new Promise((r) => setTimeout(r, 300));
+      await quiet(300, "no late crash after the abort");
       assert.deepEqual(crashed.map(String), []);
       assert.equal((await fetch(`http://127.0.0.1:${hub.port}/w/alpha/api/meta`)).status, 200);
     } finally {

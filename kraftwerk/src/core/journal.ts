@@ -1,6 +1,7 @@
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { agentsRoot, getAgent, safeAgentSlug } from "./agents.js";
+import { replaceFile } from "./replace-file.js";
+import { readRecord } from "./inside.js";
 
 /**
  * An agent's journal: agents/<slug>/journal.md, the agent's own memory
@@ -19,7 +20,8 @@ async function journalPath(slug: string): Promise<string> {
 
 /** The whole journal; empty when nothing was written yet. */
 export async function readJournal(slug: string): Promise<string> {
-  return fs.readFile(await journalPath(slug), "utf8").catch(() => "");
+  const file = await journalPath(slug);
+  return (await readRecord(path.dirname(file), JOURNAL_FILE)) ?? "";
 }
 
 /**
@@ -41,7 +43,7 @@ export async function appendJournal(slug: string, entry: string, opts: { kind?: 
 
   const file = await journalPath(slug);
   const today = localDate(now);
-  const raw = (await fs.readFile(file, "utf8").catch(() => null)) ?? `# ${def.name}'s journal\n`;
+  const raw = (await readRecord(path.dirname(file), JOURNAL_FILE)) ?? `# ${def.name}'s journal\n`;
   const lines = mergeDays(raw).split("\n");
   const todayIdx = lines.findIndex((l) => l.trim() === `## ${today}`);
   if (todayIdx >= 0) {
@@ -51,7 +53,7 @@ export async function appendJournal(slug: string, entry: string, opts: { kind?: 
     lines.splice(titleIdx + 1, 0, "", `## ${today}`, line);
   }
   const out = lines.join("\n").replace(/\n{3,}/g, "\n\n");
-  await fs.writeFile(file, out);
+  await replaceFile(file, out);
   return out;
 }
 

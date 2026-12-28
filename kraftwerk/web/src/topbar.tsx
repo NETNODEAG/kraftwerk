@@ -117,6 +117,7 @@ export function PersonMenu() {
   if (!me || me.mode !== "cloud" || !me.signedIn) return null;
   const signOut = async () => {
     setBusy(true);
+    // oxlint-disable-next-line kw/typed-api -- sign-out is the server's own page, outside /api
     const r = await fetch(`${api.baseUrl}/auth/signout`, { method: "POST" }).catch(() => null);
     const to = r?.ok ? ((await r.json()) as { signin?: string }).signin : undefined;
     location.assign(to ?? `${api.baseUrl}/`);

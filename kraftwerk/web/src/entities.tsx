@@ -1,4 +1,4 @@
-import { safeHtml } from "./safe-html";
+import { asHtml, NO_HTML, safeHtml } from "./safe-html";
 import { marked } from "marked";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, failure, useApi } from "./api";
@@ -385,7 +385,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
       if (!alive) return;
       if (r.ok) apply(r.data as Entity);
       else setLoadError(failure(r));
-    });
+    }).catch((err: Error) => alive && setLoadError(err.message));
     return () => {
       alive = false;
     };
@@ -432,7 +432,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
     navigate(`/${kind}`, { replace: true });
   };
 
-  const html = useMemo(() => (notes.trim() ? linkRefs(safeHtml(marked.parse(notes, { async: false }) as string)) : ""), [notes]);
+  const html = useMemo(() => (notes.trim() ? linkRefs(safeHtml(marked.parse(notes, { async: false }) as string)) : NO_HTML), [notes]);
 
   if (loadError && !entity) {
     return (
@@ -519,7 +519,7 @@ export function EntityPage({ kind, slug }: { kind: EntityKind; slug: string }) {
       >
         {preview ? (
           html ? (
-            <div className="md-body px-[18px] py-3" dangerouslySetInnerHTML={{ __html: html }} />
+            <div className="md-body px-[18px] py-3" dangerouslySetInnerHTML={asHtml(html)} />
           ) : (
             <div className="px-[18px] py-3 text-xs text-fg-2">{t("No notes yet — Markdown; reference other entries as contact:<slug>, place:<slug>, event:<slug>")}</div>
           )

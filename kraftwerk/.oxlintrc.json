@@ -1,0 +1,265 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "react"
+  ],
+  "jsPlugins": [
+    "./lint/plugin.mjs"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "off"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/dist-remote/**",
+    "**/node_modules/**",
+    "test/fixtures/**"
+  ],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false,
+          "arguments": false
+        }
+      }
+    ],
+    "typescript/await-thenable": "error",
+    "no-async-promise-executor": "error",
+    "react/rules-of-hooks": "error",
+    "react/jsx-key": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "none",
+        "varsIgnorePattern": "^_",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**"
+      ],
+      "rules": {
+        "react/rules-of-hooks": "off",
+        "kw/whole-file-writes": "error",
+        "kw/dot-git": "error",
+        "kw/stable-node-path": "error",
+        "kw/child-error": "error",
+        "kw/socket-deadline": "error",
+        "kw/half-close": "error",
+        "kw/page-headers": "error",
+        "kw/workspace-dirs": "error",
+        "kw/handled-void": "error",
+        "kw/shared-load": "error",
+        "kw/workspace-in-event": "error"
+      }
+    },
+    {
+      "files": [
+        "src/core/**",
+        "src/server/**"
+      ],
+      "rules": {
+        "kw/no-sync-child": "error",
+        "kw/child-env": "error",
+        "kw/machine-state": "error"
+      }
+    },
+    {
+      "files": [
+        "src/core/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/server/**"
+                ],
+                "message": "The domain never imports the server: call changed() (core/changes.ts), or let the server set a hook."
+              },
+              {
+                "group": [
+                  "@agentclientprotocol/sdk*"
+                ],
+                "message": "ACP only through src/acp.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/server/**",
+        "src/harnesses/**",
+        "src/cli/**"
+      ],
+      "rules": {
+        "kw/typed-path": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@agentclientprotocol/sdk*"
+                ],
+                "message": "ACP only through src/acp.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "web/**"
+      ],
+      "rules": {
+        "kw/trusted-html": "error",
+        "kw/typed-api": "error"
+      }
+    },
+    {
+      "files": [
+        "web/src/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "monaco-editor",
+                  "monaco-editor/**"
+                ],
+                "message": "Monaco only in web/src/repo-editor.tsx: it is several MB and belongs to that chunk."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "web/src/repo-editor.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
+        "src/core/replace-file.ts"
+      ],
+      "rules": {
+        "kw/whole-file-writes": "off"
+      }
+    },
+    {
+      "files": [
+        "src/core/inside.ts"
+      ],
+      "rules": {
+        "kw/dot-git": "off"
+      }
+    },
+    {
+      "files": [
+        "src/core/node-path.ts",
+        "src/server/hub-doctor.ts"
+      ],
+      "rules": {
+        "kw/stable-node-path": "off"
+      }
+    },
+    {
+      "files": [
+        "test/**",
+        "e2e/**",
+        "lint/**"
+      ],
+      "rules": {
+        "kw/no-fixed-sleep": "error",
+        "react/rules-of-hooks": "off",
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              {
+                "from": "package",
+                "package": "node:test",
+                "name": [
+                  "it",
+                  "describe",
+                  "test",
+                  "suite"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "web/remote/**"
+      ],
+      "rules": {
+        "kw/typed-api": "off"
+      }
+    },
+    {
+      "files": [
+        "lint/**"
+      ],
+      "rules": {
+        "typescript/no-misused-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "src/core/agents.ts",
+        "src/core/skills.ts",
+        "src/core/knowledge.ts",
+        "src/core/routines.ts",
+        "src/core/journal.ts",
+        "src/core/boards.ts",
+        "src/core/vibeables.ts",
+        "src/core/workflow-edit.ts",
+        "src/core/workflows.ts",
+        "src/core/entities.ts",
+        "src/core/projects.ts",
+        "src/core/presentations/**",
+        "src/core/whiteboards/**",
+        "src/okf.ts"
+      ],
+      "rules": {
+        "kw/record-reads": "error"
+      }
+    },
+    {
+      "files": [
+        "src/config.ts"
+      ],
+      "rules": {
+        "kw/workspace-dirs": "off"
+      }
+    }
+  ]
+}

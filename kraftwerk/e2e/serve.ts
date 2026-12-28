@@ -3,6 +3,7 @@
  * inspector with the built frontend. The fixture root is written to
  * e2e/.fixture.json so specs can touch files in it.
  */
+import http from "node:http";
 import { spawnSync } from "node:child_process";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -16,6 +17,21 @@ const dist = process.env.KRAFTWERK_E2E_DIST ? path.resolve(process.env.KRAFTWERK
 if (!existsSync(path.join(dist, "index.html"))) {
   const r = spawnSync("npm", ["run", "build:web"], { cwd: pkg, stdio: "inherit" });
   if (r.status !== 0) process.exit(1);
+}
+
+/**
+ * E2E_SLOW=<ms>: every answer waits up to that much longer, at random, so they come in another order each time
+ * (nightly.yml). On a fast machine a page is always ready before the test touches it, until the day it is not
+ * (c4f6c69: a key pressed before the app had its language; f9648ea: a list that filled earlier than the test thought).
+ */
+const slow = Number(process.env.E2E_SLOW ?? 0);
+if (slow) {
+  const emit = http.Server.prototype.emit;
+  http.Server.prototype.emit = function (this: http.Server, event: string, ...args: unknown[]) {
+    if (event !== "request") return emit.call(this, event, ...args);
+    setTimeout(() => emit.call(this, event, ...args), Math.random() * slow);
+    return true;
+  } as typeof emit;
 }
 
 const fx = await makeProject();

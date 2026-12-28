@@ -1,6 +1,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parseDeck, type DeckDoc } from "./deck.js";
+import { replaceFile } from "../replace-file.js";
+import { readRecord } from "../inside.js";
 
 /**
  * Earlier versions of a deck, like a document's version history: copies
@@ -44,21 +46,21 @@ export async function snapshot(dir: string, raw: string, force = false): Promise
   const have = await ids(dir);
   const newest = have[0];
   if (newest) {
-    const last = await fs.readFile(path.join(dir, HISTORY_DIR, `${newest}.md`), "utf8").catch(() => null);
+    const last = await readRecord(path.join(dir, HISTORY_DIR), `${newest}.md`);
     if (last === raw) return;
     if (!force && Date.now() - Date.parse(atOf(newest)) < THROTTLE_MS) return;
   }
   await fs.mkdir(path.join(dir, HISTORY_DIR), { recursive: true });
   let id = idOf(new Date());
   for (let n = 2; have.includes(id); n++) id = `${idOf(new Date())}-${n}`;
-  await fs.writeFile(path.join(dir, HISTORY_DIR, `${id}.md`), raw);
+  await replaceFile(path.join(dir, HISTORY_DIR, `${id}.md`), raw);
   for (const old of [id, ...have].slice(KEEP)) await fs.rm(path.join(dir, HISTORY_DIR, `${old}.md`), { force: true });
 }
 
 export async function listVersions(dir: string): Promise<DeckVersion[]> {
   const out: DeckVersion[] = [];
   for (const id of await ids(dir)) {
-    const raw = await fs.readFile(path.join(dir, HISTORY_DIR, `${id}.md`), "utf8").catch(() => "");
+    const raw = (await readRecord(path.join(dir, HISTORY_DIR), `${id}.md`)) ?? "";
     let title = "";
     let slides = 0;
     try {
@@ -75,7 +77,7 @@ export async function listVersions(dir: string): Promise<DeckVersion[]> {
 
 export async function readVersion(dir: string, id: string): Promise<{ id: string; at: string; source: string; deck: DeckDoc }> {
   if (!ID_RE.test(id)) throw new Error(`no version "${id}"`);
-  const source = await fs.readFile(path.join(dir, HISTORY_DIR, `${id}.md`), "utf8").catch(() => null);
+  const source = await readRecord(path.join(dir, HISTORY_DIR), `${id}.md`);
   if (source === null) throw new Error(`no version "${id}"`);
   return { id, at: atOf(id), source, deck: parseDeck(source) };
 }

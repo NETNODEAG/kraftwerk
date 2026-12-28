@@ -7,6 +7,7 @@ import { moveToTrash } from "./trash.js";
 import { newestMtime } from "./mtime.js";
 import { authorEnv, commitLog, commitPatch, DENY, diffAgainstHead, git, gitNet, label, literal, NET_TIMEOUT, parseStatus, sshCommandFor, type GitCommit, type GitDiff } from "./git.js";
 import { namesDotGit, reallyInside } from "./inside.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Repositories: the git clones an agent works on, kept under one root
@@ -421,7 +422,7 @@ export async function saveRepoFile(slug: string, file: string, content: string, 
     if (now !== rev) return { ok: false, conflict: true, error: rev ? "the file changed on disk since it was opened" : "there is a file of this name already" };
   } else if (rev) return { ok: false, conflict: true, error: "the file is gone from disk since it was opened" };
   await fs.mkdir(path.dirname(abs), { recursive: true });
-  await fs.writeFile(abs, content);
+  await replaceFile(abs, content, { follow: true });
   return { ok: true, rev: revOf(content) };
 }
 
@@ -615,5 +616,5 @@ async function prepareRoot(project: ResolvedWorkspace, root: string): Promise<vo
   const existing = await fs.readFile(ignorePath, "utf8").catch(() => null);
   if (existing !== null && gitignoreHas(existing, entry)) return;
   const line = `${entry}/\n`;
-  await fs.writeFile(ignorePath, existing === null ? line : `${existing}${existing.endsWith("\n") ? "" : "\n"}${line}`).catch(() => {});
+  await replaceFile(ignorePath, existing === null ? line : `${existing}${existing.endsWith("\n") ? "" : "\n"}${line}`, { follow: true }).catch(() => {});
 }

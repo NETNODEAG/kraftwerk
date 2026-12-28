@@ -16,6 +16,14 @@
 
 export type LogLevel = "info" | "warn" | "error";
 
+/** For the end of a promise nobody waits for: `void work().catch(logged("chat"))`. What a closed workspace leaves behind is no news. */
+export const logged =
+  (component: string) =>
+  (err: unknown): void => {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message !== "workspace closed") log("warn", component, message);
+  };
+
 /** INFO to stdout, WARN and ERROR to stderr — the daemon writes both into one file. */
 export function log(level: LogLevel, component: string, message: string): void {
   const line = `${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ${component.padEnd(9)} ${message}`;

@@ -1,10 +1,11 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, writeFile, readFile, open } from "node:fs/promises";
+import { mkdir, readFile, open } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { newRunId, runDirFor } from "../workflow.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * Docker sandbox runner: one container per workflow run.
@@ -158,7 +159,7 @@ export async function runSandboxed(opts: SandboxOptions): Promise<SandboxHandle>
 
   args.push(IMAGE, ...containerCommand(opts.workflowName, opts.request));
 
-  await writeFile(
+  await replaceFile(
     path.join(runDir, "runner.json"),
     JSON.stringify(
       {
@@ -206,7 +207,7 @@ export async function runSandboxed(opts: SandboxOptions): Promise<SandboxHandle>
       const meta = JSON.parse(await readFile(p, "utf8"));
       meta.exitCode = code;
       meta.finishedAt = new Date().toISOString();
-      await writeFile(p, JSON.stringify(meta, null, 2) + "\n");
+      await replaceFile(p, JSON.stringify(meta, null, 2) + "\n");
     } catch {
       /* ignore */
     }

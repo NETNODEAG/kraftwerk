@@ -18,14 +18,14 @@ import { closeWatches } from "./live.js";
 import { MACHINE_PATHS, runInHub } from "./hub-context.js";
 import { apiRouter } from "./api/index.js";
 import { serveSocket } from "./api/socket.js";
-import { acceptWebSocket } from "./ws.js";
+import { acceptWebSocket, refuseUpgrade } from "./ws.js";
 import { json, loadedAsCode } from "./api/router.js";
 import { serveStatic } from "./static.js";
 import { getPkgVersion, RESTART_EXIT_CODE } from "./version.js";
 import { trustOf, trustOptionsFor, type Trust, type TrustOptions } from "./trust.js";
 import { fromBrowser, handleAuth, signedIn, type SigninTarget } from "./users.js";
 import { fromOutside, sandboxOrigin } from "./sandbox.js";
-import { configAt, usersMode } from "../config.js";
+import { absolutePath, configAt, usersMode } from "../config.js";
 import type { Duplex } from "node:stream";
 import { targetOf, type Target } from "./target.js";
 import { isDir, resolveWorkspace, workspaceSlug } from "../config.js";
@@ -196,7 +196,7 @@ function installExitHandlers(): void {
       markWorkspaceStopped();
       unregisterInstance();
       // The machine's cloud goodbye is bounded and a no-op outside the daemon, so the exit stays prompt.
-      void stopMachineCloud().finally(() => process.exit(sig === "SIGINT" ? 130 : 143));
+      void stopMachineCloud().catch(() => {}).finally(() => process.exit(sig === "SIGINT" ? 130 : 143));
     });
   }
   process.once("exit", (code) => {
@@ -408,7 +408,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     (async () => {
       const target = targetIn(req);
       const open = pick(target, portDefault());
-      if (target.slug !== undefined && !open) return void socket.end("HTTP/1.1 404 Not Found\r\nconnection: close\r\n\r\n");
+      if (target.slug !== undefined && !open) return void refuseUpgrade(socket, "404 Not Found");
       const { url } = target;
       // A dev server's HMR socket under a pass (preview.ts), opened by the sandboxed page: no cookie comes with it.
       if (url.pathname.startsWith("/vibeables/")) {
@@ -422,19 +422,19 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       const cu = await cloudUsers(open, prefixOf(req, target));
       const gate = await withUser(req, await trustOf(req, url, trustOpts, true), cu);
       const { trust } = gate;
-      if (trust.kind === "none" || gate.signin) return void socket.end("HTTP/1.1 401 Unauthorized\r\nconnection: close\r\n\r\n");
+      if (trust.kind === "none" || gate.signin) return void refuseUpgrade(socket, "401 Unauthorized");
       // A socket may name any workspace per message; a member session's scope is per request, so it gets none.
-      if (trust.kind === "member") return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
+      if (trust.kind === "member") return void refuseUpgrade(socket, "403 Forbidden");
       if (url.pathname !== "/api/ws") {
         if (!open) return void socket.destroy();
         // Without a pass only our own pages get a dev server's socket: another site's page must not listen to it.
-        if (!sameOrigin(req)) return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
+        if (!sameOrigin(req)) return void refuseUpgrade(socket, "403 Forbidden");
         // The dev server's HMR socket: what it sees is the path without the workspace prefix.
         req.url = url.pathname + url.search;
         return runInHub(hub, () => open.ws.run(() => proxyUpgrade(req, socket, head)));
       }
       // A socket is not covered by CORS: a page from another site could open one, so the Origin must be ours.
-      if (!sameOrigin(req)) return void socket.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
+      if (!sameOrigin(req)) return void refuseUpgrade(socket, "403 Forbidden");
       const conn = acceptWebSocket(req, socket, head);
       if (!conn) return;
       // The connection's workspace is the one it was opened for; a message may name another (`ws`).
@@ -511,7 +511,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
 
   async function openNow(root: string, o: { outputDir?: string }): Promise<OpenWorkspace> {
     // A folder that is gone (or a kraftwerk.yml that does not parse) is refused, not served as an empty workspace.
-    if (!(await isDir(path.resolve(root)))) throw new Error(`no such folder: ${root}`);
+    if (!(await isDir(absolutePath(root)))) throw new Error(`no such folder: ${root}`);
     const ws0 = await resolveWorkspace(root);
     const abs = ws0.root;
     const already = [...bySlug.values()].find((x) => x.root === abs);
@@ -552,7 +552,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   }
 
   async function closeNow(root: string): Promise<boolean> {
-    const abs = path.resolve(root);
+    const abs = absolutePath(root);
     const entry = [...bySlug.values()].find((x) => x.root === abs);
     if (!entry) return false;
     bySlug.delete(entry.slug);
@@ -592,7 +592,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
  */
 export async function startInspector(opts: InspectorOptions): Promise<http.Server> {
   const hub = await startHub({ port: opts.port, staticDir: opts.staticDir, trustLoopback: opts.trustLoopback });
-  const open = await hub.open(opts.root ?? path.dirname(path.resolve(opts.outputDir)), { outputDir: opts.outputDir });
+  const open = await hub.open(opts.root ?? path.dirname(absolutePath(opts.outputDir)), { outputDir: opts.outputDir });
   // Code that runs outside any request (the CLI side of this process) still finds its workspace.
   setDefaultWorkspace(open.ws);
   hub.server.once("close", () => void hub.stop());

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { replaceFile } from "../replace-file.js";
 
 /**
  * Whistle, Cactus Compute's speech-to-text model (Apache-2.0, 16.9 MB, en/de/fr/es/it/nl/pl), and the
@@ -65,7 +66,7 @@ async function fetchAsset(dir: string, a: Asset): Promise<void> {
   const data = Buffer.from(await res.arrayBuffer());
   if (sha256(data) !== a.sha256) throw new Error(`the downloaded ${a.file} has the wrong checksum`);
   const part = `${target}.${process.pid}.part`;
-  await fs.writeFile(part, data);
+  await replaceFile(part, data);
   await fs.rename(part, target);
 }
 

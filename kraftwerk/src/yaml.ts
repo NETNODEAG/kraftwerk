@@ -59,6 +59,7 @@ async function schemaValidator() {
     const schema = JSON.parse(
       await readFile(new URL("../schema/workflow.schema.json", import.meta.url), "utf8")
     );
+    // oxlint-disable-next-line kw/shared-load -- two at once compile the same schema of the package twice, nothing is lost
     compiledSchema = new Ajv({ allErrors: true }).compile(schema) as typeof compiledSchema;
   }
   return compiledSchema;

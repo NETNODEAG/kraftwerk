@@ -219,14 +219,14 @@ export const workspaceRoutes = [
   }),
   route({ name: "update.status", method: "GET", path: "/api/update", summary: "state and log of the self-update, and whether one can run here" }, async () => {
     const name = await getPkgName();
-    const can = canSelfUpdate(name);
+    const can = await canSelfUpdate(name);
     return { ...updateStatus(), name, available: can.ok, reason: can.ok ? undefined : can.reason, restartable: supervised() };
   }),
   // Runs `npm i -g <name>@<version>`; 409 when refused or already running.
   route({ name: "update.start", method: "POST", path: "/api/update", summary: "self-update to {version?} (default latest)", errors: 409, body: z.object({ version: z.string().optional() }) }, async (c) => {
     const name = await getPkgName();
     const version = (await c.body()).version || "latest";
-    return reply(202, { ...startUpdate(name, version), name });
+    return reply(202, { ...(await startUpdate(name, version)), name });
   }),
   // Exits with the respawn code; the `kraftwerk ui` supervisor relaunches.
   route({ name: "server.restart", method: "POST", path: "/api/restart", summary: "relaunch the server (needs the `kraftwerk ui` supervisor)" }, async () => {

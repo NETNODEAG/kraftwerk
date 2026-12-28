@@ -1,7 +1,7 @@
 /** The thread: the blocks in order, the waiting line, and how each block renders (messages, activity, plans, files, failures). */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
-import { safeHtml } from "../safe-html";
+import { asHtml, safeHtml, vouchedHtml, type SafeHtml } from "../safe-html";
 import { outLinks } from "../refs";
 import { linkRefs } from "../refs";
 import type {
@@ -240,8 +240,8 @@ function Steps({ g, live }: { g: StepsBlock; live: boolean }) {
  * The inspector's own addresses an agent writes (`/api/chats/<id>/attachments/…`, `/api/runs/…/file`) are the
  * workspace's: behind the hub's `/w/<slug>` they get that prefix, or the picture would ask the hub for it.
  */
-function onBase(html: string): string {
-  return api.baseUrl ? html.replace(/(\s(?:src|href)=")\/api\//g, (_, attr: string) => `${attr}${withBase("/api/")}`) : html;
+function onBase(html: SafeHtml): SafeHtml {
+  return api.baseUrl ? vouchedHtml(html.replace(/(\s(?:src|href)=")\/api\//g, (_, attr: string) => `${attr}${withBase("/api/")}`)) : html;
 }
 
 /** Agent replies are markdown — render them (sanitized; images/links included). */
@@ -256,7 +256,7 @@ function AgentMessage({ text, small }: { text: string; small?: boolean }) {
         small ? "font-sans text-sm leading-[1.6]" : "font-sans text-reading",
         "[&_img]:my-1 [&_img]:block [&_img]:rounded-xl [&_pre]:max-w-full"
       )}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={asHtml(html)}
     />
   );
 }

@@ -7,6 +7,7 @@ import path from "node:path";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import { createPairCode, redeemPairCode } from "../../src/core/devices.js";
 import { mayUseTerminals, terminalsHere } from "../../src/server/terminal-access.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * Terminals (/api/terminals, `terminal.<id>` on the socket): a real shell in the workspace's folder, followed and
@@ -220,7 +221,7 @@ describe("terminals", () => {
     const id = await openOne();
     // Nobody follows yet: a page still loading.
     await type(id, "printf 'early\\033[6n'\r");
-    await new Promise((r) => setTimeout(r, 300));
+    await quiet(300, "the shell prints while nobody follows");
     const a = await follow(id);
     await a.until(/early\x1b\[6n/);
     assert.ok(a.events.every((e) => !e.replay), "answered by the first who comes");
@@ -311,7 +312,7 @@ describe("terminals", () => {
     const id = await openOne();
     const on = await readFile(path.join(fx.root, "kraftwerk.yml"), "utf8");
     await fx.write("kraftwerk.yml", `${on}\nbroken: [`);
-    await new Promise((r) => setTimeout(r, 3500));
+    await quiet(3500, "a file that does not parse ends no terminal");
     await fx.write("kraftwerk.yml", on);
     assert.deepEqual(await ids(), [id]);
     await fx.write("kraftwerk.yml", "name: fixture\ngit:\n  interval: 0\n");

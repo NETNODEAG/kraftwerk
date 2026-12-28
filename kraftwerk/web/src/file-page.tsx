@@ -37,11 +37,16 @@ export function ChatFilesPage({ chatId, file }: { chatId: string; file?: string 
   const empty = by[chatId] !== undefined && by[chatId]!.entries.length === 0 && elsewhere.length === 0;
   // Where the keyboard is: the file picked, or a folder moved onto.
   const [cursor, setCursor] = useState<string | undefined>();
-  // Another file picked from outside (a card in the chat): the keyboard is there again.
-  useEffect(() => setCursor(undefined), [file]);
+  // Another file picked from outside (a card in the chat): the keyboard is there again. Not for one picked here: its address
+  // comes a moment later, when a quick key has moved on already.
+  const own = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (file !== own.current) setCursor(undefined);
+  }, [file]);
   const here = cursor ?? picked;
   const box = useRef<HTMLDivElement>(null);
   const pick = (key: string) => {
+    own.current = key;
     setCursor(key);
     navigate(href(key), { replace: true });
   };

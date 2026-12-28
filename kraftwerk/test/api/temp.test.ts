@@ -48,7 +48,7 @@ describe("temp API", () => {
   after(async () => {
     delete process.env.KRAFTWERK_ACP_ADAPTER;
     const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
-    await disposeAllBackends();
+    disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });

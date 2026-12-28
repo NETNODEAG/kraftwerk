@@ -249,6 +249,7 @@ export function proxyUpgrade(req: http.IncomingMessage, socket: Duplex, head: Bu
   const port = slug ? runningDevPort(slug) : undefined;
   if (port === undefined) return void socket.destroy();
   const upstream = net.connect(port, "127.0.0.1", () => {
+    upstream.setTimeout(0);
     const lines = [`${req.method} ${devPath(url, slug)} HTTP/1.1`];
     for (const [k, v] of Object.entries(req.headers)) {
       if (v === undefined) continue;
@@ -258,6 +259,7 @@ export function proxyUpgrade(req: http.IncomingMessage, socket: Duplex, head: Bu
     if (head.length) upstream.write(head);
     socket.pipe(upstream).pipe(socket);
   });
+  upstream.setTimeout(10_000, () => upstream.destroy(new Error("the app does not answer")));
   const drop = () => {
     socket.destroy();
     upstream.destroy();

@@ -9,6 +9,7 @@ import { disposeAllDevs, ensureVibeablesRoot } from "./vibeables.js";
 import { workspaceRoot } from "./context.js";
 import { ensureReposRoot } from "./repos.js";
 import { disposeWorkspaceTerminals } from "./terminals.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Workspace settings: read kraftwerk.yml for the UI and write the
@@ -242,7 +243,7 @@ export async function saveSettings(input: SaveSettingsInput): Promise<SettingsVi
     else doc.delete("terminal");
   }
 
-  await fs.writeFile(configPath, doc.toString());
+  await replaceFile(configPath, doc.toString(), { follow: true });
   // Off: nothing shows the open shells any more, so they end with it.
   if (input.terminal?.enabled === false) disposeWorkspaceTerminals();
   // Turning repositories on prepares the folder so the first clone and the

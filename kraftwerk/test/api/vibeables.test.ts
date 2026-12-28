@@ -8,6 +8,7 @@ import type { VibeableInfo, VibeableStatus, VibeablesView } from "../../src/core
 import type { ChatMeta } from "../../src/core/chat/types.js";
 import type { GitStatus } from "../../src/core/git.js";
 import { effectiveCwd, vibeableContext } from "../../src/core/chat/sessions.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * Vibeables over the HTTP API: the feature flag, creating an app from the
@@ -212,7 +213,7 @@ describe("vibeables API", () => {
         if (done) break;
         buf += dec.decode(value, { stream: true });
       }
-      await new Promise((r) => setTimeout(r, 150));
+      await quiet(150, "the file watcher does not say when it is ready");
       await writeFile(path.join(appDir(), "index.html"), "<h1>changed</h1>\n");
       let ev: { type: string; files: string[] } | undefined;
       while (!ev) {

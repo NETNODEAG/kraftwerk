@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { marked } from "marked";
-import { safeHtml } from "../safe-html";
+import { safeHtml, asHtml } from "../safe-html";
 import type { BundleDetail, ConceptDetail, ConceptInfo } from "../types";
 import { api, failure } from "../api";
 import { Icon, fmtWhen } from "../shared";
@@ -258,11 +258,9 @@ export function KnowledgeSide({
                               </div>
                               <div
                                 className="md-body h-auto overflow-visible px-3.5 pt-3 pb-3.5 text-xs"
-                                dangerouslySetInnerHTML={{
-                                  __html: safeHtml(
+                                dangerouslySetInnerHTML={asHtml(safeHtml(
                                     marked.parse(concepts[key]!.body ?? "", { async: false })
-                                  ),
-                                }}
+                                  ))}
                               />
                             </>
                           )}

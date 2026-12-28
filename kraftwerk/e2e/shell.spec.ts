@@ -280,7 +280,7 @@ test.describe("the shell", () => {
     await expect(list.locator(`[data-context] .artifact-row[data-key='chats:${first}']`)).toBeVisible();
 
     // The agents open in the main content, a row each, with the sidebar as it was; Home leads back.
-    const crew = await agents(page);
+    await agents(page);
     await expect(page).toHaveURL(/#\/\?view=agents$/);
     await expect(navButton(page, "agents")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".ctx .pane-head").getByRole("heading", { name: "Agents" })).toBeVisible();

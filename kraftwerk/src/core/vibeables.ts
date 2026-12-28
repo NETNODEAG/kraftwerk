@@ -10,7 +10,9 @@ import { perWorkspace, workspaceOpen } from "./workspace.js";
 import { moveToTrash } from "./trash.js";
 import { newestMtime } from "./mtime.js";
 import { workspaceEnv } from "./env.js";
-import { below } from "./inside.js";
+import { below, needRecord } from "./inside.js";
+import { replaceFile } from "./replace-file.js";
+import { logged } from "./log.js";
 
 /**
  * Vibeables: small applications built live in a chat. The agent edits the
@@ -171,7 +173,7 @@ export async function ensureVibeablesRoot(): Promise<void> {
 async function readConfig(dir: string): Promise<{ config: VibeableConfig; error?: string }> {
   let raw: string;
   try {
-    raw = await fs.readFile(path.join(dir, VIBEABLE_CONFIG_FILE), "utf8");
+    raw = await needRecord(dir, VIBEABLE_CONFIG_FILE);
   } catch {
     return { config: {} };
   }
@@ -268,7 +270,7 @@ export async function createVibeable(name: string): Promise<VibeableInfo> {
     if ((err as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`"${slug}" already exists under ${opened.root}`);
     throw err;
   }
-  for (const [rel, content] of Object.entries(vibeableStarter(slug))) await fs.writeFile(path.join(dir, rel), content);
+  for (const [rel, content] of Object.entries(vibeableStarter(slug))) await replaceFile(path.join(dir, rel), content);
   return describe(opened.root, slug);
 }
 
@@ -516,7 +518,7 @@ async function startDevNow(slug: string): Promise<VibeableStatus> {
       }
       await new Promise((res) => setTimeout(res, 500));
     }
-  })();
+  })().catch(logged("apps"));
   return vibeableStatus(slug);
 }
 

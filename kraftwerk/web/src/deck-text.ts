@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { vouchedHtml, type SafeHtml } from "./safe-html";
 
 /**
  * Between what a slide shows and what deck.md keeps: the HTML a slot was
@@ -11,8 +12,8 @@ import DOMPurify from "dompurify";
  * `<style>`: a sheet in a slide is the whole page's, the inspector's buttons included (an element's own `style`
  * stays on the slide, whose stage contains it). A deck's CSS is its `css:` head, which stageCss scopes.
  */
-export function clean(html: string): string {
-  return DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ADD_ATTR: ["target", "data-src"], FORBID_TAGS: ["script", "style", "iframe", "object", "embed", "form", "base", "meta", "link"] });
+export function clean(html: string): SafeHtml {
+  return vouchedHtml(DOMPurify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, ADD_ATTR: ["target", "data-src"], FORBID_TAGS: ["script", "style", "iframe", "object", "embed", "form", "base", "meta", "link"] }));
 }
 
 /** Can this markdown be typed on the slide and written back without loss? Raw HTML, fences and pictures go to the source editor instead. */

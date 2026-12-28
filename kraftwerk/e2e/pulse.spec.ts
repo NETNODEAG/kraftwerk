@@ -16,6 +16,8 @@ const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture
  * connection, the other workspaces, kraftwerk cloud.
  */
 test.describe("the top bar: the K as the workspace's pulse", () => {
+  // A page asks again at any time; one whose answer is still on its way when a test ends is not that test's failure.
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
   const ids = ["2025-03-03-1000-00-pulse-probe", "2025-03-03-1100-00-pulse-probe"];
   const trace = (id: string) => path.join(fixture(), "output", "runs", id, "trace.jsonl");
   /** A run under way: started just now, its one step open. */

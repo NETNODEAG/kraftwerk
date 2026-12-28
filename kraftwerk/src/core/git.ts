@@ -10,6 +10,7 @@ import { readIdentity } from "./identity.js";
 import { MAX_SYNC_FILE_BYTES, STALE_LOCK_MS, diagnoseGitError, formatSize, type SyncProblem } from "./git-health.js";
 import { LARGE_FILE_BYTES, MANIFEST, fileStoreUrl, ignoreLineFor, largeFilesDown, largeFilesSummary, largeFilesUp, type FileStore, type LargeFilesContext } from "./large-files.js";
 import { moveToTrash } from "./trash.js";
+import { replaceFile } from "./replace-file.js";
 
 export { ignoreLineFor };
 
@@ -1029,7 +1030,7 @@ export function gitIgnore(file: string): Promise<{ ok: boolean; error?: string; 
     const target = path.join(repo.repoRoot, ".gitignore");
     const before = await fsp.readFile(target, "utf8").catch(() => "");
     if (!before.split("\n").includes(entry)) {
-      await fsp.writeFile(target, `${before}${before && !before.endsWith("\n") ? "\n" : ""}${entry}\n`);
+      await replaceFile(target, `${before}${before && !before.endsWith("\n") ? "\n" : ""}${entry}\n`, { follow: true });
     }
     touched();
     return { ok: true, entry };

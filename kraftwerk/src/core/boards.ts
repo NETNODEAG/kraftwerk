@@ -13,6 +13,8 @@ import { moveToTrash } from "./trash.js";
 import { IDENTITY_PART_RE } from "./identity.js";
 import { actorFor } from "./person.js";
 import { splitFrontmatter } from "./frontmatter.js";
+import { replaceFile } from "./replace-file.js";
+import { needRecord, readRecord } from "./inside.js";
 
 /**
  * Boards and tasks: the work of a project (or of the whole workspace) as
@@ -390,7 +392,7 @@ export const reviewColumn = (columns: Column[]): Column | undefined => columns.f
 async function readBoard(ref: BoardRef, dir: string, fallback: Column[]): Promise<{ summary: Omit<BoardSummary, "counts" | "tasks" | "review">; notes: string } | null> {
   let raw: string;
   try {
-    raw = await fs.readFile(path.join(dir, BOARD_FILE), "utf8");
+    raw = await needRecord(dir, BOARD_FILE);
   } catch {
     return null;
   }
@@ -503,11 +505,11 @@ async function readTask(ref: BoardRef, board: BoardDef, slug: string): Promise<{
   let st: { mtimeMs: number };
   const file = path.join(dir, TASK_FILE);
   try {
-    [raw, st] = await Promise.all([fs.readFile(file, "utf8"), fs.stat(file)]);
+    [raw, st] = await Promise.all([needRecord(path.dirname(file), path.basename(file)), fs.stat(file)]);
   } catch {
     return null;
   }
-  const [log, files] = await Promise.all([fs.readFile(path.join(dir, TASK_LOG), "utf8").catch(() => ""), taskFiles(dir)]);
+  const [log, files] = await Promise.all([readRecord(dir, TASK_LOG).then((t) => t ?? ""), taskFiles(dir)]);
   const updatedAt = new Date(st.mtimeMs).toISOString();
   const { fm, body } = splitFrontmatter(raw, { separator: true });
   const base = { ref: taskRef(ref, slug), path: dir, updatedAt, files: files.length };
@@ -683,7 +685,7 @@ export async function createBoard(input: { project?: string; title: string; slug
 export async function saveBoard(ref: BoardRef, input: SaveBoardInput): Promise<BoardDetail> {
   const current = await requireBoard(ref);
   if (current.configError) throw new Error(`board "${boardKey(ref)}" cannot be saved until its file is fixed by hand (${current.configError}): ${current.path}`);
-  const raw = await fs.readFile(path.join(current.path, BOARD_FILE), "utf8");
+  const raw = await needRecord(current.path, BOARD_FILE);
   const { fm } = splitFrontmatter(raw, { separator: true });
   const data = fmData(fm);
   const explicit = input.columns !== undefined ? cleanColumns(input.columns).length > 0 : data.columns !== undefined && data.columns !== null;
@@ -710,7 +712,7 @@ export async function saveBoard(ref: BoardRef, input: SaveBoardInput): Promise<B
     parseDuration(stale);
     next.staleAfter = stale;
   }
-  await fs.writeFile(path.join(current.path, BOARD_FILE), boardToFile(next, typeof input.notes === "string" ? input.notes : current.notes, explicit));
+  await replaceFile(path.join(current.path, BOARD_FILE), boardToFile(next, typeof input.notes === "string" ? input.notes : current.notes, explicit));
   changed();
   return (await getBoard(ref))!;
 }
@@ -772,7 +774,7 @@ const clock = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 /** Prepend one stamped line to a task's log.md (journal format: `## day`, `* HH:MM text (actor)`, newest first). No lock: callers hold it. */
 async function writeLogLine(dir: string, title: string, text: string, actor: string, now = new Date()): Promise<void> {
   const file = path.join(dir, TASK_LOG);
-  const raw = (await fs.readFile(file, "utf8").catch(() => null)) ?? `# ${title} — log\n`;
+  const raw = (await readRecord(path.dirname(file), path.basename(file))) ?? `# ${title} — log\n`;
   const lines = mergeDays(raw).split("\n");
   const line = `* ${clock(now)} ${text} (${actor})`;
   const today = localDate(now);
@@ -782,7 +784,7 @@ async function writeLogLine(dir: string, title: string, text: string, actor: str
     const titleIdx = lines.findIndex((l) => l.startsWith("# "));
     lines.splice(titleIdx + 1, 0, "", `## ${today}`, line);
   }
-  await fs.writeFile(file, lines.join("\n").replace(/\n{3,}/g, "\n\n"));
+  await replaceFile(file, lines.join("\n").replace(/\n{3,}/g, "\n\n"));
 }
 
 /** An agent's or a process's own name as given; a person is whoever asks (core/person.ts). */
@@ -948,7 +950,7 @@ export async function saveTask(ref: BoardRef, idOrNumber: string, input: TaskInp
   const next = applyInput(def, input, board);
   if (input.status !== undefined && input.status !== def.status && input.order === undefined) next.order = nextOrder(board.items, next.status);
   await withTaskLock(current.path, async () => {
-    await fs.writeFile(path.join(current.path, TASK_FILE), taskToFile(next, typeof input.notes === "string" ? input.notes : current.notes));
+    await replaceFile(path.join(current.path, TASK_FILE), taskToFile(next, typeof input.notes === "string" ? input.notes : current.notes));
     const msg = opts.message ? `: ${oneLine(opts.message)}` : "";
     const label = (s: string) => board.columns.find((c) => c.slug === s)?.label ?? s;
     if (next.status !== def.status) await writeLogLine(current.path, next.title, `Moved ${label(def.status)} → ${label(next.status)}${msg}`, actor);
@@ -984,11 +986,11 @@ export async function moveTask(ref: BoardRef, idOrNumber: string, status: string
 
 async function rewriteOrder(dir: string, order: number): Promise<void> {
   const file = path.join(dir, TASK_FILE);
-  const raw = await fs.readFile(file, "utf8");
+  const raw = await needRecord(path.dirname(file), path.basename(file));
   const { fm, body } = splitFrontmatter(raw, { separator: true });
   const data = fmData(fm);
   data.order = order;
-  await fs.writeFile(file, toFile(data, body));
+  await replaceFile(file, toFile(data, body));
 }
 
 /** Give the task to an agent, or back to the humans (`to` = null: unassigned and into the review column). */
@@ -1021,7 +1023,7 @@ export async function pickTask(ref: BoardRef, agent: string, opts: { column?: st
       if (!fresh || fresh.summary.status !== from.slug || (fresh.summary.assignee && fresh.summary.assignee !== slugAgent)) return false;
       const { ref: _r, path: _p, updatedAt: _u, configError: _c, files: _f, lastLog: _l, stale: _s, ...def } = fresh.summary;
       const next: TaskDef = { ...def, assignee: slugAgent, status: toCol.slug, order: nextOrder(board.items, toCol.slug) };
-      await fs.writeFile(path.join(c.path, TASK_FILE), taskToFile(next, fresh.notes));
+      await replaceFile(path.join(c.path, TASK_FILE), taskToFile(next, fresh.notes));
       await writeLogLine(c.path, next.title, `Picked up (${from.label} → ${toCol.label})`, await cleanActor(opts.actor ?? slugAgent));
       return true;
     });

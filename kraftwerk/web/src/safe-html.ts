@@ -105,6 +105,7 @@ function paintsFromElsewhere(value: string): boolean {
 function holdBack(html: string): string {
   if (!/<(img|video|audio|source|track|image|use|feimage|picture|svg)\b|\sbackground\s*=/i.test(html)) return html;
   const box = document.createElement("template");
+  // oxlint-disable-next-line kw/trusted-html -- a template's content is inert, and this is DOMPurify's result
   box.innerHTML = html;
   for (const el of Array.from(box.content.querySelectorAll("*"))) {
     const tag = el.localName.toLowerCase();
@@ -146,11 +147,26 @@ function showOnClick(e: MouseEvent): void {
 }
 if (typeof document !== "undefined") document.addEventListener("click", showOnClick, true);
 
+declare const safe: unique symbol;
+/** HTML that may stand in the page: it came out of a sanitizer, or is a drawing of our own. Plain text is not assignable to it. */
+export type SafeHtml = string & { readonly [safe]: true };
+export const NO_HTML = "" as SafeHtml;
+/**
+ * The one way HTML gets into a component: `dangerouslySetInnerHTML={asHtml(x)}` (lint: kw/trusted-html). It takes
+ * SafeHtml only, so what an agent wrote does not compile until it went through safeHtml().
+ */
+export const asHtml = (html: SafeHtml): { __html: string } => ({ __html: html });
+/**
+ * Says of HTML made here that it is safe: a sanitizer's result rewritten without taking in new text (link targets,
+ * our own prefix), or a drawing whose every text is escaped where it is made. Never for text from elsewhere.
+ */
+export const vouchedHtml = (html: string): SafeHtml => html as SafeHtml;
+
 /**
  * `html` (from marked) with nothing in it but formatting. `pictures: "all"` is for a sheet the person asked for
  * (the print export): there the pictures from elsewhere belong to the result.
  */
-export const safeHtml = (html: string, opts: { pictures?: "all" } = {}): string => {
+export const safeHtml = (html: string, opts: { pictures?: "all" } = {}): SafeHtml => {
   const clean = purify.sanitize(html, OPTIONS);
-  return opts.pictures === "all" ? clean : holdBack(clean);
+  return vouchedHtml(opts.pictures === "all" ? clean : holdBack(clean));
 };

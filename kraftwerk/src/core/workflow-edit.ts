@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, isSeq, parseDocument, Scalar, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { loadWorkflow } from "../yaml.js";
 import { changed } from "./changes.js";
-import { namesDotGit, reallyInside, writeInside } from "./inside.js";
+import { namesDotGit, needRecord, reallyInside, writeInside } from "./inside.js";
 import { getWorkflow, locateWorkflow, type AgentInfo, type CheckInfo, type StepInfo, type WorkflowDetail } from "./workflows.js";
 
 /**
@@ -78,7 +78,7 @@ export async function saveWorkflow(slug: string, input: WorkflowInput): Promise<
   if (was.error) throw new Error(was.error);
   if (was.version !== input.version) throw new StaleWorkflowError("this workflow was changed in the meantime");
 
-  const before = await fs.readFile(at.yamlPath, "utf8");
+  const before = await needRecord(path.dirname(at.yamlPath), path.basename(at.yamlPath));
   const doc = parseDocument(before);
   const root = doc.contents;
   if (!isMap(root)) throw new Error("workflow.yml is not a mapping");

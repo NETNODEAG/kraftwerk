@@ -1,0 +1,62 @@
+name: nightly
+
+# What passes once may still be luck. The suite again on a busy machine, with a slow disk, far from UTC, with slow answers in the
+# browser, and every day (a test that holds only near the date it was written, 8432b1f):
+# four releases (0.87.0, 0.114.0, 0.119.0, 0.134.0) did not reach npm because a test only ever ran on a fast Mac.
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: kraftwerk
+
+jobs:
+  flakes:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: busy, env: "", load: 6 }
+          - { name: slow disk, env: "TEST_JITTER=25", load: 0 }
+          - { name: other side of the world, env: "TZ=Pacific/Auckland", load: 0 }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: kraftwerk/package-lock.json
+      - run: npm ci
+      - run: |
+          for i in $(seq 1 ${{ matrix.load }}); do (while :; do :; done) & done
+          env ${{ matrix.env }} npm test
+
+  # The browser suite with every answer up to 150 ms late, so they arrive in another order (e2e/serve.ts).
+  slow-answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: kraftwerk/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+        env:
+          E2E_SLOW: "150"

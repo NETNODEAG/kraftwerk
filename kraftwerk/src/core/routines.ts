@@ -11,6 +11,9 @@ import { chatAwaitingApproval, createChat, postMessage, turnOrigin } from "./cha
 import { pushNotification } from "./notifications.js";
 import { isIdentityString, localIdentity, readIdentity, identityString } from "./identity.js";
 import { gitCommit, repoRootFor } from "./git.js";
+import { replaceFile } from "./replace-file.js";
+import { logged } from "./log.js";
+import { needRecord } from "./inside.js";
 
 /**
  * Routines: scheduled prompts — "message your agent every weekday at 9".
@@ -220,7 +223,8 @@ function runsOnError(value: string): string | undefined {
 export async function listRoutines(owner: string): Promise<Routine[]> {
   let raw: unknown;
   try {
-    raw = parse(await fs.readFile(await routinesFile(owner), "utf8"));
+    const file = await routinesFile(owner);
+    raw = parse(await needRecord(path.dirname(file), path.basename(file)));
   } catch {
     return [];
   }
@@ -238,7 +242,7 @@ async function routineOwners(): Promise<string[]> {
 async function writeRoutines(slug: string, routines: Routine[]): Promise<void> {
   const file = await routinesFile(slug);
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, stringify(routines.map(serializeRoutine)));
+  await replaceFile(file, stringify(routines.map(serializeRoutine)));
   changed();
 }
 
@@ -322,6 +326,7 @@ const stateFile = (): string => path.join(getOutputDir(), "routines-state.json")
 
 async function readState(): Promise<Record<string, RoutineState>> {
   try {
+    // oxlint-disable-next-line kw/record-reads -- the machine's own state under output/, not a thing of the workspace
     return JSON.parse(await fs.readFile(stateFile(), "utf8"));
   } catch {
     return {};
@@ -330,7 +335,7 @@ async function readState(): Promise<Record<string, RoutineState>> {
 
 async function writeState(state: Record<string, RoutineState>): Promise<void> {
   await fs.mkdir(getOutputDir(), { recursive: true });
-  await fs.writeFile(stateFile(), JSON.stringify(state, null, 2));
+  await replaceFile(stateFile(), JSON.stringify(state, null, 2));
   changed();
 }
 
@@ -462,7 +467,7 @@ export async function runRoutineNow(slug: string, id: string): Promise<{ chatId:
   } catch (err) {
     state[key] = { ...state[key], lastError: (err as Error).message };
     await writeState(state);
-    void notifyRoutineFailed(slug, routine, (err as Error).message);
+    void notifyRoutineFailed(slug, routine, (err as Error).message).catch(logged("routines"));
     throw err;
   }
 }
@@ -552,7 +557,7 @@ async function tick(): Promise<void> {
       delete state[key].lastError;
     } catch (err) {
       state[key] = { ...state[key], lastError: (err as Error).message };
-      void notifyRoutineFailed(slug, r, (err as Error).message);
+      void notifyRoutineFailed(slug, r, (err as Error).message).catch(logged("routines"));
     }
   }
   if (dirty) await writeState(state);

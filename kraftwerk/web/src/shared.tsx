@@ -1,6 +1,4 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
-// cn straight from its module: ui/ imports this file, the index would be a cycle.
-import { cn } from "./ui/cn";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { api, failure, workspaceInPath } from "./api";
 import { kept } from "./storage";
 import { t } from "./i18n";

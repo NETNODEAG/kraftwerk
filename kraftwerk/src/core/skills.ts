@@ -7,6 +7,8 @@ import { workspaceRoot } from "./context.js";
 import { moveToTrash } from "./trash.js";
 import { safeAgentSlug, agentsRoot } from "./agents.js";
 import { splitFrontmatter } from "./frontmatter.js";
+import { replaceFile } from "./replace-file.js";
+import { needRecord, readRecord } from "./inside.js";
 
 /**
  * Skills: reusable instruction packages for chats, discovered from the
@@ -90,7 +92,7 @@ async function scanRoot(root: string, source: SkillInfo["source"]): Promise<Skil
       const file = path.join(dir, "SKILL.md");
       let md: string;
       try {
-        md = await fs.readFile(file, "utf8");
+        md = await needRecord(dir, "SKILL.md");
       } catch {
         return null;
       }
@@ -159,7 +161,7 @@ export async function saveAgentSkill(
   const dir = path.join(await agentSkillsRoot(slug), n);
   await fs.mkdir(dir, { recursive: true });
   const file = path.join(dir, "SKILL.md");
-  await fs.writeFile(file, content.endsWith("\n") ? content : content + "\n");
+  await replaceFile(file, content.endsWith("\n") ? content : content + "\n");
   const fm = frontmatter(content);
   const display = String(fm.name ?? n).trim() || n;
   return {
@@ -184,7 +186,7 @@ export async function deleteAgentSkill(slug: string, name: string): Promise<void
 
 /** Read a skill's SKILL.md contents (empty string when unreadable). */
 export function readSkill(skill: SkillInfo): Promise<string> {
-  return fs.readFile(skill.path, "utf8").catch(() => "");
+  return readRecord(skill.dir, "SKILL.md").then((t) => t ?? "");
 }
 
 /** One skill by name (post-shadowing), with SKILL.md content + bundled files. */

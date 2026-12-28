@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { ChatMeta, StoredChatEvent } from "../../src/core/chat/types.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * The things a chat works on (meta.things): a client links and unlinks
@@ -46,7 +47,7 @@ describe("chats API: the things a chat works on", () => {
     delete process.env.KRAFTWERK_ACP_ADAPTER;
     // The fake agents are child processes: stop them, or the test process stays alive.
     const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
-    await disposeAllBackends();
+    disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });
@@ -112,7 +113,7 @@ describe("chats API: the things a chat works on", () => {
   it("reading a thing links nothing; changing it does, named by a file or by its name in a command", async () => {
     const id = await newChat();
     // Not in the second the workflow was written in: "changed since the turn began" is told by the file's time.
-    await new Promise((r) => setTimeout(r, 1100));
+    await quiet(1100, "file times have moved on by a whole second");
     assert.deepEqual(touched(await turn(id, "read workflow flow-a")), []);
     assert.equal((await listed(id))?.things, undefined);
     assert.deepEqual(touched(await turn(id, "refine workflow flow-a")), ["workflows:flow-a"]);
@@ -139,7 +140,7 @@ describe("chats API: the things a chat works on", () => {
     // Taken off, it stays off.
     await send(`/api/chats/${id}/things/${encodeURIComponent(key)}`, "DELETE");
     await fx.write("output/runs/2026-01-02-0304-07-by-hand/trace.jsonl", "{}\n");
-    await new Promise((r) => setTimeout(r, 800));
+    await quiet(800, "the thing taken off is not linked again");
     assert.equal((await listed(id))?.things, undefined);
   });
 });

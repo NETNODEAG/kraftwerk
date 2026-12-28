@@ -6,6 +6,7 @@ import { listRoutines, WORKSPACE_ROUTINES } from "./routines.js";
 import { createChat, getChat, postMessage } from "./chat/sessions.js";
 import type { ChatAgentId, ChatScope } from "./chat/types.js";
 import { chatHref, getNotification, markNotificationsRead, type DiagnoseRef } from "./notifications.js";
+import { logged } from "./log.js";
 
 /**
  * "Diagnose" on a failure item in the bell: open a chat in the place that
@@ -110,6 +111,6 @@ export async function startDiagnosis(
   const meta = await createChat({ agent: plan.agent, scope: plan.scope, title: plan.title });
   const { error } = await postMessage(meta.id, plan.prompt);
   if (error) return { error, status: 409 };
-  void markNotificationsRead([item.id]);
+  void markNotificationsRead([item.id]).catch(logged("bell"));
   return { chatId: meta.id, href: chatHref(meta) };
 }

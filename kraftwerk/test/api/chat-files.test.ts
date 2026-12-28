@@ -7,6 +7,7 @@ import { makeProject, startServer, type Fixture, type RunningServer } from "../h
 import type { ChatMeta, StoredChatEvent } from "../../src/core/chat/types.js";
 import type { FilesListing, FilesScopeInfo } from "../../src/core/files.js";
 import { fileKey, isThingKey } from "../../src/core/things.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * A chat's files: the ones in its own folder are listed under the scope
@@ -50,7 +51,7 @@ describe("a chat's files", () => {
   after(async () => {
     delete process.env.KRAFTWERK_ACP_ADAPTER;
     const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
-    await disposeAllBackends();
+    disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });
@@ -120,7 +121,7 @@ describe("a chat's files", () => {
   it("what a person uploads while the agent works is not the agent's", async () => {
     const id = await newChat();
     const running = made(id, "work in steps");
-    await new Promise((r) => setTimeout(r, 1500));
+    await quiet(1500, "the upload falls in the middle of the agent's turn");
     await attach(id, "mine.txt");
     await fetch(`${srv.url}/api/files/upload?${q("workspace")}`, { method: "POST", headers: { origin, "x-file-name": "also-mine.txt", "content-type": "application/octet-stream" }, body: "mine" });
     await fx.write(".steps-done", "");

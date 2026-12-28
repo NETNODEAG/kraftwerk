@@ -4,6 +4,7 @@ import { createDecipheriv, randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeProject, type Fixture } from "../helpers/project.js";
+import { SKIP, sweep } from "../helpers/sweep.js";
 import type { Hub } from "../../src/server/server.js";
 import type { PushContent, PushMessage } from "../../src/server/push.js";
 
@@ -68,6 +69,8 @@ describe("a private routine's run, for a caller from afar", { timeout: 60_000 },
     process.env.KRAFTWERK_ACP_ADAPTER = path.join(here, "../helpers/fake-acp-agent.mjs");
     process.env.KRAFTWERK_CLOUD_URL = "off";
     fx = await makeProject("id: ws_alpha00001\nname: Alpha\nslug: alpha\ngit:\n  interval: 0\n");
+    // As `kraftwerk init` leaves it: what a session makes on this machine is not in git, so not in its status.
+    await fx.write(".gitignore", "output/\nkraftwerk-data/temp/\n");
     process.env.HOME = fx.home;
     const { startHub } = await import("../../src/server/server.js");
     // trustLoopback off: every request is a paired device's, on the LAN or (marked by the relay) from afar.
@@ -201,5 +204,13 @@ describe("a private routine's run, for a caller from afar", { timeout: 60_000 },
     } finally {
       watcher.stop();
     }
+  });
+
+  // The tests above name the paths that once forgot it; this one asks all there are, and those still to come.
+  it("no address at all names it from afar", async () => {
+    const opts = { values: [privateChat, "lisa", "secret-digest", "chats"], words: [privateChat, "the secret figures"], skip: SKIP };
+    const near = await sweep((p, signal) => lan(`/w/alpha${p}`, { signal }), opts);
+    assert.ok(near.found.length >= 8, `the LAN finds it on ${near.found.length} addresses only: does the sweep still reach anything?`);
+    assert.deepEqual((await sweep((p, signal) => afar(`/w/alpha${p}`, { signal }), opts)).found, []);
   });
 });

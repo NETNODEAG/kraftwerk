@@ -1,4 +1,5 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { quiet } from "../test/helpers/until.js";
 
 /**
  * A tab that is older than its server. The server says hello on every
@@ -74,7 +75,7 @@ test.describe("a page older than its server", () => {
     await expect.poll(() => w.hellos).toBe(1);
     await w.drop();
     await expect.poll(() => w.count).toBe(2);
-    await page.waitForTimeout(300);
+    await quiet(300, "no note appears after a plain reconnect");
     await expect(note(page)).toHaveCount(0);
   });
 

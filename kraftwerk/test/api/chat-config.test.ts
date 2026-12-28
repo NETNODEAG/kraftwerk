@@ -34,6 +34,8 @@ describe("chat settings while the agent is down", () => {
     throw new Error(`timed out waiting for ${what}`);
   }
   const answer = (evs: StoredChatEvent[]) => evs.filter((e) => e.type === "text" && e.text.startsWith("model:")).map((e) => (e as { text: string }).text);
+  /** The words come a moment before the end of the turn, and until then the chat is busy. */
+  const over = (evs: StoredChatEvent[]) => evs.at(-1)?.type === "turn_end";
   const stopAgents = async () => (await import("../../src/core/chat/sessions.js")).disposeAllBackends();
 
   before(async () => {
@@ -54,7 +56,7 @@ describe("chat settings while the agent is down", () => {
     const meta = (await r.json()) as ChatMeta;
     assert.equal(r.status, 200, JSON.stringify(meta));
     assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which model?" })).status, 200);
-    await until(() => events(meta.id), (xs) => answer(xs).length === 1, "the first answer");
+    await until(() => events(meta.id), (xs) => answer(xs).length === 1 && over(xs), "the first answer");
     assert.deepEqual(answer(await events(meta.id)), ["model: fast"]);
 
     // The process goes away (idle reaper, restart, an agent that died on its limit).
@@ -68,7 +70,7 @@ describe("chat settings while the agent is down", () => {
     assert.deepEqual((await get<{ meta: ChatMeta }>(`/api/chats/${meta.id}`)).meta.pendingConfig, { model: "smart" });
 
     assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which model now?" })).status, 200);
-    await until(() => events(meta.id), (xs) => answer(xs).length === 2, "the second answer");
+    await until(() => events(meta.id), (xs) => answer(xs).length === 2 && over(xs), "the second answer");
     assert.equal(answer(await events(meta.id))[1], "model: smart", "the new process runs on the picked model before the prompt");
     assert.equal(await modelShown(meta.id), "smart");
     assert.equal((await get<{ meta: ChatMeta }>(`/api/chats/${meta.id}`)).meta.pendingConfig, undefined, "applied, then dropped");
@@ -86,7 +88,7 @@ describe("chat settings while the agent is down", () => {
     const meta = (await r.json()) as ChatMeta;
     assert.deepEqual(meta.pendingConfig, { model: "smart" });
     assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which model?" })).status, 200);
-    await until(() => events(meta.id), (xs) => answer(xs).length === 1, "the first answer");
+    await until(() => events(meta.id), (xs) => answer(xs).length === 1 && over(xs), "the first answer");
     assert.deepEqual(answer(await events(meta.id)), ["model: smart"]);
   });
 
@@ -100,7 +102,7 @@ describe("chat settings while the agent is down", () => {
     let r = await post("/api/chats", { agent: "claude", scope: { kind: "kraftwerk" } });
     let meta = (await r.json()) as ChatMeta;
     assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which mode?" })).status, 200);
-    await until(() => events(meta.id), (xs) => said(xs).length === 1, "the first answer");
+    await until(() => events(meta.id), (xs) => said(xs).length === 1 && over(xs), "the first answer");
     await refusedAs(await post(`/api/chats/${meta.id}/config`, { configId: "mode", value: "bypassPermissions" }));
     assert.equal((await post(`/api/chats/${meta.id}/config`, { configId: "model", value: "smart" })).status, 200, "the model still is one");
     // Down: not kept for the next start either.
@@ -108,14 +110,14 @@ describe("chat settings while the agent is down", () => {
     await refusedAs(await post(`/api/chats/${meta.id}/config`, { configId: "mode", value: "bypassPermissions" }));
     assert.deepEqual((await get<{ meta: ChatMeta }>(`/api/chats/${meta.id}`)).meta.pendingConfig, undefined);
     assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which mode now?" })).status, 200);
-    await until(() => events(meta.id), (xs) => said(xs).length === 2, "the second answer");
+    await until(() => events(meta.id), (xs) => said(xs).length === 2 && over(xs), "the second answer");
     assert.deepEqual(said(await events(meta.id)), ["mode: default", "mode: default"]);
 
     // At the start: a new chat's config names it. The model is applied, the mode is not, and the thread says so.
     r = await post("/api/chats", { agent: "claude", scope: { kind: "kraftwerk" }, config: { mode: "bypassPermissions", model: "smart" } });
     meta = (await r.json()) as ChatMeta;
     assert.equal((await post(`/api/chats/${meta.id}/message`, { text: "which mode?" })).status, 200);
-    const evs = await until(() => events(meta.id), (xs) => said(xs).length === 1, "the new chat's answer");
+    const evs = await until(() => events(meta.id), (xs) => said(xs).length === 1 && over(xs), "the new chat's answer");
     assert.deepEqual(said(evs), ["mode: default"]);
     assert.equal(await modelShown(meta.id), "smart");
     assert.ok(evs.some((e) => e.type === "error" && /could not apply mode = bypassPermissions: .*permission mode is the agent's own setting/.test(e.message)), "the refusal is in the thread");

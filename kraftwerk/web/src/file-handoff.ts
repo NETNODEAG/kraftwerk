@@ -31,6 +31,7 @@ export function canShare(e: FileEntry): boolean {
 }
 
 async function read(url: string): Promise<Blob> {
+  // oxlint-disable-next-line kw/typed-api -- a file's bytes, not an answer of the API
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? r.statusText);
   return r.blob();

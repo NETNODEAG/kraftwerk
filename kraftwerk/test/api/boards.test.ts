@@ -11,6 +11,7 @@ import type { AttentionView } from "../../src/core/attention.js";
 import type { GitStatus } from "../../src/core/git.js";
 import type { FilesListing } from "../../src/core/files.js";
 import { defaultHandle } from "../../src/core/identity.js";
+import { quiet } from "../helpers/until.js";
 
 /** Who a human change is signed with here: this machine's handle (core/person.ts). */
 const ME = defaultHandle();
@@ -61,7 +62,7 @@ describe("boards API", () => {
   after(async () => {
     delete process.env.KRAFTWERK_ACP_ADAPTER;
     const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
-    await disposeAllBackends();
+    disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });
@@ -209,7 +210,7 @@ describe("boards API", () => {
     const sessions = (await chats()).filter((c) => c.scope.kind === "agent" && c.scope.slug === "max").length;
     let r = await post("/api/boards/tasks/tasks/1/move?project=netnode", { status: "progress", actor: "max/claude", message: "on it" });
     assert.equal(r.status, 200);
-    await new Promise((res) => setTimeout(res, 400));
+    await quiet(400, "no second session is opened");
     assert.equal((await chats()).filter((c) => c.scope.kind === "agent" && c.scope.slug === "max").length, sessions, "no second session for max");
 
     r = await post("/api/boards/tasks/tasks/1/assign?project=netnode", { to: null, message: "draft is in press-release.md", actor: "max/claude" });
@@ -320,7 +321,7 @@ describe("boards API", () => {
     assert.equal(r.status, 200, JSON.stringify(saved));
     assert.equal(saved.assignee, "max");
     assert.match(saved.log, /Assigned (lisa → )?max/);
-    await new Promise((res) => setTimeout(res, 600));
+    await quiet(600, "no session is opened");
     assert.equal((await chats()).some((c) => c.scope.kind === "agent" && c.scope.slug === "max" && c.scope.task === saved.ref), false, "no session was opened for max");
   });
 
@@ -332,17 +333,17 @@ describe("boards API", () => {
     assert.match(t.log, new RegExp(`assigned to human:${ME}`));
     const events = path.join(fx.root, "output/boards/events.jsonl");
     const woken = async () => (existsSync(events) ? await readFile(events, "utf8") : "").split("\n").some((l) => l.includes(`"task":"${t.slug}"`));
-    await new Promise((res) => setTimeout(res, 300));
+    await quiet(300, "no wake event is written");
     assert.equal(await woken(), false, "no wake event for a person");
 
     // An agent handing its task over to the person: the person is not woken either.
     const wakes = async (slug: string) => (existsSync(events) ? await readFile(events, "utf8") : "").split("\n").filter((l) => l.includes(`"task":"${slug}"`)).length;
     const other = (await (await post("/api/boards/tasks/tasks?project=netnode", { title: "Over to you", status: "todo", assignee: "max" })).json()) as TaskDetail;
-    await new Promise((res) => setTimeout(res, 300));
+    await quiet(300, "the assignment's own wake event is written before it is counted");
     const before = await wakes(other.slug);
     const handed = await put(`/api/boards/tasks/tasks/${other.number}?project=netnode`, { assignee: `human:${ME}`, actor: "max/claude" });
     assert.equal(handed.status, 200);
-    await new Promise((res) => setTimeout(res, 300));
+    await quiet(300, "no wake event is written");
     assert.equal(await wakes(other.slug), before, "no wake event when an agent hands a task to a person");
 
     const r = await put(`/api/boards/tasks/tasks/${t.number}?project=netnode`, { assignee: "human:Not A Handle" });

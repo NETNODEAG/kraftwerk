@@ -8,6 +8,7 @@ import { makeProject, startServer, type Fixture, type RunningServer } from "../h
 import { taskContext } from "../../src/core/boards.js";
 import { Workspace } from "../../src/core/workspace.js";
 import type { DeckComment, PresentationDetail, PresentationsView, TemplateSummary } from "../../src/core/presentations/index.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * Presentations over the API: the flag, a deck per project and workspace
@@ -253,7 +254,7 @@ describe("presentations api", () => {
 
     // Saving over a deck changed since it was read: 409 with the current updatedAt, nothing written.
     d = await get<PresentationDetail>("/api/presentations/town-hall");
-    await new Promise((res) => setTimeout(res, 20));
+    await quiet(20, "the file's time has moved on");
     await fx.write("kraftwerk-data/presentations/town-hall/deck.md", "---\ntitle: Town hall\n---\n# Changed elsewhere\n");
     r = await put("/api/presentations/town-hall", { base: d.updatedAt, title: "Mine" });
     assert.equal(r.status, 409);

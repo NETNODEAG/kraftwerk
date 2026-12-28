@@ -11,6 +11,7 @@ import { largeFilesSynced } from "./git.js";
 import { reallyInside, resolveInside } from "./inside.js";
 import { attachmentsDir, chatsDir, listChatMetas, readMeta } from "./chat/store.js";
 import { noteGiven } from "./given-files.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Files: the material of the work, any format, as plain folders. Two
@@ -214,7 +215,7 @@ async function markLocal(root: string, rel: string, on: boolean): Promise<void> 
   while (others.length && !others[others.length - 1].trim()) others.pop();
   if (next.length === 0 && others.length === 0) return void (await fs.rm(file, { force: true }));
   const own = next.length ? [IGNORE_HEAD, ...next.sort()] : [];
-  await fs.writeFile(file, `${[...others, ...(others.length && own.length ? [""] : []), ...own].join("\n")}\n`);
+  await replaceFile(file, `${[...others, ...(others.length && own.length ? [""] : []), ...own].join("\n")}\n`, { follow: true });
 }
 
 /* ---------- reading ---------- */

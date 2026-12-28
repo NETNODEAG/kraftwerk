@@ -5,7 +5,7 @@ import { parse as parseYaml } from "yaml";
 import { resolveWorkspace } from "../config.js";
 import { loadWorkflow, referencesRequest } from "../yaml.js";
 import { workspaceRoot } from "./context.js";
-import { readTextInside, resolveInside } from "./inside.js";
+import { needRecord, readRecord, readTextInside, resolveInside } from "./inside.js";
 import { listRuns } from "./runs.js";
 import { moveToTrash } from "./trash.js";
 
@@ -111,8 +111,10 @@ async function resolveText(
   if (!baseDir || line.includes("\n")) return { text: line };
   const candidate = path.resolve(baseDir, line);
   if (!candidate.startsWith(path.resolve(baseDir) + path.sep)) return { text: line };
-  const content = await fs.readFile(candidate, "utf8").catch(() => null);
+  const content = await readTextInside(baseDir, candidate);
   if (content !== null) return { text: content.trim(), sourceRef: line };
+  // There, but a link that leads out of the workflow's folder: named as the file it is, not read and not taken for a prompt.
+  if (await fs.lstat(candidate).catch(() => null)) return { text: "", sourceRef: line };
   return { text: line };
 }
 
@@ -206,7 +208,7 @@ export async function deleteWorkflow(slug: string): Promise<"deleted" | "running
 }
 
 async function parseRaw(l: Located): Promise<any> {
-  const text = await fs.readFile(l.yamlPath, "utf8");
+  const text = await needRecord(path.dirname(l.yamlPath), path.basename(l.yamlPath));
   return parseYaml(text);
 }
 
@@ -325,7 +327,7 @@ export async function getWorkflow(slug: string): Promise<WorkflowDetail | null> 
 
   const workspace = await resolveText(raw?.workspace, l.baseDir);
   const problem = await loadWorkflow(l.baseDir ?? l.yamlPath).then(() => undefined, (err: Error) => err.message);
-  const yml = await fs.readFile(l.yamlPath, "utf8").catch(() => "");
+  const yml = (await readRecord(path.dirname(l.yamlPath), path.basename(l.yamlPath))) ?? "";
 
   return {
     slug: l.slug,

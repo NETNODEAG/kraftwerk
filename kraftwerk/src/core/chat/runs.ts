@@ -4,6 +4,7 @@ import { getOutputDir } from "../context.js";
 import { perWorkspace, workspaceOpen } from "../workspace.js";
 import { chatStates } from "./state.js";
 import { touch } from "./things.js";
+import { logged } from "../log.js";
 
 /**
  * The runs a chat starts are its things. A run says itself which chat
@@ -108,7 +109,7 @@ export function startRunLinks(): void {
       /* no watcher: the interval still looks */
     }
     kick();
-  })();
+  })().catch(logged("runs"));
 }
 
 export function stopRunLinks(): void {

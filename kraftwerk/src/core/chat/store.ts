@@ -114,7 +114,7 @@ export async function saveAttachment(id: string, originalName: string, data: Buf
  */
 export async function copyChatFiles(fromId: string, toId: string): Promise<void> {
   const events = await readEvents(fromId);
-  if (events.length) await fs.writeFile(path.join(safeChatDir(toId), "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  if (events.length) await replaceFile(path.join(safeChatDir(toId), "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
   await fs.cp(attachmentsDir(fromId), attachmentsDir(toId), { recursive: true }).catch((err: NodeJS.ErrnoException) => {
     if (err.code !== "ENOENT") throw err;
   });

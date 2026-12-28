@@ -33,6 +33,7 @@ import {
 } from "../../src/core/whiteboards/doc";
 import { elementSvg, FONT, PAPER, penPath } from "../../src/core/whiteboards/svg";
 import { mergeWhiteboards } from "../../src/core/whiteboards/merge";
+import { asHtml, vouchedHtml } from "./safe-html";
 
 /**
  * Whiteboards in the browser. The list is the side column; a board opens on
@@ -916,7 +917,7 @@ function WhiteboardEditor({ project, name }: WhiteboardAt) {
               {els.map((el) => (
                 <Drawn key={el.id} el={el} byId={byId} blank={editing === el.id} movable={tool === "select"} />
               ))}
-              {ghost && <g opacity={0.6} pointerEvents="none" dangerouslySetInnerHTML={{ __html: elementSvg(ghost, byId) }} />}
+              {ghost && <g opacity={0.6} pointerEvents="none" dangerouslySetInnerHTML={asHtml(vouchedHtml(elementSvg(ghost, byId)))} />}
               {/* The selection: an outline around each, and the handles of the one. */}
               {!editing &&
                 selected.map((el) => {
@@ -1053,7 +1054,7 @@ function Drawn({ el, byId, blank, movable }: { el: WbElement; byId: ReadonlyMap<
   }
   return (
     <g data-el={el.id} data-type={el.type}>
-      <g pointerEvents="none" dangerouslySetInnerHTML={{ __html: html }} />
+      <g pointerEvents="none" dangerouslySetInnerHTML={asHtml(vouchedHtml(html))} />
       {hit}
     </g>
   );

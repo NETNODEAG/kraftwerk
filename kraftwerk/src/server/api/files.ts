@@ -7,7 +7,7 @@ import type { Trust } from "../trust.js";
 import { mayUseTerminals } from "../terminal-access.js";
 import { fail, reply, route, type Ctx } from "./router.js";
 import { inert } from "./mime.js";
-import { hiddenChat, hiddenChats } from "../private.js";
+import { hiddenChat, hiddenChats, notOf } from "../private.js";
 
 const errors = (message: string): number => (/^no (file|folder|project)/.test(message) ? 404 : 400);
 /** The scope (workspace, or a project's folder) and the path inside it, from the query. */
@@ -79,14 +79,16 @@ export const fileRoutes = [
   }),
 
   // The temp root: one scratch folder per session (core/temp.ts). Nothing in it is a deliverable, so a clean deletes for good.
-  route({ name: "temp.list", method: "GET", path: "/api/temp", summary: "the sessions' scratch folders, newest first", errors }, async () => {
+  route({ name: "temp.list", method: "GET", path: "/api/temp", summary: "the sessions' scratch folders, newest first", errors }, async (c) => {
     const view = await listTemp();
-    return { ...view, root: tildify(view.root) };
+    // The folder is named after the chat: a private run's is not told about.
+    const entries = notOf(await hiddenChats(c.trust), view.entries, (e) => e.id);
+    return { root: tildify(view.root), entries, bytes: entries.reduce((n, e) => n + e.bytes, 0) };
   }),
   route({ name: "temp.clean", method: "DELETE", path: "/api/temp", summary: "remove scratch folders idle a week ?olderThanDays, or every one ?all=1", errors }, async (c) => {
     const raw = c.query.get("olderThanDays");
     const days = raw === null ? NaN : Number(raw);
-    const gone = await cleanTemp({ all: c.query.get("all") === "1", ...(Number.isFinite(days) && days >= 0 ? { olderThanMs: days * 24 * 60 * 60 * 1000 } : {}) });
+    const gone = await cleanTemp({ keep: [...(await hiddenChats(c.trust))], all: c.query.get("all") === "1", ...(Number.isFinite(days) && days >= 0 ? { olderThanMs: days * 24 * 60 * 60 * 1000 } : {}) });
     return { ok: true, removed: gone.map((e) => e.id), bytes: gone.reduce((n, e) => n + e.bytes, 0) };
   }),
 ];

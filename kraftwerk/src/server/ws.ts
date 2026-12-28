@@ -25,11 +25,17 @@ export interface Socket {
   readonly backlog: number;
 }
 
+/** Say no to an upgrade: the answer, then the socket goes, whether or not the other side closes its end. */
+export function refuseUpgrade(socket: Duplex, status: string): void {
+  socket.end(`HTTP/1.1 ${status}\r\nconnection: close\r\n\r\n`);
+  setTimeout(() => socket.destroy(), CLOSE_GRACE_MS).unref();
+}
+
 /** Complete the upgrade, or answer 400 and return null when the request is not a WebSocket handshake. */
 export function acceptWebSocket(req: http.IncomingMessage, socket: Duplex, head: Buffer): Socket | null {
   const key = req.headers["sec-websocket-key"];
   if (req.headers.upgrade?.toLowerCase() !== "websocket" || typeof key !== "string" || req.headers["sec-websocket-version"] !== "13") {
-    socket.end("HTTP/1.1 400 Bad Request\r\nconnection: close\r\n\r\n");
+    refuseUpgrade(socket, "400 Bad Request");
     return null;
   }
   const accept = createHash("sha1").update(key + GUID).digest("base64");

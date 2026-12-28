@@ -31,19 +31,30 @@ export function readWorkspaceDotenv(root: string): Record<string, string> {
   }
 }
 
-/** The current workspace's environment (outside any workspace: process.env). */
 /**
  * This process's environment without what only concerns this process: that a supervisor watches it, and
  * which. An agent's shell that runs `kraftwerk daemon` (a test suite does) would otherwise take the
  * daemon's supervisor for its own, and its `daemon stop` would stop the real daemon (2026-12-18).
+ * For what the machine itself runs (its own update); what a workspace starts gets workspaceEnv().
  */
-function ownEnv(): NodeJS.ProcessEnv {
+export function machineEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.KRAFTWERK_UI_SUPERVISED;
   delete env.KRAFTWERK_SUPERVISOR_PID;
   return env;
 }
 
+/** What says which session a process belongs to (core/chat/backend.ts, core/temp.ts). */
+const SESSION = ["KRAFTWERK_AGENT", "KRAFTWERK_ACTOR", "KRAFTWERK_CHAT", "KRAFTWERK_TEMP"];
+/**
+ * A daemon belongs to no session, also when an agent's shell started it: it serves everyone's chats, and what it
+ * starts would otherwise act as that agent, in that chat.
+ */
+export function leaveSession(env: NodeJS.ProcessEnv = process.env): void {
+  for (const name of SESSION) delete env[name];
+}
+
+/** The current workspace's environment (outside any workspace: the machine's). */
 export function workspaceEnv(): NodeJS.ProcessEnv {
   let dotenv: Record<string, string>;
   let root: string;
@@ -52,9 +63,9 @@ export function workspaceEnv(): NodeJS.ProcessEnv {
     dotenv = ws.env;
     root = ws.root;
   } catch {
-    return ownEnv();
+    return machineEnv();
   }
-  const env: NodeJS.ProcessEnv = ownEnv();
+  const env: NodeJS.ProcessEnv = machineEnv();
   const injected = new Set((process.env[DOTENV_MARKER] ?? "").split(",").filter(Boolean));
   // What another workspace's .env put into this process is not this workspace's.
   for (const key of injected) if (!(key in dotenv)) delete env[key];

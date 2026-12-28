@@ -11,6 +11,7 @@ import { describeElements, parseWhiteboard, readWhiteboard, serializeWhiteboard,
 import { WHITEBOARD_FILE, WHITEBOARDS_DIR } from "./names.js";
 import { whiteboardBrief } from "./guide.js";
 import { PAPER, viewOf, whiteboardSvg } from "./svg.js";
+import { needRecord, readRecord } from "../inside.js";
 
 export { parseWhiteboard, readWhiteboard, serializeWhiteboard, describeElements, boundsOf, COLORS, COLOR_NAMES, ELEMENT_TYPES, type WbElement, type WhiteboardDoc, type WhiteboardWarning, type ColorName, type ElementType, type Point } from "./doc.js";
 export { whiteboardSvg, elementSvg, viewOf } from "./svg.js";
@@ -125,7 +126,7 @@ async function slugsIn(dir: string): Promise<string[]> {
 
 async function readSummary(ref: WhiteboardRef, dir: string, raw?: string): Promise<WhiteboardSummary> {
   const file = path.join(dir, WHITEBOARD_FILE);
-  const source = raw ?? (await fs.readFile(file, "utf8"));
+  const source = raw ?? (await needRecord(path.dirname(file), path.basename(file)));
   const st = await fs.stat(file).catch(() => null);
   const base = { ...ref, path: dir, ...(st ? { updatedAt: new Date(st.mtimeMs).toISOString() } : {}) };
   try {
@@ -170,7 +171,7 @@ async function filesIn(dir: string): Promise<string[]> {
 
 export async function getWhiteboard(ref: WhiteboardRef): Promise<WhiteboardDetail | null> {
   const dir = await whiteboardDir(ref);
-  const source = await fs.readFile(path.join(dir, WHITEBOARD_FILE), "utf8").catch(() => null);
+  const source = await readRecord(dir, WHITEBOARD_FILE);
   if (source === null) return null;
   const summary = await readSummary(ref, dir, source);
   const exports = await filesIn(path.join(dir, EXPORTS_DIR));
@@ -242,13 +243,13 @@ export async function exportWhiteboard(ref: WhiteboardRef, formats: ExportFormat
   for (const format of formats) {
     const file = path.join(out, `${ref.name}.${format}`);
     if (format === "svg") {
-      await fs.writeFile(file, whiteboardSvg(doc));
+      await replaceFile(file, whiteboardSvg(doc));
       files.push(file);
     } else {
       const png = await whiteboardPng(ref, opts.width ? { width: opts.width } : {});
       if (!png) skipped.push(`png: ${pngProblem}`);
       else {
-        await fs.writeFile(file, png);
+        await replaceFile(file, png);
         files.push(file);
       }
     }
@@ -297,7 +298,7 @@ export interface SaveWhiteboardInput {
 export async function saveWhiteboard(ref: WhiteboardRef, input: SaveWhiteboardInput): Promise<WhiteboardDetail> {
   const dir = await whiteboardDir(ref);
   const file = path.join(dir, WHITEBOARD_FILE);
-  const raw = await fs.readFile(file, "utf8").catch(() => null);
+  const raw = await readRecord(path.dirname(file), path.basename(file));
   if (raw === null) throw missing(ref);
   if (input.base) {
     const now = new Date((await fs.stat(file)).mtimeMs).toISOString();

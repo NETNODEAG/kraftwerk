@@ -4,6 +4,7 @@ import { identityEnv, type BackendHooks, type BackendTuning, type ChatBackend } 
 import { workspaceEnv } from "../env.js";
 import { tempEnv } from "../temp.js";
 import type { ConfigOption } from "./types.js";
+import { logged } from "../log.js";
 
 /**
  * pi chat backend: pi has no ACP support, but its `-p --mode json` run with
@@ -86,7 +87,7 @@ export function startPiBackend(
     hooks.emit({ type: "config", options });
     return options;
   };
-  void announce();
+  void announce().catch(logged("chat"));
 
   return {
     prompt(
@@ -103,6 +104,8 @@ export function startPiBackend(
           env: { ...workspaceEnv(), ...(tuning.temp ? tempEnv(tuning.temp) : {}), ...identityEnv("pi", tuning) },
         });
         child = proc;
+        // pi may end before it has read this: its exit code tells, not an uncaught EPIPE.
+        proc.stdin.on("error", () => {});
         proc.stdin.write(text);
         proc.stdin.end();
 

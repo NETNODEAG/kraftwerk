@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, promises as fs } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, openSync, promises as fs } from "node:fs";
 import path from "node:path";
 import chalk from "chalk";
 import { daemonLogPath, daemonState, findDaemon, readDaemonFile } from "../core/daemon.js";
@@ -158,6 +158,8 @@ async function launch(port: string | undefined): Promise<"login item" | "backgro
   const out = openSync(log, "a");
   const { cmd, args } = selfCommand(["daemon", ...(port ? ["--port", port] : [])]);
   const child = spawn(cmd, args, { detached: true, stdio: ["ignore", out, out], cwd: process.env.HOME, env: { ...process.env, FORCE_COLOR: "0" } });
+  // Not started at all: the wait for the daemon ends without one, and says what its log says.
+  child.on("error", (err) => appendFileSync(log, `could not start ${cmd}: ${err.message}\n`));
   child.unref();
   return "background";
 }
@@ -265,5 +267,11 @@ export async function daemonLogs(opts: { lines?: string; follow?: boolean }): Pr
   }
   // tail -F keeps following when the file is replaced; Ctrl-C ends it.
   const child = spawn("tail", ["-n", String(n), "-F", log], { stdio: "inherit" });
-  await new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  await new Promise<void>((resolve) => {
+    child.once("exit", () => resolve());
+    child.once("error", (err) => {
+      console.error(`tail: ${err.message}`);
+      resolve();
+    });
+  });
 }

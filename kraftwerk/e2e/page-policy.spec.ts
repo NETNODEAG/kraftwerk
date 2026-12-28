@@ -1,6 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
+import { quiet } from "../test/helpers/until.js";
 
 /**
  * The inspector's page under its policy (server/page-policy.ts): scripts
@@ -151,7 +152,7 @@ test.describe("the inspector's page under its policy", () => {
     try {
       await page.goto(`http://localhost:${(other.address() as AddressInfo).port}/`, { waitUntil: "domcontentloaded" });
       await expect(page).toHaveTitle("other");
-      await page.waitForTimeout(1000);
+      await quiet(1000, "a refused frame has had time to load if it were allowed");
       // What a refused frame is differs by browser: an error page, an empty frame, a frame with no document to ask.
       // What it never is: the inspector's page, at the inspector's address, with its root in it.
       const framed = async (): Promise<boolean> => {

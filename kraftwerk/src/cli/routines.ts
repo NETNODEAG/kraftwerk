@@ -1,8 +1,7 @@
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import chalk from "chalk";
 import type { Command } from "commander";
-import { resolveWorkspace } from "../config.js";
+import { absolutePath, resolveWorkspace } from "../config.js";
 import { setDefaultWorkspace, Workspace } from "../core/workspace.js";
 import {
   adoptUnassigned,
@@ -129,7 +128,7 @@ export function registerRoutineCommands(program: Command): void {
       }
       const prompt =
         opts.prompt ??
-        (opts.file ? await readFile(path.resolve(opts.file), "utf8") : process.stdin.isTTY ? "" : await readStdin());
+        (opts.file ? await readFile(absolutePath(opts.file), "utf8") : process.stdin.isTTY ? "" : await readStdin());
       if (!prompt.trim()) {
         console.error(chalk.red("No prompt (--prompt, --file, or pipe it on stdin)."));
         process.exit(2);

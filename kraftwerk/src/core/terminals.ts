@@ -6,7 +6,7 @@ import { resolveWorkspace, terminalOn } from "../config.js";
 import { changed } from "./changes.js";
 import { workspaceRoot } from "./context.js";
 import { workspaceEnv } from "./env.js";
-import { log } from "./log.js";
+import { log, logged } from "./log.js";
 import { TERMINAL_BACKGROUND, TERMINAL_FOREGROUND } from "./terminal-colors.js";
 import { currentWorkspace, perWorkspace, type Workspace } from "./workspace.js";
 
@@ -283,7 +283,7 @@ function watchSwitch(ws: Workspace): void {
         clearInterval(s.timer);
         s.timer = undefined;
       }
-    });
+    }).catch(logged("terminal"));
   }, SWITCH_CHECK_MS);
   s.timer.unref();
 }

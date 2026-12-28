@@ -119,7 +119,7 @@ export function Composer({
       } catch {
         /* skills menu is optional */
       }
-    })();
+    })().catch(() => {});
     return () => {
       alive = false;
     };
@@ -275,6 +275,7 @@ export function Composer({
         {dictation.preview(FIELD_TEXT)}
         <textarea
           ref={taRef}
+          data-layout="composer"
           value={text}
           className={cn(FIELD_TEXT, "resize-none rounded-none border-0 bg-transparent shadow-none outline-none [field-sizing:content] placeholder:text-fg-2", dictation.active && "hidden")}
           placeholder={locked ? t("{name} is working…", { name }) : steering ? t("Add to what {name} is doing…", { name }) : t("Message {name}…", { name })}

@@ -1,8 +1,7 @@
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import chalk from "chalk";
 import type { Command } from "commander";
-import { resolveWorkspace } from "../config.js";
+import { absolutePath, resolveWorkspace } from "../config.js";
 import {
   fsck,
   getConcept,
@@ -151,7 +150,7 @@ export function registerKnowledgeCommands(program: Command): void {
     .option("--actor <actor>", `Who writes: <producer>/<version>, human:<id>, process:<id> (default: ${DEFAULT_ACTOR})`)
     .action(async (ref: string, opts: { file?: string; actor?: string }) => {
       const { bundle, id } = splitRef(ref);
-      const content = opts.file ? await readFile(path.resolve(opts.file), "utf8") : await readStdin();
+      const content = opts.file ? await readFile(absolutePath(opts.file), "utf8") : await readStdin();
       if (!content.trim()) {
         console.error(chalk.red("No content (pipe markdown on stdin or pass --file)."));
         process.exit(2);

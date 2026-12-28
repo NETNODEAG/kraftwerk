@@ -1,9 +1,10 @@
-import { appendFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import chalk from "chalk";
-import { CONFIG_SCHEMA_URL, gitignoreHas, newWorkspaceId, SCHEMA_URL } from "../config.js";
+import { absolutePath, CONFIG_SCHEMA_URL, gitignoreHas, newWorkspaceId, SCHEMA_URL } from "../config.js";
 import { DOTENV_FILE } from "../dotenv.js";
 import { initBundle, writeConcept } from "../okf.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * `kraftwerk init` — make any repository a kraftwerk consumer in one
@@ -138,11 +139,11 @@ export async function scaffoldWorkspace(cwd: string, opts: { name?: string } = {
       return;
     }
     await mkdir(path.dirname(abs), { recursive: true });
-    await writeFile(abs, content);
+    await replaceFile(abs, content);
     created.push(rel);
   };
 
-  await put("kraftwerk.yml", configTemplate(opts.name?.trim() || path.basename(path.resolve(cwd))));
+  await put("kraftwerk.yml", configTemplate(opts.name?.trim() || path.basename(absolutePath(cwd))));
   await put(`${DATA_DIR}/workflows/hello/workflow.yml`, WORKFLOW_TEMPLATE);
   await put(`${DATA_DIR}/workflows/hello/prompts/assistant.md`, PERSONA_TEMPLATE);
   await put(`${DATA_DIR}/workflows/hello/prompts/answer.md`, PROMPT_TEMPLATE);
@@ -174,7 +175,7 @@ export async function scaffoldWorkspace(cwd: string, opts: { name?: string } = {
   const gitignore = (await readFile(gitignorePath, "utf8").catch(() => null)) ?? null;
   const entries = [`${DATA_DIR}/output/`, `${DATA_DIR}/repos/`, `${DATA_DIR}/temp/`, DOTENV_FILE];
   if (gitignore === null) {
-    await writeFile(gitignorePath, entries.map((e) => `${e}\n`).join(""));
+    await replaceFile(gitignorePath, entries.map((e) => `${e}\n`).join(""));
     created.push(".gitignore");
   } else {
     const missing = entries.filter((e) => !gitignoreHas(gitignore, e.replace(/\/$/, "")));

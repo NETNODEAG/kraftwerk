@@ -1,0 +1,384 @@
+{
+  "meta": {
+    "id": "chat-2026-01-01-0900-00-demo",
+    "agent": "claude",
+    "title": "Every event",
+    "titledBy": "agent",
+    "cwd": "/ws",
+    "scope": {
+      "kind": "agent",
+      "slug": "crm",
+      "routine": "weekly"
+    },
+    "vibeable": "app",
+    "things": [
+      "knowledge:brand"
+    ],
+    "project": "spring",
+    "task": "spring/board/1",
+    "sessions": {
+      "main": "x"
+    },
+    "pendingConfig": {
+      "model": "a",
+      "fast": true
+    },
+    "author": {
+      "handle": "mia"
+    },
+    "private": false,
+    "createdAt": "2026-01-01T09:00:00.000Z",
+    "updatedAt": "2026-01-01T09:05:00.000Z"
+  },
+  "busy": false,
+  "events": [
+    {
+      "type": "user_message",
+      "text": "Read the brief",
+      "steered": true,
+      "attachments": [
+        {
+          "name": "brief.pdf",
+          "mimeType": "application/pdf",
+          "size": 2000
+        }
+      ],
+      "by": {
+        "handle": "mia",
+        "id": "u-1",
+        "email": "mia@example.com"
+      },
+      "seq": 1,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "text",
+      "text": "Here is the plan.",
+      "subagent": "s-1",
+      "seq": 2,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "text",
+      "text": "It is short.",
+      "seq": 3,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "thought",
+      "text": "They want it short.",
+      "subagent": "s-1",
+      "seq": 4,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "tool_call",
+      "callId": "t-1",
+      "title": "npm test",
+      "kind": "execute",
+      "status": "pending",
+      "paths": [
+        "/ws/a.ts"
+      ],
+      "note": "Run the tests",
+      "subagent": "s-1",
+      "compaction": {
+        "trigger": "automatic",
+        "preTokens": 180000,
+        "postTokens": 20000,
+        "durationMs": 4000,
+        "error": ""
+      },
+      "seq": 5,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "tool_call",
+      "callId": "t-2",
+      "title": "Read a.ts",
+      "seq": 6,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "tool_update",
+      "callId": "t-1",
+      "title": "npm test",
+      "status": "completed",
+      "paths": [
+        "/ws/a.ts"
+      ],
+      "note": "Run the tests",
+      "subagent": "s-1",
+      "compaction": {
+        "trigger": "automatic",
+        "preTokens": 180000,
+        "postTokens": 20000,
+        "durationMs": 4000,
+        "error": ""
+      },
+      "seq": 7,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "subagent",
+      "sessionId": "s-1",
+      "name": "reviewer",
+      "task": "Read the diff",
+      "seq": 8,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "subagent_state",
+      "sessionId": "s-1",
+      "state": "completed",
+      "seq": 9,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "task",
+      "taskId": "k-1",
+      "name": "watch",
+      "taskType": "shell",
+      "description": "Watches the build",
+      "toolCallId": "t-1",
+      "canStop": true,
+      "seq": 10,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "task_update",
+      "taskId": "k-1",
+      "state": "completed",
+      "description": "Watches the build",
+      "summary": "Built",
+      "outputFilePath": "/ws/out.txt",
+      "seq": 11,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "failure",
+      "id": "f-1",
+      "revision": 1,
+      "category": "limit",
+      "severity": "error",
+      "title": "Limit reached",
+      "details": "Resets at 5 pm",
+      "reason": "usage",
+      "actions": [
+        "retry",
+        "login"
+      ],
+      "seq": 12,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "plan",
+      "entries": [
+        {
+          "content": "Write the draft",
+          "priority": "high",
+          "status": "in_progress"
+        }
+      ],
+      "seq": 13,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "plan",
+      "entries": null,
+      "seq": 14,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "usage",
+      "used": 1000,
+      "size": 200000,
+      "costUsd": 0.12,
+      "seq": 15,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "commands",
+      "commands": [
+        {
+          "name": "review",
+          "description": "Reviews the diff",
+          "hint": "level"
+        }
+      ],
+      "seq": 16,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "config",
+      "options": [
+        {
+          "id": "model",
+          "name": "Model",
+          "description": "Which one answers",
+          "category": "model",
+          "type": "select",
+          "value": "a",
+          "choices": [
+            {
+              "value": "a",
+              "name": "A",
+              "description": "The fast one",
+              "group": "All"
+            }
+          ]
+        },
+        {
+          "id": "fast",
+          "name": "Fast",
+          "description": "Quicker answers",
+          "category": "mode",
+          "type": "boolean",
+          "value": true
+        }
+      ],
+      "seq": 17,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "auth",
+      "kind": "account",
+      "label": "Mia",
+      "detail": "Team",
+      "email": "mia@example.com",
+      "organization": "Example",
+      "plan": "team",
+      "seq": 18,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "touched",
+      "things": [
+        "knowledge:brand"
+      ],
+      "seq": 19,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "files_changed",
+      "paths": [
+        "/ws/a.ts"
+      ],
+      "complete": false,
+      "uncertainty": "a shell ran",
+      "unavailable": "no git",
+      "seq": 20,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "elicitation_request",
+      "requestId": "q-1",
+      "message": "Which one?",
+      "fields": [
+        {
+          "key": "pick",
+          "title": "Pick",
+          "description": "One of them",
+          "kind": "select",
+          "options": [
+            {
+              "value": "a",
+              "label": "A",
+              "description": "First"
+            }
+          ],
+          "required": true,
+          "custom": true
+        },
+        {
+          "key": "note",
+          "kind": "text"
+        }
+      ],
+      "seq": 21,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "elicitation_resolved",
+      "requestId": "q-1",
+      "action": "accept",
+      "content": {
+        "pick": "a",
+        "count": 2,
+        "sure": true,
+        "many": [
+          "a",
+          "b"
+        ]
+      },
+      "seq": 22,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "elicitation_resolved",
+      "requestId": "q-1",
+      "action": "decline",
+      "seq": 23,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "elicitation_resolved",
+      "requestId": "q-1",
+      "action": "cancel",
+      "seq": 24,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "permission_request",
+      "requestId": "r-1",
+      "title": "Run it?",
+      "options": [
+        {
+          "optionId": "allow",
+          "name": "Allow",
+          "kind": "allow_once"
+        }
+      ],
+      "command": "npm test",
+      "note": "Run the tests",
+      "paths": [
+        "/ws/a.ts"
+      ],
+      "seq": 25,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "permission_resolved",
+      "requestId": "r-1",
+      "optionId": "allow",
+      "seq": 26,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "permission_resolved",
+      "requestId": "r-1",
+      "optionId": null,
+      "seq": 27,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "turn_end",
+      "stopReason": "end_turn",
+      "seq": 28,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "agent_switched",
+      "agent": "codex",
+      "from": "claude",
+      "seq": 29,
+      "ts": "2026-01-01T09:00:00.000Z"
+    },
+    {
+      "type": "error",
+      "message": "The agent stopped",
+      "seq": 30,
+      "ts": "2026-01-01T09:00:00.000Z"
+    }
+  ]
+}

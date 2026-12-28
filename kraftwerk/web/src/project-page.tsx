@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { marked } from "marked";
-import { safeHtml } from "./safe-html";
+import { safeHtml, asHtml } from "./safe-html";
 import type { ChatAgentId, ProjectDetail, ProjectStatus } from "./types";
 import { api, failure } from "./api";
 import { EFFORTS, Icon, navigate, useFeatures } from "./shared";
@@ -319,7 +319,7 @@ export function ProjectPage({ slug, onChanged }: { slug: string; onChanged: () =
               </div>
               <div
                 className="md-body h-auto overflow-visible pt-1 text-sm [&_h1]:hidden [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:text-xs [&_ul]:m-0 [&_ul]:pl-[18px]"
-                dangerouslySetInnerHTML={{ __html: safeHtml(marked.parse(project.log || t("_no entries yet_"), { async: false }) as string) }}
+                dangerouslySetInnerHTML={asHtml(safeHtml(marked.parse(project.log || t("_no entries yet_"), { async: false }) as string))}
               />
             </section>
           </div>

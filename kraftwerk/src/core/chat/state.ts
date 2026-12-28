@@ -7,6 +7,7 @@ import type { ChatBackend } from "./backend.js";
 import type { ChatActivity, ChatEvent, ChatMeta, ChatScope, ElicitationAnswer, StoredChatEvent, TurnOrigin } from "./types.js";
 import { appendEvent, readEvents, readMeta, writeMeta } from "./store.js";
 import { activityOf } from "./activity.js";
+import { logged } from "../log.js";
 
 /**
  * A chat's live state: its seat (the agent process), the events in
@@ -222,11 +223,11 @@ function closeInterruptedWork(state: ChatState): void {
   }
   for (const requestId of pending) {
     emit(state, { type: "permission_resolved", requestId, optionId: null });
-    void dismissKey(`approval:${state.meta.id}:${requestId}`);
+    void dismissKey(`approval:${state.meta.id}:${requestId}`).catch(logged("chat"));
   }
   for (const requestId of asked) {
     emit(state, { type: "elicitation_resolved", requestId, action: "cancel" });
-    void dismissKey(`question:${state.meta.id}:${requestId}`);
+    void dismissKey(`question:${state.meta.id}:${requestId}`).catch(logged("chat"));
   }
   if (open) emit(state, { type: "error", message: "the agent was interrupted by an inspector restart — send another message to continue" });
   if (pending.size || asked.size || open) void writeMeta(state.meta).catch(() => {});

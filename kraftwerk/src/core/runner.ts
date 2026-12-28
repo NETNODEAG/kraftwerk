@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, openSync, closeSync, writeFileSync } from "node:fs";
+import { mkdirSync, openSync, closeSync } from "node:fs";
 import path from "node:path";
 import { workspaceRoot } from "./context.js";
 import { perWorkspace, workspaceOpen } from "./workspace.js";
@@ -8,6 +8,7 @@ import { pushNotification } from "./notifications.js";
 import { newRunId } from "../workflow.js";
 import { cloudKeysReady } from "./cloud-keys.js";
 import { workspaceEnv } from "./env.js";
+import { replaceFileSync } from "./replace-file.js";
 
 /**
  * Workflow trigger for the web UI. The inspector stays decoupled from the
@@ -84,9 +85,9 @@ export async function triggerRun(opts: {
   // code also lands in trigger.json, so a launcher that died before the
   // framework wrote a trace (missing env var, npx failure) shows as failed
   // instead of running until the stale timeout.
-  child.on("exit", (code, signal) => {
+  const ended = (code: number | null, signal: NodeJS.Signals | null): void => {
     try {
-      writeFileSync(
+      replaceFileSync(
         path.join(runDir, "trigger.json"),
         JSON.stringify({ exitCode: code ?? 1, signal, finishedAt: new Date().toISOString() }, null, 2) + "\n"
       );
@@ -109,6 +110,12 @@ export async function triggerRun(opts: {
         });
       })
       .catch(() => {});
+  };
+  child.on("exit", ended);
+  // Never started (no npx on the PATH): no exit will come, and the run says it failed.
+  child.on("error", (err) => {
+    console.error(`[runner] ${runId}: ${err.message}`);
+    if (child.pid === undefined) ended(127, null);
   });
   return { runId };
 }

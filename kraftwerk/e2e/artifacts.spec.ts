@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { artifacts, closeMenu, goHome, kinds, navButton, routines, showOnly } from "./nav.js";
+import { quiet } from "../test/helpers/until.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -23,7 +24,7 @@ test.describe("artifacts", () => {
     expect((await request.post("/api/projects", { data: { title: "Artifacts probe", slug: PROJECT } })).status()).toBe(201);
     expect((await request.post("/api/presentations", { data: { title: "Quarterly review", slug: "quarterly-review", project: PROJECT } })).ok()).toBeTruthy();
     // A second later, so the contact is the newest.
-    await new Promise((r) => setTimeout(r, 1_100));
+    await quiet(1_100, "the next thing is newer by a whole second");
     expect((await request.post("/api/contacts", { data: { title: "Erika Muster" } })).ok()).toBeTruthy();
   });
   test.afterAll(async ({ request }) => {
@@ -429,7 +430,6 @@ test.describe("artifacts", () => {
       await row.click();
       await expect(page).toHaveURL(/#\/routines\/_\/sidebar-digest$/);
       await expect(navButton(page, "routines")).toHaveAttribute("aria-current", "page");
-      const preview = page.locator(".col-page");
       await expect(page.locator(".thing-bar").getByRole("heading", { level: 2, name: "Sidebar digest" })).toBeVisible();
       const ctx = page.getByRole("region", { name: "Contents" }).locator(".list-context");
       await expect(ctx).toContainText("Sidebar digest");

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode,
 import { api, failure, useApi } from "./api";
 import { Icon, navigate, useFeatures } from "./shared";
 import { cn, Notice, IconButton } from "./ui";
-import type { Agent, Attachment, ChatAgentId, SkillInfo } from "./types";
+import type { Attachment, ChatAgentId, SkillInfo } from "./types";
 import { useFieldDictation } from "./chat/dictation-ui";
 import { t } from "./i18n";
 

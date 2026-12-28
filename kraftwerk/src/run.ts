@@ -139,7 +139,7 @@ export class Run {
         resume: this.sessions.get(sessionKey),
         onToolUse: (tool, target) => {
           console.log(`  ⚙ ${tool} ${target}`.trimEnd());
-          void this.trace("tool_use", { phase: params.name, attempt, tool, target });
+          void this.trace("tool_use", { phase: params.name, attempt, tool, target }).catch(() => {});
         },
         onText: this.verbose ? (text) => console.log(`  💬 ${text}`) : undefined,
       });

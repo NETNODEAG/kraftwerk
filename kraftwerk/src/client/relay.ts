@@ -361,7 +361,7 @@ export async function connectTunnel(opts: ConnectOptions): Promise<Tunnel> {
         },
         cancel: () => {
           pending.delete(msg.id);
-          void send({ t: "abort", id: msg.id });
+          void send({ t: "abort", id: msg.id }).catch(() => {});
         },
       });
       const status = msg.status;
@@ -403,10 +403,10 @@ export async function connectTunnel(opts: ConnectOptions): Promise<Tunnel> {
         clearTimeout(timer);
         resolve(msg);
       };
-      void closed.then((why) => {
+      closed.then((why) => {
         clearTimeout(timer);
         reject(new Error(why));
-      });
+      }, reject);
       send({ t: "auth", memberToken: m.token, workspaceId: m.workspaceId }).catch(reject);
     });
     if (!answer.ok) {
@@ -436,7 +436,7 @@ export async function connectTunnel(opts: ConnectOptions): Promise<Tunnel> {
         try {
           p.stream?.error(err);
         } catch {}
-        void send({ t: "abort", id });
+        void send({ t: "abort", id }).catch(() => {});
       });
       send({ t: "req", id, method: req.method, url: u.pathname + u.search, headers, ...(body?.length ? { body: toBase64(body) } : {}) }).catch((err: Error) => {
         pending.delete(id);

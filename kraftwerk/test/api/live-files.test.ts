@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * What the server reads from disk stays right while it is cached and
@@ -84,7 +85,7 @@ describe("live data read from disk", () => {
       const first = await conn.next((m) => m.watch === "runs" && "data" in m);
       assert.doesNotMatch(JSON.stringify(first.data), /from-disk/);
       // Settle: the watcher may still report the fixture's own files.
-      await new Promise((r) => setTimeout(r, 1500));
+      await quiet(1500, "the watcher may still report the fixture's own files");
       await fx.write("output/runs/2026-01-02-0304-06-from-disk/trace.jsonl", trace({ event: "run_start", workflow: "from-disk", steps: ["one"] }));
       const pushed = await conn.next((m) => m.watch === "runs" && JSON.stringify(m.data).includes("from-disk"), 8000);
       assert.ok(pushed);

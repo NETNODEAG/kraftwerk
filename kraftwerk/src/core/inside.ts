@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * A path that must stay inside a folder — a file of the workspace's files, a deck's picture, a clone's
@@ -90,8 +91,23 @@ export async function readTextInside(root: string, file: string): Promise<string
   return fs.readFile(file, "utf8").catch(() => null);
 }
 
+/**
+ * A file of one of the workspace's things: `name` in its folder `dir` (an agent's journal.md, a deck's deck.md).
+ * Null when it is not there, or is, or lies behind, a link that leads away from the folder all things of its kind
+ * are in. The lint rule kw/record-reads keeps plain readFile out of the modules that read such things.
+ */
+export const readRecord = (dir: string, name: string): Promise<string | null> => readTextInside(path.dirname(dir), path.join(dir, name));
+
+/** The same where the file has to be there: throws when it is not. */
+export async function needRecord(dir: string, name: string): Promise<string> {
+  const text = await readRecord(dir, name);
+  if (text === null) throw Object.assign(new Error(`${path.basename(dir)}/${name} is not there`), { code: "ENOENT" });
+  return text;
+}
+
 /** Write `file`, which must lie inside `root` on disk: through a link that leads out of `root` nothing is written. */
 export async function writeInside(root: string, file: string, data: string): Promise<void> {
   if (!(await reallyInside(root, file))) throw new Error(`not written: ${path.basename(file)} is a link that leads out of ${path.basename(root)}/`);
-  await fs.writeFile(file, data);
+  // A link that stays inside is a file like any other: written through, not replaced.
+  await replaceFile(file, data, { follow: true });
 }

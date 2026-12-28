@@ -7,6 +7,8 @@ import { createChat, listChats, postMessage } from "./chat/sessions.js";
 import { getOutputDir } from "./context.js";
 import { chatHref, dismissKey, pushNotification } from "./notifications.js";
 import { perWorkspace, workspaceOpen } from "./workspace.js";
+import { replaceFile } from "./replace-file.js";
+import { logged } from "./log.js";
 
 /**
  * Waking agents for their tasks. boards.ts appends a TaskEvent line to
@@ -78,7 +80,7 @@ async function rotate(offset: number, size: number): Promise<void> {
   if (size < ROTATE_OVER || offset < size) return;
   await fs.rename(eventsFile(), `${eventsFile()}.old`).catch(() => {});
   await fs.rm(`${eventsFile()}.old`, { force: true }).catch(() => {});
-  await fs.writeFile(offsetFile(), "0");
+  await replaceFile(offsetFile(), "0");
 }
 
 /** The message the agent gets: why it was woken, in one paragraph; the task itself is in its context block. */
@@ -171,7 +173,7 @@ export async function consumeTaskEvents(): Promise<number> {
     if (events.length) {
       // The offset moves first: an event that keeps failing must not be retried on every tick.
       await fs.mkdir(path.dirname(offsetFile()), { recursive: true });
-      await fs.writeFile(offsetFile(), String(offset));
+      await replaceFile(offsetFile(), String(offset));
       // The same task for the same agent twice in one batch (assign, then move): the last reason wins.
       const latest = new Map<string, TaskEvent>();
       for (const ev of events) latest.set(`${ev.ref}:${ev.agent}`, ev);
@@ -221,7 +223,7 @@ export function startBoardWake(): void {
     } catch {
       /* no watcher: the interval still runs */
     }
-  });
+  }).catch(logged("boards"));
   kick();
 }
 

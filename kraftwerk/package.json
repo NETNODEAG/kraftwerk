@@ -22,7 +22,7 @@
     "url": "https://github.com/NETNODEAG/kraftwerk/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "publishConfig": {
     "access": "public"
@@ -55,7 +55,9 @@
     "validate": "tsx src/validate.ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "prepublishOnly": "npm run build && npm run build:web",
-    "test": "npm run build && KRAFTWERK_DIST=1 node --import tsx --test --test-concurrency=8 test/*/*.test.ts",
+    "test": "npm run build && KRAFTWERK_DIST=1 node --import tsx --import ./test/setup.mjs --test --test-timeout=180000 --test-force-exit --test-concurrency=8 test/*/*.test.ts",
+    "lint": "oxlint -c .oxlintrc.json && node lint/check.mjs && node --test lint/plugin.test.mjs lint/check.test.mjs",
+    "check": "npm run typecheck && npm --prefix web run typecheck && tsc --noEmit -p web/remote && npm run lint",
     "test:e2e": "playwright test",
     "gen:client": "tsx scripts/gen-client-routes.ts",
     "build:web": "npm --prefix web install --no-fund --no-audit && npm --prefix web run build"
@@ -64,6 +66,8 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },

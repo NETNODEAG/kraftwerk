@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { deckBrowsers, deckMayLoad, withDeckPage } from "../../src/core/presentations/browser.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * The browser that draws a deck for its exports (PDF, PNG, the pictures in a
@@ -58,7 +59,7 @@ describe("the browser that draws a deck", () => {
         const now = deckBrowsers();
         most = Math.max(most, now.drawing);
         waited = Math.max(waited, now.waiting);
-        await new Promise((r) => setTimeout(r, 150));
+        await quiet(150, "a drawing that takes a while, so that they overlap");
         return true;
       });
     const all = await Promise.all(Array.from({ length: 6 }, one));
@@ -90,6 +91,7 @@ describe("the browser that draws a deck", () => {
     try {
       const seen = await withDeckPage(html, { width: 800, height: 450 }, async (page) =>
         page.evaluate(async () => {
+          // oxlint-disable-next-line kw/no-fixed-sleep -- runs inside the page; its requests get their time
           await new Promise((r) => setTimeout(r, 300));
           return { protocol: location.protocol, frames: Array.from(document.querySelectorAll("iframe")).map((f) => (f as HTMLIFrameElement).contentDocument?.body?.innerText ?? null) };
         }),
@@ -136,6 +138,7 @@ describe("the browser that draws a deck", () => {
         { width: 800, height: 450 },
         async (page) =>
           page.evaluate(async () => {
+            // oxlint-disable-next-line kw/no-fixed-sleep -- runs inside the page; its requests get their time
             await new Promise((r) => setTimeout(r, 1200));
             return true;
           }),

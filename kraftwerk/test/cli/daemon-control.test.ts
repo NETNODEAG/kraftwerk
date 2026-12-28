@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cli } from "../helpers/cli.js";
 import { makeProject, type Fixture } from "../helpers/project.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * The daemon from the outside, as a user runs it without a terminal of its
@@ -109,7 +110,7 @@ describe("kraftwerk daemon status / start / stop / restart / logs", () => {
     const r = await kw(["daemon", "stop"]);
     assert.equal(r.code, 0, r.all);
     assert.match(r.stdout, /daemon stopped/);
-    await new Promise((res) => setTimeout(res, 1500));
+    await quiet(1500, "the daemon does not come back");
     assert.equal((await status()).code, 3);
     assert.throws(() => process.kill(supervisor!, 0), "the supervisor is gone too");
     assert.match((await kw(["daemon", "stop"])).stdout, /No daemon running/);

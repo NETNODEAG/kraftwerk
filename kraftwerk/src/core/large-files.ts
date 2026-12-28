@@ -4,6 +4,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { namesDotGit, whereInside } from "./inside.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * kraftwerk sync's second lane: large files go to the workspace's file store
@@ -146,7 +147,7 @@ async function placeOf(repoRoot: string, file: string): Promise<string | null> {
 async function writeAtomic(file: string, text: string): Promise<void> {
   await fsp.mkdir(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  await fsp.writeFile(tmp, text);
+  await replaceFile(tmp, text);
   await fsp.rename(tmp, file);
 }
 

@@ -43,7 +43,7 @@ export function BoardSettings({ project, board }: BoardAt) {
       setStaleAfter(d.staleAfter ?? "");
       setLinked(d.projects ?? []);
       setNotes(d.notes);
-    });
+    }).catch((err: Error) => alive && setGone(err.message));
     return () => {
       alive = false;
     };
@@ -378,7 +378,7 @@ export function ProjectBoardsLanding({ slug }: { slug: string }) {
       if (!alive) return;
       if (r.ok) navigate(`/projects/${enc(slug)}/boards/${enc(r.data.board)}`, { replace: true });
       else setError(failure(r));
-    });
+    }).catch((err: Error) => alive && setError(err.message));
     return () => {
       alive = false;
     };

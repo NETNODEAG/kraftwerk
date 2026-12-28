@@ -278,7 +278,12 @@ function tidyForPrint(
     first.remove();
   }
   const header = doc.createElement("header");
-  header.innerHTML = `<h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(opts.meta)}</div>`;
+  const heading = doc.createElement("h1");
+  heading.textContent = title;
+  const meta = doc.createElement("div");
+  meta.className = "meta";
+  meta.textContent = opts.meta;
+  header.append(heading, meta);
   doc.body.prepend(header);
   for (const table of doc.querySelectorAll("table")) {
     table.classList.add("md");
@@ -290,7 +295,7 @@ function tidyForPrint(
   for (const level of [5, 4, 3, 2, 1]) {
     for (const h of Array.from(doc.body.querySelectorAll(`:scope > h${level}`))) {
       const d = doc.createElement(`h${level + 1}`);
-      d.innerHTML = h.innerHTML;
+      d.append(...Array.from(h.childNodes));
       h.replaceWith(d);
     }
   }

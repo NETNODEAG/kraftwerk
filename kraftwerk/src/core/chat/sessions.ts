@@ -17,6 +17,7 @@ import { MAIN, chatLabel, chatStates, dropBackend, emit, forgetFailedResume, isB
 import { currentPerson } from "../person.js";
 import { getAgent } from "../agents.js";
 import { changed } from "../changes.js";
+import { logged } from "../log.js";
 export { agentFilesContext, agentJournalContext, agentVibeablesContext, vibeableContext } from "./context.js";
 export { disposeAllBackends, disposeWorkspaceBackends } from "./state.js";
 
@@ -283,7 +284,7 @@ export async function postMessage(
       seat.origin = undefined;
       void writeMeta(state.meta).catch(() => {});
     }
-  })();
+  })().catch(logged("chat"));
   return {};
 }
 

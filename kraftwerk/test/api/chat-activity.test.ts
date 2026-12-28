@@ -56,7 +56,7 @@ describe("chats API: what the agent is doing", () => {
     delete process.env.KRAFTWERK_ACP_ADAPTER;
     // The fake agents are child processes: stop them, or the test process stays alive.
     const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
-    await disposeAllBackends();
+    disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });

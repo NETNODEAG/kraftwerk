@@ -6,6 +6,7 @@
  * a slug, not inside a word, a path or a URL — so `https:` never matches.
  * The page says whether the target exists; nothing is resolved here.
  */
+import { vouchedHtml, type SafeHtml } from "./safe-html";
 
 /** Token → the hash route of the kind's pages. */
 export const REF_ROUTES: Record<string, string> = {
@@ -33,10 +34,11 @@ export const refHref = (token: string): string => {
 const REF_CLASS = "md-ref rounded-[5px] bg-surface-2 px-1 py-px font-mono text-[0.9em] text-accent no-underline hover:underline";
 
 /** Rendered (sanitized) HTML with every reference in its text linked; links, code and preformatted text are left alone. */
-export function linkRefs(html: string): string {
+export function linkRefs(html: SafeHtml): SafeHtml {
   if (!REF_TOKEN_RE.test(html)) return html;
   REF_TOKEN_RE.lastIndex = 0;
   const box = document.createElement("template");
+  // oxlint-disable-next-line kw/trusted-html -- a template's content is inert, and this went through safeHtml()
   box.innerHTML = html;
   const walker = document.createTreeWalker(box.content, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
@@ -61,17 +63,18 @@ export function linkRefs(html: string): string {
     frag.append(value.slice(last));
     text.replaceWith(frag);
   }
-  return box.innerHTML;
+  return vouchedHtml(box.innerHTML);
 }
 
 /** Rendered (sanitized) HTML with the links that leave the app opening in a tab of their own: a conversation stays where it is. */
-export function outLinks(html: string): string {
+export function outLinks(html: SafeHtml): SafeHtml {
   if (!/<a\s/i.test(html)) return html;
   const box = document.createElement("template");
+  // oxlint-disable-next-line kw/trusted-html -- a template's content is inert, and this went through safeHtml()
   box.innerHTML = html;
   for (const a of box.content.querySelectorAll<HTMLAnchorElement>('a[href^="http://"], a[href^="https://"]')) {
     a.target = "_blank";
     a.rel = "noreferrer";
   }
-  return box.innerHTML;
+  return vouchedHtml(box.innerHTML);
 }

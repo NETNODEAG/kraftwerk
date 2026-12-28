@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { listChats } from "../core/chat/sessions.js";
 import { daemonLogPath, readDaemonFile } from "../core/daemon.js";
 import { discoverInstances, instanceFileOf, listWorkspaceRecords, recordSlug, registerInstance, tildify } from "../core/instances.js";
-import { cloudIncluded, configAt, usersMode, type WorkspaceConfig } from "../config.js";
+import { absolutePath, cloudIncluded, configAt, usersMode, type WorkspaceConfig } from "../config.js";
 import { git, withoutCredentials } from "../core/git.js";
 import { cloudStatus, hostingFor } from "./cloud.js";
 import type { Hub, OpenWorkspace } from "./server.js";
@@ -300,7 +300,7 @@ export async function hubDoctor(hub: Hub): Promise<HubDoctor> {
   // Which kraftwerk this is.
   if (diskVersion && diskVersion !== version) say("warn", `runs ${version}, its folder holds ${diskVersion}`, "restart the daemon to run what is installed: `kraftwerk daemon restart`");
   else say("ok", `kraftwerk ${version}`, source ? `from source (tsx) in ${tildify(root)}` : `installed in ${tildify(root)}`);
-  if (cli?.root && path.resolve(cli.root) !== path.resolve(root))
+  if (cli?.root && absolutePath(cli.root) !== absolutePath(root))
     say("warn", "the `kraftwerk` command is another install than the one running", `${tildify(cli.root)}${cli.version ? ` (${cli.version})` : ""} — \`kraftwerk daemon start\` and \`restart\`, and the login item, start that one, not ${tildify(root)}`);
   else if (!cli) say("info", "no `kraftwerk` on this process's PATH", "the daemon was started by a path; a shell may still have one");
   if (rosetta) say("warn", `node ${process.versions.node} runs under Rosetta`, `${process.execPath} is an Intel build on an Apple chip: slower, and tools it starts run translated too`);

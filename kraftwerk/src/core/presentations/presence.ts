@@ -96,6 +96,7 @@ const fileWatches = new Map<string, { watcher: FSWatcher; notify: Set<() => void
 
 const readDeck = (dir: string): string | null => {
   try {
+    // oxlint-disable-next-line kw/record-reads -- only compared with what it was before, never shown
     return readFileSync(path.join(dir, "deck.md"), "utf8");
   } catch {
     return null;

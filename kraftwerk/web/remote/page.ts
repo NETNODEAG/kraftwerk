@@ -1,3 +1,4 @@
+import { html, show } from "./html";
 import { fingerprint, forgetJoined, forgetMachine, getJoined, listJoined, listMachines, pickHost, saveJoined, setCurrent, type Joined, type Machine } from "./store";
 
 /**
@@ -16,7 +17,6 @@ import { fingerprint, forgetJoined, forgetMachine, getJoined, listJoined, listMa
  */
 
 const app = document.getElementById("app")!;
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const KEY = /^[A-Za-z0-9_-]{43}$/;
 
 async function worker(): Promise<ServiceWorker> {
@@ -109,16 +109,16 @@ function pair(sw: ServiceWorker, msg: { key: string; code: string; name: string;
 async function showPair(key: string, code: string, label: string): Promise<void> {
   const fp = await fingerprint(key);
   const guess = /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android phone" : "browser";
-  app.innerHTML = `
-    <h1>Pair with ${esc(label)}</h1>
-    <p class="dim">This phone reaches ${esc(label)} from anywhere, end to end encrypted: the relay in between cannot read along.</p>
+  show(app, html`
+    <h1>Pair with ${label}</h1>
+    <p class="dim">This phone reaches ${label} from anywhere, end to end encrypted: the relay in between cannot read along.</p>
     <div class="card">
-      <p>Machine key <code>${esc(fp)}</code><br><span class="dim">The same as <code>kraftwerk remote</code> shows on the machine.</span></p>
+      <p>Machine key <code>${fp}</code><br><span class="dim">The same as <code>kraftwerk remote</code> shows on the machine.</span></p>
       <label for="name">Name this device</label>
-      <input id="name" value="${esc(guess)}" autocomplete="off" />
+      <input id="name" value="${guess}" autocomplete="off" />
       <button id="go">Pair</button>
       <p id="msg" class="dim"></p>
-    </div>`;
+    </div>`);
   const go = document.getElementById("go") as HTMLButtonElement;
   const msg = document.getElementById("msg")!;
   go.onclick = async () => {
@@ -143,15 +143,15 @@ async function showList(note?: string): Promise<void> {
   const machines: Machine[] = await listMachines().catch(() => []);
   const rows = await Promise.all(
     machines.map(
-      async (m) => `<div class="card machine"><a href="/" data-open="${esc(m.key)}">${esc(m.label)}<br><span class="dim">key <code>${esc(await fingerprint(m.key))}</code></span></a><button class="quiet" data-forget="${esc(m.key)}">Forget</button></div>`,
+      async (m) => html`<div class="card machine"><a href="/" data-open="${m.key}">${m.label}<br><span class="dim">key <code>${await fingerprint(m.key)}</code></span></a><button class="quiet" data-forget="${m.key}">Forget</button></div>`,
     ),
   );
-  app.innerHTML = `
+  show(app, html`
     <h1>kraftwerk remote</h1>
-    ${note ? `<p class="err">${esc(note)}</p>` : ""}
-    ${rows.join("") || `<div class="card"><p>No machine paired on this phone yet.</p><p class="dim">On the Mac: <code>kraftwerk remote on</code>, then <code>kraftwerk remote pair</code> — or scan the QR code under Settings → Devices — and open the link here.</p></div>`}
+    ${note ? html`<p class="err">${note}</p>` : ""}
+    ${rows.length ? rows : html`<div class="card"><p>No machine paired on this phone yet.</p><p class="dim">On the Mac: <code>kraftwerk remote on</code>, then <code>kraftwerk remote pair</code> — or scan the QR code under Settings → Devices — and open the link here.</p></div>`}
     <h2>Workspaces you joined</h2>
-    <div id="joined"><p class="dim">Loading…</p></div>`;
+    <div id="joined"><p class="dim">Loading…</p></div>`);
   app.querySelectorAll<HTMLAnchorElement>("[data-open]").forEach((a) => {
     a.onclick = async (ev) => {
       ev.preventDefault();
@@ -184,29 +184,29 @@ async function showJoined(note?: string, good = false): Promise<void> {
   const joined = (await listJoined().catch(() => [] as Joined[])).sort((a, b) => a.name.localeCompare(b.name));
   const rows = joined.map((j) => {
     const host = pickHost(j);
-    const where = host ? `${esc(host.machineName)} · ${host.online ? "online" : "offline"}` : "no host in the cloud";
+    const where = host ? html`${host.machineName} · ${host.online ? "online" : "offline"}` : "no host in the cloud";
     const fix = j.error
-      ? `<p class="err">${esc(j.error)}</p>${signedIn ? `<button class="quiet" data-mint="${esc(j.workspaceId)}">Get a new token and open</button>` : `<p class="dim">Sign in below for a new token.</p>`}`
+      ? html`<p class="err">${j.error}</p>${signedIn ? html`<button class="quiet" data-mint="${j.workspaceId}">Get a new token and open</button>` : html`<p class="dim">Sign in below for a new token.</p>`}`
       : "";
-    return `<div class="card"><div class="machine"><a href="/" data-ws="${esc(j.workspaceId)}">${esc(j.name)}<br><span class="dim">${where} · ${esc(j.role)}</span></a><button class="quiet" data-unjoin="${esc(j.workspaceId)}">Forget</button></div>${fix}</div>`;
+    return html`<div class="card"><div class="machine"><a href="/" data-ws="${j.workspaceId}">${j.name}<br><span class="dim">${where} · ${j.role}</span></a><button class="quiet" data-unjoin="${j.workspaceId}">Forget</button></div>${fix}</div>`;
   });
-  box.innerHTML = `
-    ${note ? `<p class="${good ? "dim" : "err"}">${esc(note)}</p>` : ""}
-    ${cloudNote ? `<p class="err">${esc(cloudNote)}</p>` : ""}
-    ${rows.join("") || `<div class="card"><p>No workspace joined on this phone yet.</p><p class="dim">A teammate invites you from the workspace's Members settings; accept the invite here.</p></div>`}
+  show(box, html`
+    ${note ? html`<p class="${good ? "dim" : "err"}">${note}</p>` : ""}
+    ${cloudNote ? html`<p class="err">${cloudNote}</p>` : ""}
+    ${rows.length ? rows : html`<div class="card"><p>No workspace joined on this phone yet.</p><p class="dim">A teammate invites you from the workspace's Members settings; accept the invite here.</p></div>`}
     <div class="card">
       ${
         signedIn
-          ? `<p>Signed in as <strong>${esc(me.user!.email)}</strong> <button class="quiet" id="logout">Sign out</button></p>`
-          : `<p class="dim">Sign in to the kraftwerk cloud to join and open workspaces.</p>
+          ? html`<p>Signed in as <strong>${me.user!.email}</strong> <button class="quiet" id="logout">Sign out</button></p>`
+          : html`<p class="dim">Sign in to the kraftwerk cloud to join and open workspaces.</p>
              <label for="email">Email</label><input id="email" type="email" autocomplete="username" />
              <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" />`
       }
       <label for="invite">Invite code or link${signedIn ? "" : " (optional)"}</label>
       <input id="invite" autocomplete="off" placeholder="XKQ7-2MPD-HH3A" />
-      ${signedIn ? `<button id="join">Join</button>` : `<button id="login">Sign in</button><button class="quiet" id="signup">Create an account instead</button>`}
+      ${signedIn ? html`<button id="join">Join</button>` : html`<button id="login">Sign in</button><button class="quiet" id="signup">Create an account instead</button>`}
       <p id="cloudmsg" class="dim"></p>
-    </div>`;
+    </div>`);
 
   const msg = document.getElementById("cloudmsg")!;
   const fail = (err: unknown) => {
@@ -231,7 +231,7 @@ async function showJoined(note?: string, good = false): Promise<void> {
       msg.className = "dim";
       msg.textContent = "We sent a code to your email. Enter it to finish signing in.";
       const row = document.createElement("div");
-      row.innerHTML = `<label for="mailcode">Code from the email</label><input id="mailcode" inputmode="numeric" autocomplete="one-time-code" /><button id="sendcode">Continue</button>`;
+      show(row, html`<label for="mailcode">Code from the email</label><input id="mailcode" inputmode="numeric" autocomplete="one-time-code" /><button id="sendcode">Continue</button>`);
       msg.before(row);
       for (const id of ["login", "signup"]) document.getElementById(id)?.remove();
       (document.getElementById("mailcode") as HTMLInputElement).focus();

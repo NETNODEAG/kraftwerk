@@ -127,7 +127,7 @@ export function ContextPanel({ chatPath, hidden, compose }: {
         if (project) next = { project };
       }
       if (alive) setLinks(next);
-    })();
+    })().catch(() => {});
     return () => {
       alive = false;
     };

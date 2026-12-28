@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { ChatMeta, StoredChatEvent } from "../../src/core/chat/types.js";
+import { quiet } from "../helpers/until.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -57,7 +58,7 @@ describe("chats API: warming the agent up", () => {
 
     // Asked again while the agent is there: nothing happens.
     assert.equal((await post(`/api/chats/${meta.id}/warm`)).status, 200);
-    await new Promise((r) => setTimeout(r, 300));
+    await quiet(300, "no second start");
     assert.equal(starts((await chat(meta.id)).events), 1);
 
     // The message goes to the agent that is already up.
@@ -85,7 +86,7 @@ describe("chats API: warming the agent up", () => {
     assert.equal(w.status, 200);
     assert.equal(s.status, 200, await s.text());
     // Long enough for the start that was under way to end.
-    await new Promise((r) => setTimeout(r, 1500));
+    await quiet(1500, "the start that was under way ends without leaving a session");
     const c = await chat(meta.id);
     assert.equal(c.meta.agent, "codex");
     assert.equal(c.meta.sessions?.main, undefined, "the chat has no session until codex starts");

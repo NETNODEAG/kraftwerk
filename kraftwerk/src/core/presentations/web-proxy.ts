@@ -140,7 +140,9 @@ export async function startWebProxy(opts: WebProxyOptions = {}): Promise<WebProx
       const to = m ? await webAddress(m[1]) : null;
       if (!m || !to) return void client.end("HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n");
       const up = track(net.connect({ host: to.address, family: to.family, port: Number(m[2]) }));
+      up.setTimeout(15_000, () => up.destroy(new Error("no answer")));
       up.on("connect", () => {
+        up.setTimeout(0);
         client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
         if (head.length) up.write(head);
         up.pipe(client);

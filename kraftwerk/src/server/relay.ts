@@ -282,7 +282,7 @@ export async function startRelay(opts: RelayOptions): Promise<RelayLink> {
     out.on("error", (err) => {
       if (!conn.inflight.has(req.id)) return; // aborted by the client
       conn.inflight.delete(req.id);
-      void reply(c, conn, { t: "fail", id: req.id, error: err.message });
+      void reply(c, conn, { t: "fail", id: req.id, error: err.message }).catch(() => {});
     });
     conn.inflight.set(req.id, out);
     out.end(body);
@@ -292,6 +292,7 @@ export async function startRelay(opts: RelayOptions): Promise<RelayLink> {
     if (!conn.channel) {
       try {
         const { ready, channel } = await daemonHandshake(keys, JSON.parse(d) as Hello);
+        // oxlint-disable-next-line kw/shared-load -- a connection's messages are taken one after the other (conn.queue)
         conn.channel = channel;
         send({ t: "msg", c, d: JSON.stringify(ready) });
       } catch (err) {

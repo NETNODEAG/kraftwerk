@@ -1,11 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseDocument } from "yaml";
-import { resolveWorkspace, usersMode } from "../config.js";
+import { absolutePath, resolveWorkspace, usersMode } from "../config.js";
 import { workspaceRoot } from "../core/context.js";
 import { git, gitCommit, gitFetch, gitPush, gitStatus, repoRootFor, withoutCredentials, type GitStatus } from "../core/git.js";
 import { ApiError } from "./api/router.js";
 import { cloudStatus, syncUrl } from "./cloud.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * kraftwerk sync, set up in one go: the workspace's history goes to its own
@@ -63,7 +64,7 @@ export async function setupSync(): Promise<SyncSetup> {
     const r = await git(["init", "-q", "-b", "main"], ws.root);
     if (!r.ok) throw new ApiError(500, `git init failed: ${r.stderr}`);
     done.push("started a git repository");
-  } else if (path.resolve(root) !== path.resolve(ws.root)) {
+  } else if (absolutePath(root) !== absolutePath(ws.root)) {
     throw new ApiError(409, `the workspace is inside the git repository at ${root} — that is expert mode; set its remote up there`);
   }
 
@@ -77,7 +78,7 @@ export async function setupSync(): Promise<SyncSetup> {
       doc.setIn(["git", "autosync"], "sync");
       if (g?.interval === undefined) doc.setIn(["git", "interval"], 60);
     }
-    await fs.writeFile(configPath, doc.toString());
+    await replaceFile(configPath, doc.toString(), { follow: true });
     done.push("turned git sync on (autosync: sync)");
   }
   const remote = g?.remote ?? "origin";

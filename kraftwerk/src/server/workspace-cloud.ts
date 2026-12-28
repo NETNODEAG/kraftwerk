@@ -7,6 +7,7 @@ import { workspaceRoot } from "../core/context.js";
 import { ApiError } from "./api/router.js";
 import { applyMachineCloud, cloudStatus, deletedInCloud, syncMachineCloud, type CloudStatus } from "./cloud.js";
 import { currentHub } from "./hub-context.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * A workspace's mode — local or cloud — as one switch.
@@ -127,7 +128,7 @@ export function setWorkspaceCloud(mode: UsersMode): Promise<WorkspaceCloud> {
 async function writeUsersMode(mode: UsersMode): Promise<void> {
   const { configPath, doc } = await configDoc();
   doc.setIn(["users", "mode"], mode);
-  await fs.writeFile(configPath, doc.toString());
+  await replaceFile(configPath, doc.toString(), { follow: true });
 }
 
 async function toLocal(): Promise<WorkspaceCloud> {
@@ -143,7 +144,7 @@ async function toCloud(): Promise<WorkspaceCloud> {
   if (deletedInCloud((await resolveWorkspace(workspaceRoot())).config.id)) {
     const { configPath, doc } = await configDoc();
     doc.delete("id");
-    await fs.writeFile(configPath, doc.toString());
+    await replaceFile(configPath, doc.toString(), { follow: true });
   }
   // 1. The machine's cloud on.
   if (cloudStatus().state === "off") {
@@ -152,7 +153,7 @@ async function toCloud(): Promise<WorkspaceCloud> {
   }
   // 2. The workspace known by its id (a kraftwerk.yml made when there is none).
   const { ws, configPath, doc } = await configDoc();
-  if (!ws.configPath) await fs.writeFile(configPath, doc.toString());
+  if (!ws.configPath) await replaceFile(configPath, doc.toString(), { follow: true });
   if (!ws.config.id) await addWorkspaceId(configPath);
   // A round now: a claim made meanwhile shows, a connecting machine gets on.
   const st = await syncMachineCloud().catch(() => cloudStatus());

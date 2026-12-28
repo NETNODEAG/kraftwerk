@@ -22,6 +22,8 @@ export function PlacesMap({ places, selected, onPick }: { places: MapPlace[]; se
   const layer = useRef<L.LayerGroup | null>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
+  /** Brings what is picked, or every place, into view. */
+  const look = useRef<(animate: boolean) => void>(() => {});
 
   useEffect(() => {
     if (!box.current) return;
@@ -33,7 +35,14 @@ export function PlacesMap({ places, selected, onPick }: { places: MapPlace[]; se
     layer.current = L.layerGroup().addTo(m);
     map.current = m;
     // The column is resized by dragging its divider: the map follows.
-    const ro = new ResizeObserver(() => m.invalidateSize());
+    // On a phone it is made in a column that is not shown: it finds its places when it gets a size.
+    let hidden = !m.getSize().x;
+    const ro = new ResizeObserver(() => {
+      m.invalidateSize();
+      const appeared = hidden && m.getSize().x > 0;
+      hidden = !m.getSize().x;
+      if (appeared) look.current(false);
+    });
     ro.observe(box.current);
     return () => {
       ro.disconnect();
@@ -60,9 +69,14 @@ export function PlacesMap({ places, selected, onPick }: { places: MapPlace[]; se
         ?.setAttribute("data-place", p.slug);
     }
     const sel = places.find((p) => p.slug === selected);
-    if (sel) m.flyTo([sel.lat, sel.lng], Math.max(m.getZoom(), 15), { duration: 0.6 });
-    else if (places.length === 1) m.setView([places[0].lat, places[0].lng], 14);
-    else if (places.length > 1) m.fitBounds(L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number])), { padding: [32, 32], maxZoom: 15 });
+    look.current = (animate) => {
+      // Flying over a map without a size is a division by zero, and took the whole page with it.
+      if (!m.getSize().x || !m.getSize().y) return;
+      if (sel) m.flyTo([sel.lat, sel.lng], Math.max(m.getZoom(), 15), { duration: 0.6, animate });
+      else if (places.length === 1) m.setView([places[0].lat, places[0].lng], 14);
+      else if (places.length > 1) m.fitBounds(L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number])), { padding: [32, 32], maxZoom: 15 });
+    };
+    look.current(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, selected]);
 

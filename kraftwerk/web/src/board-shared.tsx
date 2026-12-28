@@ -1,4 +1,4 @@
-import { safeHtml } from "./safe-html";
+import { NO_HTML, safeHtml, type SafeHtml } from "./safe-html";
 import { marked } from "marked";
 import { lazy } from "react";
 import { linkRefs } from "./refs";
@@ -25,9 +25,9 @@ export const boardHref = (at: BoardAt): string => (at.project ? `/projects/${enc
 export const taskHref = (at: BoardAt, task: string): string => `${boardHref(at)}/${enc(task)}`;
 
 export const byOrder = (a: TaskSummary, b: TaskSummary) => a.order - b.order || a.number - b.number;
-export const render = (md: string): string => (md.trim() ? linkRefs(safeHtml(marked.parse(md, { async: false }) as string)) : "");
+export const render = (md: string): SafeHtml => (md.trim() ? linkRefs(safeHtml(marked.parse(md, { async: false }) as string)) : NO_HTML);
 /** One line of a description (a step of its checklist) as it reads. */
-export const renderInline = (md: string): string => linkRefs(safeHtml(marked.parseInline(md, { async: false }) as string));
+export const renderInline = (md: string): SafeHtml => linkRefs(safeHtml(marked.parseInline(md, { async: false }) as string));
 export const today = (): string => new Date().toISOString().slice(0, 10);
 /** When something was, said the short way: "3h ago" within the week, the day after that. */
 export const whenOf = (at: number, now: number): string => (now - at < 7 * 86400e3 ? fmtAgo(new Date(at).toISOString()) : t("on {day}", { day: dayOf(at) }));

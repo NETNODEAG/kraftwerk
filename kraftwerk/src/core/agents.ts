@@ -6,6 +6,8 @@ import { workspaceRoot } from "./context.js";
 import type { ChatAgentId } from "./chat/types.js";
 import { syncWorkspaceAgents } from "./instances.js";
 import { moveToTrash } from "./trash.js";
+import { replaceFile } from "./replace-file.js";
+import { needRecord, readRecord } from "./inside.js";
 
 /**
  * Agents: persistent agents, defined on the filesystem. Each one
@@ -144,7 +146,7 @@ export async function listAgents(): Promise<Agent[]> {
   const agents = await Promise.all(
     entries.map(async (slug) => {
       try {
-        const raw = parse(await fs.readFile(path.join(root, slug, "agent.yml"), "utf8"));
+        const raw = parse(await needRecord(path.join(root, slug), "agent.yml"));
         return normalize(slug, (raw ?? {}) as AgentYaml);
       } catch {
         return null;
@@ -165,11 +167,11 @@ export async function getAgent(slug: string): Promise<AgentDetail | null> {
   const dir = path.join(await agentsRoot(), safeAgentSlug(slug));
   let raw: unknown;
   try {
-    raw = parse(await fs.readFile(path.join(dir, "agent.yml"), "utf8"));
+    raw = parse(await needRecord(dir, "agent.yml"));
   } catch {
     return null;
   }
-  const system = await fs.readFile(path.join(dir, "system.md"), "utf8").catch(() => "");
+  const system = (await readRecord(dir, "system.md")) ?? "";
   return { ...normalize(slug, (raw ?? {}) as AgentYaml), system: system.trim() };
 }
 
@@ -207,8 +209,7 @@ export async function saveAgent(input: SaveAgentInput): Promise<AgentDetail> {
   await fs.mkdir(dir, { recursive: true });
 
   // Profile edits must not silently unarchive: carry the flag over.
-  const existing = await fs
-    .readFile(path.join(dir, "agent.yml"), "utf8")
+  const existing = await needRecord(dir, "agent.yml")
     .then((raw) => (parse(raw) ?? {}) as AgentYaml)
     .catch(() => null);
 
@@ -233,8 +234,8 @@ export async function saveAgent(input: SaveAgentInput): Promise<AgentDetail> {
     ...(input.skills ? { skills: input.skills.map(String) } : {}),
     ...(existing?.archived === true ? { archived: true } : {}),
   };
-  await fs.writeFile(path.join(dir, "agent.yml"), stringify(yml));
-  await fs.writeFile(path.join(dir, "system.md"), (input.system ?? "").trim() + "\n");
+  await replaceFile(path.join(dir, "agent.yml"), stringify(yml));
+  await replaceFile(path.join(dir, "system.md"), (input.system ?? "").trim() + "\n");
   return (await getAgent(slug))!;
 }
 
@@ -243,14 +244,14 @@ export async function setAgentArchived(slug: string, archived: boolean): Promise
   const dir = path.join(await agentsRoot(), safeAgentSlug(slug));
   let raw: AgentYaml;
   try {
-    raw = (parse(await fs.readFile(path.join(dir, "agent.yml"), "utf8")) ?? {}) as AgentYaml;
+    raw = (parse(await needRecord(dir, "agent.yml")) ?? {}) as AgentYaml;
   } catch {
     throw new Error("agent not found");
   }
   const yml = { ...raw } as Record<string, unknown>;
   if (archived) yml.archived = true;
   else delete yml.archived;
-  await fs.writeFile(path.join(dir, "agent.yml"), stringify(yml));
+  await replaceFile(path.join(dir, "agent.yml"), stringify(yml));
   return (await getAgent(slug))!;
 }
 

@@ -6,6 +6,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
 import type { GitStatus } from "../../src/core/git.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * What the git screen says about kraftwerk sync's health: a failing push
@@ -125,7 +126,7 @@ describe("git sync health", () => {
   it("leaves a fresh lock alone", async () => {
     const lock = path.join(fx.root, ".git", "index.lock");
     await writeFile(lock, "");
-    await new Promise((r) => setTimeout(r, 2_500));
+    await quiet(2_500, "a fresh lock is not removed");
     assert.ok(existsSync(lock), "a lock a running git may hold stays");
     await rm(lock);
   });

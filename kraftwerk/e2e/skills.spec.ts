@@ -44,7 +44,7 @@ test.describe("skills landing", () => {
     await expect(navButton(page, "skills")).toHaveAttribute("aria-current", "page");
   });
 
-  test("a skill opened from the list is used from there: its command plus the user's text starts a new chat beside it", async ({ page }) => {
+  test("a skill opened from the list is used from there: its command plus the user's text starts a new chat beside it", async ({ page, request }) => {
     await page.goto("/#/?kind=skills");
     await page.locator(`.artifact-row[data-key='skills:${NAME}']`).click();
     await expect(page).toHaveURL(new RegExp(`#/skills/${NAME}$`));
@@ -62,6 +62,8 @@ test.describe("skills landing", () => {
     // The chat runs the skill: while it is at it (the fake agent asks before it goes on), it leads the skills' list (`startedBy` in artifacts.tsx).
     await expect(page.locator(".artifact-row").first()).toHaveAttribute("data-artifact", "chats");
     await expect(page.locator(".artifact-row").first()).toHaveAttribute("data-live", /^(working|waiting)$/);
+    // The next test finds the chat by its link to the skill, which the page sends without waiting for it.
+    await expect.poll(async () => ((await (await request.get("/api/chats")).json()) as { chats: { things?: string[] }[] }).chats.some((c) => c.things?.includes(`skills:${NAME}`))).toBe(true);
   });
 
   test("on the skill's own page the chat opens in the panel beside it; / offers skills and @ picks the agent in a chat window", async ({ page, request }) => {

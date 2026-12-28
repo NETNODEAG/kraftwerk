@@ -104,7 +104,7 @@ export function verifyMember(token: string, workspaceId: string): Promise<Verdic
     }
   })();
   inflight.set(key, run);
-  void run.finally(() => inflight.delete(key));
+  void run.catch(() => {}).finally(() => inflight.delete(key));
   return run;
 }
 

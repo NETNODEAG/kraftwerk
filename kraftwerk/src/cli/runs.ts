@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import chalk from "chalk";
@@ -8,6 +8,7 @@ import { resolveWorkspace } from "../config.js";
 import { stableNodePath } from "../core/node-path.js";
 import { fmtDuration, fmtTokens } from "../stats.js";
 import { runDirFor } from "../workflow.js";
+import { replaceFileSync } from "../core/replace-file.js";
 
 /**
  * `kraftwerk runs` / `kraftwerk runs show <id>` — inspect past runs from
@@ -48,9 +49,11 @@ export function startDetached(o: { runId: string; runDir: string; args: string[]
     env: { ...process.env, [DETACHED_ENV]: o.runDir, FORCE_COLOR: "0" },
   });
   closeSync(fd);
+  // A node that cannot be started leaves pid 0 and no trace: the runs list calls that failed.
+  child.on("error", (err) => console.error(`the run could not be started: ${err.message}`));
   child.unref();
   const pid = child.pid ?? 0;
-  writeFileSync(path.join(o.runDir, "launcher.json"), JSON.stringify({ pid, startedAt: new Date().toISOString() }, null, 2) + "\n");
+  replaceFileSync(path.join(o.runDir, "launcher.json"), JSON.stringify({ pid, startedAt: new Date().toISOString() }, null, 2) + "\n");
   return { runId: o.runId, runDir: o.runDir, log, pid };
 }
 
@@ -67,7 +70,7 @@ export function reportDetachedExit(): void {
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(sig, () => process.exit(sig === "SIGINT" ? 130 : 143));
   process.on("exit", (code) => {
     try {
-      writeFileSync(path.join(runDir, "trigger.json"), JSON.stringify({ exitCode: code, finishedAt: new Date().toISOString() }, null, 2) + "\n");
+      replaceFileSync(path.join(runDir, "trigger.json"), JSON.stringify({ exitCode: code, finishedAt: new Date().toISOString() }, null, 2) + "\n");
     } catch {
       /* the run folder is gone */
     }

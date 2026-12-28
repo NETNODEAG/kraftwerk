@@ -63,7 +63,7 @@ describe("workspace routines", () => {
       await new Promise((r) => setTimeout(r, 50));
     }
     const { disposeAllBackends } = await import("../../src/core/chat/sessions.js");
-    await disposeAllBackends();
+    disposeAllBackends();
     await srv.close();
     await fx.cleanup();
   });

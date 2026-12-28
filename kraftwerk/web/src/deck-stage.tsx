@@ -8,6 +8,7 @@ import { slideView, slotStyle, stageCss, stageHeight, type SlideView, type SlotV
 import { defaultSlotOf, PPI, STAGE_W, type SlotPatch } from "../../src/core/presentations/layout";
 import { clean, htmlToMd, richEditable } from "./deck-text";
 import { t, tn } from "./i18n";
+import { asHtml } from "./safe-html";
 
 /**
  * The slide on the page: drawing it (SlideCanvas, Thumb), the theme's CSS
@@ -127,7 +128,7 @@ export function SlideCanvas({ view, theme, width, thumb, number, editor, childre
                   </div>
                 )
               ) : (
-                <div className="deck-content" dangerouslySetInnerHTML={{ __html: clean(s.html) }} />
+                <div className="deck-content" dangerouslySetInnerHTML={asHtml(clean(s.html))} />
               )}
             </div>
           );
@@ -862,6 +863,7 @@ function RichEdit({ s, onCommit, onCancel }: { s: SlotView; onCommit: (md: strin
   useLayoutEffect(() => {
     const node = el.current;
     if (!node) return;
+    // oxlint-disable-next-line kw/trusted-html -- clean()'s result, or our own empty paragraph
     node.innerHTML = s.html ? clean(s.html) : inline ? "" : "<p><br></p>";
     node.focus();
     const range = document.createRange();

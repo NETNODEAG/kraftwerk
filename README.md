@@ -17,7 +17,7 @@ kraftwerk doctor                       # check that the agents (Claude Code, Cod
 kraftwerk ui                           # start it, then open http://localhost:1981
 ```
 
-Needs Node 20+ and at least one agent harness (Claude Code, Codex, or Pi).
+Needs Node 22.22+ (or 24.15+) and at least one agent harness (Claude Code, Codex, or Pi).
 Without Node on the machine, the same runs with Docker, agents included:
 
 ```bash
@@ -285,15 +285,15 @@ same commands:
 
 | | You need | Good for |
 | --- | --- | --- |
-| [npm](#with-npm) | Node 20+, an agent harness | daily work: the `kraftwerk` command in every project |
-| [npx](#with-npx-nothing-installed) | Node 20+, an agent harness | a first look, without installing anything |
+| [npm](#with-npm) | Node 22.22+, an agent harness | daily work: the `kraftwerk` command in every project |
+| [npx](#with-npx-nothing-installed) | Node 22.22+, an agent harness | a first look, without installing anything |
 | [Docker](#with-docker-no-node-needed) | Docker | a machine without Node; the agent harnesses come with the image |
 
 ### With npm
 
 Kraftwerk is on npm as
 [`@netnodeag/kraftwerk`](https://www.npmjs.com/package/@netnodeag/kraftwerk).
-You need Node 20 or newer, plus at least one agent harness on your PATH
+You need Node 22.22 or newer (24.15 or newer on 24), plus at least one agent harness on your PATH
 (Claude Code, Codex, or Pi). `kraftwerk doctor` checks all of it.
 
 Install it globally to get the `kraftwerk` command in every project:

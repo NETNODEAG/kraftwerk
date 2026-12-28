@@ -15,7 +15,7 @@ kraftwerk doctor                       # check that the agents (Claude Code, Cod
 kraftwerk ui                           # start it, then open http://localhost:1981
 ```
 
-Needs Node 20+ and at least one agent harness (Claude Code, Codex, or Pi).
+Needs Node 22.22+ (or 24.15+) and at least one agent harness (Claude Code, Codex, or Pi).
 [Start and use kraftwerk](#start-and-use-kraftwerk) explains the ways to
 run it (one workspace, several at once, from your phone);
 [Install](#install) has the details, and the way to run it with Docker on
@@ -222,7 +222,7 @@ with a time, token and cost summary table.
 
 ## Install
 
-You need Node 20 or newer and at least one agent harness on your PATH: Claude
+You need Node 22.22 or newer (24.15 or newer on 24) and at least one agent harness on your PATH: Claude
 Code (`claude`), Codex (`codex`), or Pi (`pi`). See [Harnesses](#harnesses)
 for how to get them. `kraftwerk doctor` checks for all of it and names
 whatever is missing. It also lists what older versions left behind: a

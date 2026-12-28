@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { quiet } from "../helpers/until.js";
 
 /**
  * Listing skills outside any workspace (a background re-evaluation that lost
@@ -14,7 +15,7 @@ describe("skills outside a workspace", () => {
     try {
       const { listSkills } = await import("../../src/core/skills.js");
       await assert.rejects(listSkills(), /inspector context not initialized/);
-      await new Promise((r) => setTimeout(r, 50));
+      await quiet(50, "no stray rejection");
       assert.deepEqual(stray, []);
     } finally {
       process.off("unhandledRejection", onStray);

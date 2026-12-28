@@ -69,8 +69,7 @@ describe("daemon state: running, busy, stopped", () => {
 
   it("stopped when its process lives but the port is free", async () => {
     const free = await listen(net.createServer());
-    servers.pop()!.close();
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => servers.pop()!.close(r));
     await record(process.pid, free);
     const { daemonState } = await import("../../src/core/daemon.js");
     assert.deepEqual(await daemonState(300), { state: "stopped" });

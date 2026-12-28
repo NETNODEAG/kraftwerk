@@ -13,6 +13,7 @@ import { availableSkills } from "./context.js";
 import { effectiveCwd } from "./sessions.js";
 import { sessionTemp } from "../temp.js";
 import { MAIN, type ChatState, agentTitled, emit, isUnattended, ownerLabel } from "./state.js";
+import { logged } from "../log.js";
 
 /**
  * Starting a chat's agent process: its harness, tuning (model, effort),
@@ -105,7 +106,7 @@ async function startBackend(state: ChatState): Promise<ChatBackend> {
           state.pendingPermissions.delete(requestId);
           state.pendingInfo.delete(requestId);
           emit(state, { type: "permission_resolved", requestId, optionId });
-          void dismissKey(notifyKey);
+          void dismissKey(notifyKey).catch(logged("chat"));
           resolve(optionId);
         });
         emit(state, { type: "permission_request", requestId, title, options, ...about });
@@ -151,7 +152,7 @@ async function startBackend(state: ChatState): Promise<ChatBackend> {
           state.pendingElicitations.delete(requestId);
           state.pendingInfo.delete(requestId);
           emit(state, { type: "elicitation_resolved", requestId, ...answer });
-          void dismissKey(notifyKey);
+          void dismissKey(notifyKey).catch(logged("chat"));
           resolve(answer);
         });
         emit(state, { type: "elicitation_request", requestId, message, fields });

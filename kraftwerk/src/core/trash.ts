@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { resolveWorkspace } from "../config.js";
 import { workspaceRoot } from "./context.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The trash: what the inspector or the CLI deletes is moved here first and
@@ -83,7 +84,7 @@ export async function moveToTrash(kind: TrashKind, name: string, dir: string): P
     ...(st.isDirectory() ? {} : { file: path.basename(dir) }),
   };
   await move(dir, entry.file ? path.join(dest, entry.file) : dest);
-  await fs.writeFile(path.join(dest, TRASH_FILE), JSON.stringify({ kind, name, from: entry.from, trashedAt: entry.trashedAt, ...(entry.file ? { file: entry.file } : {}) }, null, 2));
+  await replaceFile(path.join(dest, TRASH_FILE), JSON.stringify({ kind, name, from: entry.from, trashedAt: entry.trashedAt, ...(entry.file ? { file: entry.file } : {}) }, null, 2));
   return entry;
 }
 

@@ -10,6 +10,7 @@ import type { TaskSession } from "./types";
 import { t } from "./i18n";
 import { BoardAt, queryOf, boardHref, workText, editorHelpers, render, doneColumn, assigneeLabel, today, taskHref, dayOf, whenOf, DocEditor } from "./board-shared";
 import { useDraft } from "./drafts";
+import { asHtml, vouchedHtml } from "./safe-html";
 
 /**
  * The task's page: in the panel beside its board (`onBoard`), or by itself.
@@ -199,7 +200,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
   const notesNow = local && local.over === detail?.notes ? local.notes : detail?.notes ?? "";
   const steps = useMemo(() => stepsOf(notesNow), [notesNow]);
   // The description as read, its checklist live: marked writes the boxes disabled.
-  const read = useMemo(() => render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag), [notesNow]);
+  const read = useMemo(() => vouchedHtml(render(notesNow).replace(/(<input\b[^>]*?)\sdisabled(?:="")?/g, (_, tag: string) => tag)), [notesNow]);
   const [milestones, setMilestones] = useState(false);
   const [view, setView] = useState<"description" | "history" | "files" | "chats">("description");
   const frameRef = useRef<HTMLDivElement>(null);
@@ -493,7 +494,7 @@ export function TaskPage({ project, board, task, onBoard = false }: BoardAt & { 
                     if (!(box instanceof HTMLInputElement) || box.type !== "checkbox") return;
                     void tick([...e.currentTarget.querySelectorAll('input[type="checkbox"]')].indexOf(box));
                   }}
-                  dangerouslySetInnerHTML={{ __html: read }}
+                  dangerouslySetInnerHTML={asHtml(read)}
                 />
               ) : (
                 <button type="button" className="cursor-pointer rounded-card border-0 bg-transparent px-4 py-3.5 text-left font-[inherit] text-sm text-fg-2 hover:text-fg" onClick={() => setEditing(true)}>

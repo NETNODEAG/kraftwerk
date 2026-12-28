@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { quiet } from "../helpers/until.js";
 
 /**
  * A workspace's record in the registry holds its roster for the other
@@ -36,7 +37,7 @@ describe("the registry's copy of a workspace's roster", () => {
 
     for (const root of roots) await syncWorkspaceAgents(root, roster(path.basename(root)));
     const first = await changed();
-    await new Promise((r) => setTimeout(r, 25));
+    await quiet(25, "a second write would have a later file time");
     for (let i = 0; i < 3; i++) for (const root of roots) await syncWorkspaceAgents(root, roster(path.basename(root)));
     assert.deepEqual(await changed(), first, "nothing new, nothing written");
 

@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * The control plane's socket (/api/ws): a hello, routes called by name,
@@ -136,11 +137,11 @@ describe("socket", () => {
     // so "once" means as often as a single subscription hears it.
     conn.send({ sub: "control", topic: "vibeable.twice" });
     // Let them set up (the file watcher starts with the first listener).
-    await new Promise((r) => setTimeout(r, 300));
+    await quiet(300, "the file watcher starts with the first listener and does not say when");
     await fx.write("kraftwerk-data/vibeables/twice/index.html", "<h1>once</h1>\n");
     const changes = (key: string) => conn.pending((m) => m.event === key && (m.data as { type: string }).type === "change");
     for (const until = Date.now() + 5000; changes("control") === 0 && Date.now() < until; ) await new Promise((r) => setTimeout(r, 50));
-    await new Promise((r) => setTimeout(r, 600));
+    await quiet(600, "no second event for the same change");
     assert.ok(changes("control") >= 1);
     assert.equal(changes("v"), changes("control"), "the superseded subscription let go: no event twice");
     conn.send({ unsub: "v" });

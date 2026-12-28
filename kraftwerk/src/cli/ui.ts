@@ -34,7 +34,7 @@ const packageRoot = (): string =>
  */
 export function ensureBuilt(): string {
   // Another build of the web UI (tests serve a stub; a dev setup may point at its own).
-  if (process.env.KRAFTWERK_WEB_DIR) return path.resolve(process.env.KRAFTWERK_WEB_DIR);
+  if (process.env.KRAFTWERK_WEB_DIR) return absolutePath(process.env.KRAFTWERK_WEB_DIR);
   const web = path.join(packageRoot(), "web");
   const dist = path.join(web, "dist");
   if (existsSync(path.join(dist, "index.html"))) return dist;
@@ -131,6 +131,13 @@ export async function supervise(argv: string[], what: string): Promise<void> {
     process.on("SIGINT", handlers.SIGINT);
     const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
       child.once("exit", (code, signal) => resolve({ code, signal }));
+      child.once("error", (err) => {
+        log("error", "supervise", `${what} could not be started: ${err.message}`);
+        // Not a crash of it, which another try may cure: what it is started with is gone (a node that was
+        // upgraded away). This supervisor ends, so that `daemon restart` or the login item starts a new one.
+        if (child.pid === undefined) process.exit(1);
+        resolve({ code: 1, signal: null });
+      });
     });
     process.off("SIGTERM", handlers.SIGTERM);
     process.off("SIGINT", handlers.SIGINT);

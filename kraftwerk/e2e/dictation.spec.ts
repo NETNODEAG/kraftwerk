@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { quiet } from "../test/helpers/until.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -53,14 +54,14 @@ test.describe("dictation", () => {
     await expect(page.getByRole("button", { name: "Stop dictating and insert the text" })).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Discard dictation" }).click();
     await expect(page.getByRole("button", { name: "Dictate" })).toBeEnabled();
-    await page.waitForTimeout(1500);
+    await quiet(1500, "a discarded dictation inserts nothing afterwards");
     await expect(field).toHaveValue(before);
 
     // ✕ while the microphone is still opening: it does not start after all.
     await page.getByRole("button", { name: "Dictate" }).click();
     await page.getByRole("button", { name: "Discard dictation" }).click();
     await expect(page.getByRole("button", { name: "Dictate" })).toBeVisible();
-    await page.waitForTimeout(2500);
+    await quiet(2500, "the microphone does not start after all");
     await expect(page.getByRole("group", { name: "Dictation" })).toHaveCount(0);
     await expect(field).toHaveValue(before);
   });

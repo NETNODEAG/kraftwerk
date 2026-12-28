@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { perWorkspace } from "../workspace.js";
 import { engine, LANGUAGES, type Heard, type Options } from "./engine.js";
+import { logged } from "../log.js";
 
 /**
  * Dictations: a browser records the microphone, sends it here as 16 kHz mono 16-bit PCM about once a second
@@ -50,7 +51,7 @@ const open = perWorkspace(() => new Map<string, Dictation>());
 function drop(map: Map<string, Dictation>, d: Dictation): void {
   clearTimeout(d.timer);
   map.delete(d.id);
-  void engine.release(d.id);
+  void engine.release(d.id).catch(logged("dictation"));
 }
 
 function keepAlive(map: Map<string, Dictation>, d: Dictation): void {

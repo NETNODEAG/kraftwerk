@@ -16,6 +16,7 @@ import { SLUG_RE, slugify } from "./slug.js";
 import { moveToTrash } from "./trash.js";
 import { filesContext } from "./files.js";
 import { actorFor } from "./person.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Projects: a goal with everything the agents need to reach it gathered in
@@ -408,7 +409,7 @@ export async function createProject(input: { title: string; goal?: string; slug?
   };
   await fs.mkdir(dir, { recursive: true });
   for (const [name, content] of Object.entries(projectStarter(def))) {
-    await fs.writeFile(path.join(dir, name), content);
+    await replaceFile(path.join(dir, name), content);
   }
   await appendProjectLog(slug, `**Created**: project "${title}".`);
   return (await getProject(slug))!;

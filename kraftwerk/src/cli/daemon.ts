@@ -14,6 +14,7 @@ import { ensureBuilt, supervise } from "./ui.js";
 import { installDaemon, uninstallDaemon } from "./daemon-login.js";
 import { LAN_REMOVED, lanOption } from "./lan-removed.js";
 import { daemonLogs, daemonStatus, restartDaemon, startDaemon, stopDaemon } from "./daemon-control.js";
+import { leaveSession } from "../core/env.js";
 
 /**
  * `kraftwerk daemon` — the machine's kraftwerk: one process serving every
@@ -24,6 +25,7 @@ import { daemonLogs, daemonStatus, restartDaemon, startDaemon, stopDaemon } from
  * self-update like `kraftwerk ui`.
  */
 export async function runDaemon(opts: { port?: string }): Promise<void> {
+  leaveSession();
   if (process.env.KRAFTWERK_UI_SUPERVISED !== "1") return supervise(["daemon", ...(opts.port ? ["--port", opts.port] : [])], "the daemon");
 
   // A busy one counts too: a second daemon would only crash on its port.

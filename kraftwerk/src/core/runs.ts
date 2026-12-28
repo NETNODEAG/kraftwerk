@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getOutputDir } from "./context.js";
 import { readParsed } from "./file-cache.js";
+import { reallyInside } from "./inside.js";
 import { moveToTrash } from "./trash.js";
 import { awaitingDecision, readDecision, type DecisionView } from "./decisions.js";
 
@@ -389,6 +390,8 @@ export async function readRunFile(
   const runDir = safeRunDir(id);
   const absPath = path.resolve(runDir, name);
   if (absPath !== path.join(runDir, path.basename(name))) throw new Error("invalid file name");
+  // The step that wrote it may have run in a sandbox: a link it left there must not lead to this machine's files.
+  if (!(await reallyInside(getOutputDir(), absPath))) return null;
   const st = await fs.stat(absPath).catch(() => null);
   if (!st?.isFile()) return null;
   return { absPath, size: st.size };

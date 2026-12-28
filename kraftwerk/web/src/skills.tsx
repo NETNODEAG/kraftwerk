@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
-import { safeHtml } from "./safe-html";
+import { asHtml, NO_HTML, safeHtml } from "./safe-html";
 import type { SkillDetail, SkillInfo } from "./types";
 import { api, useApi } from "./api";
 import { navigate } from "./shared";
@@ -62,7 +62,7 @@ export function SkillView({ name }: { name: string }) {
     [skill?.content]
   );
   const html = useMemo(
-    () => (skill ? safeHtml(marked.parse(body, { async: false })) : ""),
+    () => (skill ? safeHtml(marked.parse(body, { async: false })) : NO_HTML),
     [body]
   );
 
@@ -104,7 +104,7 @@ export function SkillView({ name }: { name: string }) {
           {view === "rendered" ? (
             <div
               className="md-body h-auto overflow-visible [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2"
-              dangerouslySetInnerHTML={{ __html: html }}
+              dangerouslySetInnerHTML={asHtml(html)}
             />
           ) : (
             <Pre className="max-h-[560px]">{skill.content.trim() || t("(empty)")}</Pre>

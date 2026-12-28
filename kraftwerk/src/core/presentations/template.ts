@@ -154,7 +154,7 @@ export async function loadWorkspaceTemplates(root: string): Promise<{ templates:
       // `css:` comes with the template, which an agent or a pull writes, and the stylesheet's text goes to whoever
       // may open a deck: it names a file in the template folder — nothing above it, nothing a link leads out to.
       const cssFile = await resolveInside(tplDir, t.css ?? "theme.css", { hidden: false });
-      const css = cssFile ? await fs.readFile(cssFile, "utf8").catch(() => null) : null;
+      const css = cssFile ? await readTextInside(tplDir, cssFile) : null;
       if (css !== null) t.cssText = css;
       else if (t.css) throw new Error(cssFile ? `${file}: css "${t.css}" does not exist` : `${file}: css "${t.css}" is not a file inside the template folder`);
       templates.push(t);

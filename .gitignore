@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 output/
 dist/
 .DS_Store

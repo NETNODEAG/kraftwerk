@@ -2,6 +2,7 @@ import { watch as watchFs, type FSWatcher } from "node:fs";
 import path from "node:path";
 import { onChanged } from "../core/changes.js";
 import { currentWorkspace, perWorkspace, type Workspace } from "../core/workspace.js";
+import { logged } from "../core/log.js";
 
 /**
  * Live data for watching clients: a watch is a route result some client
@@ -115,13 +116,13 @@ function runAll(s: ReturnType<typeof state>, direct: boolean): void {
     if (wait <= 0) {
       clearTimeout(w.held);
       w.held = undefined;
-      void run(w, undefined).finally(() => schedule(w));
+      void run(w, undefined).catch(logged("live")).finally(() => schedule(w));
     } else if (!w.held) {
       // One evaluation after the wait covers every change that arrives during it.
       const held = setTimeout(() => {
         if (w.held !== held) return;
         w.held = undefined;
-        if (w.watchers.size) void run(w, undefined).finally(() => schedule(w));
+        if (w.watchers.size) void run(w, undefined).catch(logged("live")).finally(() => schedule(w));
       }, wait);
       held.unref?.();
       w.held = held;
@@ -230,7 +231,7 @@ export function watch(key: string, evaluate: Watch["evaluate"], interval: number
   const watcher: Watcher = { interval, push };
   w.watchers.add(watcher);
   // A new watcher gets the current value at once, changed or not.
-  void run(w, watcher).finally(() => schedule(w));
+  void run(w, watcher).catch(logged("live")).finally(() => schedule(w));
   const current = w;
   return () => {
     current.watchers.delete(watcher);

@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { quiet } from "../test/helpers/until.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (): string => (JSON.parse(readFileSync(path.join(here, ".fixture.json"), "utf8")) as { root: string }).root;
@@ -313,7 +314,7 @@ test.describe("markup from a file never runs in the inspector", () => {
       await expect(shown).toBeVisible();
       await expect(shown.locator("svg")).toHaveCount(attrs.length + 3);
       await settled(page);
-      await page.waitForTimeout(500);
+      await quiet(500, "no late request to the other site");
       expect(hits, "nothing was asked of the other site").toEqual([]);
       const own = shown.locator("svg").last().locator("rect");
       await expect(own).toHaveAttribute("fill", "url(#own)");
@@ -385,7 +386,7 @@ test.describe("markup from a file never runs in the inspector", () => {
       await expect(title).toBeVisible();
       await expect(title).toHaveCSS("outline-color", "rgb(9, 8, 7)");
       await expect(page.locator("button").first()).toBeVisible();
-      await page.waitForTimeout(300);
+      await quiet(300, "no late request to the other site");
       expect(await reached(), "in the editor").toEqual([]);
       await expect(page.locator(".deck-slide style")).toHaveCount(0);
 

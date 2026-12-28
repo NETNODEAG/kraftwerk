@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { makeProject, startServer, type Fixture, type RunningServer } from "../helpers/project.js";
+import { quiet } from "../helpers/until.js";
 
 /**
  * Paired devices. Two servers on one workspace: `local` trusts this
@@ -92,7 +93,7 @@ describe("devices", () => {
     const localWs = new WebSocket(local.url.replace(/^http/, "ws") + "/api/ws");
     await new Promise((r) => (localWs.onopen = r));
     localWs.send(JSON.stringify({ watch: "s", name: "devices.self" }));
-    await new Promise((r) => setTimeout(r, 100));
+    await quiet(100, "the local watch is set up first");
     ws.send(JSON.stringify({ watch: "s", name: "devices.self" }));
     ws.send(JSON.stringify({ id: 1, call: "meta.get", input: { query: { probe: true } } }));
     const until = Date.now() + 3000;

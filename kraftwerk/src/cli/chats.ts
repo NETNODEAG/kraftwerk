@@ -4,6 +4,7 @@ import chalk from "chalk";
 import type { Command } from "commander";
 import { safeChatDir, saveAttachment } from "../core/chat/store.js";
 import { initContext } from "./routines.js";
+import { absolutePath } from "../config.js";
 
 /**
  * `kraftwerk chats show <file…>` — puts a picture (a screenshot, a chart, any
@@ -56,7 +57,7 @@ export function registerChatCommands(program: Command): void {
       }
       const shown: Array<{ file: string; name: string; url: string; markdown: string }> = [];
       for (const file of files) {
-        const abs = path.resolve(file);
+        const abs = absolutePath(file);
         let data: Buffer;
         try {
           data = await fs.readFile(abs);

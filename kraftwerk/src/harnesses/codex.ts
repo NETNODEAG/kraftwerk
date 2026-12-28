@@ -129,6 +129,8 @@ function invokeCodex(inv: AgentInvocation): Promise<AgentResult> {
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, ...inv.env },
     });
+    // It may end before it has read this: its exit code tells, not an uncaught EPIPE.
+    child.stdin.on("error", () => {});
     child.stdin.write(prompt);
     child.stdin.end();
 

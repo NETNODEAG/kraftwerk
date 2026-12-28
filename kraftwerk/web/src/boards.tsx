@@ -11,6 +11,7 @@ import type { Column, TaskSummary } from "./types";
 import { TaskPage } from "./board-task";
 import { t, tn } from "./i18n";
 import { BoardAt, queryOf, byOrder, render, taskHref, boardHref, enc, assigneeLabel, shortName, today } from "./board-shared";
+import { asHtml } from "./safe-html";
 
 /**
  * Boards and tasks: the work of a project (or of the whole workspace) as
@@ -266,7 +267,7 @@ export function BoardPlace({ project, board, task, from }: BoardUp & { /** Where
       {error && <Notice tone="bad">{error}</Notice>}
       {rules && (
         <Panel title={t("Rules")} className="flex-none">
-          {notes ? <div className="md-body px-[18px] py-3 text-sm" dangerouslySetInnerHTML={{ __html: notes }} /> : <Hint className="px-[18px] py-3">{t("No rules yet — the body of board.md")}</Hint>}
+          {notes ? <div className="md-body px-[18px] py-3 text-sm" dangerouslySetInnerHTML={asHtml(notes)} /> : <Hint className="px-[18px] py-3">{t("No rules yet — the body of board.md")}</Hint>}
         </Panel>
       )}
 

@@ -1,7 +1,7 @@
 import { DecisionPanel } from "./decision";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
-import { safeHtml } from "./safe-html";
+import { asHtml, NO_HTML, safeHtml } from "./safe-html";
 import type { RunDetail, PhaseView, FileView } from "./types";
 import { createChatAndOpen } from "./chat";
 import { startChat } from "./chat-card";
@@ -448,7 +448,7 @@ function MarkdownViewer({ id, name, live }: { id: string; name: string; live: bo
   const data = useApi("runs.fileText", { id, query: { name } }, { fast: live });
   // Artifacts are model-generated — sanitize before injecting into the page.
   const html = useMemo(
-    () => (data ? safeHtml(marked.parse(data.content, { async: false })) : ""),
+    () => (data ? safeHtml(marked.parse(data.content, { async: false })) : NO_HTML),
     [data?.content]
   );
   return (
@@ -470,7 +470,7 @@ function MarkdownViewer({ id, name, live }: { id: string; name: string; live: bo
         {!data ? (
           <Pre className="h-full">{t("Loading…")}</Pre>
         ) : mode === "rendered" ? (
-          <div className="md-body" dangerouslySetInnerHTML={{ __html: html }} />
+          <div className="md-body" dangerouslySetInnerHTML={asHtml(html)} />
         ) : (
           <Pre className="h-full">{data.content || t("(empty)")}</Pre>
         )}

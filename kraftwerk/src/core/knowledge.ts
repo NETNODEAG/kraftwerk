@@ -17,6 +17,7 @@ import {
 import { workspaceRoot } from "./context.js";
 import { moveToTrash } from "./trash.js";
 import { actorFor } from "./person.js";
+import { readRecord } from "./inside.js";
 
 /**
  * Knowledge for the inspector: a thin API layer over the OKF
@@ -62,7 +63,7 @@ export async function bundleDetail(name: string): Promise<BundleDetail | null> {
   const kroot = await root();
   const dir = path.join(kroot, safeBundleName(name));
   if (!(await fs.stat(dir).catch(() => null))) return null;
-  const log = await fs.readFile(path.join(dir, "log.md"), "utf8").catch(() => undefined);
+  const log = (await readRecord(dir, "log.md")) ?? undefined;
   return { name, concepts: await listConcepts(kroot, name), log };
 }
 

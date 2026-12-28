@@ -6,6 +6,7 @@ import chalk from "chalk";
 import { daemonLogPath, daemonState } from "../core/daemon.js";
 import { selfCommand } from "../core/self-command.js";
 import { tildify } from "../core/instances.js";
+import { replaceFile } from "../core/replace-file.js";
 
 /**
  * `kraftwerk daemon install` / `uninstall`: the daemon as a macOS login item
@@ -76,7 +77,7 @@ export async function installDaemon(opts: { port?: string }): Promise<void> {
   const file = plistPath();
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.mkdir(path.dirname(logPath()), { recursive: true });
-  await fs.writeFile(file, renderPlist([cmd, ...args], env, logPath()));
+  await replaceFile(file, renderPlist([cmd, ...args], env, logPath()));
   // An older version of the item is replaced: unload it first (an error just means it was not loaded).
   spawnSync(launchctl(), ["bootout", `${domain()}/${LAUNCH_LABEL}`], { stdio: "ignore" });
 

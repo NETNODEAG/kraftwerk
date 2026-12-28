@@ -6,6 +6,7 @@ import { brotliCompress, constants, gzip } from "node:zlib";
 import { MIME } from "./api/mime.js";
 import { encodingFor, json } from "./api/router.js";
 import { assetHeaders, EMBED_PAGE, EMBED_PATH, embedHeaders, shellHeaders } from "./page-policy.js";
+import { absolutePath } from "../config.js";
 
 /**
  * The inspector's own files (the built web UI). Text is sent compressed where the browser takes it: the
@@ -61,7 +62,7 @@ export async function serveStatic(req: http.IncomingMessage, res: http.ServerRes
   // SPA: unknown paths fall back to index.html (routing is client-side).
   const rel = pathname === "/" ? "index.html" : pathname.slice(1);
   let abs = path.resolve(staticDir, rel);
-  if (!abs.startsWith(path.resolve(staticDir) + path.sep) && abs !== path.resolve(staticDir)) {
+  if (!abs.startsWith(absolutePath(staticDir) + path.sep) && abs !== absolutePath(staticDir)) {
     return json(res, { error: "not found" }, 404);
   }
   let st = await fs.stat(abs).catch(() => null);
@@ -71,7 +72,7 @@ export async function serveStatic(req: http.IncomingMessage, res: http.ServerRes
   }
   if (!st?.isFile()) return json(res, { error: "inspector assets missing" }, 500);
   const ext = path.extname(abs).toLowerCase();
-  const shell = path.resolve(abs) === path.resolve(staticDir, "index.html");
+  const shell = absolutePath(abs) === path.resolve(staticDir, "index.html");
   const headers: Record<string, string | number> = {
     "content-type": MIME[ext] ?? "application/octet-stream",
     // Vite emits content-hashed names under assets/; index.html and the files beside it (theme.js) keep their names, so they are asked for again.

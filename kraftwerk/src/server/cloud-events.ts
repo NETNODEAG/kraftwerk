@@ -160,6 +160,8 @@ async function cloudContext(reference: string): Promise<string> {
 /* ---------- the event stream ---------- */
 
 const PING_MS = 30_000;
+/** Give up on a stream the cloud has not accepted within this long, and try again. */
+const HANDSHAKE_MS = 15_000;
 const stream = {
   ws: null as WebSocket | null,
   /** The link it was opened for: url + machine id; another one closes it. */
@@ -193,6 +195,9 @@ export function keepEventStream(): void {
   stream.key = want;
   const ws = new WebSocket(`${link.url.replace(/^http/, "ws")}/api/machines/stream`);
   stream.ws = ws;
+  // A cloud that restarts can leave the socket half open: no answer in time is a lost connection too.
+  const answered = setTimeout(() => ws.close(), HANDSHAKE_MS);
+  answered.unref?.();
   ws.addEventListener("open", () => ws.send(JSON.stringify({ t: "auth", id: link.creds.id, secret: link.creds.secret })));
   ws.addEventListener("message", (ev) => {
     let msg: { t?: string };
@@ -202,6 +207,7 @@ export function keepEventStream(): void {
       return;
     }
     if (msg.t === "ok") {
+      clearTimeout(answered);
       stream.backoff = 1_000;
       stream.ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ t: "ping" })), PING_MS);
       stream.ping.unref?.();
@@ -210,6 +216,7 @@ export function keepEventStream(): void {
     } else if (msg.t === "poke") void fetchCloudEvents().catch(() => {});
   });
   ws.addEventListener("close", () => {
+    clearTimeout(answered);
     if (stream.ws !== ws) return;
     if (stream.ping) clearInterval(stream.ping);
     stream.ping = null;

@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { marked } from "marked";
-import { safeHtml } from "./safe-html";
+import { safeHtml, asHtml } from "./safe-html";
 import { api, failure, useApi } from "./api";
 import { Icon, fmtAgo, fmtSize, navigate } from "./shared";
 import { Button, cn, EmptyState, IconButton, Kbd, ListRow, Modal, Notice, SideHead, SideList, TextField, Loading } from "./ui";
@@ -194,10 +194,14 @@ export function useListings(scope: string, paths: string[], enabled = true, ever
   const by = state.scope === scope ? state.by : EMPTY;
   const [error, setError] = useState("");
   const key = paths.join("\n");
+  // The root shown now: an answer for the one before that comes late must not take this one's place.
+  const shown = useRef(scope);
+  useEffect(() => void (shown.current = scope), [scope]);
   const reload = useCallback(async () => {
     if (!enabled) return;
     const want = key.split("\n");
     const got = await Promise.all(want.map((p) => api.request("files.list", { query: { scope, path: p } }).catch(() => null)));
+    if (shown.current !== scope) return;
     const next: Record<string, FilesListing | undefined> = {};
     let failed = "";
     got.forEach((r, i) => {
@@ -787,6 +791,7 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
     setText(null);
     if (!isText || (entry?.size ?? 0) > 2_000_000) return;
     let alive = true;
+    // oxlint-disable-next-line kw/typed-api -- a file's bytes, not an answer of the API
     fetch(src, { cache: "no-store" })
       .then((r) => r.text())
       .then((body) => alive && setText(body))
@@ -802,7 +807,7 @@ function FileBody({ scope, path: p, entry, big = false }: { scope: string; path:
   if (mime.startsWith("video/")) return <video className="m-auto max-h-full w-full p-4" src={src} controls />;
   if (mime.startsWith("audio/")) return <audio className="m-auto w-full p-4" src={src} controls />;
   if (isText && text !== null) {
-    if (/markdown/.test(mime)) return <div className={cn("md-body files-md px-5 py-4", big && "mx-auto max-w-[820px]")} dangerouslySetInnerHTML={{ __html: safeHtml(marked.parse(text, { async: false }) as string) }} />;
+    if (/markdown/.test(mime)) return <div className={cn("md-body files-md px-5 py-4", big && "mx-auto max-w-[820px]")} dangerouslySetInnerHTML={asHtml(safeHtml(marked.parse(text, { async: false }) as string))} />;
     if (/csv|tab-separated/.test(mime)) return <CsvTable text={text} tab={/tab-separated/.test(mime)} />;
     return <pre className="files-text m-0 whitespace-pre-wrap p-4 font-mono text-sm leading-relaxed [overflow-wrap:anywhere]">{text}</pre>;
   }

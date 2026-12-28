@@ -1,9 +1,10 @@
 import { randomInt } from "node:crypto";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
 import { readParsed } from "./core/file-cache.js";
+import { replaceFile } from "./core/replace-file.js";
 
 /**
  * Project resolution + optional project config.
@@ -576,7 +577,7 @@ export async function addWorkspaceId(configPath: string): Promise<string> {
   const first = lines.findIndex((l) => !/^\s*(#|$)/.test(l));
   // Nothing but comments (or nothing at all): the id goes at the end.
   const out = first === -1 ? `${text.replace(/\n*$/, text.trim() ? "\n" : "")}${line}\n` : [...lines.slice(0, first), line, ...lines.slice(first)].join("\n");
-  await writeFile(configPath, out);
+  await replaceFile(configPath, out, { follow: true });
   return id;
 }
 
