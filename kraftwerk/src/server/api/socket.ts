@@ -234,7 +234,8 @@ export function serveSocket(
           // Shared by callers of the same standing only: a result may depend on who asks (devices.self).
           `${trustKey} ${name} ${JSON.stringify(input)}`,
           async () => {
-            const r = await apiRouter.invoke(name, input, trust);
+            // In this hub, whatever asked for it: a shell that ended or a timer comes from outside any.
+            const r = await runInHub(hub, () => apiRouter.invoke(name, input, trust));
             return { ok: r.status < 300, data: r.data };
           },
           interval,
