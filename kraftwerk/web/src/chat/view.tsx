@@ -1,5 +1,5 @@
 /** The chat view: loads a chat, follows its live events, and wires the thread and composer. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChatAgentId, ChatMeta, StoredChatEvent } from "../types";
 import { api, live as socket, useApi } from "../api";
 import { Icon, Link, navigate, setPageTitle, useExpertMode, useFeatures } from "../shared";
@@ -41,6 +41,7 @@ export function ChatThread({
     if (listed) setMeta((m) => (m && (m.vibeable !== listed.vibeable || m.cwd !== listed.cwd) ? { ...m, vibeable: listed.vibeable, cwd: listed.cwd } : m));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listed?.vibeable, listed?.cwd]);
+  useSeen(id, !!listed?.unread && !listed.busy);
   const live = useMemo(() => liveState(events), [events]);
 
   useEffect(() => {
@@ -175,6 +176,25 @@ export function ChatThread({
     </div>
     </>
   );
+}
+
+/**
+ * The chat on screen is read: when it opens, and when something came in while it is looked at (`news`) — once the
+ * agent is through, so that leaving in the middle of its turn leaves the end of it new. In a tab nobody looks at,
+ * nothing is read until somebody does. The mark is the person's, on every device (core/chat/marks.ts).
+ */
+function useSeen(id: string, news: boolean) {
+  const opened = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const mark = () => {
+      if (document.visibilityState !== "visible" || (opened.current === id && !news)) return;
+      opened.current = id;
+      void api.request("chats.seen", { id, body: {} }).catch(() => null);
+    };
+    mark();
+    document.addEventListener("visibilitychange", mark);
+    return () => document.removeEventListener("visibilitychange", mark);
+  }, [id, news]);
 }
 
 const HARNESSES: ChatAgentId[] = ["claude", "codex", "antigravity", "pi"];

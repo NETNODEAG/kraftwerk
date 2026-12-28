@@ -25,8 +25,9 @@ import {
   stopChatTask,
   subscribeChat,
 } from "../../core/chat/sessions.js";
-import { attachmentPath, saveAttachment } from "../../core/chat/store.js";
+import { attachmentPath, readMeta, saveAttachment } from "../../core/chat/store.js";
 import { linkThing, unlinkThing } from "../../core/chat/things.js";
+import { markChatSeen, pinChat, withMarks } from "../../core/chat/marks.js";
 import type { ChatAgentId, ChatPerson, ChatScope } from "../../core/chat/types.js";
 import { remoteCaller, type Trust } from "../trust.js";
 import { hiddenChat } from "../private.js";
@@ -168,9 +169,9 @@ function eventsAsked(query: URLSearchParams): ((ev: { seq: number; type: string 
 
 /** Chats: ACP sessions with a coding agent, their event stream, and what a person does in them. */
 export const chatRoutes = [
-  route({ name: "chats.list", method: "GET", path: "/api/chats", summary: "every chat with its live state; a remote caller's list leaves private routines' runs out" }, async (c) => {
+  route({ name: "chats.list", method: "GET", path: "/api/chats", summary: "every chat with its live state, and what the person asking marked on it (unread, pinnedAt); a remote caller's list leaves private routines' runs out" }, async (c) => {
     const chats = await listChats();
-    return { chats: remoteCaller(c.trust) ? chats.filter((x) => !x.private) : chats };
+    return { chats: await withMarks(remoteCaller(c.trust) ? chats.filter((x) => !x.private) : chats, await chatPersonOf(c.trust)) };
   }),
   route({ name: "chats.create", method: "POST", path: "/api/chats", summary: "start a chat {agent, scope, resume?, project?, task?, config?}", errors: 404, body: NewChat }, async (c) => {
     // `resume` continues one of the agent's own sessions (see agents.sessions).
@@ -280,6 +281,17 @@ export const chatRoutes = [
   route({ name: "chats.unlink", method: "DELETE", path: "/api/chats/:id/things/:thing", summary: "take a thing off the chat", errors: 400 }, async (c) =>
     metaOf(await validChat(unlinkThing(c.params.id, c.params.thing))),
   ),
+  // What a person marks on a chat is their own: always the one asking, never one the body names (core/chat/marks.ts).
+  route({ name: "chats.seen", method: "POST", path: "/api/chats/:id/seen", summary: "the person asking has read the chat {at?: up to when, default now}", errors: 400, body: z.object({ at: z.iso.datetime({ offset: true }).optional() }) }, async (c) => {
+    if (!(await validChat(readMeta(c.params.id)))) fail(404, "not found");
+    await markChatSeen(c.params.id, await chatPersonOf(c.trust), (await c.body()).at);
+    return { ok: true as const };
+  }),
+  route({ name: "chats.pin", method: "POST", path: "/api/chats/:id/pin", summary: "pin the chat for the person asking, or take the pin off {pinned}", errors: 400, body: z.object({ pinned: z.boolean() }) }, async (c) => {
+    if (!(await validChat(readMeta(c.params.id)))) fail(404, "not found");
+    await pinChat(c.params.id, await chatPersonOf(c.trust), (await c.body()).pinned);
+    return { ok: true as const };
+  }),
   route({ name: "chats.fork", method: "POST", path: "/api/chats/:id/fork", summary: "a new chat continuing a copy of this one's session", errors: 400 }, async (c) => metaOf(await forkChat(c.params.id, await chatPersonOf(c.trust)))),
   route({ name: "chats.resetSession", method: "POST", path: "/api/chats/:id/reset-session", summary: "forget the agent's session; the next message starts fresh", errors: 400 }, async (c) =>
     metaOf(await resetSession(c.params.id)),
