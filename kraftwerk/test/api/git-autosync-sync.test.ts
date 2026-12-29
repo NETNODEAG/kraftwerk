@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -130,5 +130,27 @@ describe("git autosync: sync", () => {
     const k = (await status()).conflicts!.find((x) => x.path === "knowledge/gone.md")!;
     assert.ok(!existsSync(path.join(fx.root, "knowledge", "gone.md")), "deleted, as the remote has it");
     assert.equal(readFileSync(path.join(fx.root, k.copy), "utf8"), "# gone\nbut I wrote more\n");
+  });
+
+  it("a push the remote refuses is repeated less and less often, its error stays, and a push by hand goes at once", async () => {
+    await until("in step", async () => {
+      const st = await status();
+      return !st.ahead && !st.behind && !(st.files ?? []).some((f) => f.syncable);
+    });
+    const tries = path.join(path.dirname(fx.root), "tries");
+    const hook = path.join(remote, "hooks", "pre-receive");
+    await mkdir(path.dirname(hook), { recursive: true });
+    await writeFile(hook, `#!/bin/sh\necho x >> "${tries}"\necho too large >&2\nexit 1\n`, { mode: 0o755 });
+    await fx.write("knowledge/large.md", "# large\n");
+    await until("the refused push", () => existsSync(tries));
+    // The timer runs every second: about ten rounds, but tries only after 1, 2, 4, 8 seconds.
+    await new Promise((r) => setTimeout(r, 10_000));
+    const n = readFileSync(tries, "utf8").trim().split("\n").length;
+    assert.ok(n >= 2 && n <= 5, `${n} tries`);
+    assert.match((await status()).lastError ?? "", /too large|rejected/);
+    await rm(hook);
+    assert.equal((await fetch(srv.url + "/api/git/push", { method: "POST" })).status, 200);
+    await until("the edit to reach the remote", () => remoteLog()[0]?.includes("knowledge/large.md") === true);
+    assert.equal((await status()).lastError, undefined);
   });
 });
